@@ -1,0 +1,39 @@
+// What main does today. Redraw: dot -Tsvg 1-before.dot -o 1-before.svg
+digraph before {
+  rankdir=LR; compound=true; nodesep=0.3; ranksep=0.95; bgcolor="white"; pad=0.25; fontname="Helvetica"; fontsize=20; labelloc=t;
+  label=<<b>1. До: що робить main сьогодні</b><br/><font point-size="14">фото читає лише модель із зором, і то за командою. Пунктир: є, але до фото не підключено</font><br/> >;
+  node [fontname="Helvetica", fontsize=14, shape=box, style="rounded,filled", fillcolor="white", margin="0.15,0.09"];
+  edge [fontname="Helvetica", fontsize=12, color="#6b7280", fontcolor="#374151"];
+  photo [label=<<b>Фото або PDF</b><br/><font point-size="12">до 3 файлів, 5 МБ</font>>, fillcolor="#f3f4f6"];
+  subgraph cluster_chat { label="chat"; style="rounded,filled"; fillcolor="#eef3fb"; color="#4a74c9"; fontsize=15;
+    route [label=<<b>Що просять?</b><br/><font point-size="12">правила у коді чату</font>>, shape=diamond, margin="0.02,0.02"];
+    see [label=<<b>see.js</b>: моделі із зором<br/><font point-size="12">1. Llama 3.2 11B Vision<br/>2. LLaVA 1.5 7B<br/>3. порожньо</font>>];
+    pdf [label=<<b>ocr.js</b><br/><font point-size="12">свій читач PDF</font>>];
+    free [label=<<b>Безкоштовний AI</b><br/><font point-size="12">фото не бачить</font>>];
+    own [label=<<b>Модель за своїм ключем</b><br/><font point-size="12">бачить фото до 1 МБ</font>>];
+  }
+  subgraph cluster_conn { label="connectors"; style="rounded,filled"; fillcolor="#ecf8f0"; color="#2e8b57"; fontsize=15;
+    cocr [label=<<b>ocr.read_text</b><br/><font point-size="12">лише готовий текст із PDF<br/>скан = порожньо, без таблиць</font>>]; }
+  subgraph cluster_tab { label="linux2wasm: Linux у вкладці"; style="rounded,filled"; fillcolor="#fff7e6"; color="#c98a1b"; fontsize=15;
+    tab [label=<<b>Alpine + Python</b> або busybox<br/><font point-size="12">без мережі, без OCR</font>>]; }
+  subgraph cluster_fleet { label="fleet"; style="rounded,filled"; fillcolor="#fdeef0"; color="#c2455a"; fontsize=15;
+    fleet [label=<<b>Комп'ютер за ключем людини</b><br/><font point-size="12">від найдешевшого провайдера<br/>OCR не налаштовано</font>>]; }
+  subgraph cluster_studio { label="studio"; style="rounded,filled"; fillcolor="#f5effc"; color="#7e57c2"; fontsize=15;
+    studio [label=<<b>Редактор у браузері</b><br/><font point-size="12">обрізка, поворот, контраст вручну<br/>чату картинку не повертає</font>>, style="rounded,filled,dashed"]; }
+  subgraph cluster_inf { label="inference"; style="rounded,filled"; fillcolor="#eef7fa"; color="#2b8ca3"; fontsize=15;
+    vis [label=<<b>flisk-wolf-vision</b><br/><font point-size="12">1 фото, 10 на день на ключ</font>>, style="rounded,filled,dashed"]; }
+  out [label=<<b>Відповідь</b><br/><font point-size="12">звичайний текст,<br/>не структура</font>>, fillcolor="#f3f4f6"];
+  photo -> route;
+  route -> see [label="«прочитай текст» або\n«опиши фото»"];
+  route -> cocr [label="PDF, після входу"];
+  route -> pdf [label="PDF, гість"];
+  cocr -> pdf [label="не вдалося", constraint=false];
+  route -> free [label="інші слова"];
+  route -> own [label="є свій ключ"];
+  free -> tab [label="просить комп'ютер,\nхмарного немає"];
+  free -> fleet [label="комп'ютер підключено"];
+  see -> out; pdf -> out; own -> out; cocr -> out;
+  tab -> out [label="текст із фото\nвзяти нічим"]; fleet -> out;
+  photo -> studio [style=dashed, label="людина відкриває сама"];
+  see -> vis [style=invis];
+}

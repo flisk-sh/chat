@@ -1,0 +1,25 @@
+// Drawn for 0014. Redraw: dot -Tsvg docs/adr/0014-4-decided.dot -o docs/adr/0014-4-decided.svg
+digraph decided {
+  rankdir=LR; nodesep=0.4; ranksep=0.95; bgcolor="white"; pad=0.25; fontname="Helvetica"; fontsize=20; labelloc=t;
+  label=<<b>4. Після критики: що пропонують ADR</b><br/><font point-size="14">зелена рамка: нове. Сіра: вже є. Пунктир: лише коли людина просить</font><br/> >;
+  node [fontname="Helvetica", fontsize=14, shape=box, style="rounded,filled", fillcolor="white", color="#6b7280", margin="0.15,0.09"];
+  edge [fontname="Helvetica", fontsize=12, color="#6b7280", fontcolor="#374151"];
+  photo [label=<<b>Фото або PDF</b><br/><font point-size="12">у chat, code, build</font>>, fillcolor="#f3f4f6"];
+  subgraph cluster_pkg { label="пакет flisk-connectors, працює у сторінці"; style="rounded,filled"; fillcolor="#ecf8f0"; color="#2e8b57"; fontsize=15;
+    reader [label=<<b>client/read-page.js</b><br/><font point-size="12">обирає читача для цієї людини</font>>, color="#2e8b57", penwidth=2];
+    rules [label=<<b>rules/read-page.json</b><br/><font point-size="12">порядок, що вважати невдачею,<br/>ліміти, хто платить</font>>, shape=note, style=filled, color="#2e8b57", penwidth=2];
+  }
+  pdf [label=<<b>Текст із PDF</b><br/><font point-size="12">Worker connectors, як сьогодні</font>>];
+  dev [label=<<b>На пристрої</b><br/><font point-size="12">Tesseract у рамці studio.flisk.si<br/>друкований текст, таблиці з лініями</font>>, color="#2e8b57", penwidth=2, fillcolor="#f5effc"];
+  vis [label=<<b>Модель із зором</b><br/><font point-size="12">один порядок замість трьох<br/>фото залишає пристрій</font>>, color="#2e8b57", penwidth=2, fillcolor="#eef7fa"];
+  fleet [label=<<b>Комп'ютер людини</b>: fleet<br/><font point-size="12">кнопка, ніколи сам</font>>, style="rounded,filled,dashed", fillcolor="#fdeef0"];
+  tab [label=<<b>Linux у вкладці</b><br/><font point-size="12">не читач: той самий рушій,<br/>лише повільніше</font>>, style="rounded,filled,dashed", fillcolor="#fff7e6", fontcolor="#6b7280"];
+  page [label=<<b>Сторінка</b><br/><font point-size="12">текст, таблиці, формули, рисунки;<br/>хто що прочитав</font>>, color="#2e8b57", penwidth=2, fillcolor="#d9f2e2"];
+  use [label=<<b>Застосунок</b><br/><font point-size="12">показує або дає AI</font>>, fillcolor="#f3f4f6"];
+  photo -> reader; rules -> reader [style=dashed];
+  reader -> pdf [label="PDF"]; reader -> dev [label="фото"];
+  dev -> vis [label="не вдалося або вся\nсторінка під сумнівом", color="#2e8b57", fontcolor="#1f6b40", penwidth=2, constraint=false];
+  reader -> vis [label="домашнє завдання,\nдоки не виміряно"]; reader -> fleet [style=dashed, label="людина просить"];
+  pdf -> page; dev -> page; vis -> page; fleet -> page [style=dashed];
+  page -> use; fleet -> tab [style=invis];
+}

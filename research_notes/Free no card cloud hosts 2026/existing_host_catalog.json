@@ -1,0 +1,132 @@
+[
+  {
+    "id": "huggingface",
+    "name": "Hugging Face Space",
+    "status": "paid",
+    "size": "Docker Spaces (greyed out on a new account)",
+    "card": false,
+    "why": "A Space has a public https address, so fleet could call one with no tunnel. That is why we looked, but see the catch.",
+    "catch": "On a new free account on 2026-11-13 the Docker option and CPU Basic hardware were greyed out with a \"Paid\" badge, so we could not make one. Static and Gradio Spaces are free but cannot run fleetd.",
+    "url": "https://huggingface.co/new-space"
+  },
+  {
+    "id": "northflank",
+    "name": "Northflank Sandbox",
+    "status": "card",
+    "size": "0.1 shared vCPU, 256 MB, 2 services (the free plan as offered on 2026-11-28)",
+    "card": true,
+    "why": "Its pricing page says \"No card needed\" and \"Always on, no sleeping\", and it has an API.",
+    "catch": "Tried on 2026-11-28: the account and team are free with no card, but the form to create a service says \"Creating this service requires a card\" (to verify the account). So nothing runs without one. The free machine is also small.",
+    "url": "https://northflank.com/pricing"
+  },
+  {
+    "id": "snapdeploy",
+    "name": "SnapDeploy free",
+    "status": "limited",
+    "size": "4 containers, 0.25 vCPU, 512 MB, 100 hours a month",
+    "card": false,
+    "why": "Says no card; runs a Docker image.",
+    "catch": "Sleeps after 15 minutes without traffic and a script cannot wake it. Its public API makes a container from an image, but an API key cannot delete one (do that in the dashboard). Connector written from the docs, not tried.",
+    "url": "https://snapdeploy.dev/docker-hosting"
+  },
+  {
+    "id": "back4app",
+    "name": "Back4app Containers",
+    "status": "unchecked",
+    "size": "one free container (third-party report)",
+    "card": false,
+    "why": "Reviews say the free container needs no card.",
+    "catch": "Only a third-party claim; its own pricing page shows nothing about it. Not tried, no connector yet.",
+    "url": "https://www.back4app.com/pricing/containers"
+  },
+  {
+    "id": "railway",
+    "name": "Railway Free plan",
+    "status": "unchecked",
+    "size": "$1 of usage a month, up to 1 vCPU and 0.5 GB per service, 3 services",
+    "card": false,
+    "why": "The best lead from the 2026-12-01 pass. Its pricing page says \"No credit card required\" and \"The Free plan does not expire\". The API (GraphQL) makes a service from a Docker image, and each service gets a public domain. It sleeps when idle and wakes on the next request, so a script can wake it by calling its URL.",
+    "catch": "The $1 a month credit cannot keep 512 MB running all month, so it sleeps; the pages do not say what happens when the credit runs out. 0.5 GB is just under what fleetd likes. Docker images on the Free plan and the exact create calls are not tried by us. The separate one-time $5 trial lasts 30 days.",
+    "url": "https://railway.com/pricing"
+  },
+  {
+    "id": "daytona",
+    "name": "Daytona",
+    "status": "limited",
+    "size": "$200 of free compute, sandboxes from 1 GiB",
+    "card": false,
+    "why": "A sandbox API (create, start, delete) with public preview URLs, and its sign-up says \"no credit card required\".",
+    "catch": "The free offer is a $200 credit, and the pages never say it lasts forever. A sandbox stops after 15 idle minutes by default and a script has to call the start endpoint to wake it; whether a visit to its URL wakes it is not documented. Not tried, no connector yet.",
+    "url": "https://www.daytona.io/pricing"
+  },
+  {
+    "id": "deno",
+    "name": "Deno Deploy",
+    "status": "limited",
+    "size": "1M requests, 10 hours of CPU a month, 10 apps",
+    "card": false,
+    "why": "Free for small projects with a scripted API, and it scales to zero.",
+    "catch": "It runs JavaScript apps, not a Docker image, so it cannot run fleetd as it is. Its own page says \"Deno Deploy will be sunset in April 2027\". Not a host for pods.",
+    "url": "https://deno.com/pricing"
+  },
+  {
+    "id": "vercel",
+    "name": "Vercel (Sandbox, container runtime)",
+    "status": "limited",
+    "size": "Hobby: 5 CPU-hours and 420 GB-hours of memory a month",
+    "card": false,
+    "why": "Free Hobby plan. Sandbox has an SDK and CLI; the container runtime (beta) deploys an OCI image as a function.",
+    "catch": "Sandbox sessions end after 45 minutes and images must come from its own registry. The container runtime is beta and scales down after 5 idle minutes. Going over the Hobby allowance pauses the team. Neither page says a card is never needed. Not a fit for an always-on host.",
+    "url": "https://vercel.com/docs/sandbox/pricing"
+  },
+  {
+    "id": "oracle",
+    "name": "Oracle Always Free",
+    "status": "card",
+    "size": "up to 4 Arm CPUs, 24 GB (vendor figure, may be lower in your region)",
+    "card": true,
+    "why": "The biggest free machine. A whole VM, so Docker and gVisor work and pods can be isolated.",
+    "catch": "Asks for a card to check who you are, and capacity can be tight.",
+    "url": "https://www.oracle.com/cloud/free/"
+  },
+  {
+    "id": "render",
+    "name": "Render free web service",
+    "status": "limited",
+    "size": "0.1 vCPU, 512 MB",
+    "card": false,
+    "why": "Easy to deploy from a Dockerfile.",
+    "catch": "Our free hours ran out on 2026-11-12, and it sleeps after 15 minutes idle.",
+    "url": "https://render.com"
+  },
+  {
+    "id": "koyeb",
+    "name": "Koyeb free web service",
+    "status": "card",
+    "size": "0.1 vCPU, 512 MB, 2 GB disk, Frankfurt or Washington D.C.",
+    "card": true,
+    "why": "One free web service per organisation that runs a container image.",
+    "catch": "Needs a credit card: Koyeb puts a $29 hold on it to prevent abuse (read on its pricing FAQ, 2026-11-13). The free machine is also very small.",
+    "url": "https://www.koyeb.com/docs/faqs/pricing"
+  },
+  {
+    "id": "fly",
+    "name": "Fly.io",
+    "status": "card",
+    "size": "small VMs",
+    "card": true,
+    "why": "Fast to start, many regions.",
+    "catch": "Needs a card before any machine is created.",
+    "url": "https://fly.io"
+  },
+  {
+    "id": "cloudflare",
+    "name": "Cloudflare Containers",
+    "status": "paid",
+    "size": "container sizes",
+    "card": true,
+    "why": "Runs next to fleet.",
+    "catch": "Needs the paid Workers plan.",
+    "url": "https://developers.cloudflare.com/containers/"
+  }
+]

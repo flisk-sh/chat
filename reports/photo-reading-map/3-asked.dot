@@ -1,0 +1,33 @@
+// What the owner asked for, as a proposal. Nothing here is built. Redraw: dot -Tsvg 3-asked.dot -o 3-asked.svg
+digraph asked {
+  rankdir=LR; compound=true; nodesep=0.42; ranksep=0.9; bgcolor="white"; pad=0.25; fontname="Helvetica"; fontsize=20; labelloc=t;
+  label=<<b>3. Як ти просиш: спершу OCR, потім AI</b><br/><font point-size="14">пропозиція, ще не побудовано. Зелена рамка: нове. Сіра: вже є</font><br/> >;
+  node [fontname="Helvetica", fontsize=14, shape=box, style="rounded,filled", fillcolor="white", margin="0.15,0.09", color="#6b7280"];
+  edge [fontname="Helvetica", fontsize=12, color="#6b7280", fontcolor="#374151"];
+  photo [label=<<b>Фото або PDF</b><br/><font point-size="12">із chat, code, build</font>>, fillcolor="#f3f4f6"];
+  subgraph cluster_studio { label="studio"; style="rounded,filled"; fillcolor="#f5effc"; color="#7e57c2"; fontsize=15;
+    prep [label=<<b>Підготувати сторінку</b><br/><font point-size="12">обрізати, вирівняти, контраст<br/>автоматично, у браузері</font>>, color="#2e8b57", penwidth=2]; }
+  subgraph cluster_conn { label="connectors"; style="rounded,filled"; fillcolor="#ecf8f0"; color="#2e8b57"; fontsize=15;
+    rules [label=<<b>Правила запасних шляхів</b><br/><font point-size="12">один файл: порядок, причина,<br/>ліміт, пауза</font>>, shape=note, style=filled, color="#2e8b57", penwidth=2];
+    router [label=<<b>ocr.read_page</b><br/><font point-size="12">обирає, де читати</font>>, color="#2e8b57", penwidth=2];
+    {rank=same; rules; router;}
+  }
+  subgraph cluster_read { label="Де читати: від найближчого до людини"; style="rounded"; color="#9ca3af"; fontsize=15;
+    r0 [label=<<b>PDF із текстом</b>: connectors<br/><font point-size="12">вже працює</font>>, fillcolor="#ecf8f0"];
+    r1 [label=<<b>1. У сторінці</b> (WASM)<br/><font point-size="12">Tesseract, українська 3,8 МБ<br/>фото не залишає пристрій</font>>, color="#2e8b57", penwidth=2, fillcolor="#eef3fb"];
+    r2 [label=<<b>2. Linux у вкладці</b>: linux2wasm<br/><font point-size="12">той самий рушій як пакет<br/>швидкість ще не міряли</font>>, color="#2e8b57", penwidth=2, fillcolor="#fff7e6"];
+    r3 [label=<<b>3. Комп'ютер</b>: fleet<br/><font point-size="12">важчі рушії для таблиць<br/>лише з ключем людини</font>>, color="#2e8b57", penwidth=2, fillcolor="#fdeef0"];
+    r4 [label=<<b>4. Модель із зором</b>: inference<br/><font point-size="12">формули, рисунки, рукопис</font>>, color="#2e8b57", penwidth=2, fillcolor="#eef7fa"];
+    {rank=same; r0; r1; r2; r3; r4;}
+    r0 -> r1 [style=invis]; r1 -> r2 [label="  не запустився"]; r2 -> r3 [label="  не певний у тексті"]; r3 -> r4 [label="  немає або не вийшло"];
+  }
+  page [label=<<b>Структура сторінки</b><br/><font point-size="12">текст, таблиці, формули,<br/>наскільки певні</font>>, color="#2e8b57", penwidth=2, fillcolor="#d9f2e2"];
+  subgraph cluster_ai { label="chat + inference"; style="rounded,filled"; fillcolor="#eef3fb"; color="#4a74c9"; fontsize=15;
+    solve [label=<<b>AI розв'язує</b><br/><font point-size="12">зі структури; фото додається,<br/>лише коли є рисунок</font>>]; }
+  watch [label=<<b>gel</b> + <b>traces</b><br/><font point-size="12">10 сторінок як перевірка,<br/>хто прочитав і чому</font>>, fillcolor="#f3f4f6"];
+  out [label=<<b>Розв'язок</b>>, fillcolor="#f3f4f6"];
+  photo -> prep -> router; rules -> router [style=dashed];
+  router -> r0 [label="PDF"]; router -> r1 [label="фото"];
+  r0 -> page; r1 -> page; r2 -> page; r3 -> page; r4 -> page;
+  page -> solve -> out; page -> watch [style=dashed];
+}
