@@ -59,7 +59,7 @@ export function PluginsDialog({open, onClose, onStudio, onIcons, onReadAloud, on
   const [acct, setAcct] = useState(null);
   const [busy, setBusy] = useState('');
   const loadAcct = () => fetch('/settings/data', {headers: {accept: 'application/json'}}).then((r) => r.json()).then(setAcct).catch(() => setAcct(null));
-  useEffect(() => { if (open) loadAcct(); }, [open]);
+  useEffect(() => { if (open) loadAcct().catch(() => {}); }, [open]);
   const disconnect = async (id) => {
     setBusy(id);
     await fetch('/api/connector-key', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id, delete: true})}).catch(() => {});
