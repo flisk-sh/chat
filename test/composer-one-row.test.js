@@ -72,3 +72,14 @@ test('the placeholder shares the text line, so the text is level with the + and 
   expect(css).toContain('.one-row > div > div:nth-child(2) > .astryx-chat-composer-input{flex:1 1 auto}');
   expect(css).toContain('.one-row .astryx-chat-composer-input{position:relative}');
 });
+
+// #663: on a touch screen the Astryx /settings inputs (display name, model search, chat search, API key) sit at
+// 14px; iOS Safari zooms the page when it focuses a field under 16px, and the viewport meta has no maximum-scale
+// (adding one would block pinch zoom, an a11y regression). Force every text-like field to 16px. /settings is
+// served by chatPage (the React bundle), so the rule must live in app.css and the built app.generated.js, not page.js.
+test('touch screens never get a text field under 16px on /settings (iPhone Safari zooms on focus, #663)', () => {
+  const sel = 'input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=submit]):not([type=button]):not([type=reset]):not([type=hidden]),textarea,select{font-size:16px!important}';
+  expect(css).toContain(sel);
+  // the built bundle that / actually serves must carry the same rule.
+  expect(built).toContain(sel);
+});
