@@ -8,8 +8,8 @@ describe('parseWeatherCommand', () => {
     expect(parseWeatherCommand('What’s the weather in New York?')).toEqual({ cmd: 'forecast', place: 'New York' });
     expect(parseWeatherCommand('please weather in Ljubljana!')).toEqual({ cmd: 'forecast', place: 'Ljubljana' });
     expect(parseWeatherCommand('what is the weather for Graz')).toEqual({ cmd: 'forecast', place: 'Graz' });
-    expect(parseWeatherCommand('forecast Bled')).toBeNull();
-    expect(parseWeatherCommand('weather Bled')).toBeNull();
+    expect(parseWeatherCommand('forecast Bled')).toEqual({ cmd: 'forecast', place: 'Bled' });
+    expect(parseWeatherCommand('weather Bled')).toEqual({ cmd: 'forecast', place: 'Bled' });
   });
 
   it('returns null without a place, for questions and for look-alikes', () => {
@@ -59,4 +59,17 @@ describe('weather connector (Open-Meteo)', () => {
     expect((await runConnector({ id: 'weather', cmd: 'x' }, ctxOf(fetch))).ok).toBe(false);
     expect((await runConnector({ id: 'weather', cmd: 'forecast', place: '  ' }, ctxOf(fetch))).ok).toBe(false);
   });
+});
+
+// "weather Ljubljana" (no "in") must take the fast path, not wait for the model.
+import { parseWeatherCommand as pw } from '../src/plugin-weather.js';
+import { test as t2, expect as e2 } from 'bun:test';
+t2('a bare place after or before the word is a forecast', () => {
+  e2(pw('weather Ljubljana')).toEqual({ cmd: 'forecast', place: 'Ljubljana' });
+  e2(pw('Weather New York')).toEqual({ cmd: 'forecast', place: 'New York' });
+  e2(pw('Ljubljana weather')).toEqual({ cmd: 'forecast', place: 'Ljubljana' });
+  e2(pw('Bled forecast?')).toEqual({ cmd: 'forecast', place: 'Bled' });
+});
+t2('a request about something else is not a place', () => {
+  for (const s of ['weather app', 'weather api', 'weather like', 'weather today', 'build a weather app', 'make me a weather app please now']) e2(pw(s)).toBeNull();
 });
