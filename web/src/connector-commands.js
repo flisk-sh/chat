@@ -9,7 +9,7 @@ import { parseGithubPluginCommand } from '../../src/plugin-github.js';
 import { parseLinearCommand } from '../../src/plugin-linear.js';
 import { parseMapsCommand } from '../../src/plugin-maps.js';
 import { parseNotionCommand } from '../../src/plugin-notion.js';
-import { parseSearchCommand } from '../../src/plugin-search.js';
+import { parseSearchCommand } from 'flisk-connectors/client/web-search.js';
 import { parseSlackCommand } from '../../src/plugin-slack.js';
 import { parseWeatherCommand } from '../../src/plugin-weather.js';
 
