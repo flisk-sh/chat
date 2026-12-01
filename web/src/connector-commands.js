@@ -6,7 +6,7 @@ import catalog from '../../plugins/catalog.json';
 import { parseCommerceCommand } from '../../src/plugin-commerce.js';
 import { parseGdriveCommand } from '../../src/plugin-gdrive.js';
 import { parseGithubCommand } from 'flisk-connectors/client/github.js';
-import { parseLinearCommand } from '../../src/plugin-linear.js';
+import { parseLinearCommand } from 'flisk-connectors/client/linear.js';
 import { parseMapsCommand } from '../../src/plugin-maps.js';
 import { parseNotionCommand } from '../../src/plugin-notion.js';
 import { parseSearchCommand } from '../../src/plugin-search.js';
