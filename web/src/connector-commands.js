@@ -3,7 +3,7 @@
 //   ready ones (GitHub, Linear, web search, maps, weather) are run by the server, POST /api/connector (src/connectors.js);
 //   coming-soon ones (Slack, Drive, Notion, Thor commerce) get a plain "not connected yet".
 import catalog from '../../plugins/catalog.json';
-import { parseCommerceCommand } from '../../src/plugin-commerce.js';
+import { parseCommerceCommand } from 'flisk-connectors/client/commerce.js';
 import { parseGdriveCommand } from '../../src/plugin-gdrive.js';
 import { parseGithubPluginCommand } from '../../src/plugin-github.js';
 import { parseLinearCommand } from '../../src/plugin-linear.js';

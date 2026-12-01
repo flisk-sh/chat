@@ -41,7 +41,7 @@ import { asksBuild, MAX_TALK_SENTENCES, spokenReply, talkMessages, talkReply, tr
 export * from './voice.js';
 import { runEvents, sendTrace } from './trace.js';
 import { SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, limitOf, overBurstLimit, overDailyLimit, overQuota, refundQuota, taskLimitBody } from './limits.js';
-import { thorDone, thorStart, thorStores } from './connect-thor.js';
+import { thorDone, thorGatewayStart, thorGatewayStores, thorStart, thorStores } from './connect-thor.js';
 import { forgetAllConnectorGrants } from './connector-grants.js';
 import { connections as gatewayConnections, gatewayOn, revokeAll as gatewayRevokeAll } from './connectors-gateway.js';
 export * from './limits.js';
@@ -559,12 +559,18 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     return res || html(notFoundPage('Video not found', 'This video expired or never existed.'), 404);
   }
 
-  if (request.method === 'GET' && path === '/connect/thor/start') return thorStart(env, origin);
+  if (request.method === 'GET' && path === '/connect/thor/start') {
+    // With CONNECTORS_GATEWAY on, connectors.flisk.si runs the connect (a form POST with a fresh manage token). Off: login, as before.
+    if (!gatewayOn(env)) return thorStart(env, origin);
+    const who = await readSession(env, request);
+    if (!who || isAnon(who.login)) return redirect('/auth/start');
+    return (await thorGatewayStart(env, who.login, origin)) || redirect('/auth/start');
+  }
   if (request.method === 'POST' && path === '/connect/thor/done') return thorDone(request, env, origin);
   if (request.method === 'GET' && path === '/connect/thor/stores') {
     const who = await readSession(env, request);
     if (!who) return new Response(JSON.stringify({ error: 'sign in first' }), { status: 401, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-    const r = await thorStores(env, who.login);
+    const r = gatewayOn(env) ? await thorGatewayStores(env, who.login, new URL(request.url).searchParams.get('project') || '', fetchImpl) : await thorStores(env, who.login);
     return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   }
   if (request.method === 'GET' && path === '/auth/start') {
