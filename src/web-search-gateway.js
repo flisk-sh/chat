@@ -3,9 +3,10 @@
 // the gateway mints app tokens for signed-in logins only, so guests keep the in-chat path. Each function answers in the
 // shape its in-chat counterpart does (searchWeb, lookup, the web widget's read), so callers do not change.
 import { mentionName } from 'flisk-connectors/client/web-search.js';
-import { call, gatewayOn } from './connectors-gateway.js';
+import { call, usesGateway } from './connectors-gateway.js';
 
-export const viaGateway = (env, login) => !!login && gatewayOn(env) && !/^anon-/i.test(String(login));
+// The gateway is on and the visitor is signed in (guests keep the in-chat path): the same test as the other connectors.
+export const viaGateway = (env, login) => usesGateway(env, login);
 
 // The connector's data from a 200 gateway answer (the gateway wraps it as {untrusted, source, data}), or null.
 const dataOf = (r) => (r.status === 200 && r.body?.result && typeof r.body.result === 'object' ? (r.body.result.data ?? null) : null);
