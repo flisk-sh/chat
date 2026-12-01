@@ -8,9 +8,9 @@ import { parseGdriveCommand } from '../../src/plugin-gdrive.js';
 import { parseGithubPluginCommand } from '../../src/plugin-github.js';
 import { parseLinearCommand } from '../../src/plugin-linear.js';
 import { parseMapsCommand } from '../../src/plugin-maps.js';
-import { parseNotionCommand } from '../../src/plugin-notion.js';
+import { parseNotionCommand } from 'flisk-connectors/client/notion.js';
 import { parseSearchCommand } from '../../src/plugin-search.js';
-import { parseSlackCommand } from '../../src/plugin-slack.js';
+import { parseSlackCommand } from 'flisk-connectors/client/slack.js';
 import { parseWeatherCommand } from '../../src/plugin-weather.js';
 
 // Each connector's own parser, keyed by its catalog id. A match means the person asked that connector to do something.
