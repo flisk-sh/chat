@@ -9,6 +9,7 @@
 //                 so it answers "not connected" (docs/shop.md). It never adds to a cart, pays or shows a price we worked out.
 // Nothing here puts a token in an answer. Text that comes from other people (titles, bodies, snippets) is escaped so it can
 // never become markup.
+import { call as gatewayCall, gatewayOn } from './connectors-gateway.js';
 import { loadGithubToken } from './github.js';
 import { open, upsertSealed } from './keys.js';
 import { thorSource } from './shop-source.js';
@@ -273,7 +274,89 @@ async function showItem(ctx, gh, repo, number, kind) {
   return ok([head, meta, size, checks, body ? `> ${esc(body)}${String(d.body || '').length > 400 ? '…' : ''}` : ''].filter(Boolean).join('\n\n'));
 }
 
+// GitHub through connectors.flisk.si (ADR 0102), when CONNECTORS_GATEWAY is on. The gateway answers structured data
+// ({result: {data}}) and the card below is the same markdown the direct path gives. No GitHub token is read here.
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+async function ghCall(ctx, action, args, what) {
+  const r = await gatewayCall(ctx.env, ctx.login, 'github', action, args, ctx.fetchImpl);
+  const data = r.body?.result?.data;
+  if (r.status === 200 && data !== undefined && data !== null) return { data };
+  if (r.status === 401 || r.status === 403 || r.status === 409) return { error: signInHint(ctx) };
+  if ([400, 404, 502].includes(r.status) && typeof r.body?.error === 'string') return { error: esc(clip(r.body.error, 200)) };
+  return { error: gone(r.status, what) };
+}
+
+async function ghRepoOf(ctx, number, kind) {
+  const args = kind === 'item' ? { number } : { number, kind };
+  const r = await ghCall(ctx, 'find_item_repo', args, 'Your pull requests and issues');
+  if (r.error) return { error: r.error };
+  const repos = Array.isArray(r.data.repos) ? r.data.repos : [];
+  if (repos.length === 1) return { repo: repos[0] };
+  if (!repos.length) return { error: `Chat did not find #${number} among your pull requests and issues. Say the repo: "open pr owner/repo#${number}".` };
+  return { error: `#${number} exists in more than one of your repos: ${repos.map((x) => `${esc(x)}#${number}`).join(', ')}. Say which one.` };
+}
+
+function ghPrCard(p) {
+  const head = `**[${esc(p.repo)}#${p.number} ${esc(clip(p.title, 140))}](${safeUrl(p.url)})**`;
+  const meta = [p.state + (p.draft ? ' (draft)' : ''), p.author ? `by @${esc(p.author)}` : '', p.base ? `${esc(p.base)} ← ${esc(clip(p.head, 80))}` : '', p.labels?.length ? `labels: ${p.labels.slice(0, 6).map((l) => esc(l)).join(', ')}` : '', `updated ${day(p.updatedAt)}`].filter(Boolean).join(' · ');
+  const comments = (p.comments || 0) + (p.reviewComments || 0);
+  const size = p.changedFiles != null ? `+${p.additions ?? 0} −${p.deletions ?? 0} in ${plural(p.changedFiles, 'file')}, ${plural(comments, 'comment')}` : plural(comments, 'comment');
+  const checks = p.checks ? `Checks: ${p.checks.passing} passing, ${p.checks.failing} failing, ${p.checks.running} running` : '';
+  const body = excerpt(p.body);
+  return ok([head, meta, size, checks, body ? `> ${esc(body)}${String(p.body || '').length > 400 ? '…' : ''}` : ''].filter(Boolean).join('\n\n'));
+}
+
+function ghIssueCard(i) {
+  const head = `**[${esc(i.repo)}#${i.number} ${esc(clip(i.title, 140))}](${safeUrl(i.url)})**`;
+  const meta = [i.state, i.author ? `by @${esc(i.author)}` : '', i.labels?.length ? `labels: ${i.labels.slice(0, 6).map((l) => esc(l)).join(', ')}` : '', `updated ${day(i.updatedAt)}`].filter(Boolean).join(' · ');
+  const body = excerpt(i.body);
+  return ok([head, meta, plural(i.comments || 0, 'comment'), body ? `> ${esc(body)}${String(i.body || '').length > 400 ? '…' : ''}` : ''].filter(Boolean).join('\n\n'));
+}
+
+async function ghMyPulls(ctx) {
+  const r = await ghCall(ctx, 'my_pull_requests', {}, 'Your pull requests');
+  if (r.error) return fail(r.error);
+  const login = esc(r.data.login || '');
+  const line = (n) => `- [${esc(n.repo)}#${n.number} ${esc(clip(n.title, 100))}](${safeUrl(n.url)})${n.draft ? ' (draft)' : ''} · ${day(n.updatedAt)}`;
+  const part = (title, items) => (items?.length ? [`**${title}**`, ...items.slice(0, 10).map(line), ''] : []);
+  const out = [...part('Your open pull requests', r.data.authored), ...part('Waiting for your review', r.data.reviewRequested)];
+  return ok(out.length ? [...out, '_Only public repositories are shown._'].join('\n') : `No open pull requests for @${login}. _Only public repositories are shown._`);
+}
+
+// A pull request, or an issue number: the issue is read first, and a number that is a pull request also gets its details.
+async function ghItemView(ctx, repo, number) {
+  const r = await ghCall(ctx, 'get_issue', { repo, number }, `${repo}#${number}`);
+  if (r.error) return fail(r.error);
+  if (r.data.isPullRequest) {
+    const p = await ghCall(ctx, 'get_pull_request', { repo, number }, `${repo}#${number}`);
+    if (!p.error) return ghPrCard(p.data);
+  }
+  return ghIssueCard(r.data);
+}
+
+async function runGithubGateway(req, ctx) {
+  if (req.cmd === 'my-prs') return ghMyPulls(ctx);
+  if (!['get-pr', 'get-issue', 'get-item'].includes(req.cmd)) return fail('Say "open my pull requests", "open pr owner/repo#12" or "show issue 7".');
+  const number = Number.parseInt(req.number, 10);
+  if (!Number.isInteger(number) || number < 1 || number > 9999999) return fail('Say the number, for example "open pr 12".');
+  const kind = req.cmd === 'get-pr' ? 'pr' : req.cmd === 'get-issue' ? 'issue' : 'item';
+  let repo = req.repo ? String(req.repo) : '';
+  if (repo && !validRepo(repo)) return fail('That is not a repository name. Write it as owner/repo.');
+  if (!repo) {
+    const f = await ghRepoOf(ctx, number, kind);
+    if (f.error) return fail(f.error);
+    repo = f.repo;
+  }
+  if (kind === 'pr') {
+    const p = await ghCall(ctx, 'get_pull_request', { repo, number }, `${repo}#${number}`);
+    return p.error ? fail(p.error) : ghPrCard(p.data);
+  }
+  return ghItemView(ctx, repo, number);
+}
+
 async function runGithub(req, ctx) {
+  if (gatewayOn(ctx.env) && !ctx.anon && ctx.login) return runGithubGateway(req, ctx);
   const stored = ctx.anon || !ctx.login ? null : await loadGithubToken(ctx.env, ctx.login).catch(() => null);
   const gh = { token: stored?.token || '' };
   if (req.cmd === 'my-prs') return gh.token ? myPulls(ctx, gh) : fail(signInHint(ctx));
@@ -367,7 +450,65 @@ export async function saveLinearKey(env, login, key, fetchImpl) {
 
 const issueLine = (n) => `- [${esc(n.identifier)} ${esc(clip(n.title, 100))}](${safeUrl(n.url)}) · ${esc(n.state?.name || '')}${n.priorityLabel && n.priorityLabel !== 'No priority' ? ' · ' + esc(n.priorityLabel) : ''}`;
 
+// ---- Linear through connectors.flisk.si (ADR 0101 step 2). Used only when gatewayOn(env); everything else stays the fallback. ----
+const GW_NOT_CONNECTED = 'Linear is not connected yet. Connect it in Flisk Connections (connectors.flisk.si).';
+const GW_RECONNECT = 'Linear needs to be connected again. Connect it in Flisk Connections (connectors.flisk.si).';
+const GW_WAITING = 'Nothing has changed yet. Chat sent this to Flisk Connections, which waits for your approval before Linear runs it.';
+const GW_DOWN = 'Flisk Connections could not run this just now. Try again in a minute.';
+
+// What the gateway answered for a read or a write, shaped as the markdown the old path gave.
+function linearFromGateway(req, d) {
+  if (req.cmd === 'my-issues') {
+    const nodes = d?.issues || [];
+    const line = (n) => `- [${esc(n.identifier)} ${esc(clip(n.title, 100))}](${safeUrl(n.url)}) · ${esc(n.state || '')}${n.priority && n.priority !== 'No priority' ? ' · ' + esc(n.priority) : ''}`;
+    return ok(nodes.length ? ['**Your open Linear issues**', '', ...nodes.map(line)].join('\n') : 'No open Linear issues are assigned to you.');
+  }
+  if (req.cmd === 'get-issue') {
+    if (!d) return fail(`Linear has no issue ${esc(String(req.key || ''))}.`);
+    const meta = [d.state && esc(d.state), d.assignee ? `assigned to ${esc(d.assignee)}` : 'unassigned', d.priority && d.priority !== 'No priority' && esc(d.priority), d.labels?.length ? `labels: ${d.labels.slice(0, 6).map((l) => esc(l)).join(', ')}` : ''].filter(Boolean).join(' · ');
+    const body = excerpt(d.description);
+    return ok([`**[${esc(d.identifier)} ${esc(clip(d.title, 140))}](${safeUrl(d.url)})**`, meta, body ? `> ${esc(body)}${String(d.description || '').length > 400 ? '…' : ''}` : ''].filter(Boolean).join('\n\n'));
+  }
+  if (req.cmd === 'create-issue') return ok(`Created [${esc(d?.identifier)} ${esc(clip(d?.title, 140))}](${safeUrl(d?.url)}) in ${esc(d?.team)}.`);
+  if (req.cmd === 'close-issue') return ok(d?.alreadyDone ? `${esc(d.identifier)} is already ${esc(d.state || 'done')}.` : `Closed ${esc(d?.identifier)}.`);
+  if (req.cmd === 'assign-issue') return ok(d?.assignee ? `Assigned ${esc(d.identifier)} to ${esc(d.assignee)}.` : `Unassigned ${esc(d?.identifier)}.`);
+  return fail(GW_DOWN);
+}
+
+async function runLinearViaGateway(req, ctx) {
+  const { env, login, fetchImpl } = ctx;
+  const id = String(req.key || '');
+  let action;
+  let args = {};
+  if (req.cmd === 'my-issues') action = 'list_my_issues';
+  else if (req.cmd === 'get-issue') {
+    if (!LINEAR_ID.test(id)) return fail('Say the issue key, for example "open ENG-123".');
+    action = 'get_issue';
+    args = { key: id };
+  } else if (req.cmd === 'create-issue') {
+    const title = clip(req.title, 250);
+    if (!title) return fail('Say what the issue is about: "create a linear issue for fix the login page".');
+    action = 'create_issue';
+    args = { title, ...(req.team ? { team: String(req.team).toUpperCase() } : {}) };
+  } else if (req.cmd === 'close-issue' || req.cmd === 'assign-issue') {
+    if (!LINEAR_ID.test(id)) return fail('Say the issue key in capitals, for example "close ENG-123".');
+    action = req.cmd === 'close-issue' ? 'close_issue' : 'assign_issue';
+    args = req.cmd === 'close-issue' ? { key: id } : { key: id, to: clip(req.to, 60) };
+  } else {
+    return fail('Say "my issues", "open ENG-123", "close ENG-123", "assign ENG-123 to me" or "create a linear issue for ...".');
+  }
+  const r = await gatewayCall(env, login, 'linear', action, args, fetchImpl);
+  const b = r.body || {};
+  if (r.status === 202 && b.pending) return fail(GW_WAITING);
+  if (r.status === 200 && b.result) return linearFromGateway(req, b.result.data);
+  if (r.status === 409 && (b.error === 'needs_reconnect' || b.error === 'not_connected')) return fail(b.error === 'not_connected' ? GW_NOT_CONNECTED : GW_RECONNECT, { needs: 'linear' });
+  if (r.status === 400 && b.error === 'args') return fail(esc(clip(b.message, 150)) || 'Check the request and try again.');
+  if (r.status === 502 && b.error === 'upstream') return fail(`Linear could not answer just now (${esc(clip(b.message, 120))}). Try again in a minute.`);
+  return fail(GW_DOWN);
+}
+
 async function runLinear(req, ctx) {
+  if (gatewayOn(ctx.env)) return ctx.anon ? fail('Sign in with GitHub first, then connect Linear in Flisk Connections.', { needs: 'linear' }) : runLinearViaGateway(req, ctx);
   const key = ctx.anon ? null : await loadLinearKey(ctx.env, ctx.login);
   if (!key) return fail(ctx.anon ? 'Sign in with GitHub first, then add your Linear API key in Settings, Connectors.' : linearOauthOn(ctx.env) ? NO_KEY_ONE_CLICK : NO_KEY, { needs: 'linear' });
   const { fetchImpl } = ctx;
