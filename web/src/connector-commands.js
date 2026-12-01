@@ -5,16 +5,16 @@
 import catalog from '../../plugins/catalog.json';
 import { parseCommerceCommand } from '../../src/plugin-commerce.js';
 import { parseGdriveCommand } from '../../src/plugin-gdrive.js';
-import { parseGithubPluginCommand } from '../../src/plugin-github.js';
+import { parseGithubCommand } from 'flisk-connectors/client/github.js';
 import { parseLinearCommand } from 'flisk-connectors/client/linear.js';
-import { parseMapsCommand } from '../../src/plugin-maps.js';
+import { parseMapsCommand } from 'flisk-connectors/client/maps.js';
 import { parseNotionCommand } from '../../src/plugin-notion.js';
-import { parseSearchCommand } from '../../src/plugin-search.js';
+import { parseSearchCommand } from 'flisk-connectors/client/web-search.js';
 import { parseSlackCommand } from '../../src/plugin-slack.js';
-import { parseWeatherCommand } from '../../src/plugin-weather.js';
+import { parseWeatherCommand } from 'flisk-connectors/client/weather.js';
 
 // Each connector's own parser, keyed by its catalog id. A match means the person asked that connector to do something.
-const PARSERS = { slack: parseSlackCommand, linear: parseLinearCommand, github: parseGithubPluginCommand, 'google-drive': parseGdriveCommand, notion: parseNotionCommand, search: parseSearchCommand, maps: parseMapsCommand, weather: parseWeatherCommand, commerce: parseCommerceCommand };
+const PARSERS = { slack: parseSlackCommand, linear: parseLinearCommand, github: parseGithubCommand, 'google-drive': parseGdriveCommand, notion: parseNotionCommand, search: parseSearchCommand, maps: parseMapsCommand, weather: parseWeatherCommand, commerce: parseCommerceCommand };
 
 export const CONNECTORS = catalog.plugins.filter((p) => p.group === 'Connectors');
 export const SOON_CONNECTORS = CONNECTORS.filter((p) => p.status === 'soon');
