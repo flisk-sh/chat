@@ -53,3 +53,21 @@ test('flag off: the gateway commerce connect is never used', async () => {
   expect(r.status).toBe(302);
   expect(await r.text()).not.toContain('/connect/commerce/start');
 });
+
+test('flag on: after the Thor card connects commerce, the stores panel reads commerce, not the thor admin connector', async () => {
+  const cookie = await signedIn(on, 'alice-test');
+  const sent = [];
+  const fetchImpl = async (u, init) => {
+    const body = JSON.parse(init.body);
+    sent.push({ u: String(u), connector: body.connector, action: body.action });
+    // Only the commerce storefront grant is connected (what the Thor card's connect creates, ADR 0106).
+    if (body.connector !== 'commerce') return Response.json({ error: 'not_connected' }, { status: 409 });
+    return Response.json({ result: { data: { products: [{ handle: 'p1' }] } } }, { status: 200 });
+  };
+  for (const url of [`${ORIGIN}/connect/thor/stores?project=p1`, `${ORIGIN}/connect/thor/stores`]) {
+    const r = await handle(new Request(url, { headers: { cookie } }), on, { fetchImpl });
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ products: [{ handle: 'p1' }] });
+  }
+  expect(sent.every((s) => s.connector === 'commerce' && s.u === `${CONNECTORS}/api/call`)).toBe(true);
+});

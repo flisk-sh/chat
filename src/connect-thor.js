@@ -37,12 +37,11 @@ export async function thorGatewayStart(env, login, origin, now = Date.now()) {
   return new Response(page, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': `default-src 'none'; script-src 'unsafe-inline'; form-action ${connectorsOrigin(env)}; frame-ancestors 'none'` } });
 }
 
-// With CONNECTORS_GATEWAY on: the Thor projects this login can reach (no project), or the stores of one project (discover_store), read
-// through the gateway. Answers the gateway's answer as { status, body } with its data unwrapped.
-export async function thorGatewayStores(env, login, project = '', fetchImpl = fetch, now = Date.now()) {
-  const r = project
-    ? await readAction(env, login, 'thor', 'discover_store', { project }, fetchImpl, now)
-    : await readAction(env, login, 'thor', 'projects_list', {}, fetchImpl, now);
+// With CONNECTORS_GATEWAY on: the Thor card connects the commerce storefront grant (ADR 0106), never the thor admin connector, so the
+// panel reads through commerce. The grant is one store, so the read is that store's products and the project argument does not apply.
+// Answers the gateway's answer as { status, body } with its data unwrapped; a missing grant is the gateway's 409 not_connected.
+export async function thorGatewayStores(env, login, fetchImpl = fetch, now = Date.now()) {
+  const r = await readAction(env, login, 'commerce', 'products_list', {}, fetchImpl, now);
   if (r.status !== 200) return { status: r.status, body: r.body };
   return { status: 200, body: r.body?.result?.data ?? { error: 'the connectors service sent no data' } };
 }

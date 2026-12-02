@@ -589,7 +589,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   if (request.method === 'GET' && path === '/connect/thor/stores') {
     const who = await readSession(env, request);
     if (!who) return new Response(JSON.stringify({ error: 'sign in first' }), { status: 401, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-    const r = gatewayOn(env) ? await thorGatewayStores(env, who.login, new URL(request.url).searchParams.get('project') || '', fetchImpl) : await thorStores(env, who.login);
+    const r = gatewayOn(env) ? await thorGatewayStores(env, who.login, fetchImpl) : await thorStores(env, who.login);
     return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   }
   if (request.method === 'GET' && path === '/auth/start') {
