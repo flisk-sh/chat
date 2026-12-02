@@ -46,7 +46,9 @@ function weatherResult(data) {
 const iconOf = (label) => (/thunder/i.test(label) ? 'storm' : /snow/i.test(label) ? 'snow' : /rain|drizzle|shower/i.test(label) ? 'rain' : /clear/i.test(label) ? 'sun' : /partly/i.test(label) ? 'partly' : 'cloud');
 
 // The same card through connectors.flisk.si (weather.find_place, then weather.forecast). The gateway's forecast has no
-// hourly line and no humidity, so those are left empty; the card draws without its 24-hour line.
+// hourly line and no humidity (ADR 0109: forecast returns now and days only), so those are left empty. The card then
+// draws without its 24-hour line and without a humidity item (web/src/Cards.jsx, src/page.js), not with a placeholder.
+// Restoring them needs hourly and humidity in the connectors forecast contract, which is a connectors change.
 async function weatherViaGateway({ place, units }, gateway, fetch) {
   const f = units === 'f';
   const found = await readVia(gateway.env, gateway.login, 'weather', 'find_place', { name: place }, fetch);
@@ -69,7 +71,9 @@ async function weatherViaGateway({ place, units }, gateway, fetch) {
 // With ctx.gateway (the flag is on and the visitor is signed in) the same lookup goes through connectors.flisk.si.
 async function weather({ place, units }, { fetch, gateway }) {
   if (gateway) return weatherViaGateway({ place, units }, gateway, fetch);
-  const geo = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=en&name=${encodeURIComponent(place)}`).then((r) => r.json()).catch(() => null);
+  // Cyrillic names (Львів) are only in Open-Meteo's Ukrainian list, the same language choice as weatherNote's geocode().
+  const lang = /\p{Script=Cyrillic}/u.test(place) ? 'uk' : 'en';
+  const geo = await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=${lang}&name=${encodeURIComponent(place)}`).then((r) => r.json()).catch(() => null);
   const g = geo?.results?.[0];
   if (!g) return { error: `I could not find a place called "${place}"` };
   const f = units === 'f';
