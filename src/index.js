@@ -186,7 +186,7 @@ export function voiceDesc(info = {}) {
   const asks = (info.asks || []).map((r, i) => `${i + 1}${r.kind ? ' ' + r.kind : ''} at${r.at ?? 0} o${r.o ?? '-'} s${r.s ?? '-'} a${r.a ?? '-'}${r.x ? ' x' : ''}`);
   return [`${info.tries || 1} tries${info.won ? `, won ${info.won}` : ''}`, ...asks].join(' | ');
 }
-const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
+const json = (status, body, extraHeaders = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extraHeaders } });
 const redirect = (location, extra = {}) => new Response(null, { status: 303, headers: { location, ...extra } });
 // A body bigger than the audio limit allows is refused before it is read, so a huge upload costs nothing.
 const MAX_BODY = 2_000_000;
@@ -1088,7 +1088,39 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       return new Response(readable, { headers: { 'content-type': tr ? COGITO_TYPE : 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no', ...(tr ? { vary: 'Accept' } : {}) } });
     }
   }
+  const wrongMethod = methodNotAllowed(request, path, env);
+  if (wrongMethod) return wrongMethod;
   return html(notFoundPage('Page not found', 'Nothing lives at this address.'), 404);
+}
+
+const GET_ROUTES = new Set([
+  '/', '/ja', '/zh', '/hi', '/de', '/uk', '/nl', '/ar', '/fr', '/es',
+  '/next', '/classic', '/embed', '/settings', '/settings/data', '/settings/panel', '/reviews', '/voice',
+  '/og.png', '/apple-touch-icon.png', '/favicon.ico', '/robots.txt', '/llms.txt', '/.well-known/security.txt', '/sitemap.xml',
+  '/health', '/alexa/voice', '/_kit/astryx.css',
+  '/auth/start', '/auth/done', '/auth/callback', '/auth/signout',
+  '/connect/linear/start', '/connect/linear/callback', '/connect/thor/start', '/connect/thor/stores',
+]);
+const POST_ROUTES = new Set(['/alexa', '/github/run-result', '/connect/thor/done', '/reviews/save', '/reviews/delete']);
+const JSON_METHOD_ROUTES = new Set(['/voice', '/settings/data', '/health', '/alexa', '/alexa/voice', '/github/run-result']);
+
+function allowedMethods(path, env) {
+  if (GET_ROUTES.has(path) || path.startsWith('/logo/') || path.startsWith('/_app/')
+    || /^\/s\/[a-f0-9]{16}$/.test(path) || /^\/i\/[a-f0-9]{16}\.(jpg|png|webp|svg)$/.test(path) || /^\/v\/[a-f0-9]{16}\.mp4$/.test(path)
+    || (gatewayOn(env) && genericRoute(path))) {
+    return ['GET', 'HEAD'];
+  }
+  if (POST_ROUTES.has(path)) return ['POST'];
+  return null;
+}
+
+function methodNotAllowed(request, path, env) {
+  const allowed = allowedMethods(path, env);
+  if (!allowed || allowed.includes(request.method)) return null;
+  const allow = allowed.join(', ');
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { Allow: allow } });
+  if (JSON_METHOD_ROUTES.has(path)) return json(405, { error: 'Method Not Allowed' }, { Allow: allow });
+  return new Response('Method Not Allowed', { status: 405, headers: { Allow: allow } });
 }
 
 export default {
