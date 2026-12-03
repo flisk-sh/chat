@@ -300,6 +300,29 @@ test('both published looks provide 44 px contact and 24 px footer targets', () =
   }
 });
 
+describe('a programme keeps the time of day (#828)', () => {
+  const event = (schedule) => renderSite(cleanSite({ layout: 'event', title: 'The Turning Page', about: 'A book club.', when: '2027-01-08 19:00', schedule }));
+
+  test('a date and a time is shown whole', () => {
+    const html = event([{ time: 'January 22, 2027 · 7:00 PM', title: 'Meet', text: 'Bring a book.' }]);
+    expect(html).toContain('January 22, 2027 · 7:00 PM');
+  });
+
+  test('a longer value is cut on a space, with an ellipsis, never mid-word', () => {
+    const html = event([{ time: 'Wednesday, 13 January 2027 · 19:00 onwards, doors at six', title: 'Meet', text: '' }]);
+    expect(html).toContain('Wednesday, 13 January 2027 · 19:00…');
+    // The word the 40-character cut lands in ("onwards,") is not left half-written.
+    expect(html).not.toContain('onw…');
+  });
+
+  test('one day is "The day", several days are "Dates"', () => {
+    expect(event([{ time: 'January 8, 2027 · 7:00 PM', title: 'A', text: '' }, { time: 'January 8, 2027 · 8:00 PM', title: 'B', text: '' }])).toContain('<h2>The day</h2>');
+    expect(event([{ time: 'January 8, 2027 · 7:00 PM', title: 'A', text: '' }, { time: 'January 15, 2027 · 7:00 PM', title: 'B', text: '' }])).toContain('<h2>Dates</h2>');
+    // Times alone never claimed more than one day in the first place.
+    expect(event([{ time: '19:00', title: 'A', text: '' }, { time: '21:00', title: 'B', text: '' }])).toContain('<h2>The day</h2>');
+  });
+});
+
 describe('a price says which currency it is in (#826)', () => {
   const plan = (price, extra = {}) => ({ layout: 'prices', title: 'Tidy', about: 'Weekly cleaning.', plans: [{ name: 'Basic', price, per: 'month', features: ['Kitchen'] }], ...extra });
 
