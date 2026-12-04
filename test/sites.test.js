@@ -321,6 +321,25 @@ describe('a programme keeps the time of day (#828)', () => {
     // Times alone never claimed more than one day in the first place.
     expect(event([{ time: '19:00', title: 'A', text: '' }, { time: '21:00', title: 'B', text: '' }])).toContain('<h2>The day</h2>');
   });
+
+  test('a word that ends exactly at the limit is kept, so a PM is not dropped', () => {
+    // The text up to and including "PM" is exactly 40 characters, with more after it: the cut must keep "PM".
+    const html = event([{ time: 'Wednesday, 13 September 2027 at 10:00 PM Pacific time', title: 'Meet', text: '' }]);
+    expect(html).toContain('Wednesday, 13 September 2027 at 10:00 PM…');
+  });
+
+  test('ordinary date-and-time formats do not make one day look like several', () => {
+    const one = (a, b) => event([{ time: a, title: 'A', text: '' }, { time: b, title: 'B', text: '' }]);
+    for (const [a, b] of [
+      ['Jan 8, 7:00 PM', 'Jan 8, 9:00 PM'],
+      ['Jan 8 at 7 pm', 'Jan 8 at 9 pm'],
+      ['Saturday 19:00', 'Saturday 21:30'],
+      ['January 8, 2027 7:00 PM – 8:00 PM', 'January 8, 2027 8:00 PM – 9:00 PM'],
+      ['2027-01-08 19:00', '2027-01-08 21:00'],
+    ]) expect(one(a, b)).toContain('<h2>The day</h2>');
+    expect(one('Jan 8, 7:00 PM', 'Jan 9, 7:00 PM')).toContain('<h2>Dates</h2>');
+    expect(one('Saturday 19:00', 'Sunday 19:00')).toContain('<h2>Dates</h2>');
+  });
 });
 
 describe('a price says which currency it is in (#826)', () => {

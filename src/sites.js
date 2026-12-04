@@ -57,18 +57,24 @@ export const str = (v, max = 160) => {
 const clipped = (v, max = 40) => {
   const s = str(v, 400);
   if (s.length <= max) return s;
+  // A word that ends exactly at the limit is whole: keep it, so "7:00 PM" does not lose its "PM".
   const cut = s.slice(0, max);
-  const at = cut.lastIndexOf(' ');
+  const at = /\s/.test(s[max]) ? cut.length : cut.lastIndexOf(' ');
   return `${(at > 0 ? cut.slice(0, at) : cut).replace(/[\s·,;:–—-]+$/u, '')}…`;
 };
-// Which day a schedule row is on: the part before the "·" in "January 8, 2027 · 7:00 PM". A row that gives only
-// a time says nothing about the day, so it counts as no day at all.
-const dayOf = (time) => {
-  const t = String(time || '').trim();
-  const [before, ...after] = t.split('·');
-  const day = after.length ? before : /^\d{1,2}[:.]\d{2}/.test(t) ? '' : t;
-  return day.trim().toLowerCase().replace(/\s+/g, ' ');
-};
+// Which day a schedule row is on. Take the row without its times of day ("7:00 PM", "19:00", "7 pm", a range
+// of them) and without the joining words and marks; what is left is the day ("January 8, 2027", "Saturday").
+// A row that gives only a time says nothing about the day, so it counts as no day at all.
+const TIME_OF_DAY = /\b\d{1,2}:\d{2}(?:\s*[ap]\.?m\.?)?|\b\d{1,2}(?:\.\d{2})?\s*[ap]\.?m\.?/giu;
+const dayOf = (time) =>
+  String(time || '')
+    .replace(TIME_OF_DAY, ' ')
+    .replace(/\bat\b|\bfrom\b|\buntil\b|\bto\b|\bonwards\b/giu, ' ')
+    .replace(/[·|@–—-]/gu, ' ')
+    .replace(/[\s,;:.]+$/u, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
 const list = (v, n, fn) => (Array.isArray(v) ? v.slice(0, n).map(fn).filter(Boolean) : []);
 // A price written as a bare number ("29", "4.50") takes the page's currency symbol; one that already carries a
 // symbol ("£29") is left as the model wrote it (#826).
