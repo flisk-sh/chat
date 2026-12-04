@@ -54,24 +54,36 @@ export const str = (v, max = 160) => {
 // A schedule time is a date and a time together ("January 22, 2027 · 7:00 PM", 26 characters), so a hard cut
 // drops the time of day. This keeps up to 40, and past that cuts on a space and marks the cut instead of
 // leaving half a word (#828).
+// Cut trailing characters that are in `chars`. A plain loop, so it runs in linear time on any input, where a
+// trailing-class regex can backtrack quadratically (SonarCloud S8786).
+const trimEndChars = (s, chars) => {
+  let end = s.length;
+  while (end > 0 && chars.includes(s[end - 1])) end--;
+  return s.slice(0, end);
+};
+const CLIP_TRAIL = ' \t\n\r\f\v\u00a0·,;:–—-';
+const DAY_TRAIL = ' \t\n\r\f\v\u00a0,;:.…';
 const clipped = (v, max = 40) => {
   const s = str(v, 400);
   if (s.length <= max) return s;
   // A word that ends exactly at the limit is whole: keep it, so "7:00 PM" does not lose its "PM".
   const cut = s.slice(0, max);
   const at = /\s/.test(s[max]) ? cut.length : cut.lastIndexOf(' ');
-  return `${(at > 0 ? cut.slice(0, at) : cut).replace(/[\s·,;:–—-]+$/u, '')}…`;
+  return `${trimEndChars(at > 0 ? cut.slice(0, at) : cut, CLIP_TRAIL)}…`;
 };
 // Which day a schedule row is on. Take the row without its times of day ("7:00 PM", "19:00", "7 pm", a range
 // of them) and without the joining words and marks; what is left is the day ("January 8, 2027", "Saturday").
 // A row that gives only a time says nothing about the day, so it counts as no day at all.
 const TIME_OF_DAY = /\b\d{1,2}:\d{2}(?:\s*[ap]\.?m\.?)?|\b\d{1,2}(?:\.\d{2})?\s*[ap]\.?m\.?/giu;
+// A row that was clipped ends in "…" (see clipped), which is not part of the day, so it is cut here too.
 const dayOf = (time) =>
-  String(time || '')
-    .replace(TIME_OF_DAY, ' ')
-    .replace(/\bat\b|\bfrom\b|\buntil\b|\bto\b|\bonwards\b/giu, ' ')
-    .replace(/[·|@–—-]/gu, ' ')
-    .replace(/[\s,;:.]+$/u, '')
+  trimEndChars(
+    String(time || '')
+      .replace(TIME_OF_DAY, ' ')
+      .replace(/\bat\b|\bfrom\b|\buntil\b|\bto\b|\bonwards\b/giu, ' ')
+      .replace(/[·|@–—-]/gu, ' '),
+    DAY_TRAIL,
+  )
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();

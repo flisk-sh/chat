@@ -328,6 +328,27 @@ describe('a programme keeps the time of day (#828)', () => {
     expect(html).toContain('Wednesday, 13 September 2027 at 10:00 PM…');
   });
 
+  test('a clipped row and an unclipped row on the same day still say "The day"', () => {
+    // The first value is over 40 characters, so it ends in "…"; the second is not clipped.
+    const html = event([
+      { time: 'Wednesday, 13 September 2027 at 10:00 PM Pacific time', title: 'A', text: '' },
+      { time: 'Wednesday, 13 September 2027 at 8:00 PM', title: 'B', text: '' },
+    ]);
+    expect(html).toContain('Wednesday, 13 September 2027 at 10:00 PM…');
+    expect(html).toContain('<h2>The day</h2>');
+    // The other way round, and a clipped row on a different day is still "Dates".
+    expect(event([{ time: 'Wednesday, 13 September 2027 at 8:00 PM', title: 'B', text: '' }, { time: 'Wednesday, 13 September 2027 at 10:00 PM Pacific time', title: 'A', text: '' }])).toContain('<h2>The day</h2>');
+    expect(event([{ time: 'Wednesday, 13 September 2027 at 10:00 PM Pacific time', title: 'A', text: '' }, { time: 'Thursday, 14 September 2027 at 8:00 PM', title: 'B', text: '' }])).toContain('<h2>Dates</h2>');
+  });
+
+  test('trailing marks are trimmed without a regex, in linear time on a long run', () => {
+    // A long run of spaces with no punctuation at the end is the input that made the old regexes backtrack.
+    const t0 = Date.now();
+    event([{ time: `January 8, 2027${' '.repeat(20000)}x`, title: 'A', text: '' }]);
+    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(event([{ time: 'January 8, 2027 ·', title: 'A', text: '' }])).toContain('January 8, 2027');
+  });
+
   test('ordinary date-and-time formats do not make one day look like several', () => {
     const one = (a, b) => event([{ time: a, title: 'A', text: '' }, { time: b, title: 'B', text: '' }]);
     for (const [a, b] of [
