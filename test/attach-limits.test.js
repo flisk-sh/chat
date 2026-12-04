@@ -71,3 +71,64 @@ test('the classic page says the same things as the app', () => {
   expect(page).toContain("' would make '+MB(used+f.size)+' in all. '+LIM");
   expect(page).toContain("'Attached '+kept.join(', ')+'. '");
 });
+
+// The classic page's chip box also holds the notice from fileNote (#648). It used to be wiped as soon as an
+// accepted file finished reading, because drawFiles cleared the whole box. These run the page's own two
+// functions, cut out of src/page.js, against a minimal DOM.
+function fakeEl(className = '') {
+  const el = {
+    className,
+    children: [],
+    parent: null,
+    text: '',
+    appendChild(c) { c.parent = el; el.children.push(c); return c; },
+    insertBefore(c, ref) {
+      c.parent = el;
+      if (ref) el.children.splice(el.children.indexOf(ref), 0, c); else el.children.push(c);
+      return c;
+    },
+    remove() { if (el.parent) { el.parent.children.splice(el.parent.children.indexOf(el), 1); el.parent = null; } },
+    querySelectorAll(sel) { return el.children.filter((c) => c.className === sel.slice(1)); },
+    querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+  };
+  Object.defineProperty(el, 'textContent', {
+    set(v) { el.text = v; if (v === '') { el.children.forEach((c) => { c.parent = null; }); el.children = []; } },
+    get() { return el.text; },
+  });
+  return el;
+}
+
+function chipBox() {
+  const drawSrc = /const drawFiles=[\s\S]*?\n(?=const TEXTY)/.exec(page)?.[0];
+  const noteSrc = /const fileNote=[\s\S]*?setTimeout\(\(\)=>n\.remove\(\),5000\);\};/.exec(page)?.[0];
+  if (!drawSrc || !noteSrc) throw new Error('drawFiles or fileNote not found in src/page.js');
+  const fileBox = fakeEl('files');
+  const attached = [];
+  const timers = [];
+  const node = (tag, cls, text) => { const e = fakeEl(cls); e.text = text || ''; return e; };
+  const make = new Function('fileBox', 'attached', 'node', 'T', 'setTimeout', `${drawSrc}\n${noteSrc}\nreturn {drawFiles, fileNote};`);
+  const {drawFiles, fileNote} = make(fileBox, attached, node, (t) => t, (fn) => timers.push(fn));
+  const load = (name) => { attached.push({name}); drawFiles(); };
+  const names = () => fileBox.children.map((c) => (c.className === 'fnote' ? 'NOTE ' : '') + c.text.trim());
+  return {fileBox, attached, timers, fileNote, load, names, drawFiles};
+}
+
+test('the left-out notice is still there after every accepted file has finished reading (#648)', () => {
+  const b = chipBox();
+  b.fileNote('Attached s1.txt, s2.txt, s3.txt. Left out s4.txt (3 files at most).');
+  b.load('s1.txt');
+  b.load('s2.txt');
+  b.load('s3.txt');
+  expect(b.names()).toEqual(['s1.txt', 's2.txt', 's3.txt', 'NOTE Attached s1.txt, s2.txt, s3.txt. Left out s4.txt (3 files at most).']);
+});
+
+test('removing a chip keeps the notice, and the notice goes after its five seconds', () => {
+  const b = chipBox();
+  b.fileNote('big.bin is 6 MB. Files can total up to 5 MB.');
+  b.load('a.txt');
+  b.load('b.txt');
+  b.fileBox.children[0].children[0].onclick();
+  expect(b.names()).toEqual(['b.txt', 'NOTE big.bin is 6 MB. Files can total up to 5 MB.']);
+  b.timers.forEach((fn) => fn());
+  expect(b.names()).toEqual(['b.txt']);
+});

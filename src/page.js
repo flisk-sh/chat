@@ -1017,7 +1017,8 @@ document.querySelectorAll('.card form').forEach(f=>f.onsubmit=async(e)=>{
 });
  // Attached files: read in the browser, sent with the task, written to the computer before the first step.
 let attached=[];const fileBox=$('files'),fileIn=$('fileIn');
-const drawFiles=()=>{fileBox.textContent='';attached.forEach((f,i)=>{const c=node('span','fchip',f.name+' ');const x=node('button','','×');x.type='button';x.title='Remove '+f.name;x.onclick=()=>{attached.splice(i,1);drawFiles();};c.appendChild(x);fileBox.appendChild(c);});};
+// Only the chips are redrawn: the notice from fileNote shares this box and must outlive each file finishing to read.
+const drawFiles=()=>{fileBox.querySelectorAll('.fchip').forEach(c=>c.remove());const nt=fileBox.querySelector('.fnote');attached.forEach((f,i)=>{const c=node('span','fchip',f.name+' ');const x=node('button','','×');x.type='button';x.title='Remove '+f.name;x.onclick=()=>{attached.splice(i,1);drawFiles();};c.appendChild(x);fileBox.insertBefore(c,nt);});};
 const TEXTY=['txt','md','csv','json','js','ts','py','html','css','xml','yml','yaml','log','sh','sql','tsv','toml','ini','rb','go','rs','java','c','cpp','h'];
 $('attach').onclick=()=>fileIn.click();
 const fileNote=(t)=>{const n=node('span','fnote',T(t));fileBox.appendChild(n);setTimeout(()=>n.remove(),5000);};
