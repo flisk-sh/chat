@@ -112,6 +112,8 @@ The script serves chat with a scripted stand-in for the AI model and an empty fl
 
 [![Star chat.flisk.si on GitHub: you get every release the day it ships](docs/images/star.png)](https://github.com/flisk-sh/chat/stargazers)
 
+<sub>The star bar is drawn for this README, with the real counts. The app screenshots in this README are real captures of the local dev server (`scripts/dev-browser-pod.mjs`), which uses a scripted stand-in for the AI model.</sub>
+
 <details>
   <summary><kbd>Star History</kbd></summary>
   <picture>
@@ -196,7 +198,7 @@ Chat plans it, a computer does it, and the result comes back with a live link.
 
 Open chat and type a task, or pick an example: a coffee shop website, a wedding invite page, a bakery menu page. Guests start with no sign-up. Signing in with GitHub is optional and keeps your chats.
 
-![The chat.flisk.si home screen: a prompt, three examples and a composer](docs/images/app-home.png)
+![The chat.flisk.si home screen with a typed prompt, three examples and the composer](docs/images/feature-1.png)
 
 <div align="right">
 
@@ -208,7 +210,7 @@ Open chat and type a task, or pick an example: a coffee shop website, a wedding 
 
 The composer has three modes. **Quick answer** answers in seconds and is the default. **Ask me first** asks a few short questions before the AI starts. **Take your time** works longer and does the whole job.
 
-![The composer modes: Quick answer, Ask me first and Take your time](docs/images/app-modes.png)
+![The composer with its three modes: Quick answer, Ask me first and Take your time](docs/images/feature-2.png)
 
 For "make a website", the model writes one `index.html`. Chat stores it and serves it at `/s/<id>` in a sandbox: no cookies, noindex, 7 days, 5 per person, 200 KB.
 
@@ -222,7 +224,7 @@ For "make a website", the model writes one `index.html`. Chat stores it and serv
 
 Settings has a Computers page that opens fleet, where you connect the computers and cloud accounts that run your tasks. Paste one key the first time a task needs a computer. With no sandbox account connected, the task runs on the browser computer instead.
 
-![Settings: profile, AI model and keys, and the Computers page](docs/images/app-settings.png)
+![Settings open on the Computers page, with an Open Fleet button](docs/images/feature-3.png)
 
 <div align="right">
 
