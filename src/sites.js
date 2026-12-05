@@ -202,23 +202,27 @@ function parts(s) {
   const rows = (items) =>
     `<div class="rows">${items.map((r, i) => `<div class="r"><span class="n">${esc(r.n ?? pad(i))}</span><b>${esc(r.t)}</b><p>${esc(r.x || '')}</p></div>`).join('')}</div>`;
   if (s.layout === 'landing') {
-    if (s.about) out.push(['About', s.tagline || s.title, lead]);
+    if (s.about) out.push(['About', s.tagline && s.tagline !== s.title ? s.tagline : (s.title === 'About' ? 'Overview' : 'About'), lead]);
     if (s.features.length) out.push(['What you get', 'Made with care', rows(s.features.map((c) => ({ t: c.title, x: c.text })))]);
   }
   if (s.layout === 'portfolio') {
     const tags = s.skills.length ? `<ul class="tags">${s.skills.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
-    if (lead || tags) out.push(['About', s.tagline || s.title, lead + tags]);
+    if (lead) {
+      out.push(['About', s.tagline && s.tagline !== s.title ? s.tagline : (s.title === 'About me' ? 'About' : 'About me'), lead + tags]);
+    } else if (tags) {
+      out.push(['Skills', s.title === 'What I work with' ? 'Skills' : 'What I work with', tags]);
+    }
     if (s.projects.length)
       out.push(['Selected work', 'Work', `<div class="grid">${s.projects.map((c, i) => `<div class="cell"><span class="n">${esc(c.tag || pad(i))}</span>${c.title ? `<h3>${esc(c.title)}</h3>` : ''}${c.text ? `<p>${esc(c.text)}</p>` : ''}</div>`).join('')}</div>`]);
   }
   if (s.layout === 'menu') {
-    if (s.about) out.push(['About', s.tagline || s.title, lead]);
+    if (s.about) out.push(['About', s.tagline && s.tagline !== s.title ? s.tagline : (s.title === 'About' ? 'Overview' : 'About'), lead]);
     for (const m of s.sections)
       out.push(['Menu', m.name || 'Menu', `<ul class="menu">${m.items.map((it) => `<li><div class="ln"><b>${esc(it.name)}</b><i></i>${it.price ? `<span class="pr">${esc(money(it.price, s.currency))}</span>` : ''}</div>${it.text ? `<p>${esc(it.text)}</p>` : ''}</li>`).join('')}</ul>`]);
     if (s.hours.length) out.push(['Visit', 'Opening hours', rows(s.hours.map((h) => { const m = /^(\S+(?:\s*[-–]\s*\S+)?)\s+(.+)$/.exec(h); return m ? { n: m[1], t: m[2] } : { n: '', t: h }; }))]);
   }
   if (s.layout === 'event') {
-    if (s.about) out.push(['About', s.tagline || s.title, lead]);
+    if (s.about) out.push(['About', s.tagline && s.tagline !== s.title ? s.tagline : (s.title === 'About' ? 'Overview' : 'About'), lead]);
     if (s.schedule.length) {
       // "The day" only when the programme really is one day: rows on different dates say "Dates" instead (#828).
       const days = new Set(s.schedule.map((x) => dayOf(x.time)).filter(Boolean));
@@ -229,7 +233,7 @@ function parts(s) {
   if (s.layout === 'prices') {
     if (s.plans.length)
       out.push(['Plans', 'Pick a plan', `<div class="grid plans">${s.plans.map((p) => `<div class="cell plan${p.best ? ' best' : ''}"><span class="n">${p.best ? 'Most popular' : esc(p.name)}</span>${p.best ? `<h3>${esc(p.name)}</h3>` : ''}<p class="price">${esc(money(p.price, s.currency))}${p.per ? `<small> / ${esc(p.per)}</small>` : ''}</p>${p.features.length ? `<ul class="ticks">${p.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}<a class="btn ${p.best ? '' : 'ghost'}" href="#contact">Choose ${esc(p.name)} <span aria-hidden="true">→</span></a></div>`).join('')}</div>`]);
-    if (s.about) out.push(['About', s.tagline || s.title, lead]);
+    if (s.about) out.push(['About', s.tagline && s.tagline !== s.title ? s.tagline : (s.title === 'About' ? 'Overview' : 'About'), lead]);
     if (s.faq.length) out.push(['Questions', 'Good to know', s.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')]);
   }
   return out;
@@ -293,7 +297,7 @@ details{border-top:1px solid var(--line);padding:22px 0}details:last-child{borde
 .contact .rows .r{grid-template-columns:minmax(80px,180px) minmax(0,1fr)}.contact .r b{color:var(--dim);font-style:italic}
 footer{border-top:1px solid var(--line);padding:36px 0 56px;font-size:14px;color:var(--dim)}footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}footer a{display:inline-flex;align-items:center;min-width:24px;min-height:24px;text-decoration:none}footer a:hover{color:var(--ink)}
 @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}@keyframes drift{from{transform:scale(1.07)}to{transform:scale(1)}}
-@media (prefers-reduced-motion:reduce){.hc,.ph{animation:none}}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hc,.ph{animation:none}}
 @media (max-width:720px){.hero:after{background:linear-gradient(0deg,var(--bg) 0%,${rgba(bg, 0.85)} 38%,${rgba(bg, 0.25)} 70%,${rgba(bg, 0.6)} 100%)}.ph{background-position:62% center}
 .r,.contact .rows .r{grid-template-columns:1fr;gap:4px}.facts li{padding-right:16px;margin-right:16px;letter-spacing:.1em;font-size:12px}.band{aspect-ratio:4/3}}`;
 }
@@ -340,7 +344,7 @@ h2{font-family:Fraunces,Georgia,serif;font-weight:800;font-size:clamp(32px,4.4vw
 details{border-bottom:1px solid var(--soft);padding:18px 0}details:first-of-type{border-top:1px solid var(--line)}summary{cursor:pointer;font-weight:600;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:16px}summary::-webkit-details-marker{display:none}summary:after{content:"+";font-family:${MONOS}}details[open] summary:after{content:"−"}details p{margin:10px 0 0;color:var(--dim);max-width:60ch}
 .contact .r{grid-template-columns:minmax(70px,150px) minmax(0,1fr)}.contact .r b{font-weight:400;color:var(--dim);font-style:italic}
 footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:22px clamp(18px,3vw,32px) 40px;color:var(--dim)}footer a{display:inline-flex;align-items:center;min-width:24px;min-height:24px;text-decoration:none}footer a:hover{color:var(--accp)}
-@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){.hc{animation:none}}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hc{animation:none}}
 @media (max-width:760px){.fr{border:0}.hero{grid-template-columns:1fr}.hc{border-right:0;border-bottom:1px solid var(--line);order:2}.pic{order:1;min-height:62vw}.facts{grid-template-columns:1fr 1fr}.facts li{border-bottom:1px solid var(--soft);margin-bottom:-1px}.sec{grid-template-columns:1fr}.side{border-right:0;border-bottom:1px solid var(--soft);padding-bottom:14px}.r,.contact .r{grid-template-columns:1fr;gap:2px}}`;
 }
 
