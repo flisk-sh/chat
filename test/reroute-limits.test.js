@@ -10,16 +10,20 @@ const msgs = [{ role: 'user', content: 'hi' }];
 const ok = (t) => Response.json({ choices: [{ message: { content: t } }] });
 const budgetOut = () => Response.json({ error: { message: "the free beta's shared daily model budget is used up; it resets at 00:00 UTC", code: 429 } }, { status: 429 });
 const limited = () => Response.json({ error: { message: 'rate limited', code: 429 } }, { status: 429 });
+const FALLBACK = 'inf-fallback-model';
 function world({ wolf = budgetOut, ai = 'workers answer', fetchErr = null } = {}) {
   const calls = [];
-  const fetchImpl = async (u) => {
+  const fallbackCalls = [];
+  const fetchImpl = async (u, init) => {
     u = String(u);
+    if (fetchErr) { calls.push(u); throw new Error(fetchErr); }
+    // The second inference model is asked at the same address, by model name.
+    if (u === WOLF && JSON.parse(init.body).model === FALLBACK) { fallbackCalls.push(u); return ok(ai); }
     calls.push(u);
-    if (fetchErr) throw new Error(fetchErr);
     if (u === WOLF) return wolf();
     return new Response('?', { status: 404 });
   };
-  return { calls, fetchImpl, env: { INFERENCE_KEY: 'ik', INFERENCE_URL: WOLF, NO_POLLINATIONS: '1', AI: { run: async () => ({ response: ai }) } } };
+  return { calls, fallbackCalls, fetchImpl, env: { INFERENCE_KEY: 'ik', INFERENCE_URL: WOLF, INFERENCE_FALLBACK_MODEL: FALLBACK, NO_POLLINATIONS: '1' } };
 }
 beforeEach(() => resetFallbacks());
 afterAll(() => resetFallbacks());
@@ -52,17 +56,15 @@ test('a resting Wolf is told once as resting, never also as "busy"', async () =>
   const notes = [];
   const r = await m(msgs, { onReroute: (x) => notes.push(x) });
   expect(r.text).toBe('workers answer');
-  expect(notes).toEqual(['The free AI is resting after a limit, using Mistral Small 3.1 on Cloudflare']);
+  expect(notes).toEqual(['The free AI is resting after a limit, using the backup model']);
 });
 
 test('out of subrequests: no more backups are tried and the reason is said, not "busy"', async () => {
   const w = world({ fetchErr: 'Too many subrequests by single Worker invocation.' });
-  let aiRuns = 0;
-  w.env.AI = { run: async () => { aiRuns++; return { response: 'x' }; } };
   const seen = [];
   const r = await modelFrom(w.env, w.fetchImpl, { ai: 'wolf', free: true }, { trace: (e) => seen.push(e) })(msgs);
   expect(r).toEqual({ error: SUBREQUESTS_USED, kind: 'subrequests' });
-  expect(aiRuns).toBe(0);
+  expect(w.fallbackCalls).toHaveLength(0);
   expect(w.calls).toHaveLength(1);
   expect(seen).toEqual([]); // a trace is one more subrequest, which would fail too
 });
@@ -73,14 +75,14 @@ test('the same reroute row shows once per run, and running out of calls is not r
   let calls = 0;
   const model = async (_m, o) => {
     calls++;
-    o.onReroute('The free AI is resting after a limit, using Mistral Small 3.1 on Cloudflare');
+    o.onReroute('The free AI is resting after a limit, using the backup model');
     if (calls < 3) return { text: '{"widget":{"kind":"web","url":"https://example.com/"}}' };
     return { error: SUBREQUESTS_USED, kind: 'subrequests' };
   };
   const r = await runTask({ task: 'chart it', model, computer: {}, fetchImpl: async () => new Response('<p>hi</p>'), emit: (e) => events.push(e), wait: async (ms) => { waits.push(ms); } });
   expect(r.error).toBe(SUBREQUESTS_USED);
   expect(waits).toEqual([]);
-  expect(events.filter((e) => e.type === 'reroute').map((e) => e.text)).toEqual(['The free AI is resting after a limit, using Mistral Small 3.1 on Cloudflare']);
+  expect(events.filter((e) => e.type === 'reroute').map((e) => e.text)).toEqual(['The free AI is resting after a limit, using the backup model']);
 });
 
 test('the web widget reads 6 pages at most per run, then the model is told to answer', async () => {
@@ -112,7 +114,7 @@ test('the first Wolf reroute also says once how to skip the wait with your own k
   const events = [];
   let calls = 0;
   const model = async (_m, o) => {
-    if (!calls++) { o.onReroute('The free AI is resting after a limit, using Mistral Small 3.1 on Cloudflare'); o.onReroute('Mistral Small 3.1 on Cloudflare is busy, switching to Pollinations'); }
+    if (!calls++) { o.onReroute('The free AI is resting after a limit, using the backup model'); o.onReroute('the backup model is busy, switching to Pollinations'); }
     return { text: '{"say":"hi"}', by: 'x' };
   };
   await runTask({ task: 'hi', model, computer: {}, publish: async () => ({}), emit: (e) => events.push(e) });

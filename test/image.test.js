@@ -180,33 +180,37 @@ describe('a small model decides, not the wording', () => {
     const { asked } = await run(async () => { throw new Error('down'); });
     expect(asked).toBe(1);
   });
-  test('imageIntent: one word "image" means image, anything else or no binding does not', async () => {
+  // A fake inference. `reply(body)` answers each chat call with text; every request body is kept in `seen`.
+  const inference = (reply, seen = []) => ({ env: { INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions', INFERENCE_CLASSIFIER_MODEL: 'cls' }, fetchImpl: async (u, init) => { const b = JSON.parse(init.body); seen.push(b); const t = reply(b); if (t instanceof Error) throw t; return Response.json({ choices: [{ message: { content: t } }] }); } });
+  const intent = (w) => imageIntent(w.env, w.fetchImpl);
+  test('imageIntent: one word "image" means image, anything else or no key does not', async () => {
     expect(imageIntent({})).toBeNull();
-    expect(await imageIntent({ AI: { run: async () => ({ response: 'image' }) } })('draw a cat')).toBe('image');
-    expect(await imageIntent({ AI: { run: async () => ({ response: 'other.' }) } })('draw up a plan')).toBe('other');
-    expect(await imageIntent({ AI: { run: async () => ({ choices: [{ message: { content: 'Image' } }] }) } })('draw a cat')).toBe('image');
+    expect(await intent(inference(() => 'image'))('draw a cat')).toBe('image');
+    expect(await intent(inference(() => 'other.'))('draw up a plan')).toBe('other');
+    expect(await intent(inference(() => 'Image'))('draw a cat')).toBe('image');
   });
 });
 
-describe('Jev decides image or not', () => {
-  const jev = (choice, confidence, seen = []) => ({ AI: { run: async (model, input) => { seen.push([model, input]); return model === 'typesafe/jev' ? { answers: { wants: { type: 'choice', choice, confidence, probabilities: {} } } } : { response: 'image' }; } } });
-  test('a confident image answer is an image, and Jev gets the typed question', async () => {
+describe('inference decides image or not', () => {
+  const jev = (choice, confidence, seen = []) => inference((b) => (b.max_tokens === 3 ? 'image' : JSON.stringify({ wants: { choice, confidence } })), seen);
+  test('a confident image answer is an image, and inference gets the typed question', async () => {
     const seen = [];
-    expect(await imageIntent(jev('image', 0.95, seen))('draw a cat')).toBe('image');
-    expect(seen[0][0]).toBe('typesafe/jev');
-    expect(seen[0][1].state).toBe('draw a cat');
-    expect(Object.keys(seen[0][1].questions.wants.criteria)).toEqual(['image', 'other']);
+    expect(await intent(jev('image', 0.95, seen))('draw a cat')).toBe('image');
+    expect(seen[0].model).toBe('cls');
+    expect(seen[0].messages.at(-1).content).toContain('draw a cat');
+    expect(seen[0].messages[0].content).toMatch(/- image:[\s\S]*- other:/);
     expect(seen.length).toBe(1);
   });
-  test('a weak image guess or an "other" answer is not an image, and Llama is not asked', async () => {
+  test('a weak image guess or an "other" answer is not an image, and the one-word question is not asked', async () => {
     const seen = [];
-    expect(await imageIntent(jev('image', 0.4, seen))('something cool')).toBe('other');
-    expect(await imageIntent(jev('other', 0.99, seen))('write a plan')).toBe('other');
-    expect(seen.every((c) => c[0] === 'typesafe/jev')).toBe(true);
+    expect(await intent(jev('image', 0.4, seen))('something cool')).toBe('other');
+    expect(await intent(jev('other', 0.99, seen))('write a plan')).toBe('other');
+    expect(seen.every((b) => b.max_tokens !== 3)).toBe(true);
   });
-  test('when Jev fails the Llama question still decides', async () => {
-    const env = { AI: { run: async (model) => { if (model === 'typesafe/jev') throw new Error('not in your plan'); return { response: 'image' }; } } };
-    expect(await imageIntent(env)('draw a cat')).toBe('image');
+  test('when the structured question fails the one-word question still decides', async () => {
+    const seen = [];
+    expect(await intent(inference((b) => (b.max_tokens === 3 ? 'image' : new Error('not available')), seen))('draw a cat')).toBe('image');
+    expect(seen.map((b) => b.max_tokens)).toEqual([600, 3]);
   });
 });
 

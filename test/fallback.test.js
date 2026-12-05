@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
-import { FREE_BUSY, freeOpenRouterModels, modelFrom, OPENROUTER_URL, POLLINATIONS_TEXT_URL, modelShown, resetFallbacks, WORKERS_AI_FALLBACK } from '../src/model.js';
+import { FREE_BUSY, freeOpenRouterModels, modelFrom, OPENROUTER_URL, POLLINATIONS_TEXT_URL, modelShown, resetFallbacks } from '../src/model.js';
 
 const WOLF = 'https://inf.test/v1/chat/completions';
+const FALLBACK = 'inf-fallback-model';
 const msgs = [{ role: 'user', content: 'hi' }];
 const budgetOut = () => Response.json({ error: { message: "the free beta's shared daily model budget is used up; it resets at 00:00 UTC", code: 429 } }, { status: 429 });
 const answer = (t) => Response.json({ choices: [{ message: { content: t } }] });
@@ -9,17 +10,23 @@ const catalog = () => Response.json({ data: [{ id: 'google/gemma-4-31b-it:free',
 
 function world({ wolf = budgetOut, or = {}, ai = null } = {}) {
   const calls = [];
+  const aiCalls = [];
   const fetchImpl = async (u, init) => {
     u = String(u);
     if (u.endsWith('/api/v1/models')) return catalog();
     const body = init?.body ? JSON.parse(init.body) : {};
+    // The second inference model (INFERENCE_FALLBACK_MODEL) is asked at the same address: `ai` is what it answers.
+    if (u === WOLF && body.model === FALLBACK) {
+      aiCalls.push(body.model);
+      if (ai instanceof Error) throw ai;
+      return ai === false ? new Response('down', { status: 500 }) : answer(ai ?? 'from the fallback');
+    }
     calls.push({ url: u, model: body.model, auth: init?.headers?.authorization, referer: init?.headers?.['http-referer'] });
     if (u === WOLF) return wolf();
     if (u === OPENROUTER_URL) return (or[body.model] || (() => Response.json({ error: { message: 'rate limited', code: 429 } }, { status: 429 })))();
     return new Response('?', { status: 404 });
   };
-  const aiCalls = [];
-  const env = { INFERENCE_KEY: 'ik', INFERENCE_URL: WOLF, OPENROUTER_KEY: 'or-key', AI: ai === false ? undefined : { run: async (m, input) => { aiCalls.push(m); if (ai instanceof Error) throw ai; return { response: ai ?? 'from workers ai' }; } } };
+  const env = { INFERENCE_KEY: 'ik', INFERENCE_URL: WOLF, INFERENCE_FALLBACK_MODEL: FALLBACK, OPENROUTER_KEY: 'or-key' };
   return { env, fetchImpl, calls, aiCalls };
 }
 
@@ -55,14 +62,14 @@ test('after a budget answer, Wolf is not asked again for a while', async () => {
   expect(w.calls.filter((c) => c.url === WOLF).length).toBe(1);
 });
 
-test('no OpenRouter key and Wolf out: the Workers AI model answers', async () => {
+test('no OpenRouter key and Wolf out: the inference fallback model answers', async () => {
   const w = world();
   delete w.env.OPENROUTER_KEY;
-  expect(await modelFrom(w.env, w.fetchImpl)(msgs)).toEqual({ text: 'from workers ai', by: WORKERS_AI_FALLBACK });
-  expect(w.aiCalls).toEqual([WORKERS_AI_FALLBACK]);
+  expect(await modelFrom(w.env, w.fetchImpl)(msgs)).toEqual({ text: 'from the fallback', by: 'inference-fallback' });
+  expect(w.aiCalls).toEqual([FALLBACK]);
 });
 
-test('the Workers AI step keeps to its daily cap', async () => {
+test('the inference fallback step keeps to its daily cap', async () => {
   const w = world();
   delete w.env.OPENROUTER_KEY;
   const r = await modelFrom(w.env, w.fetchImpl, undefined, { overLimit: async () => true })(msgs);
@@ -126,12 +133,12 @@ test('the busy message offers the free OpenRouter way, never budget words', () =
   expect(FREE_BUSY).not.toMatch(/credit|budget|UTC|rate/i);
 });
 
-test('each person gets only a share of the Workers AI fallback', async () => {
-  const { freeModelOpts, WORKERS_AI_PER_PERSON } = await import('../src/index.js');
+test('each person gets only a share of the inference fallback', async () => {
+  const { freeModelOpts, INFERENCE_FALLBACK_PER_PERSON } = await import('../src/index.js');
   const store = new Map();
   const cache = { match: async (u) => (store.has(u) ? new Response(store.get(u)) : undefined), put: async (u, r) => { store.set(u, await r.text()); } };
   const a = freeModelOpts({ LIMIT_CACHE: cache }, 'alice');
-  for (let i = 0; i < WORKERS_AI_PER_PERSON; i++) expect(await a.overLimit()).toBe(false);
+  for (let i = 0; i < INFERENCE_FALLBACK_PER_PERSON; i++) expect(await a.overLimit()).toBe(false);
   expect(await a.overLimit()).toBe(true);
   expect(await freeModelOpts({ LIMIT_CACHE: cache }, 'bob').overLimit()).toBe(false);
 });
@@ -197,14 +204,13 @@ test('a refused setting is not reported as "model not available"', async () => {
   expect(r.error).not.toMatch(/is not available/);
 });
 
-test('Workers AI answering in the newer OpenAI-style shape (choices) is read, not taken as an empty answer', async () => {
-  const w = world();
+test('the inference fallback answering in the OpenAI-style shape (choices) is read, not taken as an empty answer', async () => {
+  const w = world({ ai: 'from the new shape' });
   delete w.env.OPENROUTER_KEY;
-  w.env.AI = { run: async () => ({ object: 'chat.completion', model: '@cf/meta/llama-3.1-8b-fast-v2', choices: [{ index: 0, message: { role: 'assistant', content: 'from the new shape' } }] }) };
-  expect(await modelFrom(w.env, w.fetchImpl)(msgs)).toEqual({ text: 'from the new shape', by: WORKERS_AI_FALLBACK });
+  expect(await modelFrom(w.env, w.fetchImpl)(msgs)).toEqual({ text: 'from the new shape', by: 'inference-fallback' });
 });
 
-test('the account out of neurons (Wolf and Workers AI both fail): Pollinations answers with no key', async () => {
+test('the account out of neurons (Wolf and the inference fallback both fail): Pollinations answers with no key', async () => {
   const w = world({ ai: new Error('4006: you have used up your daily free allocation of 10,000 neurons') });
   delete w.env.OPENROUTER_KEY;
   const base = w.fetchImpl;
@@ -307,5 +313,5 @@ test('Wolf answering says nothing about switching, and is not named', async () =
   const r = await modelFrom(w.env, w.fetchImpl)(msgs, { onReroute: (t) => notes.push(t) });
   expect(notes).toEqual([]);
   expect(modelShown(r.by)).toBe('');
-  expect(modelShown(WORKERS_AI_FALLBACK)).toBe('Mistral Small 3.1 on Cloudflare');
+  expect(modelShown('inference-fallback')).toBe('the backup model');
 });

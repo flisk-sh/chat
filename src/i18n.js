@@ -222,7 +222,7 @@ export const UK = {
   'PR reviews need GitHub sign-in': 'Рев’ю PR потребують входу через GitHub',
   'pick an AI with your own key': 'оберіть ШІ зі своїм ключем',
   'the voice sent no audio': 'голос не надіслав звуку',
-  'the Workers AI fallback is used up for today': 'резервний Workers AI на сьогодні вичерпано',
+  'the inference fallback is used up for today': 'резервну модель на сьогодні вичерпано',
   'the video is empty': 'відео порожнє',
   'the picture is not an image': 'це не зображення',
   'that file is not an HTML page': 'цей файл не є HTML-сторінкою',

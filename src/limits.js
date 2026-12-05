@@ -2,7 +2,7 @@ import { sendTrace } from './trace.js';
 // Daily allowances. One place decides how much each kind of request may use per day, for a signed-in login or an
 // anonymous visitor (counted by network address, not by cookie: a cookie can be thrown away, so their share is smaller).
 // Counters live in Cloudflare's Cache API: no storage writes, and not exact across data centres.
-import { WORKERS_AI_PER_DAY } from './model.js';
+import { INFERENCE_FALLBACK_PER_DAY } from './model.js';
 
 export const TASKS_PER_DAY = 20;
 export const ANON_TASKS_PER_DAY = 10;
@@ -31,9 +31,9 @@ export const SHOP_STORE_PER_DAY = 20; // attaching a public store, per owner per
 export const SPEAK_PER_DAY = 2000;
 export const ANON_SPEAK_PER_DAY = 600; // one ask per sentence: 150 ran out after a few talks and the page fell back to the robotic browser voice
 export const ANON_PER_PERSON_BACKUP = 10;
-// The free model's last fallback (Workers AI on our account) has one daily cap for everyone, so chat keeps to its share.
+// The free model's second fallback (another inference model) has one daily cap for everyone, so chat keeps to its share.
 // Each person may use only a share of it, so one busy visitor cannot use up the day for everybody.
-export const WORKERS_AI_PER_PERSON = 40;
+export const INFERENCE_FALLBACK_PER_PERSON = 40;
 
 // kind -> [signed-in limit, anonymous limit, counter name for signed-in, counter name for anonymous]
 const KINDS = {
@@ -124,7 +124,7 @@ export function answeredModel(model, defaults = { effort: 'medium' }) {
 }
 
 export const freeModelOpts = (env, login = '', anon = false) => ({
-  overLimit: async () => (login && (await overDailyLimit(login, { cache: env.LIMIT_CACHE, limit: anon ? ANON_PER_PERSON_BACKUP : WORKERS_AI_PER_PERSON, scope: anon ? 'workers-ai-anon' : 'workers-ai-person' }))) || overDailyLimit('everyone', { cache: env.LIMIT_CACHE, limit: WORKERS_AI_PER_DAY, scope: 'workers-ai-fallback' }),
+  overLimit: async () => (login && (await overDailyLimit(login, { cache: env.LIMIT_CACHE, limit: anon ? ANON_PER_PERSON_BACKUP : INFERENCE_FALLBACK_PER_PERSON, scope: anon ? 'inference-fallback-anon' : 'inference-fallback-person' }))) || overDailyLimit('everyone', { cache: env.LIMIT_CACHE, limit: INFERENCE_FALLBACK_PER_DAY, scope: 'inference-fallback' }),
   overVercel: (cap) => overDailyLimit('everyone', { cache: env.LIMIT_CACHE, limit: cap, scope: 'vercel-backup' }),
   log: (tried) => console.log('free model fallbacks all failed', JSON.stringify(tried).slice(0, 600)),
   trace: (event) => sendTrace(env, { route: '/api/run', ...event }),
