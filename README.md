@@ -15,10 +15,12 @@ git clone https://github.com/flisk-sh/chat && cd chat && bun install && bun inst
 
 The script prints `chat on http://localhost:8853, pod files on http://localhost:8854/browserpod/`. Open `http://localhost:8853`.
 
-**English** · [Add a widget](docs/add-a-widget.md) · [Connect computers](docs/connect-computers.md) · [Security](SECURITY.md) · [Feedback](https://github.com/flisk-sh/chat/issues)
+**English** · [Add a widget](docs/add-a-widget.md) · [Connect computers](docs/connect-computers.md) · [Security](SECURITY.md) · [Feedback](https://github.com/flisk-sh/chat/issues) · [Discord](https://discord.gg/qMu5Xn8Kaq) · [Sponsor](https://github.com/sponsors/flisk-sh)
 
 <!-- SHIELD GROUP -->
 
+[![Discord](https://img.shields.io/badge/discord-join-5865F2?labelColor=black&logo=discord&logoColor=white&style=flat-square)](https://discord.gg/qMu5Xn8Kaq)
+[![Sponsor](https://img.shields.io/badge/sponsor-flisk--sh-ea4aaa?labelColor=black&logo=githubsponsors&logoColor=white&style=flat-square)](https://github.com/sponsors/flisk-sh)
 [![CI](https://img.shields.io/github/actions/workflow/status/flisk-sh/chat/check.yml?label=ci&labelColor=black&style=flat-square)](https://github.com/flisk-sh/chat/actions/workflows/check.yml)
 [![Last commit](https://img.shields.io/github/last-commit/flisk-sh/chat?color=ff7a3d&labelColor=black&style=flat-square)](https://github.com/flisk-sh/chat/commits)
 [![Stars](https://img.shields.io/github/stars/flisk-sh/chat?color=ffcb47&labelColor=black&style=flat-square)](https://github.com/flisk-sh/chat/stargazers)
@@ -54,6 +56,7 @@ The script prints `chat on http://localhost:8853, pod files on http://localhost:
 - [🛠 Troubleshooting](#-troubleshooting)
 - [🗺 Roadmap](#-roadmap)
 - [🤝 Contributing](#-contributing)
+- [❤️ Sponsor](#️-sponsor)
 - [📝 License](#license)
 
 <br/>
@@ -98,6 +101,10 @@ chat on http://localhost:8853, pod files on http://localhost:8854/browserpod/
 ```
 
 The script serves chat with a scripted stand-in for the AI model and an empty fleet. No cloud computer is involved. It proves the page, the WebSocket relay, the Linux in the tab and publish. It does not prove the real model or Cloudflare's own WebSocket.
+
+| [![Discord](https://img.shields.io/badge/discord-join-5865F2?labelColor=black&logo=discord&logoColor=white&style=for-the-badge)](https://discord.gg/qMu5Xn8Kaq) | Join the Flisk Discord to ask a question, get help picking a task, or talk to other people running Flisk. |
+| :--- | :--- |
+| [![Sponsor](https://img.shields.io/badge/sponsor-flisk--sh-ea4aaa?labelColor=black&logo=githubsponsors&logoColor=white&style=for-the-badge)](https://github.com/sponsors/flisk-sh) | Sponsors pay for the work behind Flisk: releases, the demo that must always run, and answers to your issues. |
 
 > [!IMPORTANT]
 >
@@ -344,6 +351,18 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md). In short:
 [share-telegram-shield]: https://img.shields.io/badge/-share%20on%20telegram-black?labelColor=black&logo=telegram&logoColor=white&style=flat-square
 [share-x-link]: https://x.com/intent/tweet?text=chat.flisk.si%3A%20ask%20for%20a%20task%20or%20a%20website&url=https%3A%2F%2Fgithub.com%2Fflisk-sh%2Fchat
 [share-x-shield]: https://img.shields.io/badge/-share%20on%20x-black?labelColor=black&logo=x&logoColor=white&style=flat-square
+
+## ❤️ Sponsor
+
+Sponsors pay for the work behind Flisk: releases, the demo that must always run, and answers to your issues. Sponsoring goes to the flisk-sh organization, and this repository shows the same Sponsor button on GitHub.
+
+[![Sponsor flisk-sh on GitHub](https://img.shields.io/badge/sponsor-flisk--sh%20on%20GitHub-ea4aaa?labelColor=black&logo=githubsponsors&logoColor=white&style=for-the-badge)](https://github.com/sponsors/flisk-sh) [![Join the Flisk Discord](https://img.shields.io/badge/discord-join-5865F2?labelColor=black&logo=discord&logoColor=white&style=for-the-badge)](https://discord.gg/qMu5Xn8Kaq)
+
+<div align="right">
+
+[![][back-to-top]](#readme-top)
+
+</div>
 
 ## License
 
