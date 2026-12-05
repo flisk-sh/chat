@@ -157,6 +157,24 @@ describe('safety', () => {
     expect((await post(e, w, '/api/run', { task: 'x' }, cookie, { origin: 'https://evil.test' })).status).toBe(403);
     expect((await handle(new Request(`${ORIGIN}/api/run`, { headers: { cookie } }), e, { fetchImpl: w.fetchImpl })).status).toBe(403);
   });
+  test('unknown API paths return JSON 404 before authentication', async () => {
+    const e = env();
+    const w = world();
+
+    for (const path of ['/api', '/api/', '/api/nosuchxyz']) {
+      const res = await handle(new Request(`${ORIGIN}${path}`), e, { fetchImpl: w.fetchImpl });
+      expect(res.status).toBe(404);
+      expect(res.headers.get('content-type')).toContain('application/json');
+      expect(await res.json()).toEqual({ error: 'not found' });
+    }
+  });
+
+  test('OPTIONS on known API paths does not require authentication', async () => {
+    const e = env();
+    const res = await handle(new Request(`${ORIGIN}/api/run`, { method: 'OPTIONS' }), e);
+
+    expect(res.status).toBe(204);
+  });
 
   test('a forged session cookie is not a session', async () => {
     const e = env();
@@ -765,7 +783,7 @@ test('the model box keeps the full OpenRouter list, never sends an empty model, 
   expect(page).toContain('fixModel(byoModel.value.trim()).model||byoModel.value.trim()');
   expect(page).not.toContain("Did you mean: '+f.near.join(', ')+'?';byWarn");
   expect(page).not.toContain("errMsg(f.name+' is over 150 KB.')");
-  expect(page).toContain("f.size>5*1024*1024");
+  expect(page).toContain("f.size>5e6");
 });
 
 test('a reopened chat rebuilds the website and video cards from the links in its answer', async () => {
