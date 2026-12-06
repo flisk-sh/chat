@@ -3,7 +3,7 @@ import { cleanLogins, loadLogins } from '../src/ai-logins.js';
 import worker from '../src/index.js';
 import { resolveModel } from '../src/model.js';
 import { makeSession } from '../src/session.js';
-import { runWithLogin } from '../web/src/ai-login.js';
+import { loginGone, runWithLogin, serverMsgs } from '../web/src/ai-login.js';
 
 globalThis.requestAnimationFrame ??= () => 0;
 const { createChatRunner } = await import('../web/src/App.jsx');
@@ -82,31 +82,49 @@ describe('asking a login model', () => {
 });
 
 describe('a message for a login model never reaches another AI', () => {
-  async function send(opts) {
+  async function send(opts, { sels = [ROW], fail = '' } = {}) {
     globalThis.window ??= {}; globalThis.location ??= { origin: 'https://chat.test' };
-    let turns = [], server = 0, long = 0;
-    const asked = [], hist = { current: [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }] }, no = () => {};
+    let turns = [], server = 0, long = 0, sel;
+    const asked = [], sent = [], hist = { current: [{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }] }, no = () => {};
     const { run } = createChatRunner({
       hist, memo: { current: { text: '', n: 0 } }, ctl: {}, longCtl: { current: [] }, runSeq: { current: 0 }, chatIdRef: { current: 'c' }, readerRef: {},
-      getState: () => ({ busy: false, mode: 'build', turns, picked: [], sel: ROW, startLong: () => { long++; }, roll: no, aiBlock: () => ({}) }),
+      getState: () => ({ busy: false, mode: 'build', turns, picked: [], sel, startLong: () => { long++; }, roll: no, aiBlock: () => ({}) }),
       setTurns: (f) => { turns = f(turns); }, setChatId: no, setLimit: no, setBusy: no, setPanel: no, setNavOpen: no, setNotice: no, setChats: no,
       loadChats: () => [], saveChats: no, vaultReady: Promise.resolve(), markEngaged: no, podOk: () => true,
-      runTask: async () => { server++; return { status: 200 }; }, runInBrowser: async () => { server++; return { status: 200 }; },
-      runWithLogin: async (m, messages, onEv) => { asked.push(messages); onEv({ type: 'delta', text: 'yes' }); return { status: 200 }; },
+      runTask: async (p, onEv) => { server++; sent.push(p); onEv({ type: 'delta', text: 'free' }); return { status: 200 }; }, runInBrowser: async () => { server++; return { status: 200 }; },
+      runWithLogin: async (m, messages, onEv) => { asked.push(messages); onEv(fail ? { type: 'error', error: fail } : { type: 'delta', text: 'yes' }); return { status: 200 }; },
     });
-    await run('hello', opts);
-    return { asked, server, long, turn: turns.at(-1).t, hist: hist.current };
+    for (sel of sels) await run('hello', opts);
+    return { asked, sent, server, long, turn: turns.at(-1).t, hist: hist.current };
   }
   test('it goes to the login with the chat so far, even for "Take your time"', async () => {
     const r = await send({ long: true });
     expect(r.asked).toEqual([[{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }, { role: 'user', content: 'hello' }]]);
     expect([r.server, r.long, r.turn.text]).toEqual([0, 0, 'yes']);
-    expect(r.hist.at(-1)).toEqual({ role: 'assistant', content: 'yes' });
+    expect(r.hist.at(-1)).toEqual({ role: 'assistant', content: 'yes', own: true });
+  });
+  test('after a switch to another AI, the private part of the chat stays here', async () => {
+    const r = await send({}, { sels: [ROW, { free: true }, ROW] });
+    expect(r.sent[0].history).toEqual([{ role: 'user', content: 'a' }, { role: 'assistant', content: 'b' }]);
+    expect(r.asked[1].map((m) => m.content)).toEqual(['a', 'b', 'hello', 'yes', 'hello', 'free', 'hello']);
+    const saved = JSON.parse(JSON.stringify(r.hist)); // as it is kept in the browser
+    expect(serverMsgs(saved).map((m) => m.content)).toEqual(['a', 'b', 'hello', 'free']);
+  });
+  test('a login that is gone after a reload refuses, instead of using the free AI', async () => {
+    expect(loginGone('flisk-wolf-chat')).toBeNull();
+    const r = await send({}, { sels: [loginGone(ROW.id)] });
+    expect([r.asked.length, r.server, r.hist.length]).toEqual([0, 0, 2]);
+    expect(r.turn.error.message).toContain('not available');
+  });
+  test('a failed message is not part of the conversation', async () => {
+    const r = await send({}, { fail: 'Start it', sels: [ROW, ROW] });
+    expect([r.asked[1].length, r.hist.length, r.turn.error.message]).toEqual([3, 2, 'Start it']);
   });
   test('a file is refused, not sent somewhere else', async () => {
     const r = await send({ files: [{ name: 'a.txt' }] });
     expect([r.asked.length, r.server]).toEqual([0, 0]);
     expect(r.turn.error.message).toContain('cannot read files');
+    expect(r.hist.length).toBe(2);
   });
   test('the server refuses it (voice talk, summaries) instead of using the free AI', () => {
     expect(resolveModel({ ai: 'login' }).error).toBeTruthy();

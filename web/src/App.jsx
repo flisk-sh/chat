@@ -19,7 +19,7 @@ import {Oracle} from './Oracle.jsx';
 import {Demo} from './MenuDemos.jsx';
 import {ModelDialog, ComputerDialog, brandOf} from './Pickers.jsx';
 import {SettingsDialog, settingsSection} from './Settings.jsx';
-import {runWithLogin} from './ai-login.js';
+import {runWithLogin, serverMsgs, loginGone} from './ai-login.js';
 import {BOOT, runTask, podOk, getPod, runInBrowser, keyFor, modelFor, lsGet, orStartLogin, orFinishLogin, loadChats, saveChats, deleteChat, vaultReady} from './api.js';
 import {markEngaged} from './engaged.js';
 import {Widget, WorkerCard, BrowserAnswer} from './Cards.jsx';
@@ -400,13 +400,15 @@ export function createChatRunner(deps) {
     setTurns((all) => (opts.reuse ? all : [...all.map((x) => (x.t && x.t.shopAsk ? {...x, t: {...x.t, shopAsk: null}} : x)), {task, files: sendFiles.map((f) => f.name), t}]));
     setLimit(null); setBusy(true);
     ctl.current = ac;
-    const payload = {mode: m, pod: !!opts.pod, cat, task: opts.send || task, history: hist.current.slice(-6).map((x) => ({role: x.role, content: x.content})), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: sendFiles, ai: aiBlock(), ...(opts.plugin ? {plugin: opts.plugin} : {})};
+    const seen = serverMsgs(hist.current);
+    const payload = {mode: m, pod: !!opts.pod, cat, task: opts.send || task, history: seen.slice(-6), askShop: true, shopState: shopStateOf(seen, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: sendFiles, ai: aiBlock(), ...(opts.plugin ? {plugin: opts.plugin} : {})};
     if (opts.long && !opts.reuse && !sel.runner) startLong(idx, payload);
     let res;
     const onEv = (ev) => put(applyEv(t, ev));
     // A model from an AI login answers in this page (docs/adr/0003): the message must never reach chat's server or another AI.
     const ask = () => {
       if (!sel.runner) return runTask(payload, onEv, ac.signal);
+      if (sel.gone) { onEv({type: 'error', error: sel.gone, kind: 'other'}); return {status: 200}; }
       if (sendFiles.length) { onEv({type: 'error', error: sel.name + ' cannot read files here yet. Remove the file, or choose another AI.', kind: 'other'}); return {status: 200}; }
       return runWithLogin(sel, [...hist.current.slice(-20).map((x) => ({role: x.role, content: x.content})), {role: 'user', content: payload.task}], onEv, ac.signal);
     };
@@ -439,11 +441,13 @@ export function createChatRunner(deps) {
     }
     if (res.status === 409) { put({...t, needPod: true}); return; }
     if (res.status && res.status !== 200) { put({...t, error: {message: (res.body && res.body.error) || 'Something went wrong.', kind: 'other'}}); return; }
+    if (sel.runner && t.error) return; // refused or failed: not part of the conversation
+    const own = sel.runner ? {own: true} : {};
     // The history is a conversation in order: a retried older turn already has its place in it, so nothing is appended.
     if (!older) {
-      if (!opts.reuse || !hist.current.length || hist.current[hist.current.length - 2]?.content !== task) hist.current.push({role: 'user', content: task});
+      if (!opts.reuse || !hist.current.length || hist.current[hist.current.length - 2]?.content !== task) hist.current.push({role: 'user', content: task, ...own});
       const reply = shownText(t);
-      if (reply) hist.current.push({role: 'assistant', content: reply.slice(0, 4000)});
+      if (reply) hist.current.push({role: 'assistant', content: reply.slice(0, 4000), ...own});
     }
     persist(runChatId); roll();
   };
@@ -456,6 +460,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       const v = sessionStorage.getItem('chat_model');
       const m = (BOOT.models || []).find((x) => x.id === v);
       if (m) return m;
+      const gone = v && loginGone(v);
+      if (gone) return gone;
       if (v && v.startsWith('or:')) return {id: v, name: v.slice(3).split('/').pop(), provider: 'openrouter', providerName: 'OpenRouter', free: false, key: 'openrouter', model: v.slice(3)};
     } catch (e) { /* storage blocked */ }
     return (BOOT.models || []).find((m) => m.free) || WOLF;
@@ -598,10 +604,11 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
 
   const roll = async () => {
     const h = hist.current, upto = h.length - 6, m = memo.current;
-    if (sel.runner || m.busy || upto - m.n < 6) return;
+    const msgs = serverMsgs(h.slice(m.n, Math.max(m.n, upto)));
+    if (sel.runner || m.busy || upto - m.n < 6 || !msgs.length) return;
     m.busy = true;
     try {
-      const r = await fetch('/api/memo', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({memo: m.text, msgs: h.slice(m.n, upto).map((x) => ({role: x.role, content: x.content})), ai: aiBlock()})});
+      const r = await fetch('/api/memo', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({memo: m.text, msgs, ai: aiBlock()})});
       const b = await r.json().catch(() => ({}));
       if (r.ok && b.memo) {m.text = b.memo; m.n = upto;}
     } catch (e) { /* the summary is best-effort */ }

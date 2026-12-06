@@ -1,3 +1,11 @@
+// Messages and answers from an AI login are kept in the chat with `own`. This is the rest: what chat's server and other AIs may see.
+export const serverMsgs = (msgs) => msgs.filter((x) => !x.own).map((x) => ({role: x.role, content: x.content}));
+
+// A login that was chosen before but is not in the list now (inference is down, or signed out). It stays chosen and refuses, so a
+// private message never goes to the free AI instead.
+const GONE = 'Your AI login is not available right now. Reload the page, or choose another AI.';
+export const loginGone = (id) => (String(id).startsWith('login:') ? {id, name: 'Your AI login', provider: '', providerName: 'AI', description: '', free: false, runner: 'gone', setup: GONE, gone: GONE} : null);
+
 // Asks a model from an AI login (docs/adr/0003). The row's `runner` is a page on inference's origin: it goes in a hidden iframe, gets
 // the messages and sends the answer back in pieces. Nothing goes to chat's server, and nothing about the login reaches this page.
 // Same shape as runTask: onEv gets chat's events, {status: 200} at the end, an AbortError when the person presses Stop.
