@@ -243,7 +243,7 @@ describe('drawing the photo', () => {
 });
 
 describe('published pages use the page language and RTL direction (#750)', () => {
-  const LOCALES = ['en', 'ja', 'zh', 'hi', 'de', 'uk', 'nl', 'ar', 'fr', 'es', 'da'];
+  const LOCALES = ['en', 'ja', 'zh', 'hi', 'de', 'uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'];
 
   test('renderSite sets <html lang> across all 10 supported locales and dir="rtl" for Arabic', () => {
     const spec = cleanSite(SAMPLES.landing);
@@ -361,6 +361,12 @@ describe('a programme keeps the time of day (#828)', () => {
     expect(one('Jan 8, 7:00 PM', 'Jan 9, 7:00 PM')).toContain('<h2>Dates</h2>');
     expect(one('Saturday 19:00', 'Sunday 19:00')).toContain('<h2>Dates</h2>');
   });
+});
+
+test('published About copy renders inline formatting, line breaks and lists', () => {
+  const html = renderSite(cleanSite({ layout: 'landing', title: 'カフェ東京', about: '**営業時間**\r\n月〜金 8:00–19:00\r\n- __土・日__\r\n- `水曜日`' }));
+  expect(html).toContain('<p><strong>営業時間</strong><br>月〜金 8:00–19:00</p>');
+  expect(html).toContain('<ul><li><strong>土・日</strong></li><li><code>水曜日</code></li></ul>');
 });
 
 describe('a price says which currency it is in (#826)', () => {
