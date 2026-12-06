@@ -19,6 +19,7 @@ import {Oracle} from './Oracle.jsx';
 import {Demo} from './MenuDemos.jsx';
 import {ModelDialog, ComputerDialog, brandOf} from './Pickers.jsx';
 import {SettingsDialog, settingsSection} from './Settings.jsx';
+import {runWithLogin} from './ai-login.js';
 import {BOOT, runTask, podOk, getPod, runInBrowser, keyFor, modelFor, lsGet, orStartLogin, orFinishLogin, loadChats, saveChats, deleteChat, vaultReady} from './api.js';
 import {markEngaged} from './engaged.js';
 import {Widget, WorkerCard, BrowserAnswer} from './Cards.jsx';
@@ -330,7 +331,7 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
   );
 }
 
-const RUNNER_DEPS = {loadChats, saveChats, vaultReady, runTask, podOk, getPod, runInBrowser, markEngaged};
+const RUNNER_DEPS = {loadChats, saveChats, vaultReady, runTask, runWithLogin, podOk, getPod, runInBrowser, markEngaged};
 
 export function createChatRunner(deps) {
   const {
@@ -340,6 +341,7 @@ export function createChatRunner(deps) {
     saveChats = RUNNER_DEPS.saveChats,
     vaultReady = RUNNER_DEPS.vaultReady,
     runTask = RUNNER_DEPS.runTask,
+    runWithLogin = RUNNER_DEPS.runWithLogin,
     podOk = RUNNER_DEPS.podOk,
     getPod = RUNNER_DEPS.getPod,
     runInBrowser = RUNNER_DEPS.runInBrowser,
@@ -399,9 +401,16 @@ export function createChatRunner(deps) {
     setLimit(null); setBusy(true);
     ctl.current = ac;
     const payload = {mode: m, pod: !!opts.pod, cat, task: opts.send || task, history: hist.current.slice(-6).map((x) => ({role: x.role, content: x.content})), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: sendFiles, ai: aiBlock(), ...(opts.plugin ? {plugin: opts.plugin} : {})};
-    if (opts.long && !opts.reuse) startLong(idx, payload);
+    if (opts.long && !opts.reuse && !sel.runner) startLong(idx, payload);
     let res;
-    try { res = await runTask(payload, (ev) => put(applyEv(t, ev)), ac.signal); }
+    const onEv = (ev) => put(applyEv(t, ev));
+    // A model from an AI login answers in this page (docs/adr/0003): the message must never reach chat's server or another AI.
+    const ask = () => {
+      if (!sel.runner) return runTask(payload, onEv, ac.signal);
+      if (sendFiles.length) { onEv({type: 'error', error: sel.name + ' cannot read files here yet. Remove the file, or choose another AI.', kind: 'other'}); return {status: 200}; }
+      return runWithLogin(sel, [...hist.current.slice(-20).map((x) => ({role: x.role, content: x.content})), {role: 'user', content: payload.task}], onEv, ac.signal);
+    };
+    try { res = await ask(); }
     catch (e) { res = {status: e.name === 'AbortError' ? 0 : -1}; if (res.status === -1 && !isStale()) put({...t, error: {message: 'Could not reach Chat. Check your connection and try again.', kind: 'busy'}}); }
     finishCtl();
     if (isStale()) return;
@@ -580,6 +589,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const persist = useCallback((id) => runnerRef.current.persist(id), []);
 
   const aiBlock = () => {
+    if (sel.runner) return {vision: false, ai: 'login', key: '', model: ''}; // no such AI on the server, so it refuses instead of using another
     const prov = sel.free ? 'wolf' : sel.key;
     const m = sel.free ? sel.model : sel.model || modelFor(sel.key);
     const vision = !sel.free && (sel.key !== 'openrouter' || sel.sees !== false);
@@ -588,7 +598,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
 
   const roll = async () => {
     const h = hist.current, upto = h.length - 6, m = memo.current;
-    if (m.busy || upto - m.n < 6) return;
+    if (sel.runner || m.busy || upto - m.n < 6) return;
     m.busy = true;
     try {
       const r = await fetch('/api/memo', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({memo: m.text, msgs: h.slice(m.n, upto).map((x) => ({role: x.role, content: x.content})), ai: aiBlock()})});
@@ -1053,7 +1063,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
             footerActions={
               <HStack gap={1} align="center" wrap="wrap">
                 <AnswerBar value={answer} onChange={setAnswer} />
-                {brandOf(sel.provider) !== 'wolf' && <Tip brand={brandOf(sel.provider)} keys={KEYS.model} title="Which AI answers" scene="model" text="Which AI answers. The free AI costs nothing; your own key is sent per request and never stored." more="Tap to switch, paste your key, or pick a model. Claude and OpenAI use your own key, so you pay them directly."><span><Button label={sel.name} variant="ghost" size="sm" icon={<Brand name={brandOf(sel.provider)} />} onClick={() => setMdlOpen(true)} /></span></Tip>}
+                {brandOf(sel.provider) !== 'wolf' && <Tip brand={brandOf(sel.provider)} keys={KEYS.model} title="Which AI answers" scene="model" text={sel.runner ? 'Which AI answers: your own ' + sel.providerName + ' account.' : 'Which AI answers. The free AI costs nothing; your own key is sent per request and never stored.'} more="Tap to switch, paste your key, or pick a model. Claude and OpenAI use your own key, so you pay them directly."><span><Button label={sel.name} variant="ghost" size="sm" icon={<Brand name={brandOf(sel.provider)} />} onClick={() => setMdlOpen(true)} /></span></Tip>}
                 {picked.length > 0 && <Tip brand="fleet" title="Where your app runs" scene="computers" text="Where your app runs. Fleet picks the cheapest of your connected computers." more="Tap to connect Daytona, Upstash, E2B or Isorun with a key."><span><Button label={pcLabel} variant="ghost" size="sm" icon={<Brand name={picked[0] || 'fleet'} />} onClick={() => setPcOpen(true)} /></span></Tip>}
               </HStack>
             }
