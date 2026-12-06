@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test';
 import { gzipSync } from 'node:zlib';
-import { appAsset, chatPage, appCsp } from '../src/app-page.js';
+import { appAsset, chatPage, appCsp, EARTH_PATH } from '../src/app-page.js';
 import { APP_JS, APP_CSS, APP_JS_PATH, APP_CSS_PATH, APP_FONTS } from '../src/app.generated.js';
 
 test('the Astryx page links the app files and hands it the visitor facts', () => {
@@ -11,7 +11,7 @@ test('the Astryx page links the app files and hands it the visitor facts', () =>
   expect(boot.login).toBe('ada');
   expect(boot.connected).toEqual(['upstash']);
   // The analytics, the shared Flisk bar and the app itself, from this origin at its hashed name (#351).
-  expect(html.match(/<script[^>]+src="[^"]+"/g)).toEqual([expect.stringContaining('https://flisk.sh/a.js'), expect.stringContaining('https://flisk.si/assets/bar.js'), `<script type="module" src="${APP_JS_PATH}"`]);
+  expect(html.match(/<script[^>]+src="[^"]+"/g)).toEqual([expect.stringContaining('https://flisk.sh/a.js'), expect.stringContaining('https://flisk.si/assets/bar.js'), `<script type="module" src="${APP_JS_PATH}"`, `<script src="${EARTH_PATH}"`]);
   expect(html).toContain(`<link rel="stylesheet" href="${APP_CSS_PATH}">`);
   expect(html).not.toContain(APP_JS.slice(0, 200));
   expect(html).not.toContain(APP_CSS.slice(0, 200));
@@ -181,15 +181,27 @@ test('the home HTML is under 30 KB and its static inline code stays small (#164)
   // The per-visitor values (login, models, theme, map position) are allowed inline: they change on every visit.
   const staticCode = inline.filter((b) => !b.startsWith('window.__BOOT__='));
   expect(inline.some((b) => b.startsWith('window.__BOOT__='))).toBe(true);
-  // Known remaining static inline code: the Earth client (about 8.5 KB). Moving it to a hashed /_app/ file is the next step of #164;
-  // this budget stops it from growing back toward the old 183 KB.
-  expect(staticCode.reduce((n, b) => n + b.length, 0)).toBeLessThan(12 * 1024);
+  // What stays inline is small (the bar's few lines, a style); the Earth client and the app are hashed files. This stops static code
+  // from growing back toward the old 183 KB.
+  expect(staticCode.reduce((n, b) => n + b.length, 0)).toBeLessThan(2 * 1024);
 });
 
 test('the home HTML links the hashed app files instead of carrying them (#164)', async () => {
   const html = await (await home()).text();
   expect(html).toContain(`href="${APP_CSS_PATH}"`);
   expect(html).toContain(`src="${APP_JS_PATH}"`);
+  expect(html).toContain(`src="${EARTH_PATH}"`);
+});
+
+test('the Earth script is served at a name made from its content, kept for a year (#164)', async () => {
+  const { EARTH_JS } = await import('../src/earth.js');
+  expect(EARTH_PATH).toMatch(/^\/_app\/earth\.[0-9a-f]{12}\.js$/);
+  const res = appAsset(EARTH_PATH);
+  expect([res.status, res.headers.get('cache-control'), res.headers.get('content-type')]).toEqual([200, 'public, max-age=31536000, immutable', 'text/javascript; charset=utf-8']);
+  expect(await res.text()).toBe(EARTH_JS);
+  // An old name gets today's file, not kept (never a stale mix); a made-up name is not a file.
+  expect(appAsset('/_app/earth.000000000000.js').headers.get('cache-control')).toBe('no-store');
+  expect(appAsset('/_app/earth.zzzzzzzzzzzz.js')).toBe(null);
 });
 
 test('the per-visitor home HTML stays no-store (#164)', async () => {
