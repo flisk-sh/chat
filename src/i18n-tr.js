@@ -306,6 +306,7 @@ export const TR = {
   "Sample products until a public Thor store is connected. Connecting works on your own shops only.": "Herkese açık bir Thor mağazası bağlanana kadar örnek ürünler. Bağlama yalnızca kendi dükkânlarında çalışır.",
   "that is not a shop id": "bu bir dükkân kimliği değil",
   "Could not reach Chat. Check your connection and try again.": "Chat'e ulaşılamadı. Bağlantını kontrol et ve yeniden dene.",
+  "Voice talk cannot use your AI login. Choose another AI.": "Sesli konuşma AI girişini kullanamaz. Başka bir AI seç.",
   "Close settings": "Ayarları kapat",
   "Search settings": "Ayarlarda ara",
   "Settings sections": "Ayar bölümleri",
