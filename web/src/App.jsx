@@ -401,7 +401,7 @@ export function createChatRunner(deps) {
     setLimit(null); setBusy(true);
     ctl.current = ac;
     const seen = serverMsgs(hist.current);
-    const payload = {mode: m, pod: !!opts.pod, cat, task: opts.send || task, history: seen.slice(-6), askShop: true, shopState: shopStateOf(seen, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: sendFiles, ai: aiBlock(), ...(opts.plugin ? {plugin: opts.plugin} : {})};
+    const payload = {mode: m, pod: !!opts.pod, cat, task: opts.send || task, history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: sendFiles, ai: aiBlock(), ...(opts.plugin ? {plugin: opts.plugin} : {})};
     if (opts.long && !opts.reuse && !sel.runner) startLong(idx, payload);
     let res;
     const onEv = (ev) => put(applyEv(t, ev));
