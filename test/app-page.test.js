@@ -163,3 +163,36 @@ test('localized pages emit og:title and twitter:title matching <title>', () => {
     expect(twTitle).toBe(title);
   }
 });
+
+// #164: the home page is per visitor (login, models, theme) and stays no-store, so it must stay small; the static CSS and JS
+// live in hashed /_app/ files that a returning visitor keeps for a year.
+const home = async () => {
+  const { default: worker } = await import('../src/index.js');
+  const env = { SESSION_SECRET: 'x'.repeat(32) };
+  return worker.fetch(new Request('https://chat.test/'), env);
+};
+
+test('the home HTML is under 30 KB and its static inline code stays small (#164)', async () => {
+  const res = await home();
+  const html = await res.text();
+  expect(res.status).toBe(200);
+  expect(new TextEncoder().encode(html).length).toBeLessThan(30 * 1024);
+  const inline = [...html.matchAll(/<(style|script)\b[^>]*>([\s\S]*?)<\/\1>/g)].map((m) => m[2]);
+  // The per-visitor values (login, models, theme, map position) are allowed inline: they change on every visit.
+  const staticCode = inline.filter((b) => !b.startsWith('window.__BOOT__='));
+  expect(inline.some((b) => b.startsWith('window.__BOOT__='))).toBe(true);
+  // Known remaining static inline code: the Earth client (about 8.5 KB). Moving it to a hashed /_app/ file is the next step of #164;
+  // this budget stops it from growing back toward the old 183 KB.
+  expect(staticCode.reduce((n, b) => n + b.length, 0)).toBeLessThan(12 * 1024);
+});
+
+test('the home HTML links the hashed app files instead of carrying them (#164)', async () => {
+  const html = await (await home()).text();
+  expect(html).toContain(`href="${APP_CSS_PATH}"`);
+  expect(html).toContain(`src="${APP_JS_PATH}"`);
+});
+
+test('the per-visitor home HTML stays no-store (#164)', async () => {
+  const res = await home();
+  expect(res.headers.get('cache-control')).toBe('no-store');
+});
