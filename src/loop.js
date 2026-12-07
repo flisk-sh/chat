@@ -686,6 +686,35 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     emit({ type: 'answer', text });
     return await finish(text);
   }
+  const publishPage = async (path) => {
+    const r = await computer.read(podId, path);
+    if (r.error) return { error: r.error };
+    if (r.data.encoding !== 'utf8') return { error: 'that file is not text' };
+    const page = await inlineLocal(r.data.content, path, (p) => computer.read(podId, p));
+    if (page.missing.length) return { error: `the page links ${page.missing.join(', ')}, which could not be read next to it: write ${page.missing.length === 1 ? 'that file' : 'those files'} first, then publish again` };
+    const formError = await formScriptError(page.html);
+    if (formError) return { error: formError };
+    // A page that carries its pictures is bigger than a plain one: it gets the room a layout page with a photo has.
+    const made = await publish(withPageLang(page.html, lang), page.pictures ? { limit: MAX_LAYOUT_BYTES } : undefined);
+    if (made.error) return { error: made.error };
+    links.push(made.url);
+    return { published: made.url };
+  };
+  // Out of steps with a page written but no link: the computer stops with the answer, so publish the page first or the
+  // files are lost. No model call. Never for an app with an API, or a task that used git (its pages may be private code).
+  const salvagePage = async () => {
+    if (!podId || links.length || !building || ranApp || steps.some((s) => s.action.type === 'run' && /\b(git|gh)\b/.test(s.action.command))) return null;
+    const pages = steps.filter((s) => s.written && /\.html?$/i.test(s.written)).map((s) => s.written);
+    const path = pages.findLast((p) => /(^|\/)index\.html$/i.test(p)) || pages.at(-1);
+    if (!path) return null;
+    emit({ type: 'publish', path });
+    const shown = await publishPage(path).catch((e) => ({ error: String(e?.message || e) }));
+    emit({ type: 'output', ...shown });
+    steps.push({ action: { type: 'publish', path }, ...shown });
+    if (!shown.published) return null;
+    stats.copy = true;
+    return shown.published;
+  };
   try {
     for (let step = 1; step <= maxSteps; step++) {
       emit({ type: 'thinking', step });
@@ -923,6 +952,11 @@ export async function runTask({ grade = null, stream = false, decision = null, c
           step--;
           continue;
         }
+        const saved = last ? await salvagePage() : null;
+        if (saved) {
+          const kept = `I published what I had, it may be incomplete: ${saved}`;
+          text = action.type === 'say' ? `${text}\n\n${kept}` : `I ran out of steps (${maxSteps}) before finishing. ${kept}`;
+        }
         emit({ type: 'answer', text });
         return await finish(text);
       }
@@ -1142,22 +1176,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       } else if (action.type === 'publish') {
         stats.copy = true;
         emit({ type: 'publish', path: action.path });
-        const r = await computer.read(podId, action.path);
-        const page = r.error || r.data.encoding !== 'utf8' ? null : await inlineLocal(r.data.content, action.path, (p) => computer.read(podId, p));
-        const formError = page && !page.missing.length ? await formScriptError(page.html) : '';
-        if (r.error) shown = { error: r.error };
-        else if (!page) shown = { error: 'that file is not text' };
-        else if (page.missing.length) shown = { error: `the page links ${page.missing.join(', ')}, which could not be read next to it: write ${page.missing.length === 1 ? 'that file' : 'those files'} first, then publish again` };
-        else if (formError) shown = { error: formError };
-        else {
-          // A page that carries its pictures is bigger than a plain one: it gets the room a layout page with a photo has.
-          const made = await publish(withPageLang(page.html, lang), page.pictures ? { limit: MAX_LAYOUT_BYTES } : undefined);
-          if (made.error) shown = { error: made.error };
-          else {
-            links.push(made.url);
-            shown = { published: made.url };
-          }
-        }
+        shown = await publishPage(action.path);
       } else {
         emit({ type: 'read', path: action.path });
         const r = await computer.read(podId, action.path);

@@ -956,6 +956,51 @@ describe('step budget', () => {
     await runTask2({ task: 'x', model: async (m) => ((sys ??= m[0].content), { text: '{"say":"ok"}' }), computer, maxSteps: 16 });
     expect(sys).toContain('After at most 15 actions');
   });
+
+  describe('keeping written files', () => {
+    const fileComputer = (files = {}) => ({
+      start: async () => ({ data: { id: 'p', provider: 'x' } }),
+      write: async (_, path, content) => ((files[path.split('/').pop()] = content), { data: {} }),
+      read: async (_, path) => { const content = files[path.split('/').pop()]; return content == null ? { error: 'no such file' } : { data: { content, encoding: 'utf8' } }; },
+      run: async () => ({ data: { exitCode: 0, stdout: '', stderr: '' } }),
+      stop: async () => ({ status: 200 }),
+    });
+    const writes = [
+      '{"write":{"path":"index.html","content":"<link rel=\\"stylesheet\\" href=\\"styles.css\\"><h1>Counter</h1>"}}',
+      '{"write":{"path":"styles.css","content":"h1{color:red}"}}',
+    ];
+    const run = async (replies, { task = 'make a click counter page', maxSteps = 3, reroutes = 0 } = {}) => {
+      const published = [];
+      const r = await runTask2({
+        task, maxSteps, computer: fileComputer(), wait: async () => {},
+        model: async (_, o) => { for (let i = 0; i < reroutes; i++) o.onReroute(`model ${i} is busy`); return { text: replies.shift() }; },
+        publish: async (html) => (published.push(html), { url: 'https://chat.flisk.si/s/abc' }),
+      });
+      return { ...r, published };
+    };
+
+    for (const [name, lastReply] of [['another action', '{"run":"ls"}'], ['words', '{"say":"Almost done."}']]) {
+      test(`out of steps with ${name} as the last reply publishes the written page`, async () => {
+        const r = await run([...writes, lastReply]);
+        expect(r.published).toHaveLength(1);
+        expect(r.published[0]).toContain('h1{color:red}');
+        expect(r.answer).toContain('https://chat.flisk.si/s/abc');
+        expect(r.links).toEqual(['https://chat.flisk.si/s/abc']);
+      });
+    }
+
+    test('a task that used git is not published on its own', async () => {
+      const r = await run(['{"run":"git clone x"}', writes[0], '{"run":"ls"}']);
+      expect(r.published).toHaveLength(0);
+      expect(r.answer).toContain('ran out of steps (3)');
+    });
+
+    test('model fail-overs do not use up steps', async () => {
+      const r = await run([...writes, '{"publish":"index.html"}', '{"say":"Done."}'], { maxSteps: 4, reroutes: 3 });
+      expect(r.published).toHaveLength(1);
+      expect(r.answer).toContain('Done.');
+    });
+  });
 });
 
 test('localhost links in an answer get a note that the computer has stopped', async () => {
