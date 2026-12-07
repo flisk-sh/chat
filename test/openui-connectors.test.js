@@ -365,3 +365,27 @@ describe('a message from a private block waits for a second press', () => {
     expect(visibleWords('Line one\nline two')).toBe('Line one\nline two');
   });
 });
+
+describe('the browser computer socket offers the computer tools', () => {
+  const instructions = async (fleet) => {
+    const e = env({ FLEET_URL: 'https://fleet.flisk.si', INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions' });
+    const { fetchImpl: other } = upstream({ fleet });
+    let system = '';
+    const fetchImpl = async (url, init = {}) => {
+      if (new URL(String(url)).hostname !== 'inf.test') return other(url, init);
+      system = JSON.parse(init.body).messages[0].content;
+      return Response.json({ choices: [{ message: { content: '{"say":"ok"}' } }] });
+    };
+    const on = {};
+    const socket = { send() {}, close() {}, addEventListener: (n, fn) => (on[n] = fn) };
+    let job;
+    await handle(new Request(`${ORIGIN}/api/run`, { headers: { upgrade: 'websocket', origin: ORIGIN, cookie: await cookie(e, 'octocat') } }), e, { fetchImpl, socketPair: () => [null, socket], waitUntil: (p) => (job = p) });
+    on.message({ data: JSON.stringify({ type: 'task', task: 'a dashboard of my pods', history: [], files: [], ai: {}, genui: true }) });
+    await job;
+    return system;
+  };
+  test('with a computer connected, and not without one', async () => {
+    expect(await instructions({ upstash: {} })).toContain('fleet_computers_pod_list');
+    expect(await instructions({})).not.toContain('fleet_computers_pod_list');
+  });
+});
