@@ -1,4 +1,4 @@
-// Writes src/openui-prompt.generated.js (gitignored) from the official libraries (docs/adr/0004).
+// Writes src/openui-prompt.generated.js (committed: the Worker code must import without a web build) from the official libraries (docs/adr/0004).
 // core: visuals, forms and follow-ups. full: the whole chat library with state and tools. dashboard: root Stack.
 import {writeFileSync} from 'node:fs';
 import {generateSystemPrompt} from '@openuidev/react-lang';

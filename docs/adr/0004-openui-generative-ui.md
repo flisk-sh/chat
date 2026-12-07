@@ -42,7 +42,7 @@ Fence rules: opener and closer are whole lines; a ``` inside an open `"` string 
 ### `src/openui-prompt.js` and `src/openui-prompt.generated.js`
 
 ```js
-// generated, gitignored
+// generated and committed, so the Worker code imports without a web build; CI fails when it is stale
 export const PROMPTS = { core, full, dashboard };   // strings
 // hand written
 asksForUi(task)                                     // boolean; English and Ukrainian words at least
