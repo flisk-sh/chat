@@ -194,3 +194,10 @@ describe('a file escaped twice is written with real line breaks (#671)', () => {
     expect(files['~/c/app.js']).toBe(real);
   });
 });
+
+test('a script end tag with a space still ends the code part', () => {
+  const page = String.raw`<body>\n<script>let a = 'x\ny';\nrun(a);\n</script >\n<p>it's done</p>\n</body>`;
+  const out = unescapeFile('index.html', page);
+  expect(out).toContain(String.raw`'x\ny'`);
+  expect(out).toContain("<p>it's done</p>\n</body>");
+});

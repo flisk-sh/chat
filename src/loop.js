@@ -95,7 +95,7 @@ export function unescapeFile(path, content) {
   if (!kind.startsWith('htm')) return decodeCode(content);
   // In a page, quotes in the text are not strings: only scripts and styles are read as code.
   return content
-    .split(/(<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>)/i)
+    .split(/(<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)\b[^>]*>)/i)
     .map((part, i) => (i % 2 ? decodeCode(part) : part.replace(/\\([nrt])/g, (_, c) => ESCAPED[c])))
     .join('');
 }
