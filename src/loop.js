@@ -203,8 +203,13 @@ function stripCssComments(css) {
   }
   return out;
 }
+// The browser loads nothing from inside a comment. One pass by position, so cutting a comment never joins text into a new one.
+function stripHtmlComments(html) {
+  const [first, ...rest] = html.split('<!--');
+  return first + rest.map((part) => (part.includes('-->') ? part.slice(part.indexOf('-->') + 3) : part)).join(' ');
+}
 export function externalAssets(html) {
-  const s = String(html ?? '').replace(/<!--[\s\S]*?-->/g, '');
+  const s = stripHtmlComments(String(html ?? ''));
   const found = [];
   for (const m of s.matchAll(/<(?:img|script|source|video|audio|iframe|embed)\b[^>]*>/gi)) {
     const src = attr(m[0], 'src');
