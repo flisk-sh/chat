@@ -1226,10 +1226,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
               : `Content:\n${shown.content}`;
       messages.push({ role: 'user', content: `${fence(note, 'tool_output')}\n\nNext action as JSON only.` });
     }
-    // The last step was spent on a search or a lookup, which goes round the loop instead of answering.
-    const saved = await salvagePage();
-    if (saved) emit({ type: 'answer', text: keptNote(saved) });
-    return await finish(saved ? keptNote(saved) : null, 'ran out of steps');
+    return await finish(null, 'ran out of steps');
   } catch (e) {
     return await fail(String(e?.message || e).slice(0, 200));
   }
