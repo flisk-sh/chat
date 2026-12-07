@@ -446,12 +446,13 @@ export function createChatRunner(deps) {
     const idx = opts.reuse ? (Number.isInteger(opts.at) ? opts.at : turns.length - 1) : turns.length;
     const older = opts.reuse && idx < turns.length - 1;
     const dropTurn = (all) => all.filter((_, i) => i !== idx);
-    // A message refused at the free limit goes back in the box with its files (#689), unless something newer is there.
+    // A message refused at the free limit goes back in the box with its files (#689), unless there is a newer draft or file: the two are never mixed.
     const refused = (body) => {
       setTurns(dropTurn); setLimit(limitInfo(body, fromUi ? '' : task));
-      if (fromUi) return;
-      setValue((v) => v || task);
-      if (sendFiles.length) setFiles((f) => (f.length ? f : sendFiles));
+      const now = getState();
+      if (fromUi || now.value || now.files?.length) return;
+      setValue(task);
+      if (sendFiles.length) setFiles(sendFiles);
     };
     let t = newTurn(task);
     // A button turn stays one when it is sent again: its words are still model text.
@@ -785,7 +786,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       hist.current[hist.current.length - 1] = {...last, content: capAnswer(reply), ...(hasUi(reply) && x.uid ? {uid: x.uid} : {})};
     }
   };
-  stateRef.current = {busy, mode, turns, picked, sel, startLong, roll, aiBlock};
+  stateRef.current = {busy, mode, turns, value, files, picked, sel, startLong, roll, aiBlock};
   runnerRef.current ||= createChatRunner({
     hist, memo, ctl, longCtl, runSeq, chatIdRef, readerRef,
     getState: () => stateRef.current,

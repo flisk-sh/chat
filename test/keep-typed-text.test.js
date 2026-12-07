@@ -24,7 +24,7 @@ async function refusedSend(opts, typed = '', attached = []) {
   const apply = (v, cur) => (typeof v === 'function' ? v(cur) : v);
   const { run } = createChatRunner({
     hist: { current: [] }, memo: { current: { text: '', n: 0 } }, ctl: { current: null }, longCtl: { current: [] }, runSeq: { current: 0 }, chatIdRef: { current: 'c1' }, readerRef: { current: null },
-    getState: () => ({ busy: false, mode: 'auto', turns, picked: [], sel: { id: 'free' }, startLong: no, roll: no, aiBlock: () => ({}) }),
+    getState: () => ({ busy: false, mode: 'auto', turns, value, files, picked: [], sel: { id: 'free' }, startLong: no, roll: no, aiBlock: () => ({}) }),
     setTurns: (v) => { turns = apply(v, turns); }, setValue: (v) => { value = apply(v, value); }, setFiles: (v) => { files = apply(v, files); }, setLimit: (v) => { limit = v; },
     setChatId: no, setBusy: no, setPanel: no, setNavOpen: no, setNotice: no, setChats: no,
     loadChats: () => [], saveChats: no, vaultReady: null, markEngaged: no,
@@ -38,6 +38,14 @@ test('a message refused at the free limit goes back in the box with its files', 
   const file = { name: 'a.txt' };
   const r = await refusedSend({ files: [file] });
   expect([r.value, r.files, r.limit.task, r.turns]).toEqual(['What is 3+3?', [file], 'What is 3+3?', []]);
+});
+
+test('a newer draft or a newly attached file is never mixed with the refused message', async () => {
+  const old = { name: 'a.txt' }, added = { name: 'b.txt' };
+  const draft = await refusedSend({ files: [old] }, 'newer draft');
+  expect([draft.value, draft.files]).toEqual(['newer draft', []]);
+  const attached = await refusedSend({ files: [old] }, '', [added]);
+  expect([attached.value, attached.files]).toEqual(['', [added]]);
 });
 
 test('it never replaces a newer draft, and a button press puts nothing in the box', async () => {
