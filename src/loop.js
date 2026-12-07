@@ -700,20 +700,46 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     links.push(made.url);
     return { published: made.url };
   };
-  // Out of steps with a page written but no link: the computer stops with the answer, so publish the page first or the
-  // files are lost. No model call. Never for an app with an API, or a task that used git (its pages may be private code).
-  const salvagePage = async () => {
-    if (!podId || links.length || !building || ranApp || steps.some((s) => s.action.type === 'run' && /\b(git|gh)\b/.test(s.action.command))) return null;
-    const pages = steps.filter((s) => s.written && /\.html?$/i.test(s.written)).map((s) => s.written);
+  // About to end with a page written but no link: the computer stops with the answer, so publish the page first or the
+  // files are lost. No model call. `pending` is the last step's action: its write is done first, as the page may link it.
+  // The link is public and nobody asked for it, so never when the computer could hold private data (a GitHub token, an
+  // attached file, a git or gh command), and never for an app with an API.
+  const salvagePage = async (pending = null) => {
+    if (!podId || links.length || !building || ranApp || token || files.length || steps.some((s) => s.action.type === 'run' && /\b(git|gh)\b/.test(s.action.command))) return null;
+    const write = pending?.type === 'write' && !fliskGenerated(pending.path) ? pending : null;
+    const pages = [...steps.map((s) => s.written), write?.path].filter((p) => p && /\.html?$/i.test(p));
     const path = pages.findLast((p) => /(^|\/)index\.html$/i.test(p)) || pages.at(-1);
     if (!path) return null;
-    emit({ type: 'publish', path });
-    const shown = await publishPage(path).catch((e) => ({ error: String(e?.message || e) }));
-    emit({ type: 'output', ...shown });
-    steps.push({ action: { type: 'publish', path }, ...shown });
-    if (!shown.published) return null;
-    stats.copy = true;
-    return shown.published;
+    // Never throws: it also runs on the way out of a failed task, which still has to stop the computer.
+    try {
+      if (write) {
+        emit({ type: 'write', path: write.path, bytes: write.content.length });
+        const r = await computer.write(podId, write.path, write.content);
+        const done = r.error ? { error: r.error } : { written: write.path };
+        emit({ type: 'output', ...done });
+        steps.push({ action: write, ...done });
+        if (r.error) return null; // the old copy of that file would be published
+      }
+      emit({ type: 'publish', path });
+      const shown = await publishPage(path).catch((e) => ({ error: String(e?.message || e) }));
+      emit({ type: 'output', ...shown });
+      steps.push({ action: { type: 'publish', path }, ...shown });
+      if (!shown.published) return null;
+      stats.copy = true;
+      return shown.published;
+    } catch (e) {
+      console.warn('keeping the written page failed:', String(e?.message || e).slice(0, 200));
+      return null;
+    }
+  };
+  const keptNote = (url) => `I published what I had, it may be incomplete: ${url}`;
+  // Every way out on an error: the link goes out as the answer, next to the error.
+  const fail = async (error, kind) => {
+    const saved = await salvagePage();
+    const answer = saved ? keptNote(saved) : null;
+    if (answer) emit({ type: 'answer', text: answer });
+    emit({ type: 'error', error, ...(kind ? { kind } : {}) });
+    return await finish(answer, error);
   };
   try {
     for (let step = 1; step <= maxSteps; step++) {
@@ -779,8 +805,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         }
       }
       if (reply.error) {
-        emit({ type: 'error', error: reply.error, kind: reply.kind });
-        return await finish(null, reply.error);
+        return await fail(reply.error, reply.kind);
       }
       messages.push({ role: 'assistant', content: reply.text });
       // Several independent lookups in one reply run side by side, so the task waits for the slowest, not for the sum, and the model
@@ -845,8 +870,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         const done = await Promise.all(jobs);
         const failed = done.find((d) => d && typeof d === 'object' && SUBREQUESTS_RE.test(d.error || ''));
         if (failed) {
-          emit({ type: 'error', error: SUBREQUESTS_USED, kind: 'subrequests' });
-          return await finish(null, SUBREQUESTS_USED);
+          return await fail(SUBREQUESTS_USED, 'subrequests');
         }
         const body = [...done.map((d) => (typeof d === 'object' ? d.text : d)), ...notes].map((t, i, all) => fence(`Result ${i + 1} of ${all.length}:\n${t}`, 'tool_output')).join('\n\n');
         messages.push({ role: 'user', content: `${body}\n\nNext action as JSON only (usually "say").` });
@@ -952,11 +976,8 @@ export async function runTask({ grade = null, stream = false, decision = null, c
           step--;
           continue;
         }
-        const saved = last ? await salvagePage() : null;
-        if (saved) {
-          const kept = `I published what I had, it may be incomplete: ${saved}`;
-          text = action.type === 'say' ? `${text}\n\n${kept}` : `I ran out of steps (${maxSteps}) before finishing. ${kept}`;
-        }
+        const saved = last ? await salvagePage(action) : null;
+        if (saved) text = action.type === 'say' ? `${text}\n\n${keptNote(saved)}` : `I ran out of steps (${maxSteps}) before finishing. ${keptNote(saved)}`;
         emit({ type: 'answer', text });
         return await finish(text);
       }
@@ -984,8 +1005,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
           }
           const r = await w.widget.run(w.input, { fetch: fetchImpl, citable, maps, gateway, webRead });
           if (r.error && SUBREQUESTS_RE.test(r.error)) {
-            emit({ type: 'error', error: SUBREQUESTS_USED, kind: 'subrequests' });
-            return await finish(null, SUBREQUESTS_USED);
+            return await fail(SUBREQUESTS_USED, 'subrequests');
           }
           if (r.error) {
             emit({ type: 'output', error: r.error });
@@ -1206,10 +1226,11 @@ export async function runTask({ grade = null, stream = false, decision = null, c
               : `Content:\n${shown.content}`;
       messages.push({ role: 'user', content: `${fence(note, 'tool_output')}\n\nNext action as JSON only.` });
     }
-    return await finish(null, 'ran out of steps');
+    // The last step was spent on a search or a lookup, which goes round the loop instead of answering.
+    const saved = await salvagePage();
+    if (saved) emit({ type: 'answer', text: keptNote(saved) });
+    return await finish(saved ? keptNote(saved) : null, 'ran out of steps');
   } catch (e) {
-    const why = String(e?.message || e).slice(0, 200);
-    emit({ type: 'error', error: why });
-    return await finish(null, why);
+    return await fail(String(e?.message || e).slice(0, 200));
   }
 }

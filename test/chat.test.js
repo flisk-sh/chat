@@ -969,14 +969,17 @@ describe('step budget', () => {
       '{"write":{"path":"index.html","content":"<link rel=\\"stylesheet\\" href=\\"styles.css\\"><h1>Counter</h1>"}}',
       '{"write":{"path":"styles.css","content":"h1{color:red}"}}',
     ];
-    const run = async (replies, { task = 'make a click counter page', maxSteps = 3, reroutes = 0 } = {}) => {
+    // A reply that is a string is the model's text; an object is the whole model result, an Error is thrown.
+    const run = async (replies, { task = 'make a click counter page', maxSteps = 3, computer = {}, publishError = '', ...extra } = {}) => {
       const published = [];
+      const events = [];
       const r = await runTask2({
-        task, maxSteps, computer: fileComputer(), wait: async () => {},
-        model: async (_, o) => { for (let i = 0; i < reroutes; i++) o.onReroute(`model ${i} is busy`); return { text: replies.shift() }; },
-        publish: async (html) => (published.push(html), { url: 'https://chat.flisk.si/s/abc' }),
+        task, maxSteps, computer: { ...fileComputer(), ...computer }, wait: async () => {}, emit: (e) => events.push(e),
+        model: async () => { const x = replies.shift(); if (x instanceof Error) throw x; return typeof x === 'string' ? { text: x } : x; },
+        publish: async (html) => (publishError ? { error: publishError } : (published.push(html), { url: 'https://chat.flisk.si/s/abc' })),
+        ...extra,
       });
-      return { ...r, published };
+      return { ...r, published, events };
     };
 
     for (const [name, lastReply] of [['another action', '{"run":"ls"}'], ['a web search', '{"search":"click counter"}'], ['text that is not JSON', 'almost'], ['words', '{"say":"Almost done."}']]) {
@@ -989,17 +992,45 @@ describe('step budget', () => {
       });
     }
 
-    test('a task that used git is not published on its own', async () => {
-      const r = await run(['{"run":"git clone x"}', writes[0], '{"run":"ls"}']);
-      expect(r.published).toHaveLength(0);
-      expect(r.answer).toContain('ran out of steps (3)');
+    const plain = '{"write":{"path":"index.html","content":"<h1>Counter</h1>"}}';
+    const appWrite = '{"write":{"path":"app.js","content":"count()"}}';
+    const linksApp = '{"write":{"path":"index.html","content":"<h1>Counter</h1><script src=\\"app.js\\"></script>"}}';
+
+    test('the file written by the last reply is on the computer before the page is published', async () => {
+      const r = await run([linksApp, '{"run":"ls"}', appWrite]);
+      expect(r.published).toHaveLength(1);
+      expect(r.published[0]).toContain('count()');
     });
 
-    test('model fail-overs do not use up steps', async () => {
-      const r = await run([...writes, '{"publish":"index.html"}', '{"say":"Done."}'], { maxSteps: 4, reroutes: 3 });
-      expect(r.published).toHaveLength(1);
-      expect(r.answer).toContain('Done.');
-    });
+    for (const [name, end] of [
+      ['a model error', { error: 'limit reached', kind: 'limit' }],
+      ['a thrown error', new Error('boom')],
+    ]) {
+      test(`${name} still publishes the written page and stops the computer`, async () => {
+        const r = await run([...writes, end]);
+        expect(r.published).toHaveLength(1);
+        expect(r.answer).toContain('https://chat.flisk.si/s/abc');
+        expect(r.error).toBeTruthy();
+        expect(r.events.map((e) => e.type).slice(-3)).toEqual(['answer', 'error', 'pod_stopped']);
+      });
+    }
+
+    for (const [name, replies, options] of [
+      ['a task that used git', ['{"run":"git clone x"}', plain, '{"run":"ls"}']],
+      ['a task with GitHub connected', ['{"run":"curl https://api.github.com/repos/a/b/contents"}', plain, '{"run":"ls"}'], { github: { login: 'a', token: 't' } }],
+      ['a task with an attached file', [...writes, '{"run":"ls"}'], { files: [{ path: 'a.txt', content: 'x' }] }],
+      ['an app run with an API', ['{"run":"flisk up"}', plain, '{"run":"ls"}']],
+      ['a task that is not a build', [...writes, '{"run":"ls"}'], { task: 'what is in this folder?' }],
+      ['a page with a linked file never written', [linksApp, '{"run":"ls"}', '{"run":"ls"}']],
+      ['a page the site refuses', [...writes, '{"run":"ls"}'], { publishError: 'too big' }],
+    ]) {
+      test(`${name} is not published on its own`, async () => {
+        const r = await run(replies, options);
+        expect(r.published).toHaveLength(0);
+        expect(r.links).toEqual([]);
+        expect(r.answer).toContain('ran out of steps (3)');
+      });
+    }
   });
 });
 
