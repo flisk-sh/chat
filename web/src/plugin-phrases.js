@@ -9,7 +9,7 @@ const EDITOR_ONLY = ['studio.rotate-flip', 'studio.adjust', 'studio.resize', 'st
 const plain = (s) => String(s || '').toLowerCase().replace(/[.,!?]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 // {view, answer} or {answer}, or null for anything else.
-export function parsePluginPhrase(text, {studio = false} = {}) {
+export function parsePluginPhrase(text, {studio = ''} = {}) {
   const said = plain(text);
   const p = said && catalog.plugins.find((x) => x.group !== 'Connectors' && (x.voice || []).some((v) => plain(v) === said));
   if (!p) return null;

@@ -79,7 +79,7 @@ function argsOf(input = {}) {
 }
 
 const tools = {}, unwired = {};
-for (const file of readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+for (const file of readdirSync(dir).filter((f) => f.endsWith('.json')).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))) {
   const connector = file.slice(0, -5);
   const m = JSON.parse(readFileSync(new URL(file, dir), 'utf8'));
   for (const cap of m.capabilities || []) {

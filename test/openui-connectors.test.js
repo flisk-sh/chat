@@ -361,7 +361,7 @@ describe('a message from a private block waits for a second press', () => {
   });
 
   test('characters nobody sees do not go along', () => {
-    expect(visibleWords('Yes​ ‮ please️\u{e0041}\t\tnow  ')).toBe('Yes please now');
+    expect(visibleWords('Yes​ \u202e please️\u{e0041}\t\tnow  ')).toBe('Yes please now');
     expect(visibleWords('Line one\nline two')).toBe('Line one\nline two');
   });
 });
