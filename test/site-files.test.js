@@ -201,3 +201,20 @@ test('a script end tag with a space still ends the code part', () => {
   expect(out).toContain(String.raw`'x\ny'`);
   expect(out).toContain("<p>it's done</p>\n</body>");
 });
+
+test('a "\n" inside a regex literal stays, and a quote in one does not hide the code after it', () => {
+  const minified = String.raw`a.replace(/;\n/g,"");b.split(/}\n/);`;
+  expect(unescapeFile('a.js', minified)).toBe(minified);
+  const quote = 's.replace(/"/g,\'q\');\nlet a = 1;\nlet b = "x";\n';
+  expect(unescapeFile('a.js', quote.replaceAll('\n', '\\n'))).toBe(quote);
+  const page = String.raw`<body>\n<p>a</p>\n<script>const re=/\n/;</script>\n</body>`;
+  expect(unescapeFile('i.html', page)).toContain(String.raw`const re=/\n/;`);
+});
+
+test('a script without semicolons, alone or inside a correct page, is decoded', () => {
+  const js = 'const a = 1\nconst b = 2\nrender()\n';
+  const twice = js.replaceAll('\n', '\\n');
+  expect(unescapeFile('a.js', twice)).toBe(js);
+  const markup = (script) => `<body>\n<pre>a\\nb</pre>\n<script>${script}</script>\n</body>\n`;
+  expect(unescapeFile('i.html', markup(twice))).toBe(markup(js));
+});
