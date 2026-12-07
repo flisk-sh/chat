@@ -130,7 +130,7 @@ describe('/api/run flags', () => {
     const cookie = (await makeSession(e, 'octocat')).split(';')[0];
     const seen = [];
     const model = openai('{"say":"hi"}', seen);
-    const fetchImpl = async (u, init) => (String(u).startsWith('https://fleet.test') ? Response.json({ connections: {} }) : String(u).includes('api.openai.com') ? model(u, init) : new Response('', { status: 404 }));
+    const fetchImpl = async (u, init) => (new URL(u).hostname === 'fleet.test' ? Response.json({ connections: {} }) : new URL(u).hostname === 'api.openai.com' ? model(u, init) : new Response('', { status: 404 }));
     await (await post(e, cookie, '/api/run', { task: 'say hi', ai: OWN, ...body }, { fetchImpl })).text();
     return { system: JSON.stringify(seen), github: looked.some((s) => /github/i.test(s)) };
   };

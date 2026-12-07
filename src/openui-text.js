@@ -28,7 +28,7 @@ function scan(text) {
   const parts = [];
   let md = [], ui = null, quote = '', other = '', at = 0;
   const flush = () => {
-    const t = md.join('\n').replace(/^(?:[ \t]*\r?\n)+/, '').replace(/\s+$/, '');
+    const t = md.join('\n').replace(/^(?:[ \t]*\r?\n)+/, '').trimEnd();
     if (t) parts.push({ type: 'md', text: t });
     md = [];
   };
@@ -68,7 +68,7 @@ export const hasUi = (text) => splitUi(text).some((p) => p.type === 'ui');
 export function stripUi(text, note = '') {
   const src = String(text ?? '');
   const parts = splitUi(src);
-  if (!parts.some((p) => p.type === 'ui')) return parts.length && parts[0].text === src.replace(/\s+$/, '') ? src : parts.map((p) => p.text).join('\n\n');
+  if (!parts.some((p) => p.type === 'ui')) return parts.length && parts[0].text === src.trimEnd() ? src : parts.map((p) => p.text).join('\n\n');
   return parts.map((p) => (p.type === 'ui' ? note : p.text)).filter(Boolean).join('\n\n');
 }
 
@@ -149,7 +149,7 @@ export function plainAnswer(text, max) {
 
 // A program fenced so that splitUi reads it back as one closed block, even when a reply was cut inside a string.
 function fenced(program) {
-  const code = String(program).replace(/^(?:\r?\n)+/, '').replace(/\s+$/, '');
+  const code = String(program).replace(/^(?:\r?\n)+/, '').trimEnd();
   const lines = code.split('\n');
   let quote = '', safe = [];
   for (const line of lines) {
