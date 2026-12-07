@@ -979,7 +979,7 @@ describe('step budget', () => {
       return { ...r, published };
     };
 
-    for (const [name, lastReply] of [['another action', '{"run":"ls"}'], ['words', '{"say":"Almost done."}']]) {
+    for (const [name, lastReply] of [['another action', '{"run":"ls"}'], ['a web search', '{"search":"click counter"}'], ['text that is not JSON', 'almost'], ['words', '{"say":"Almost done."}']]) {
       test(`out of steps with ${name} as the last reply publishes the written page`, async () => {
         const r = await run([...writes, lastReply]);
         expect(r.published).toHaveLength(1);

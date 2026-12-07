@@ -900,7 +900,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         continue;
       }
       // Search mode: a web search runs in the Worker (no computer), and the numbered sources go back to the model.
-      if (action.type === 'search') {
+      if (action.type === 'search' && !last) {
         if (mode !== 'search') {
           messages.push({ role: 'user', content: 'Web search is off in this mode. Use the computer or answer with "say".\n\nNext action as JSON only.' });
           continue;
