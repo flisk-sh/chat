@@ -346,7 +346,11 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
 
 const RUNNER_DEPS = {loadChats, saveChats, vaultReady, runTask, runWithLogin, podOk, getPod, runInBrowser, markEngaged, loadOpenUI, fixUi};
 
-const newId = () => 'u' + crypto.randomUUID();
+const newId = () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(4));
+  const rnd = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 6);
+  return 'u' + Date.now().toString(36) + rnd;
+};
 // The bundle is a help, never a gate: a load that fails or hangs leaves the answer as it came.
 const soon = (p, ms = 15000) => new Promise((res) => { const t = setTimeout(res, ms, null); p.then((v) => { clearTimeout(t); res(v); }, () => { clearTimeout(t); res(null); }); });
 
