@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
 import { appPage } from '../src/page.js';
-import { inlineLocal, localImages, MAX_LAYOUT_BYTES, runTask } from '../src/loop.js';
+import { inlineLocal, localImages, MAX_LAYOUT_BYTES, runTask, unescapeFile } from '../src/loop.js';
 import { SYSTEM } from '../src/prompt.js';
 
 const scripted = (...texts) => { let i = 0; return async () => ({ text: texts[Math.min(i++, texts.length - 1)] }); };
@@ -153,5 +153,44 @@ describe('the "What" guess from the request', () => {
   test('a real app is still an app', () => {
     expect(guess('Build a tip calculator web page with a dark theme.')).toBe('A small app');
     expect(guess('a booking app for my salon')).toBe('A small app');
+  });
+});
+
+describe('a file escaped twice is written with real line breaks (#671)', () => {
+  const real = "const countEl = document.getElementById('count');\nlet count = 0;\n// don't reset\nbtn.addEventListener('click', () => {\n  countEl.textContent = ++count;\n});\n";
+  const twice = real.replaceAll('\n', '\\n');
+
+  test('a script is decoded and parses', () => {
+    expect(() => new Function(twice)).toThrow(SyntaxError);
+    expect(unescapeFile('~/c/app.js', twice)).toBe(real);
+  });
+
+  test('a stylesheet and a page are decoded, and a "\\n" inside a string stays', () => {
+    expect(unescapeFile('s.css', '.a {\\n  color: red;\\n}\\n')).toBe('.a {\n  color: red;\n}\n');
+    expect(unescapeFile('i.html', '<p>it\'s</p>\\n<script>\\nconst a = x.join("\\n");\\n</script>\\n<p>\'</p>'))
+      .toBe('<p>it\'s</p>\n<script>\nconst a = x.join("\\n");\n</script>\n<p>\'</p>');
+  });
+
+  test('correct files and other kinds of file are left alone', () => {
+    for (const [path, content] of [
+      ['a.js', 'const t = s.split("\\n").join(\'{\\n};\\n\');'],
+      ['a.js', 'x.split(/\\r\\n|\\n/);'],
+      ['a.js', `${real}out("a;\\n");`],
+      ['notes.md', twice],
+    ]) expect(unescapeFile(path, content)).toBe(content);
+  });
+
+  test('the write action stores the decoded file', async () => {
+    const files = {};
+    const computer = {
+      start: async () => ({ status: 201, data: { id: 'p1', provider: 'upstash' } }),
+      stop: async () => ({ status: 200, data: {} }),
+      write: async (id, path, content) => ((files[path] = content), { status: 200, data: {} }),
+    };
+    await runTask({
+      task: 'make a click counter page', computer, origin: 'https://chat.test',
+      model: scripted(JSON.stringify({ write: { path: '~/c/app.js', content: twice } }), '{"say": "Done."}'),
+    });
+    expect(files['~/c/app.js']).toBe(real);
   });
 });

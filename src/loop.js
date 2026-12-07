@@ -79,6 +79,27 @@ async function formScriptError(html) {
     ? `The form script calls .${method}(), a jQuery method. Use element.classList.add(), .remove(), or .toggle() on native elements, then publish again.`
     : '';
 }
+// Free models sometimes escape a file twice, so a script or stylesheet arrives as one line with the text "\n" between
+// statements: a SyntaxError, and CSS rules that never match (#671). Such a file is decoded once before it is written.
+// Strings are kept as they are, so a "\n" a program really means is never turned into a line break inside quotes.
+const CODE_TOKEN = /"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`|\/\*[\s\S]*?\*\/|\/\/(?:(?!\\n)[^\n])*|\\([nrt])/g;
+const ESCAPED = { n: '\n', r: '', t: '\t' };
+const decodeCode = (code) => code.replace(CODE_TOKEN, (token, c) => (c ? ESCAPED[c] : token));
+export function unescapeFile(path, content) {
+  const kind = String(path).toLowerCase().match(/\.(html?|css|js|mjs)$/)?.[1];
+  const literal = content.match(/\\n/g)?.length ?? 0;
+  if (!kind || literal <= (content.match(/\n/g)?.length ?? 0)) return content;
+  // Only a "\n" where a line of code or markup ends counts, so "a\nb" and /\n/ in a short program do not.
+  const code = kind.startsWith('htm') ? content : content.replace(CODE_TOKEN, (token, c) => (c ? token : '""'));
+  if ((code.match(/(?:[;{}>]|\*\/)[ \t]*\\n/g)?.length ?? 0) < 2) return content;
+  if (!kind.startsWith('htm')) return decodeCode(content);
+  // In a page, quotes in the text are not strings: only scripts and styles are read as code.
+  return content
+    .split(/(<(?:script|style)\b[^>]*>[\s\S]*?<\/(?:script|style)>)/i)
+    .map((part, i) => (i % 2 ? decodeCode(part) : part.replace(/\\([nrt])/g, (_, c) => ESCAPED[c])))
+    .join('');
+}
+
 const attr = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'))?.slice(1).find((v) => v != null);
 export async function inlineLocal(html, pagePath, read) {
   const dir = String(pagePath).includes('/') ? String(pagePath).replace(/\/[^/]*$/, '/') : '';
@@ -1052,7 +1073,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
           messages.push({ role: 'user', content: `${fence(JSON.stringify(shown), 'tool_output')}\n\nNext action as JSON only.` });
           continue;
         }
-        const r = await computer.write(podId, action.path, action.content);
+        const r = await computer.write(podId, action.path, unescapeFile(action.path, action.content));
         shown = r.error ? { error: r.error } : { written: action.path };
       } else if (action.type === 'video') {
         emit({ type: 'video_start', title: action.spec.title, scenes: action.spec.scenes.length });
