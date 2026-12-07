@@ -1,12 +1,12 @@
 {
- "value": 58,
+ "value": 81,
  "baseline": 66,
  "unit": "% bounce",
  "site": "chat.flisk.si",
  "range": "7d",
- "visits": 241,
- "visitors": 101,
- "measuredAt": "2026-11-30T17:22:47.344Z",
- "run": "https://github.com/flisk-sh/chat/actions/runs/46469470018",
- "commit": "fc6e8d88b11dd635a2da1d67e4dffda3f51715db"
+ "visits": 405,
+ "visitors": 18,
+ "measuredAt": "2026-12-07T17:13:55.557Z",
+ "run": "https://github.com/flisk-sh/chat/actions/runs/47876184453",
+ "commit": "19b2dcebd811045505585d209f04f5a1f7a6ae8c"
 }
