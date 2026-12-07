@@ -527,8 +527,12 @@ export function createChatRunner(deps) {
     const own = sel.runner ? {own: true} : {};
     // The history is a conversation in order: a retried older turn already has its place in it, so nothing is appended.
     if (!older) {
-      if (!opts.reuse || !hist.current.length || hist.current[hist.current.length - 2]?.content !== task) hist.current.push({role: 'user', content: task, ...(ctx ? {ctx} : {}), ...own});
       const reply = shownText(t);
+      // A retried newest turn replaces its old answer, so a reopened chat does not bring the rejected one back. A retry
+      // that gave nothing keeps what was there.
+      const kept = opts.reuse && before !== hist.current;
+      if (kept && reply) hist.current = before.slice();
+      if (!kept || reply) hist.current.push({role: 'user', content: task, ...(ctx ? {ctx} : {}), ...own});
       if (reply) hist.current.push({role: 'assistant', content: capAnswer(reply), ...(hasUi(reply) ? {uid} : {}), ...own});
     }
     persist(runChatId); roll();

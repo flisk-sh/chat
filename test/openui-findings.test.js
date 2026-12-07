@@ -124,7 +124,7 @@ describe('tools', () => {
     s.fail = false;
     s.input = s.at;
     for (let i = 0; i < 7200; i++) await s.tick(1000);
-    expect(s.calls).toBe(3);
+    expect(s.calls).toBe(15);
   });
 });
 

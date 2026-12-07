@@ -1,6 +1,11 @@
 // Query and Mutation reach the Worker's allowlisted read-only tools and nothing else (docs/adr/0004).
 export const TOOL_NAMES = ['weather', 'day_out', 'web_search'];
-const KEEP_MS = 5 * 60_000;
+// Answers are reused this long, so redraws and blocks that ask the same thing share one call. A Refresh button or a
+// refreshInterval is asked again after it, so a self-refreshing query costs at most one call a minute.
+const KEEP_MS = 60_000;
+// Anything asked this soon after a press is the person asking (a Refresh button), and gets a new answer.
+const PRESS_MS = 3000;
+const COOL_MS = 5 * 60_000;
 const WINDOW_MS = 10 * 60_000;
 const MAX_CALLS = 30;
 // A Query can refresh itself every second. Each call is on the person's daily quota, so an idle tab stops asking.
@@ -36,9 +41,15 @@ export function createTools({fetch = (...a) => globalThis.fetch(...a), now = Dat
     const hit = cache.get(key);
     if (hit?.failedAt !== undefined) {
       // Asked again only after the person did something since it failed (Retry is a press), and not endlessly.
-      if (lastInput() <= hit.failedAt || (hit.fails >= MAX_FAILS && at - hit.failedAt < KEEP_MS)) return hit.result;
-    } else if (hit && (at - hit.at < KEEP_MS || at - lastInput() >= IDLE_MS)) return hit.result;
+      if (lastInput() <= hit.failedAt || (hit.fails >= MAX_FAILS && at - hit.failedAt < COOL_MS)) return hit.result;
+    } else if (hit) {
+      const input = lastInput();
+      const pressed = Number.isFinite(input) && input > hit.at && at - input < PRESS_MS;
+      if (!pressed && (at - hit.at < KEEP_MS || at - input >= IDLE_MS)) return hit.result;
+    }
     calls = calls.filter((t) => at - t < WINDOW_MS);
+    // Over the limit an earlier answer stays on screen rather than becoming an error.
+    if (calls.length >= MAX_CALLS && hit && hit.failedAt === undefined) return hit.result;
     if (calls.length >= MAX_CALLS) return Promise.reject(new Error('Too many requests. Try again in a few minutes.'));
     calls.push(at);
     const result = ask(name, args);

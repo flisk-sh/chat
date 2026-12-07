@@ -49,13 +49,18 @@ send = Button("Book", @ToAssistant("Book with these details"), "primary")
 name = FormControl("Name", Input("name", "Your name", "text", {required: true}))
 size = FormControl("People", Select("people", [SelectItem("2", "2"), SelectItem("4", "4")]))`;
 
-// A password field is refused by the renderer, so it is not offered.
-const clean = (signature) => signature.replace(/ \| "password"/g, '');
+// A password field is refused by the renderer, so it is not offered. A bound Slider holds one number (the patch in
+// web/patches), as the $variable rules say, not upstream's list.
+const clean = (signature) => signature.replace(/ \| "password"/g, '').replace(/(Slider\(.*value\?: \$binding<)number\[\]>/, '$1number>');
+
+// Slice draws nothing: PieChart takes plain labels and values.
+const UNOFFERED = new Set(['Slice']);
 
 const prepare = (spec) => ({
   ...spec,
-  components: Object.fromEntries(Object.entries(spec.components).map(([name, c]) => [name, {...c, signature: clean(c.signature)}])),
-  componentGroups: spec.componentGroups.map((g) => ({...g, notes: g.notes?.filter((n) => !BANNED.test(n))})),
+  components: Object.fromEntries(Object.entries(spec.components).filter(([name]) => !UNOFFERED.has(name))
+    .map(([name, c]) => [name, {...c, signature: clean(c.signature)}])),
+  componentGroups: spec.componentGroups.map((g) => ({...g, components: g.components.filter((n) => !UNOFFERED.has(n)), notes: g.notes?.filter((n) => !BANNED.test(n))})),
 });
 
 function coreSpec(spec) {
@@ -117,7 +122,9 @@ const PROMPTS = {
     toolCalls: false, bindings: false,
   }}),
   full: withTools(chat, options(openuiChatPromptOptions)),
-  dashboard: withTools(prepare(openuiLibrary.toSpec()), options(openuiPromptOptions)),
+  // Upstream's dashboard rule contradicts Form(name, buttons, fields).
+  dashboard: swap(withTools(prepare(openuiLibrary.toSpec()), options(openuiPromptOptions)),
+    /as the third Form argument/, 'as the second Form argument'),
 };
 
 writeFileSync(new URL('../src/openui-prompt.generated.js', import.meta.url),

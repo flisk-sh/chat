@@ -130,7 +130,7 @@ describe('tools', () => {
     expect(TOOL_NAMES).toEqual(['weather', 'day_out', 'web_search']);
   });
 
-  test('calls /api/ui-tool and keeps an answer for five minutes', async () => {
+  test('calls /api/ui-tool and keeps an answer for a minute', async () => {
     const { sent, tools, later } = server();
     expect(await tools.weather({ place: 'Kyiv', units: 'c' })).toBe(1);
     await tools.weather({ units: 'c', place: 'Kyiv' });

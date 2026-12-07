@@ -24,5 +24,8 @@
     "@vitejs/plugin-react": "^6.3.0",
     "vite": "^8.3.8"
   },
-  "trustedDependencies": []
+  "trustedDependencies": [],
+  "patchedDependencies": {
+    "@openuidev/react-ui@0.20.3": "patches/@openuidev%2Freact-ui@0.20.3.patch"
+  }
 }
