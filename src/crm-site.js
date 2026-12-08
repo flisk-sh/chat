@@ -5,7 +5,7 @@ export const STAGES = ['Lead', 'Qualified', 'Proposal', 'Won'];
 // [on paper, on the dark page]
 const TEAM_COLOURS = [['#C4122F', '#FF6B7D'], ['#121212', '#F5C542'], ['#1D5FBF', '#6FB1FF'], ['#12784A', '#5FD8A0']];
 
-const rows = (v, n, fn) => (Array.isArray(v) ? v.slice(0, n).map(fn).filter(Boolean) : []);
+const rows = (v, n, fn) => (Array.isArray(v) ? v.slice(0, n).map((x) => fn(x)).filter(Boolean) : []);
 
 const SCALE = [[/^(?:k|thousand|тис|тыс)$/, 1e3], [/^(?:m|mm|mn|mio|millions?|млн)$/, 1e6], [/^(?:b|bn|billions?|млрд)$/, 1e9]];
 // "€5.000", "1'200'000", "12,00,000", "1,5M", "$2 billion": a dot or comma before groups of three is a thousands mark.

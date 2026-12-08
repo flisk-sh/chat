@@ -54,12 +54,15 @@ test('model words are escaped, in the markup and in the script', () => {
   const html = renderSite(cleanSite({ ...SPEC, currency: '</s>', teams: [{ name: '<img src=x>', contacts: [{ name: '<b>' }], deals: [{ name: '"><script>' }] }] }));
   expect(html).not.toContain('<img src=x>');
   expect(html).not.toContain('"><script>');
-  expect(html.match(/<\/script>/g)).toHaveLength(1);
+  expect(html.match(/<\/script>/gi)).toHaveLength(1);
 });
 
 test('the page script is valid JavaScript', () => {
-  const script = renderSite(cleanSite(SPEC)).match(/<script>([\s\S]*?)<\/script>/)[1];
-  runInNewContext(script, { document: { querySelectorAll: () => [], addEventListener: () => {} } });
+  const page = renderSite(cleanSite(SPEC));
+  const script = page.slice(page.indexOf('<script>') + '<script>'.length, page.lastIndexOf('</script>'));
+  const heard = [];
+  runInNewContext(script, { document: { querySelectorAll: () => [], addEventListener: (type) => heard.push(type) } });
+  expect(heard).toEqual(['click']);
 });
 
 const ask = (replies, offline = true) => {
