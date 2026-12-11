@@ -668,7 +668,13 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   // The turn being written, which a retry can make an older one.
   const [runAt, setRunAt] = useState(-1);
   const [value, setValue] = useState('');
-  const [files, setFiles] = useState([]);
+  const [files, updateFiles] = useState([]);
+  const currentFiles = useRef([]);
+  const attachmentQueue = useRef(Promise.resolve());
+  const setFiles = (next) => {
+    currentFiles.current = next;
+    updateFiles(next);
+  };
   const filesRef = useRef(files); filesRef.current = files;
   const [limit, setLimit] = useState(null);
   const [notice, setNotice] = useState('');
@@ -726,6 +732,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   useEffect(() => { if (hints.length < 2) return undefined; const t = setInterval(() => setHintAt((n) => n + 1), 4000); return () => clearInterval(t); }, [hints]);
   const ctl = useRef(null);
   const fileIn = useRef(null);
+  const fileDragDepth = useRef(0);
+  const [fileDrag, setFileDrag] = useState(false);
   // Ready to type on open. ChatComposerInput ignores autoFocus on its editor, so focus it through its handle.
   // Not on touch screens, where focus would pop the keyboard up over the page.
   const composerInput = useRef(null);
@@ -1124,18 +1132,24 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   useEffect(() => { if (talk && sel.runner) { setTalk(false); setNotice(LOGIN_NO.voice); } }, [talk, sel]);
   useEffect(() => { try { sessionStorage.setItem('chat_model', sel.id); } catch (e) { /* storage blocked */ } }, [sel]);
 
-  const attach = async (list) => {
-    // What fits is attached; each file turned away or left out is named with the reason, not dropped silently (#365).
-    const {take, left, rejected} = planAttach(files, Array.from(list));
-    const got = []; const unread = [];
+  const attach = (list) => {
+    const picked = Array.from(list);
     const at = chatIdRef.current;
-    for (const f of take) {
-      const r = await readFile(f); if (r.error) unread.push(r.error); else got.push({...r, size: f.size});
-    }
-    if (at !== chatIdRef.current) return; // the chat was switched while the files were being read
-    const note = attachNotice({kept: got.map((x) => x.name), left, rejected: [...rejected, ...unread]});
-    if (note) setNotice(note);
-    if (got.length) setFiles((x) => [...x, ...got]);
+    attachmentQueue.current = attachmentQueue.current.then(async () => {
+      if (at !== chatIdRef.current) return;
+      // What fits is attached; each file turned away or left out is named with the reason, not dropped silently (#365).
+      const {take, left, rejected} = planAttach(currentFiles.current, picked);
+      const got = []; const unread = [];
+      for (const f of take) {
+        const r = await readFile(f); if (r.error) unread.push(r.error); else got.push({...r, size: f.size});
+      }
+      if (at !== chatIdRef.current) return; // the chat was switched while the files were being read
+      const note = attachNotice({kept: got.map((x) => x.name), left, rejected: [...rejected, ...unread]});
+      if (note) setNotice(note);
+      if (got.length) setFiles([...currentFiles.current, ...got]);
+    }).catch(() => {
+      if (at === chatIdRef.current) setNotice('Could not read the selected files.');
+    });
   };
   // A guest (most visitors) sees what they get and three things to ask for, not six category names (the 74% bounce of 2026-11-22).
   const guestHome = !!BOOT.login && !!BOOT.anon;
@@ -1225,7 +1239,36 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
 
   return (
     <ExplainContext.Provider value={ctx}>
-    <div className="vv-root">
+    <div className="vv-root"
+      onDragEnter={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        fileDragDepth.current += 1;
+        setFileDrag(true);
+      }}
+      onDragOver={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = 'copy';
+      }}
+      onDragLeave={() => {
+        if (fileDragDepth.current === 0) return;
+        fileDragDepth.current -= 1;
+        if (fileDragDepth.current === 0) setFileDrag(false);
+      }}
+      onDrop={(e) => {
+        if (!e.dataTransfer.types.includes('Files')) return;
+        e.preventDefault();
+        fileDragDepth.current = 0;
+        setFileDrag(false);
+        void attach(e.dataTransfer.files);
+      }}
+      onPasteCapture={(e) => {
+        if (!e.target.closest('.one-row') || !e.clipboardData.files.length) return;
+        e.preventDefault();
+        void attach(e.clipboardData.files);
+      }}>
+    {fileDrag && <div className="file-drop-preview" aria-hidden="true">Drop files to attach</div>}
     {explain && <div className="caption" role="status">{caption || 'Explain mode: tap any dashed control to read what it does. Nothing will run.'}</div>}
     {notice && <Notice key={notice} onClose={() => { readerRef.current?.stop(); setNotice(''); }}>{notice}</Notice>}
     {voiceNote && <div className="caption voice-note" role="status">Tap anywhere to start talking</div>}
@@ -1279,7 +1322,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                     {label: 'Plugins', description: <span>{`Edit photos and PDFs, and more: ${PLUGINS.length} plugins, ${pluginReady} ready`}</span>, icon: PhotoIcon, endContent: kd(KEYS.plugins), onClick: () => { setPlugTab('all'); setPlugOpen(true); }},
                     {label: 'Connectors', description: <span>GitHub, Linear, web search, maps and more</span>, icon: LinkIcon, onClick: () => { setPlugTab('connect'); setPlugOpen(true); }},
                   ]} /></span></Tip>
-                {files.map((f, i) => <Tip key={f.name + i} title="Attached file" scene="attach" text={'Sent with your message: ' + f.name + '.'}><span><Token label={f.name} onRemove={() => { setFiles(files.filter((_, j) => j !== i)); setTimeout(focusComposer, 0); }} /></span></Tip>)}
+                {files.map((f, i) => <Tip key={f.name + i} title="Attached file" scene="attach" text={'Sent with your message: ' + f.name + '.'}><span><Token label={f.name} onRemove={() => { setFiles(currentFiles.current.filter((_, j) => j !== i)); setTimeout(focusComposer, 0); }} /></span></Tip>)}
                 {dictating && <Tip title="Listening" scene="dictate" text="Stops listening and writes what you said into the box."><span><Button label="Stop and write what I said" variant="primary" size="sm" icon={<Icon icon={MicrophoneIcon} size="sm" />} onClick={dictate} /></span></Tip>}
               </HStack>
             }
