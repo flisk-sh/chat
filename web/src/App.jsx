@@ -53,7 +53,6 @@ import {parseVoiceCommand} from './voice-commands.js';
 import {parseConnectorCommand, connectorReply, connectorWorking, runLiveConnector} from './connector-commands.js';
 import {newTurn, applyEv, nextSteps, chatTitle, shownText, liveText, pictures, wantsVoice, linkQuestion, resetText, holdEnter} from './events.js';
 import {QuestionMarkCircleIcon} from '@heroicons/react/24/outline';
-import {pastQuestions, completions} from './next-step.js';
 import {AppShell, useAppShellMobile} from '@astryxdesign/core/AppShell';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
 import {MobileNav, MobileNavToggle} from '@astryxdesign/core/MobileNav';
@@ -620,13 +619,6 @@ export function createChatRunner(deps) {
   return {persist, newChat, run, settle, press, correct, saveState, flush, saveOnLeave};
 }
 
-// The next-step rows above the composer: questions the person asked before that the box already starts. Tab takes the first.
-function NextSteps({items, onPick}) {
-  return <VStack gap={1}>
-    {items.map((t) => <Button key={t} label={t} variant="ghost" size="sm" onClick={() => onPick(t)} />)}
-  </VStack>;
-}
-
 export default function App({scheme = 'system', setScheme = () => {}}) {
   const [sel, setSel] = useState(() => {
     try {
@@ -735,9 +727,6 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   // Ready to type on open. ChatComposerInput ignores autoFocus on its editor, so focus it through its handle.
   // Not on touch screens, where focus would pop the keyboard up over the page.
   const composerInput = useRef(null);
-  // Next steps: the questions the person asked before that the box already starts (see next-step.js).
-  const nextQs = completions(value, pastQuestions(chats));
-  const pickNext = (t) => { setValue(t); setTimeout(focusComposerEnd, 0); };
   useEffect(() => keepComposerFocused(() => composerInput.current, { touch }), []);
   const pendingSend = useRef(null);
   const [sendNow, setSendNow] = useState(0);
@@ -1265,12 +1254,10 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
             {id: 'talk', label: 'Voice talk', run: () => setTalk(true)},
             {id: 'settings', label: 'Settings and usage', run: () => openSettings('usage')},
           ]} /></ChatComposerDrawer>
-              : held ? <ChatComposerDrawer label="Shortcuts"><ShortcutHints /></ChatComposerDrawer>
-              : nextQs.length ? <ChatComposerDrawer label="Next"><NextSteps items={nextQs} onPick={pickNext} /></ChatComposerDrawer> : undefined} value={value} onChange={setValue} onSubmit={submit} onStop={() => ctl.current && ctl.current.abort()} isStopShown={busy} isDisabled={false}
+              : held ? <ChatComposerDrawer label="Shortcuts"><ShortcutHints /></ChatComposerDrawer> : undefined} value={value} onChange={setValue} onSubmit={submit} onStop={() => ctl.current && ctl.current.abort()} isStopShown={busy} isDisabled={false}
             placeholder={PLACEHOLDER[answer] || 'Ask or build…'} {...(BOOT.embed && hints.length ? {placeholder: hints[hintAt % hints.length]} : {})}
             input={<ChatComposerInput handleRef={composerInput} triggers={SLASH} enterKeyHint={touch ? 'enter' : 'send'} onKeyDown={(e) => {
-              if (e.key === 'Tab' && !e.shiftKey && nextQs.length) { e.preventDefault(); pickNext(nextQs[0]); }
-              else if (touch && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.execCommand('insertLineBreak'); }
+              if (touch && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.execCommand('insertLineBreak'); }
               else if (holdEnter(e, {busy, value})) { e.preventDefault(); setNotice('Wait for the answer or press Stop first. Your message is still in the box.'); }
             }} />}
             headerActions={
