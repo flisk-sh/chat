@@ -172,6 +172,12 @@ export function AnswerMenu({onClose, onPick, actions = []}) {
 
 // "Ask me first": three short questions the person answers before the AI starts. Skipping sends the task as it is.
 export function AskFirst({task, onDone, onSkip}) {
+  const panel = useRef(null);
+  useEffect(() => {
+    // The composer restores focus after submit. Move it once the questions have mounted.
+    const frame = requestAnimationFrame(() => panel.current?.querySelector('input')?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [task]);
   const [a, setA] = useState(['', '', '']);
   const set = (i, v) => setA((all) => all.map((x, j) => (j === i ? v : x)));
   useEffect(() => {
@@ -180,14 +186,14 @@ export function AskFirst({task, onDone, onSkip}) {
     return () => window.removeEventListener('keydown', h);
   }, [a, onDone, onSkip]);
   return (
-    <div style={{padding: 'var(--spacing-3)'}}>
+    <div ref={panel} style={{padding: 'var(--spacing-3)'}}>
       <VStack gap={2}>
         <HStack gap={2} vAlign="center" hAlign="between">
           <Text weight="semibold">A few quick questions</Text>
           <Text type="caption" color="secondary">All optional</Text>
         </HStack>
         {ASK_QUESTIONS.map((q, i) => (
-          <TextInput key={q} label={q} isLabelHidden placeholder={q} size="sm" value={a[i]} onChange={(v) => set(i, v)} autoFocus={i === 0} />
+          <TextInput key={q} label={q} isLabelHidden placeholder={q} size="sm" value={a[i]} onChange={(v) => set(i, v)} />
         ))}
         <HStack gap={2} vAlign="center">
           <Button label="Start" variant="primary" size="sm" onClick={() => onDone(a)} />

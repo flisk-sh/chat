@@ -1,6 +1,8 @@
 // The three answer modes above the composer (docs/adr/0002).
 import {test, expect} from 'bun:test';
-import {readFileSync} from 'node:fs';
+import {existsSync, readFileSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright';
 import {frame, readSlash, ASK_QUESTIONS} from '../web/src/modes-logic.js';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -95,3 +97,45 @@ test('take your time shares one request id across the pair and surfaces 429 limi
   expect(srv).toContain('long-rid');
   expect(read('docs/adr/0002-answer-modes-visible.md')).not.toContain('40 answers a day');
 });
+
+const executablePath = process.env.CHROMIUM_PATH || chromium.executablePath();
+const asset = (name) => fileURLToPath(new URL('../web/dist/' + name, import.meta.url));
+
+for (const action of ['Start', 'Skip', 'Escape']) {
+  test.skipIf(!existsSync(executablePath) || !existsSync(asset('app.js')))(`Ask me first keeps the prompt visible and focused until ${action}`, async () => {
+    const browser = await chromium.launch({executablePath});
+    try {
+      const page = await browser.newPage();
+      page.setDefaultTimeout(10000);
+      const tasks = [];
+      await page.route('**/*', (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path === '/api/run') {
+          tasks.push(route.request().postDataJSON().task);
+          return route.fulfill({contentType: 'text/event-stream', body: 'data: {"type":"answer","text":"Done"}\n\n'});
+        }
+        if (['/', '/app.js', '/app.css'].includes(path)) return route.fulfill({path: asset(path === '/' ? 'index.html' : path.slice(1))});
+        return route.fulfill({json: {}});
+      });
+      await page.goto('http://localhost/');
+      const task = 'Build a bakery landing page';
+      const composer = page.getByLabel('Message input', {exact: true});
+      await composer.fill('/ask ' + task);
+      await composer.press('Enter');
+      const first = page.getByPlaceholder('Who is it for?');
+      await first.waitFor();
+      await page.waitForFunction(() => document.activeElement?.placeholder === 'Who is it for?');
+      expect(await page.getByText(task, {exact: true}).isVisible()).toBe(true);
+      expect(await page.getByTestId('turn-status').textContent()).toContain('A few quick questions: ' + task);
+      expect(tasks).toEqual([]);
+      await first.fill('Local families');
+      if (action === 'Escape') await first.press('Escape');
+      else await page.getByRole('button', {name: action, exact: true}).click();
+      await first.waitFor({state: 'hidden'});
+      await page.waitForFunction(() => localStorage.getItem('chat_history_v1'));
+      expect(tasks).toEqual([action === 'Start' ? task + '\n\nWhat I know:\n- Who is it for? Local families' : task]);
+      expect(await page.getByText(task, {exact: true}).last().isVisible()).toBe(true);
+      await page.close();
+    } finally { await browser.close(); }
+  }, 45000);
+}

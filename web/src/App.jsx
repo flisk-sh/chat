@@ -1067,7 +1067,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   };
   pick.free = sel.free;
 
-  const newChat = () => runnerRef.current.newChat();
+  const newChat = () => { setAsking(null); return runnerRef.current.newChat(); };
   // Delete one past chat from this browser (#355). Deleting the open chat starts a new one.
   // No confirm box: the chat goes at once and a toast offers Undo for a few seconds.
   const dropChat = (c) => {
@@ -1229,8 +1229,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     {explain && <div className="caption" role="status">{caption || 'Explain mode: tap any dashed control to read what it does. Nothing will run.'}</div>}
     {notice && <Notice key={notice} onClose={() => { readerRef.current?.stop(); setNotice(''); }}>{notice}</Notice>}
     {voiceNote && <div className="caption voice-note" role="status">Tap anywhere to start talking</div>}
-    <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="turn-status">{liveText(turns, busy)}</div>
-    {turns.length > 0 && <h1 className="sr-only">{'Flisk Chat: ' + String(turns[0].task || 'files').slice(0, 80)}</h1>  /* the greeting h1 is gone once a chat has turns (#357) */}
+    <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="turn-status">{asking ? 'A few quick questions: ' + asking.task : liveText(turns, busy)}</div>
+    {(turns.length > 0 || asking) && <h1 className="sr-only">{'Flisk Chat: ' + String((turns[0] || asking).task || 'files').slice(0, 80)}</h1>  /* the greeting h1 is gone once a chat has turns (#357) */}
     <input ref={fileIn} type="file" multiple hidden onChange={(e) => { void attach(e.target.files); e.target.value = ''; }} />
     {/* A custom top bar gets no automatic menu button, so it is placed here: without it phones cannot reach New chat or the chat list. */}
     <AppShell height="fill" mobileNav={{hasToggle: false, isOpen: navOpen, onOpenChange: setNavOpen, content: drawer}}
@@ -1242,7 +1242,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       }
       sideNav={BOOT.embed ? undefined : side}>
       <div className="chat-split">
-      <div className={'earth-content' + (turns.length || limit ? '' : ' empty')} style={{display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, flex: 1, minWidth: 0}}>
+      <div className={'earth-content' + (turns.length || asking || limit ? '' : ' empty')} style={{display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, flex: 1, minWidth: 0}}>
       <ChatLayout style={{flex: 1, minHeight: 0}} density="spacious"
         composer={<>
           <ChatComposer className="one-row" drawer={asking ? <ChatComposerDrawer label="Questions"><AskFirst task={asking.task} onDone={startAsked} onSkip={skipAsked} /></ChatComposerDrawer>
@@ -1293,7 +1293,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
           />
         </>}>
         <ChatMessageList>
-          {!turns.length && (
+          {!turns.length && !asking && (
             <ChatMessage sender="assistant" avatar={<Brand name="wolf" size={32} />}>
               <ChatMessageBubble variant="ghost"><VStack gap={1}>
                 <Heading level={1} className="greet">{BOOT.embed ? 'Ask about what you see here' : !BOOT.login ? 'Make real websites and apps from a sentence' : guestHome ? 'Describe a website or app. Get a live link.' : 'What shall we make today?'}</Heading>
@@ -1322,6 +1322,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
               </ChatMessage>
             </div>
           ))}
+          {asking && <ChatMessage sender="user"><ChatMessageBubble>{asking.task}{asking.files.length > 0 ? '\n📎 ' + asking.files.map((f) => f.name).join(', ') : ''}</ChatMessageBubble></ChatMessage>}
           {limit && <ChatMessage sender="assistant" avatar={<Brand name="wolf" size={32} />}><LimitCard info={limit} task={limit.task} onPick={pick} /></ChatMessage>}
         </ChatMessageList>
       </ChatLayout>

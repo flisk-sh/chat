@@ -95,7 +95,8 @@ test('closing the tab while a task runs asks first, as /classic does (#352)', ()
 
 test('screen readers hear the status and the answer; errors and limits are alerts (#353)', () => {
   expect(page).toContain('aria-live="polite"');
-  expect(app).toContain('aria-live="polite" aria-atomic="true" data-testid="turn-status">{liveText(turns, busy)}');
+  expect(app).toContain('aria-live="polite" aria-atomic="true" data-testid="turn-status"');
+  expect(app).toContain("asking ? 'A few quick questions: ' + asking.task : liveText(turns, busy)");
   expect(app).toContain('<Card role="alert"><VStack gap={2}>\n      <Text weight="semibold">{t.error.message}');
   expect(app).toContain('<Card role="alert"><VStack gap={2}>\n      <Heading level={4}>Daily limit reached');
   const turn = (t, extra) => ({task: 'x', files: [], t: {...newTurn('x'), ...t}, ...extra});
@@ -154,8 +155,8 @@ test('the home page has one level-1 heading, as /classic does (#357)', () => {
   expect(app.match(/<Heading level=\{1\}/g) || []).toHaveLength(1);
   expect(app).toContain("'What shall we make today?'}</Heading>");
   // Once a chat has turns the greeting goes, and a hidden h1 names the chat; the two never show together.
-  expect(app).toContain('{!turns.length && (');
-  expect(app).toContain('{turns.length > 0 && <h1 className="sr-only">');
+  expect(app).toContain('{!turns.length && !asking && (');
+  expect(app).toContain('{(turns.length > 0 || asking) && <h1 className="sr-only">');
 });
 
 test('a ?voice=1 link opens voice talk on the first tap, as on /classic (#364)', () => {
