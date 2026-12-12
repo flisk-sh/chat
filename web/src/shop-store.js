@@ -64,7 +64,7 @@ export async function createShop(spec, store, fetchImpl = fetch) {
 export function shopStateOf(msgs, origin = '') {
   let state = '';
   for (const m of Array.isArray(msgs) ? msgs : []) {
-    if (!m || m.role !== 'assistant') continue;
+    if (!m || m.connector || m.role !== 'assistant') continue;
     const c = String(m.content || '');
     if (/\/shop\/[a-f0-9]{16}(?![a-f0-9])/.test(c) && (!origin || c.includes(origin + '/shop/'))) return 'made';
     if (/^No store yet\? Make a preview first/.test(c)) state = 'asked';

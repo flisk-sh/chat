@@ -2,9 +2,9 @@
 // `ctx` is the form values of a button turn and goes with its words; saved interface state (`ui`) is never sent.
 const sent = (x) => ({role: x.role, content: x.ctx ? x.content + '\n' + x.ctx : x.content});
 // `hadFiles` stops chat from publishing on its own after an attachment (#930). It goes to chat's server only.
-export const serverMsgs = (msgs) => msgs.filter((x) => !x.own).map((x) => ({...sent(x), ...(x.hadFiles ? {hadFiles: true} : {})}));
+export const serverMsgs = (msgs) => msgs.filter((x) => !x.own && !x.connector).map((x) => ({...sent(x), ...(x.hadFiles ? {hadFiles: true} : {})}));
 // What a login is asked: the chat so far and the new message, with the interface instructions added here in the page.
-export const loginMessages = (msgs, task, instructions = '') => [...msgs.slice(-20).map(sent), {role: 'user', content: task + instructions}];
+export const loginMessages = (msgs, task, instructions = '') => [...msgs.filter((x) => !x.connector).slice(-20).map(sent), {role: 'user', content: task + instructions}];
 
 // What chat cannot do with a login, because it would send the message to chat's server or another AI (docs/adr/0003).
 export const LOGIN_NO = {

@@ -391,10 +391,30 @@ export function createChatRunner(deps) {
   let fixCtl = null;
   let pendingTurn = null;
   const persist = (id, msgs = hist.current) => {
+    msgs = msgs.filter((m) => !m.connectorPending);
     if (!msgs.length || id !== chatIdRef.current) return false;
     const all = fitChats(withSaved(loadChats(), {id, at: Date.now(), title: chatTitle(msgs), msgs: msgs.slice(-40), memo: memo.current.text, memoN: memo.current.n}));
     saveChats(all); setChats(all.slice(0, 30));
     return true;
+  };
+  // Reserve the position while requests race. Only completed results belong in the saved transcript.
+  const startConnector = (task) => {
+    const id = chatIdRef.current;
+    const slot = {role: 'user', content: task, connector: true, connectorPending: true};
+    hist.current.push(slot);
+    if (pendingTurn?.id === id && pendingTurn.controller === ctl.current) pendingTurn.following.push(slot);
+    return async (result) => {
+      await vaultReady;
+      const at = hist.current.indexOf(slot);
+      if (at < 0 || id !== chatIdRef.current) return;
+      if (!result?.ok || result.pending || !result.text) {
+        hist.current.splice(at, 1);
+        return;
+      }
+      delete slot.connectorPending;
+      hist.current.splice(at + 1, 0, {role: 'assistant', content: result.text, connector: true});
+      persist(id);
+    };
   };
   // Saved state changes with every key press, so it is written a moment later. A chat deleted meanwhile stays deleted.
   const flush = () => {
@@ -402,11 +422,18 @@ export function createChatRunner(deps) {
     clearTimeout(saveTimer); saveTimer = null;
     if (loadChats().some((c) => c.id === chatIdRef.current)) persist(chatIdRef.current);
   };
+  // A connector may finish before the model turn that preceded it.
+  const modelPosition = (msgs, pending) => {
+    const at = pending ? msgs.findIndex((m) => pending.following.includes(m)) : -1;
+    return at < 0 ? msgs.length : at;
+  };
   const saveOnLeave = () => {
     flush();
     const id = chatIdRef.current;
     if (pendingTurn?.id !== id || pendingTurn.controller !== ctl.current || pendingTurn.controller.signal.aborted) return null;
-    return persist(id, [...hist.current, pendingTurn.message]) ? id : null;
+    const msgs = hist.current.slice();
+    msgs.splice(modelPosition(msgs, pendingTurn), 0, pendingTurn.message);
+    return persist(id, msgs) ? id : null;
   };
   const saveState = (uid, i, state) => {
     const clean = cleanState(state);
@@ -476,7 +503,7 @@ export function createChatRunner(deps) {
     // A retry is asked with the chat as it was before that turn: the rejected answer is not the interface to change.
     const before = opts.reuse ? historyBefore(hist.current, turns, idx) : hist.current;
     const seen = serverMsgs(before);
-    const previous = previousProgram(sel.runner ? before.slice(-20) : seen.slice(-6));
+    const previous = previousProgram(sel.runner ? before.filter((m) => !m.connector).slice(-20) : seen.slice(-6));
     const meta = {uid, previous, live: true, ...(fromUi ? {ctx, fromUi} : {})};
     const ac = new AbortController();
     // A stopped or failed answer is half written: it is never sent for correction.
@@ -493,8 +520,8 @@ export function createChatRunner(deps) {
     setTurns((all) => (opts.reuse ? all.map((x, i) => (i === idx && x.task === task ? {...x, ...meta, ...(sel.runner ? {own: true} : {}), ui: undefined, fixed: false} : x)) : [...all.map((x) => (x.t && x.t.shopAsk ? {...x, t: {...x.t, shopAsk: null}} : x)), {task, files: sendFiles.map((f) => f.name), t, ...meta, ...(sel.runner ? {own: true} : {})}]));
     setLimit(null); setRunAt(idx); setBusy(true);
     ctl.current = ac;
-    pendingTurn = opts.reuse ? null : {
-      id: runChatId, controller: ac,
+    const pending = pendingTurn = opts.reuse ? null : {
+      id: runChatId, controller: ac, following: [],
       message: {role: 'user', content: task, interrupted: true, ...(ctx ? {ctx} : {}),
         ...(sendFiles.length > 0 || before.some((x) => x.hadFiles) ? {hadFiles: true} : {}), ...(sel.runner ? {own: true} : {})},
     };
@@ -563,9 +590,11 @@ export function createChatRunner(deps) {
       const kept = opts.reuse && before !== hist.current;
       if (kept && hasResult) hist.current = before.slice();
       const hadFiles = sendFiles.length > 0 || before.some((x) => x.hadFiles);
-      if (!kept || hasResult) hist.current.push({role: 'user', content: task, ...(ctx ? {ctx} : {}), ...(hadFiles ? {hadFiles} : {}), ...(publishedPage ? {publishedPage} : {}), ...own});
-      if (reply) hist.current.push({role: 'assistant', content: capAnswer(reply), ...(hasUi(reply) ? {uid} : {}), ...own});
+      const at = modelPosition(hist.current, pending);
+      if (!kept || hasResult) hist.current.splice(at, 0, {role: 'user', content: task, ...(ctx ? {ctx} : {}), ...(hadFiles ? {hadFiles} : {}), ...(publishedPage ? {publishedPage} : {}), ...own});
+      if (reply) hist.current.splice(at + 1, 0, {role: 'assistant', content: capAnswer(reply), ...(hasUi(reply) ? {uid} : {}), ...own});
     }
+    if (pendingTurn === pending) pendingTurn = null;
     persist(runChatId); roll();
   };
   // A button inside an answer. The turn of a login keeps its words with a login.
@@ -618,7 +647,7 @@ export function createChatRunner(deps) {
       if (at >= 0) { hist.current[at] = {...hist.current[at], content: capAnswer(answer)}; persist(chat); }
     } catch (e) { /* the correction is best-effort */ }
   };
-  return {persist, newChat, run, settle, press, correct, saveState, flush, saveOnLeave};
+  return {persist, startConnector, newChat, run, settle, press, correct, saveState, flush, saveOnLeave};
 }
 
 export default function App({scheme = 'system', setScheme = () => {}}) {
@@ -928,7 +957,14 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     const cid = 'c' + Date.now() + Math.random().toString(36).slice(2, 6);
     const show = (answer, pending) => setTurns((all) => all.map((x) => (x.cid === cid ? {...x, t: {...x.t, answer, pending: pending || null}} : x)));
     setTurns((all) => [...all, {cid, task: text, files: [], t: {...newTurn(text), answer: c.live ? connectorWorking(c) : connectorReply(c), status: 'Done'}}]);
-    if (c.live) runLiveConnector(c).then((r) => { show(r.text, r.pending); if (r.needs === 'linear') setNotice('Add your Linear key in Settings, Connectors.'); }).catch(() => {});
+    if (c.live) {
+      const finish = c.id === 'search' || c.id === 'maps' ? runnerRef.current.startConnector(text) : null;
+      runLiveConnector(c).then((r) => {
+        show(r.text, r.pending);
+        if (r.needs === 'linear') setNotice('Add your Linear key in Settings, Connectors.');
+        return finish?.(r);
+      }, () => finish?.(null)).catch(() => {});
+    }
     return true;
   };
   const toPluginPhrase = (text) => {
