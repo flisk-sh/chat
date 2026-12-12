@@ -20,6 +20,21 @@ export function wantsAsian(geo, acceptLanguage) {
   return geo === 'JP' ? 'ja' : ['CN', 'TW', 'HK', 'MO', 'SG'].includes(geo) ? 'zh' : geo === 'EG' ? 'ar' : geo === 'TR' ? 'tr' : '';
 }
 
+const SHORTCUT_LABELS = {
+  ja: {
+    Command: 'コマンド', Control: 'コントロール', Shift: 'シフト', Alt: 'オルト',
+    Enter: 'エンター', 'Left arrow': '左矢印', 'Right arrow': '右矢印', 'Up arrow': '上矢印', 'Down arrow': '下矢印',
+  },
+  zh: {
+    Command: 'Command 键', Control: '控制键', Shift: 'Shift 键', Alt: 'Alt 键',
+    Enter: '回车键', 'Left arrow': '左箭头', 'Right arrow': '右箭头', 'Up arrow': '上箭头', 'Down arrow': '下箭头',
+  },
+  hi: {
+    Command: 'कमांड', Control: 'कंट्रोल', Shift: 'शिफ़्ट', Alt: 'ऑल्ट',
+    Enter: 'एंटर', 'Left arrow': 'बायाँ तीर', 'Right arrow': 'दायाँ तीर', 'Up arrow': 'ऊपर तीर', 'Down arrow': 'नीचे तीर',
+  },
+};
+
 export const langScript = (code, dict, patterns, forced, helpers = {}) => {
   const escapeForInlineScript = (str) =>
     str.replace(/[<>\/\u2028\u2029]/g, (ch) => ({ '<': '\\u003c', '>': '\\u003e', '/': '\\u002f', '\u2028': '\\u2028', '\u2029': '\\u2029' }[ch]));
@@ -27,6 +42,7 @@ export const langScript = (code, dict, patterns, forced, helpers = {}) => {
   const helperJs = Object.entries(helpers).map(([k, f]) => `,${k}=${f.toString()}`).join('');
   const pats = patterns.map(([re, fn]) => `[${re.toString()},${fn.toString()}]`).join(',');
   return `(function(){var D=${safeJson(dict)},P=[${pats}]${helperJs},L=${safeJson(code)},F=${forced ? 'true' : 'false'};
+var K=${safeJson(SHORTCUT_LABELS[code] || null)};
 var ls='';try{ls=localStorage.getItem('chat_lang')||'';}catch(e){}
 var on=F||ls!=='en';
 window.__LANG=on?L:'en';
@@ -38,12 +54,13 @@ function skip(n,at){for(var e=n.nodeType===1?n:n.parentNode;e&&e.nodeType===1;e=
 window.__t=function(s){if(!on||typeof s!=='string'||!s)return s;var r=tr(s);if(r!==s)return r;
   var i=s.indexOf(': ');if(i>0){var h=tr(s.slice(0,i));if(h!==s.slice(0,i))return h+': '+tr(s.slice(i+2));}
   var j=s.indexOf('. ');if(j>0){var a=tr(s.slice(0,j+1));if(a!==s.slice(0,j+1))return a+' '+tr(s.slice(j+2));}return s;};
+function shortcut(s){return s.split(' + ').map(function(k){return Object.hasOwn(K,k)?K[k]:k;}).join(' + ');}
 function fix(root){if(!on||busy)return;busy=true;try{
   if(root.nodeType===3){if(!skip(root)){var t=tr(root.nodeValue);if(t!==root.nodeValue)root.nodeValue=t;}return;}
   if(root.nodeType!==1)return;
   var w=document.createTreeWalker(root,5),n=w.currentNode;
   while(n){if(n.nodeType===3){if(!skip(n)){var t2=tr(n.nodeValue);if(t2!==n.nodeValue)n.nodeValue=t2;}}
-    else if(n.nodeType===1&&!skip(n,1)){for(var i=0;i<3;i++){var a=n.getAttribute(ATTRS[i]);if(a){var t3=tr(a);if(t3!==a)n.setAttribute(ATTRS[i],t3);}}}
+    else if(n.nodeType===1&&!skip(n,1)){for(var i=0;i<3;i++){var a=n.getAttribute(ATTRS[i]);if(a){var t3=K&&ATTRS[i]==='aria-label'&&n.classList.contains('astryx-kbd')?shortcut(a):tr(a);if(t3!==a)n.setAttribute(ATTRS[i],t3);}}}
     n=w.nextNode();}
 }finally{busy=false;}}
 function start(){document.documentElement.lang=on?L:'en';if(on&&L==='ar')document.documentElement.dir='rtl';

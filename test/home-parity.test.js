@@ -173,7 +173,8 @@ test('a ?voice=1 link opens voice talk on the first tap, as on /classic (#364)',
 test('picking more files than there is room for says which were left out, as on /classic (#365, #648)', () => {
   expect(page).toContain("'Left out '+left.join(', ')+' (3 files at most).'");
   // Planned before anything is read, so it covers 5 files at once and a 4th when 3 are attached (room 0).
-  expect(app).toContain('planAttach(files, Array.from(list))');
+  expect(app).toContain('const picked = Array.from(list)');
+  expect(app).toContain('planAttach(currentFiles.current, picked)');
   expect(app).toContain('attachNotice({kept: got.map((x) => x.name), left, rejected: [...rejected, ...unread]})');
   expect(built).toContain('Left out ');
 });
