@@ -99,6 +99,33 @@ async function withBrowserGlobals(fn) {
   }
 }
 
+test('Stop clears busy while the tab computer is still starting', async () => {
+  await withBrowserGlobals(async () => {
+    const boot = Promise.withResolvers();
+    const starting = Promise.withResolvers();
+    let sent = 0;
+    const h = makeHarness({
+      podOk: () => true,
+      getPod: () => { starting.resolve(); return boot.promise; },
+      runTask: async () => ({status: 409}),
+      runInBrowser: async () => { sent++; return {status: 200}; },
+    });
+
+    const pending = h.runner.run('pod task');
+    await starting.promise;
+    expect(h.busy).toBe(true);
+    h.ctl.current.abort();
+    expect(h.busy).toBe(false);
+    expect(h.ctl.current).toBeNull();
+
+    boot.resolve();
+    await pending;
+    expect(sent).toBe(0);
+    expect(h.savedCalls).toEqual([]);
+    expect(h.runner.saveOnLeave()).toBeNull();
+  });
+});
+
 test('leaving an active chat saves an interrupted turn without duplicating it on completion', async () => {
   await withBrowserGlobals(async () => {
     const started = Promise.withResolvers();

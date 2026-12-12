@@ -481,9 +481,9 @@ export function createChatRunner(deps) {
     const ac = new AbortController();
     // A stopped or failed answer is half written: it is never sent for correction.
     const halt = () => setTurns((all) => all.map((x) => (x.uid === uid ? {...x, live: false} : x)));
-    ac.signal.addEventListener('abort', halt);
     const isStale = () => ac.signal.aborted || runId !== runSeq.current || runChatId !== chatIdRef.current;
     const finishCtl = () => { if (ctl.current === ac) { setBusy(false); ctl.current = null; } };
+    ac.signal.addEventListener('abort', () => { halt(); finishCtl(); }, { once: true });
     const put = (nt) => {
       if (isStale()) return;
       t = nt;

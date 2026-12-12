@@ -39,11 +39,25 @@ test('a refusal comes back with its status, so 429 shows the limit card', async 
   expect(await p).toMatchObject({ status: 429, body: { error: 'limit' } });
 });
 
-test('Stop ends the task as an AbortError', async () => {
+test('an aborted task does not open a WebSocket', async () => {
   const ac = new AbortController();
+  ac.abort();
+  const last = FakeWS.last;
+  const before = sent.length;
+  const task = api.runInBrowser({ task: 'already stopped' }, () => {}, ac.signal);
+  expect(FakeWS.last).toBe(last);
+  await expect(task).rejects.toMatchObject({ name: 'AbortError' });
+  expect(sent.length).toBe(before);
+});
+
+test('Stop ends the task as an AbortError before the socket can send it', async () => {
+  const ac = new AbortController();
+  const before = sent.length;
   const p = api.runInBrowser({ task: 'x' }, () => {}, ac.signal);
   ac.abort();
   await expect(p).rejects.toMatchObject({ name: 'AbortError' });
+  FakeWS.last.onopen();
+  expect(sent.length).toBe(before);
 });
 
 test('the page falls back to the tab computer on 409 before showing the connect card', () => {

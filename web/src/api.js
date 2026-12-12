@@ -145,12 +145,26 @@ async function podCall(ev) {
 // One task on the computer in this tab. Returns {status:200} when it is done, or chat's refusal as {status, body}
 // (429 daily limit, anything else); throws when the line breaks or the user presses Stop (an AbortError).
 export function runInBrowser(payload, onEv, signal) {
+  const stopped = () => new DOMException('stopped', 'AbortError');
+  if (signal.aborted) return Promise.reject(stopped());
   return new Promise((resolve, reject) => {
     let over = false;
     const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/run');
-    const fin = (v, e) => { if (over) return; over = true; try { ws.close(); } catch (x) { /* already closed */ } if (e) reject(e); else resolve(v); };
-    signal.addEventListener('abort', () => { const e = new Error('stopped'); e.name = 'AbortError'; fin(null, e); podCall({ op: 'stop' }).catch(() => {}); });
-    ws.onopen = () => ws.send(JSON.stringify({ type: 'task', ...payload }));
+    const fin = (v, e) => {
+      if (over) return;
+      over = true;
+      signal.removeEventListener('abort', abort);
+      try { ws.close(); } catch (x) { /* already closed */ }
+      if (e) reject(e); else resolve(v);
+    };
+    const abort = () => {
+      fin(null, stopped());
+      podCall({ op: 'stop' }).catch(() => {});
+    };
+    signal.addEventListener('abort', abort, { once: true });
+    ws.onopen = () => {
+      if (!over) ws.send(JSON.stringify({ type: 'task', ...payload }));
+    };
     ws.onmessage = async (m) => {
       let ev;
       try { ev = JSON.parse(m.data); } catch (e) { return; }
