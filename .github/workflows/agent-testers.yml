@@ -120,12 +120,12 @@ jobs:
       - name: Encrypt APK
         env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
         run: mkdir -p out && openssl enc -aes-256-cbc -pbkdf2 -salt -in app.apk -out out/app.apk.enc -pass env:ARTIFACT_PASSPHRASE
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: app-android, path: out/, retention-days: 3 }
       - name: Encrypt build log
         if: always()
         run: bash scripts/encrypt_results.sh build-log-android
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: build-log-android, path: results.enc/, retention-days: 7 }
 
@@ -168,12 +168,12 @@ jobs:
       - name: Encrypt .app
         env: { ARTIFACT_PASSPHRASE: "${{ secrets.ARTIFACT_PASSPHRASE }}" }
         run: mkdir -p out && openssl enc -aes-256-cbc -pbkdf2 -salt -in app-ios.tgz -out out/app-ios.tgz.enc -pass env:ARTIFACT_PASSPHRASE
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: app-ios, path: out/, retention-days: 3 }
       - name: Encrypt build log
         if: always()
         run: bash scripts/encrypt_results.sh build-log-ios
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: build-log-ios, path: results.enc/, retention-days: 7 }
 
@@ -261,7 +261,7 @@ jobs:
         env:
           PERSONA: ${{ matrix.persona }}
         run: bash scripts/encrypt_results.sh "$PERSONA"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "results-${{ matrix.persona }}", path: results.enc/, retention-days: 14 }
 
@@ -360,6 +360,6 @@ jobs:
         env:
           PERSONA: ${{ matrix.persona }}
         run: bash scripts/encrypt_results.sh "$PERSONA"
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "results-${{ matrix.persona }}", path: results.enc/, retention-days: 14 }
