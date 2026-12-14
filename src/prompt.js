@@ -75,7 +75,7 @@ ${ANALYSIS_STYLE}
 ${SAFETY}
 
 Remember: reply is only the JSON object. Nothing else.`;
-// Words that mean the user wants something built. A plain question ("see referring sites to github.com/flisk-sh/flisk")
+// Words that mean the user wants something built. A plain question ("see referring sites to github.com/flisk-sh/flisk-cli")
 // has none, and a small model that sees "flisk" in it must not install Flisk and scaffold an app nobody asked for.
 const BUILD_WORDS = /\b(build|make|create|scaffold|set ?up|develop|code|program|deploy|add|change|fix|apps?|api|backend|crm|erp|shop|store|tracker|dashboard|todo|to-do|booking|websites?|web ?site|landing|pages?|system|services?|project|tool)\b/i;
 export function asksToBuild(task, history = []) {
