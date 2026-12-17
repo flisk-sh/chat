@@ -341,12 +341,12 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
   }
   return (
     <HStack gap={1}>
-      <LangPill />
-      {BOOT.login ? <Tip text="Free tasks run on the free AI. The count resets every day."><span><Badge label={userLabel()} /></span></Tip> : <Button label="Start free with GitHub" size="sm" variant="primary" href={HERO_SIGNIN} />}
-      {BOOT.anon && <Tip text="No card. Sign in with GitHub to keep your chats and get more free tasks."><Button label="Start free with GitHub" size="sm" variant="primary" className="next-cta" data-next-cta="" href={HERO_SIGNIN} /></Tip>}
-      <Tip passThrough keys={KEYS.explain} text="Explain mode: tap anything to read what it does, without running it. Needed on phones, which have no hover."><Button label={explain ? 'Leave explain mode' : 'Explain'} variant={explain ? 'primary' : 'ghost'} size="sm" icon={<Icon icon={QuestionMarkCircleIcon} size="sm" />} onClick={onExplain} /></Tip>
+      <Tip passThrough keys={KEYS.explain} text="Explain mode: tap anything to read what it does, without running it. Needed on phones, which have no hover."><Button label={explain ? 'Leave explain mode' : 'Explain'} variant={explain ? 'primary' : 'ghost'} size="sm" isIconOnly={!explain} icon={<Icon icon={QuestionMarkCircleIcon} size="sm" />} onClick={onExplain} /></Tip>
       <Tip title="Look of the page" keys={KEYS.look} text="Look: tap to switch between Earth, light, dark and the same as your phone."><Button label={'Look of the page: ' + scheme} variant="ghost" size="sm" isIconOnly icon={<Icon icon={SunIcon} size="sm" />} onClick={onLook} /></Tip>
       <Tip title="Settings and usage" scene="model" keys={KEYS.settings} text="See how many free tasks you have left today, and choose the AI or add your own keys."><Button label="Settings and usage" variant="ghost" size="sm" isIconOnly icon={<Icon icon={Cog6ToothIcon} size="sm" />} onClick={onSettings} /></Tip>
+      <LangPill />
+      {BOOT.login ? <Tip text="Free tasks run on the free AI. The count resets every day."><span hidden={guest}><Badge label={userLabel()} /></span></Tip> : <Button label="Start free with GitHub" size="sm" variant="primary" href={HERO_SIGNIN} />}
+      {BOOT.anon && <Tip text="No card. Sign in with GitHub to keep your chats and get more free tasks."><Button label="Start free with GitHub" size="sm" variant="primary" className="next-cta" data-next-cta="" href={HERO_SIGNIN} /></Tip>}
     </HStack>
   );
 }
@@ -1195,6 +1195,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const shown = chats.filter((saved) => { const c = filter ? plainChat(saved) : saved; return !filter || matchesChat(c, filter); });
   const nameQuery = filter.trim().toLowerCase();
   const compact = useCompact();
+  const phone = useNarrow(760);
   const groups = groupChats(shown);
   const flat = groups.flatMap((g) => g.chats);
 
@@ -1256,7 +1257,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                 <Avatar name={userLabel()} size="sm" tooltip={false} aria-hidden="true" />
                 <Text type="supporting">{userLabel()}</Text>
               </HStack>
-              {(!BOOT.login || BOOT.anon) && <Button label="Sign in with GitHub" variant="ghost" size="sm" href="/auth/start" />}
+              {(!BOOT.login || BOOT.anon) && phone && <Button label="Sign in with GitHub" variant="ghost" size="sm" href="/auth/start" />}
             </HStack>
           }>
           {groups.map((g) => (
@@ -1373,8 +1374,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
         </>}>
         <ChatMessageList>
           {!turns.length && !asking && (
-            <ChatMessage sender="assistant" avatar={<Brand name="wolf" size={32} />}>
-              <ChatMessageBubble variant="ghost"><VStack gap={1}>
+            <ChatMessage sender="assistant" className="start" avatar={<Brand name="wolf" size={40} />}>
+              <ChatMessageBubble variant="ghost"><VStack gap={2}>
                 <Heading level={1} className="greet">{BOOT.embed ? 'Ask about what you see here' : !BOOT.login ? 'Make real websites and apps from a sentence' : guestHome ? 'Describe a website or app. Get a live link.' : 'What shall we make today?'}</Heading>
                 <Markdown density="compact">{BOOT.embed ? (hints.length ? 'Pick a question or type your own.' : 'Type a question.') : BOOT.login ? (guestHome ? 'Free, no sign-up. Pick an example or type your own.' : 'Ask a question, or describe a website or app.') : 'Flisk Chat makes them on a computer that is yours. You can look around first.'}</Markdown>
               </VStack></ChatMessageBubble>

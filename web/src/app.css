@@ -51,6 +51,8 @@ html[data-scheme=earth] [role=menu],html[data-scheme=earth] [role=listbox]{backg
 /* Phone chat header: one row (menu, mode, Sign in, more). It never wraps onto a second line. */
 .chat-head:has(.chat-head-end){flex-wrap:nowrap!important;gap:var(--spacing-1)!important}
 .chat-head .chat-head-end{flex-shrink:0}
+/* The buttons sit at the end of the bar, the menu button at its start. */
+.chat-head>:last-child{margin-inline-start:auto;align-items:center}
 /* Phones up to 400px (375px iPhone SE and mini included, #358): tighter mode buttons and edges, so the more button stays on screen. */
 @media (max-width:400px){.chat-head:has(.chat-head-end){padding-left:var(--spacing-2)!important;padding-right:var(--spacing-2)!important}.chat-head .astryx-segmented-control-item{padding-left:7px!important;padding-right:7px!important}.chat-head .chat-head-end a{padding-left:10px!important;padding-right:10px!important}}
 [role=dialog] .astryx-field,[role=dialog] input{min-width:0}
@@ -292,6 +294,16 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 .earth-content.empty .astryx-chat-layout { justify-content: center; }
 .earth-content.empty .astryx-chat-layout > div:first-child { flex: 0 0 auto; }
 .earth-content.empty .astryx-chat-layout > div:last-child { position: static; }
+/* The greeting and the examples are one centred column over the box. */
+.earth-content.empty .astryx-chat-message.start{flex-direction:column;align-items:center;text-align:center;gap:var(--spacing-4,16px)}
+.earth-content.empty .start>div:last-child,.earth-content.empty .start>div:last-child>div{width:100%;align-items:center;gap:var(--spacing-4,16px)}
+.earth-content.empty .start>div:last-child>div>div,.earth-content.empty .start>div:last-child>div>div>div{align-items:center;max-width:100%}
+.earth-content.empty .start .chips{justify-content:center}
+.earth-content.empty .start .greet{font-size:clamp(1.5rem,1rem + 1.6vw,2.125rem);font-weight:500;line-height:1.2;letter-spacing:-.02em;text-wrap:balance}
+.earth-content.empty .start p{color:var(--color-text-secondary);text-wrap:balance}
+.start .chips button{border:1px solid var(--color-border,#8884);border-radius:999px}
+/* A short screen keeps the words and drops the picture above them. */
+@media (max-height:640px){.earth-content.empty .start>div:first-child:not(:only-child){display:none}.earth-content.empty .start>div:last-child,.earth-content.empty .start>div:last-child>div{gap:var(--spacing-2,8px)}.earth-content.empty .start .greet{font-size:1.25rem}}
 /* A phone held sideways: the greeting and the box do not both fit, so the greeting shrinks and scrolls and the box stays on screen. */
 @media (max-height:500px){.earth-content.empty .astryx-chat-layout > div:first-child{flex:0 1 auto;min-height:0;overflow-y:auto}}
 /* The drawer (Questions, ⌘K menu, held-⌘ list) sits above the one-row grid inside the same box: undo the row's grid rules for it. */
