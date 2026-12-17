@@ -41,3 +41,11 @@ test('the sidebar offers sign-in on phones only, so a wide screen has one sign-i
   expect(app).toContain('const phone = useNarrow(760);');
   expect(app).toContain('{(!BOOT.login || BOOT.anon) && phone && <Button label="Sign in with GitHub"');
 });
+
+// The first try styled a <p>, but the line was Markdown, which renders a <div>: the style never applied, and Markdown
+// also forced dir="ltr", so Arabic got its full stop at the wrong end.
+test('the line under the greeting is plain secondary text, balanced over its lines', () => {
+  expect(app).toContain('<Text color="secondary" className="sub">{BOOT.embed ?');
+  expect(css).toContain('.earth-content.empty .start .sub{text-wrap:balance}');
+  expect(css).not.toMatch(/\.start p\{/);
+});
