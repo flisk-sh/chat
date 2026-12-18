@@ -1,3 +1,5 @@
+import { talkMessages } from './voice.js';
+import { asksWeather, weatherNote } from './weather.js';
 import { asksAnalysis } from './analysis-style.js';
 import { fence } from './safety.js';
 import { sayStreamer } from './say-stream.js';
@@ -696,15 +698,18 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   // With no server to run an app on, an ask the registry has a blueprint for is drawn from it (app-site.js).
   const bp = computer?.offline || computer?.noServer ? (before ? blueprint(before.blueprint) : building ? matchBlueprint(task) : null) : null;
   const analysis = asksAnalysis(task);
+  const quick = mode === 'fast' && !building && !picked && !files.length && !before && !plugin &&
+    task.length <= 1000 && (asksWeather(task) || /[?？]$|^(what|why|who|how|when|where|compare|explain|define)\b/i.test(task.trim()));
+  if (mode === 'fast' && !quick) mode = 'chat';
   // A plain question about the world: chat looks the subject up first, so the model has facts to take instead of inventing them.
-  let direct = files.length || picked ? null : asksImage(task);
+  let direct = quick || files.length || picked ? null : asksImage(task);
   // The wording match above only nominates a message. A small model decides: anything but a clear "picture" (or a failed
   // call) sends the message to the main model, so a text that merely mentions a picture is never drawn by mistake.
   if (decision?.type && decision.type !== 'image') direct = null; // Jev read the ask as something else: never draw it
   else if (direct && classify) direct = (await Promise.resolve(classify(task)).catch((e) => { console.warn('image classifier failed:', String(e?.message || e).slice(0, 200)); return null; })) === 'image' ? direct : null;
   let sources = [];
   const noLookup = ['image', 'video', 'code', 'website', 'chat'].includes(decision?.type);
-  if (!direct && !noLookup && lookupFacts && (wantsLookup(task, { building, files: files.length }) || (decision?.type === 'fact' && !building && !files.length))) {
+  if (!quick && !direct && !noLookup && lookupFacts && (wantsLookup(task, { building, files: files.length }) || (decision?.type === 'fact' && !building && !files.length))) {
     sources = await Promise.resolve(lookupFacts(task)).catch(() => []) || [];
     if (sources.length) emit({ type: 'sources', sources: sources.map((x) => ({ title: x.title, url: x.url })) });
   }
@@ -800,6 +805,19 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     links.push(saved.url);
     return { url: saved.url };
   };
+  if (quick) {
+    const turns = talkMessages([...past, { role: 'user', content: task }], lang, memo);
+    const weather = await weatherNote(task, fetchImpl).catch(() => '');
+    turns[0].content += '\nGive a short direct answer without tools. For comparisons offer Take your time for deeper research.';
+    if (weather) turns[0].content += '\n' + weather;
+    const reply = await Promise.resolve().then(() => model(turns, { lang }))
+      .catch(() => ({ error: 'The model did not answer. Please try again.' }));
+    if (reply.error) return await finish('', scrub(reply.error, token));
+    const action = parseAction(reply.text || '');
+    const text = action.type === 'say' ? scrub(action.text, token) : 'For a deeper look, switch to Take your time.';
+    emit({ type: 'answer', text });
+    return await finish(text);
+  }
   if (wantsOcr) {
     const text = ocrText ? await Promise.resolve(ocrText(files)).catch(() => '') : '';
     if (text) {

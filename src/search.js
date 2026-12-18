@@ -7,7 +7,7 @@
 //      facts, keyed by the question's sorted topic words, so a repeated question costs nothing.
 // Serverless and free-plan friendly: no D1, no KV writes, no hosted service.
 
-export const MODES = ['chat', 'build', 'create', 'search', 'computer'];
+export const MODES = ['chat', 'build', 'create', 'search', 'computer', 'fast'];
 export const cleanMode = (m) => (MODES.includes(String(m)) ? String(m) : 'chat');
 
 export const MAX_RESULTS = 6;
