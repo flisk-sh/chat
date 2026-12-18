@@ -612,3 +612,22 @@ test('localizes menu controls without translating the menu itself', () => {
     expect(html).toContain(label);
   }
 });
+
+test('a wedding time in the header is independent of the programme rows (#840)', async () => {
+  expect(SITE_HELP).toContain('Omit "schedule" when no programme was supplied');
+  const event = { layout: 'event', title: 'Sam and Priya', when: 'Saturday 14 March 2027 at 4:30 pm', where: 'Lakeside Pavilion', about: 'RSVP by 1 February. Dress code: smart casual.' };
+  let invitation;
+  const task = 'A wedding invitation for Sam and Priya on Saturday 14 March 2027 at 4:30 pm, Lakeside Pavilion, with an RSVP by 1 February and a dress code of smart casual';
+  const model = scripted(JSON.stringify({ site: event }), '{"say":"Dress code: smart casual. https://chat.flisk.si/s/abc"}');
+  const result = await runTask({ task, model, computer: {}, publish: async (html) => {
+    invitation = html;
+    return { url: 'https://chat.flisk.si/s/abc' };
+  } });
+  expect(result.answer).toContain('smart casual');
+  expect(invitation).toContain('smart casual');
+  expect(invitation).not.toContain('Programme');
+  const withProgramme = renderSite(cleanSite({ ...event, schedule: [{ time: '4:30 pm', title: 'Ceremony' }] }));
+  const programme = withProgramme.split('Programme')[1].split('</section>')[0];
+  const rows = [...programme.matchAll(/<div class="r"><span class="n">([^<]*)<[/]span><b>([^<]+)<[/]b>/g)];
+  expect(rows.map((row) => row.slice(1))).toEqual([['4:30 pm', 'Ceremony']]);
+});
