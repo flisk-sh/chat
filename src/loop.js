@@ -22,6 +22,10 @@ import { parseOcrCommand } from 'flisk-connectors/client/ocr.js';
 
 export { MAX_STEPS };
 // A layout page carries its fonts and a photo, so it may be bigger than a hand-written page.
+function publicationOutput({ url, warning }) {
+  return warning ? { published: url, warning } : { published: url };
+}
+
 export const MAX_LAYOUT_BYTES = 1536 * 1024;
 // One task: a model plans, a computer from fleet does the work, the answer comes back. One task = one computer,
 // started on the first action and always stopped at the end.
@@ -837,7 +841,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     const made = await publish(withLook(withPageLang(page.html, lang)), page.pictures ? { limit: MAX_LAYOUT_BYTES } : undefined);
     if (made.error) return { error: made.error };
     links.push(made.url);
-    return { published: made.url };
+    return publicationOutput(made);
   };
   // About to end with a page written but no link: the computer stops with the answer, so publish the page first or the
   // files are lost. No model call. `pending` is the last step's action: its write is done first, as the page may link it.
@@ -1348,7 +1352,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         if (made.error) shown = { error: made.error };
         else {
           links.push(made.url);
-          shown = { published: made.url };
+          shown = publicationOutput(made);
         }
         }
       } else if ((action.type === 'publish' || action.type === 'site' || action.type === 'shop') && ranApp) {
@@ -1391,7 +1395,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         : shown.live
           ? `Shared. The running app's public link is ${shown.live}. ${shown.note}`
         : shown.published
-          ? `Published. The live link is ${shown.published}${shown.shopNote ? ` ${shown.shopNote}` : ''}`
+          ? [`Published. The live link is ${shown.published}`, shown.shopNote, shown.warning].filter(Boolean).join(' ')
           : shown.video
             ? `The video is ready. Its link is ${shown.video}`
           : shown.exitCode !== undefined
