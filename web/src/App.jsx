@@ -1203,7 +1203,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [searching, setSearching] = useState(false);
   const searchOpen = searching || !!filter;
   useEffect(() => { if (searching) setTimeout(() => { const el = document.querySelector('.chat-search input'); if (el) el.focus(); }, 0); }, [searching]);
-  const toggleSearch = () => { if (searchOpen) { setSearching(false); setFilter(''); } else setSearching(true); };
+  // The sidebar can be closed to a narrow strip. Search needs room, so it opens the sidebar again.
+  const [railShut, setRailShut] = useState(false);
+  const toggleSearch = () => { if (railShut) { setRailShut(false); setSearching(true); } else if (searchOpen) { setSearching(false); setFilter(''); } else setSearching(true); };
   const curChat = chats.find((c) => c.id === chatId);
   const goChat = (d) => {
     if (!flat.length) return;
@@ -1245,21 +1247,23 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     return () => document.removeEventListener('keydown', onKey);
   }, [notice, busy]);
 
-  const side = (
-        <SideNav collapsible
-          header={<HStack gap={2} align="center"><Brand name="wolf" size={28} /><Text type="emphasized">Flisk Chat</Text></HStack>}
-          topContent={<VStack gap={2}><Tip title="New chat" scene="model" keys={KEYS.newChat} text="Start a fresh chat. Your old chats stay in the list."><Button label="New chat" variant="secondary" icon={<Icon icon={PlusIcon} size="sm" />} isFullWidth endContent={compact ? undefined : <Kbd keys={KEYS.newChat} />} onClick={newChat} /></Tip>
-            <Tip text="Find an older chat by a word you remember." keys={KEYS.search}><Button label={searchOpen ? 'Close search' : 'Search your chats'} variant="ghost" icon={<Icon icon={MagnifyingGlassIcon} size="sm" />} isFullWidth endContent={searchOpen || compact ? undefined : <Kbd keys={KEYS.search} />} onClick={toggleSearch} /></Tip>
-            {searchOpen && <div className="chat-search" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); toggleSearch(); } }}><TextInput label="Search your chats" isLabelHidden size="sm" autoFocus value={filter} onChange={setFilter} placeholder="Type a word. Esc closes." /></div>}</VStack>}
+  // Closed, the sidebar is a strip that holds icons only: words and chat rows do not fit in it.
+  const sideNav = (shut) => (
+        <SideNav collapsible={{isCollapsed: shut, onCollapsedChange: setRailShut}}
+          header={shut ? <Brand name="wolf" size={28} /> : <HStack gap={2} align="center"><Brand name="wolf" size={28} /><Text type="emphasized">Flisk Chat</Text></HStack>}
+          topContent={<VStack gap={2} hAlign={shut ? 'center' : undefined}><Tip title="New chat" scene="model" keys={KEYS.newChat} text="Start a fresh chat. Your old chats stay in the list."><Button label="New chat" variant="secondary" icon={<Icon icon={PlusIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || compact ? undefined : <Kbd keys={KEYS.newChat} />} onClick={newChat} /></Tip>
+            <Tip text="Find an older chat by a word you remember." keys={KEYS.search}><Button label={searchOpen && !shut ? 'Close search' : 'Search your chats'} variant="ghost" icon={<Icon icon={MagnifyingGlassIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || searchOpen || compact ? undefined : <Kbd keys={KEYS.search} />} onClick={toggleSearch} /></Tip>
+            {searchOpen && !shut && <div className="chat-search" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); toggleSearch(); } }}><TextInput label="Search your chats" isLabelHidden size="sm" autoFocus value={filter} onChange={setFilter} placeholder="Type a word. Esc closes." /></div>}</VStack>}
           footer={
-            <HStack gap={2} align="center" justify="space-between" style={{width: '100%'}}>
+            <HStack gap={2} align="center" justify={shut ? 'center' : 'space-between'} style={{width: '100%'}}>
               <HStack gap={2} align="center">
                 <Avatar name={userLabel()} size="sm" tooltip={false} aria-hidden="true" />
-                <Text type="supporting">{userLabel()}</Text>
+                {!shut && <Text type="supporting">{userLabel()}</Text>}
               </HStack>
-              {(!BOOT.login || BOOT.anon) && phone && <Button label="Sign in with GitHub" variant="ghost" size="sm" href="/auth/start" />}
+              {!shut && (!BOOT.login || BOOT.anon) && phone && <Button label="Sign in with GitHub" variant="ghost" size="sm" href="/auth/start" />}
             </HStack>
           }>
+          {!shut && <>
           {groups.map((g) => (
             <SideNavSection key={g.id} title={g.title}>
               {g.chats.map((c) => <ChatRow key={c.id} chat={c} selected={c.id === chatId} nameMatch={!!nameQuery && String(c.name || '').toLowerCase().includes(nameQuery)} onOpen={openChat} onRename={renameOne} onPin={pinOne} onDuplicate={dupOne} onDelete={dropChat} onCopyLink={linkOne} onNewTab={tabOne} />)}
@@ -1269,10 +1273,12 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
             {!!BOOT.login && !BOOT.anon && <SideNavItem label="Reviews of your pull requests" href="/reviews" onClick={(e) => { e?.preventDefault?.(); openSettings('github'); }} />}
             {!shown.length && <Text type="supporting" color="secondary" style={{padding: 8}}>{filter ? 'No chat has that word.' : 'Nothing here yet. Your chats stay in this browser.'}</Text>}
           </SideNavSection>
+          </>}
         </SideNav>
   );
+  const side = sideNav(railShut);
   // On phones the chats open in a drawer from the menu button in the top bar.
-  const drawer = <MobileNav header="Your chats"><SideNavRenderContext value="drawer-content">{side}</SideNavRenderContext></MobileNav>;
+  const drawer = <MobileNav header="Your chats"><SideNavRenderContext value="drawer-content">{sideNav(false)}</SideNavRenderContext></MobileNav>;
 
   return (
     <ExplainContext.Provider value={ctx}>
