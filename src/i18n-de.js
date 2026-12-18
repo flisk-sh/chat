@@ -119,7 +119,7 @@ export const DE = {
   "Chat home": "Chat-Startseite",
   "Chats": "Chats",
   "Close the menu": "Menü schließen",
-  "Search your chats": "Deine Chats durchsuchen",
+  "Search your chats": "Chats suchen",
   "Open the menu": "Menü öffnen",
   "Start voice talk": "Sprachgespräch starten",
   "More": "Mehr",

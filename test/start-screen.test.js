@@ -39,7 +39,7 @@ test('a guest badge is hidden, a signed-in name is not', () => {
 
 test('the sidebar offers sign-in on phones only, so a wide screen has one sign-in', () => {
   expect(app).toContain('const phone = useNarrow(760);');
-  expect(app).toContain('{(!BOOT.login || BOOT.anon) && phone && <Button label="Sign in with GitHub"');
+  expect(app).toContain('(!BOOT.login || BOOT.anon) && phone && <Button label="Sign in with GitHub"');
 });
 
 // The first try styled a <p>, but the line was Markdown, which renders a <div>: the style never applied, and Markdown
