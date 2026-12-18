@@ -42,7 +42,7 @@ export const SITE_HELP = `{"site": {"layout": "landing", "look": "<cinematic|edi
 Extra fields per layout (all optional, short words, only what the user gave or plain sensible text; never invent a phone number, email or street address, chat adds "Add your ... here" lines itself):
 - landing: "button": "<call to action>", "features": [{"title": "", "text": ""}] (3 to 6)
 - portfolio: "skills": ["..."], "projects": [{"title": "", "text": "", "tag": ""}]
-- menu: "sections": [{"name": "Breakfast", "items": [{"name": "", "price": "£4.50", "text": ""}]}], "hours": ["Mon-Fri 8:00-18:00"]
+- menu: "sections": [{"name": "Breakfast", "items": [{"name": "", "price": "£4.50", "text": ""}]}], "hours": ["Mon-Fri 8:00-18:00"] Use only prices the user supplied. Keep a range as a range on each applicable item, never invent individual prices within it. Leave unknown prices empty.
 - event: "when": "", "where": "<venue or city>", "button": "", "schedule": [{"time": "", "title": "", "text": ""}], "speakers": [{"name": "", "text": ""}]
 - prices: "currency": "<the symbol the user gave, e.g. £, €, $>", "plans": [{"name": "", "price": "€29", "per": "month", "features": [""], "best": true}], "faq": [{"q": "", "a": ""}]
 Every price carries its currency symbol ("€29", "£4.50"); a bare number ("29") is shown with the page's "currency" symbol instead.
@@ -271,7 +271,7 @@ function parts(s, label) {
   if (s.layout === 'menu') {
     if (s.about) out.push([label('About'), s.tagline && s.tagline !== s.title ? s.tagline : label(s.title === 'About' ? 'Overview' : 'About'), lead]);
     for (const m of s.sections)
-      out.push([label('Menu'), m.name || label('Menu'), `<ul class="menu">${m.items.map((it) => `<li><div class="ln"><b>${esc(it.name)}</b><i></i>${it.price ? `<span class="pr">${esc(money(it.price, s.currency))}</span>` : ''}</div>${it.text ? `<p>${esc(it.text)}</p>` : ''}</li>`).join('')}</ul>`]);
+      out.push([label('Menu'), m.name || label('Menu'), `<ul class="menu">${m.items.map((it) => `<li><div class="ln"><b>${esc(it.name)}</b><i></i><span class="pr">${esc(money(it.price, s.currency) || label('Add price here'))}</span></div>${it.text ? `<p>${esc(it.text)}</p>` : ''}</li>`).join('')}</ul>`]);
     if (s.hours.length) out.push([label('Visit'), label('Opening hours'), rows(s.hours.map((h) => { const m = /^(\S+(?:\s*[-–]\s*\S+)?)\s+(.+)$/.exec(h); return m ? { n: m[1], t: m[2] } : { n: '', t: h }; }))]);
   }
   if (s.layout === 'event') {
