@@ -612,3 +612,13 @@ test('localizes menu controls without translating the menu itself', () => {
     expect(html).toContain(label);
   }
 });
+
+test('a photographer portfolio can omit a bio and keep formatted user copy (#842)', () => {
+  expect(SITE_HELP).toContain('identify any added copy');
+  const spec = { layout: 'portfolio', title: 'Lena Park', tagline: 'Wedding photographer', projects: [{ title: 'Portraits', text: '$250' }] };
+  const html = renderSite(cleanSite(spec));
+  expect(html).not.toContain('<h2>About me</h2>');
+  expect(html).toContain('$250');
+  const supplied = renderSite(cleanSite({ ...spec, about: 'Based in Leeds.' }));
+  expect(supplied).toContain('Based in Leeds.');
+});

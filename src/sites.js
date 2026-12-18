@@ -41,7 +41,7 @@ export const SITE_HELP = `{"site": {"layout": "landing", "look": "<cinematic|edi
 "cinematic" is a black page with a full-screen photo (food, venues, products, launches); "editorial" is a ruled paper page (portfolios, studios, services, price lists).
 Extra fields per layout (all optional, short words, only what the user gave or plain sensible text; never invent a phone number, email or street address, chat adds "Add your ... here" lines itself):
 - landing: "button": "<call to action>", "features": [{"title": "", "text": ""}] (3 to 6)
-- portfolio: "skills": ["..."], "projects": [{"title": "", "text": "", "tag": ""}]
+- portfolio: "skills": ["..."], "projects": [{"title": "", "text": "", "tag": ""}] Use only supplied facts for the bio, location, client counts and package details. Leave "about" empty if there is no bio. In the final reply identify any added copy or say none was added.
 - menu: "sections": [{"name": "Breakfast", "items": [{"name": "", "price": "£4.50", "text": ""}]}], "hours": ["Mon-Fri 8:00-18:00"]
 - event: "when": "", "where": "<venue or city>", "button": "", "schedule": [{"time": "", "title": "", "text": ""}], "speakers": [{"name": "", "text": ""}]
 - prices: "currency": "<the symbol the user gave, e.g. £, €, $>", "plans": [{"name": "", "price": "€29", "per": "month", "features": [""], "best": true}], "faq": [{"q": "", "a": ""}]
