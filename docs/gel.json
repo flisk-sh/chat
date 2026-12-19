@@ -39,7 +39,8 @@
     "agent-surface": "report",
     "mcp-server": "report",
     "os-command-path": "report",
-    "js-regex-backtracking": "report"
+    "js-regex-backtracking": "report",
+    "directory-policy": "report"
   },
   "north_star": {
     "metric": "bounce rate of chat.flisk.si visits (last 7 days, Flisk Analytics)",
