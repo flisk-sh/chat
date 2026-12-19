@@ -50,7 +50,10 @@ Bun.serve({
   port: PORT,
   async fetch(req, server) {
     const a = adapter();
-    const res = await handle(req, env, { fetchImpl, socketPair: () => [null, a] });
+    // chat sends plain http to https. There is no https here, so say the request already came that way.
+    const headers = new Headers(req.headers);
+    headers.set('x-forwarded-proto', 'https');
+    const res = await handle(new Request(req, { headers }), env, { fetchImpl, socketPair: () => [null, a] });
     if ((req.headers.get('upgrade') || '').toLowerCase() === 'websocket' && res.status === 200) return server.upgrade(req, { data: a }) ? undefined : new Response('no upgrade', { status: 500 });
     return res;
   },
