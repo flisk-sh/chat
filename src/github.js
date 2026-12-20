@@ -43,7 +43,7 @@ export function githubNote(github, origin) {
 }
 
 // One command that signs git and gh in on a fresh computer. The token arrives in a file written through fleet, so it is
-// not part of any command text, and the file is removed once gh has stored it.
+// not part of any command text; that file (mode 600, under the home folder) is what the gh wrapper reads.
 export async function setupGithub({ computer, podId, github }) {
   if (!github?.token || !canPush(github.scope)) return { skipped: true };
   const tokenFile = '~/.config/flisk-gh/token'; // under the home folder, which other users of the computer cannot swap
