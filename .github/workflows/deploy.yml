@@ -53,4 +53,10 @@ jobs:
       - name: Apply the database schema
         run: bun scripts/apply-schema.mjs || echo "::warning::schema.sql was not applied. Check that CLOUDFLARE_API_TOKEN has the D1 edit permission."
       - name: Deploy the Worker
-        run: bunx wrangler@4 deploy
+        # Checks the live site and rolls back a deploy that broke it (flisk-sh/.github ADR-0001). Added by flisk-sh/gel.
+        uses: flisk-sh/.github/actions/safe-deploy@main
+        with:
+          url: https://chat.flisk.si
+          wrangler: bunx wrangler@4
+          deploy: |
+            bunx wrangler@4 deploy
