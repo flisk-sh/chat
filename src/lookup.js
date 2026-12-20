@@ -41,7 +41,7 @@ export async function mentions(name, { fetchImpl = fetch, timeoutMs = 4000, limi
     } catch { return null; }
   };
   const clip = (x) => String(x ?? '').replace(/\s+/g, ' ').trim().slice(0, 240);
-  const plain = (x) => String(x ?? '').replace(/<[^>]+>/g, '');
+  const plain = (x) => String(x ?? '').split("<").map((part, i) => (!i ? part : /^[\s\d=-]/.test(part) ? "<" + part : part.slice(part.indexOf(">") + 1))).join("");
   const [hn, gh, npm, wiki] = await Promise.all([
     get(`https://hn.algolia.com/api/v1/search?query=%22${q}%22&tags=story&hitsPerPage=10`),
     get(`https://api.github.com/search/repositories?q=%22${q}%22+in:readme,description&per_page=10`),
