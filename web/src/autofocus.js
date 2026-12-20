@@ -6,12 +6,17 @@ export const editor = (doc = document) => doc.querySelector(EDITOR);
 
 export const typing = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 
+// The element that really has focus. Inside a shadow root the document only names the host (the shared bar's search).
+const focused = (a) => { while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
+
 // A key that would insert text, with no shortcut modifier held.
 export const printable = (e) => e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
 
 export function keepComposerFocused(handle, {touch = false, win = window} = {}) {
   const doc = win.document;
-  const inLayer = (a) => !!a?.closest?.('dialog,[role=dialog],[role=menu],[role=listbox]');
+  const layer = (a) => !!a?.closest?.('dialog,[role=dialog],[role=menu],[role=listbox]');
+  // closest() stops at a shadow root, so look on both sides of it.
+  const busyAt = (a) => typing(focused(a)) || layer(a) || layer(focused(a));
   let acted = false; // true once the visitor has pressed a key or the pointer: from then on, where they are is their choice
   const onAct = () => { acted = true; };
   const grab = () => {
@@ -19,7 +24,7 @@ export function keepComposerFocused(handle, {touch = false, win = window} = {}) 
     const el = editor(doc);
     const a = doc.activeElement;
     // Typing elsewhere, inside an open menu or dialog, or on a control they moved to: leave them there.
-    if (a !== el && (typing(a) || inLayer(a) || (acted && a && a !== doc.body))) return;
+    if (a !== el && (busyAt(a) || (acted && a && a !== doc.body))) return;
     if (handle()?.focus) handle().focus(); else if (el) el.focus();
     if (doc.activeElement !== el && el) el.focus();
   };
@@ -28,7 +33,7 @@ export function keepComposerFocused(handle, {touch = false, win = window} = {}) 
     onAct();
     if (touch || !printable(e) || e.defaultPrevented) return;
     const a = doc.activeElement;
-    if (typing(a) || inLayer(a)) return;
+    if (busyAt(a)) return;
     if (e.key === ' ' && a && a !== doc.body) return; // Space presses the focused control
     const el = editor(doc);
     if (el) el.focus(); // the key then types into the box
