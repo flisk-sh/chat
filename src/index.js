@@ -1209,7 +1209,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       // Opt-in: a client that asks for cogito frames gets them (src/cogito.js); everyone else gets chat's own events as before.
       const tr = wantsCogito(request) ? cogitoStream() : null;
       if (tr) w.write(enc.encode(tr.hello())).catch(() => {});
-      const send = (e) => w.write(enc.encode(tr ? tr.encode(e) : JSON.stringify(e) + '\n')).catch(() => {});
+      // Fire and forget: the writer keeps the order, and a reader that has gone away is not an error.
+      const send = (e) => { w.write(enc.encode(tr ? tr.encode(e) : JSON.stringify(e) + '\n')).catch(() => {}); };
       // Without a computer the steps are held until we know the task needs none; plain answers are then sent all at once.
       // Status-only events (they set the label and add no step) go out at once even with no computer, so the visitor sees "Thinking"
       // while the model works. Steps stay held: they are dropped if the task turns out to need a computer.

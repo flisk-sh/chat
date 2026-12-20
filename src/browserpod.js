@@ -45,9 +45,10 @@ export function browserComputer(send, { callMs = CALL_MS, wait = (ms) => new Pro
       const id = ++n;
       waiting.set(id, resolve);
       send({ type: 'pod_call', id, op, ...args });
-      wait(callMs).then(() => {
+      const expire = () => {
         if (waiting.delete(id)) resolve(fail(504, 'the computer in your browser did not answer in time'));
-      });
+      };
+      wait(callMs).then(expire, expire);
     });
   return {
     computer: {

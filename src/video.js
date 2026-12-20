@@ -5,7 +5,7 @@
 export const MAX_SCENES = 8;
 export const MAX_PARTS = 12;
 export const PART_BYTES = 180_000;
-const DIR = '/tmp/flisk-video';
+const DIR = '~/.flisk-video'; // fleet and the shell both read ~ as the home folder
 const b64 = (bytes) => {
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

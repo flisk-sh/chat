@@ -14,7 +14,7 @@ const dry = process.argv.includes('--dry-run');
 const questions = loadQuestions();
 const ask = makeAsk(cfg);
 const out = await improve({
-  questions, style: currentStyle(), rounds, log: (m) => console.log(m),
+  questions, style: currentStyle(), rounds, log: (m) => console.log(String(m).replace(/[\n\r]/g, ' ')), // m quotes model and server text
   measure: (qs, style) => evaluate(qs, style, ask, { samples: cfg.samples, facts: cfg.lookup ? (q) => lookup(q) : null }),
   propose: (style, summary) => proposeStyle(style, summary, ask, cfg.editor),
 });

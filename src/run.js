@@ -53,8 +53,8 @@ export async function startRun(env, { repo, pr, installationId, sender, isPrivat
   const q = new URLSearchParams({ inst: String(installationId), repo, pr: String(pr), pod: id, login: sender, sig });
   const cloneUrl = scoped ? `https://x-access-token:${scoped}@github.com/${repo}.git` : `https://github.com/${repo}.git`;
   const script = runScript({ pr, cloneUrl, publicUrl: `https://github.com/${repo}.git`, callback: `${env.PUBLIC_ORIGIN}/github/run-result?${q}` });
-  const w = await fleet.write(id, '/tmp/run.sh', script);
-  const r = w.error ? w : await fleet.run(id, 'setsid nohup sh /tmp/run.sh >/dev/null 2>&1 </dev/null &');
+  const w = await fleet.write(id, '~/.flisk-run.sh', script);
+  const r = w.error ? w : await fleet.run(id, 'setsid nohup sh ~/.flisk-run.sh >/dev/null 2>&1 </dev/null &');
   if (r.error) {
     await fleet.stop(id);
     await say(`@${sender} the test run could not start: ${r.error}`);
