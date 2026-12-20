@@ -6,12 +6,10 @@ import { mkdirSync } from "node:fs";
 import { resolve, sep } from "node:path";
 
 const url = process.argv[2] || "https://chat.flisk.si/";
-const out = resolve(process.argv[3] || "mobile-shots");
-// The folder is typed on the command line, by a person or a model: the screenshots stay inside the folder this runs in.
-if (!(out + sep).startsWith(process.cwd() + sep)) {
-  console.error(`${out}: the screenshot folder has to be inside ${process.cwd()}`);
-  process.exit(1);
-}
+const root = process.cwd();
+const out = resolve(root, process.argv[3] || "mobile-shots");
+// The folder is typed on the command line, by a person or a model: the screenshots go in a folder inside the one this runs in.
+if (!out.startsWith(root + sep)) throw new Error(`${out}: the screenshot folder has to be inside ${root}`);
 mkdirSync(out, { recursive: true });
 
 const targets = [
