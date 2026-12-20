@@ -70,3 +70,16 @@ test('an embedded chat shows what the host page suggests, not the general starte
   expect(app).toContain("BOOT.embed ? 'Ask about what you see here'");
   expect(app).toContain('hints.map((h) => <Button key={h}');
 });
+
+// The shared Flisk bar keeps its search field in a shadow root, so the page only sees <flisk-bar> as focused.
+test('typing in a field inside a shadow root is left alone', () => {
+  for (const [field, key] of [[{ tagName: 'INPUT' }, 'a'], [{ tagName: 'DIV', closest: () => ({}) }, 'a']]) {
+    const page = fakePage();
+    const host = Object.assign(page.el('FLISK-BAR'), { shadowRoot: { activeElement: { closest: () => null, ...field } } });
+    page.doc.activeElement = host;
+    page.fire('keydown', { key });
+    expect(page.doc.activeElement).toBe(host);
+    page.tick();
+    expect(page.doc.activeElement).toBe(host);
+  }
+});
