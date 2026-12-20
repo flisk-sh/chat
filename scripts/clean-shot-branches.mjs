@@ -35,7 +35,8 @@ export function clean(gh, repo, now = Date.now()) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const gh = (args) => execFileSync('gh', args, { encoding: 'utf8' });
+  // A full path, so nothing earlier on PATH can stand in for gh while it holds a write token. This is the runners' path.
+  const gh = (args) => execFileSync(process.env.GH_BIN || '/usr/bin/gh', args, { encoding: 'utf8' });
   const deleted = clean(gh, process.env.GH_REPO || 'flisk-sh/chat');
   console.log(deleted.length ? `Deleted: ${deleted.join(', ')}` : 'No screenshot branch is old enough.');
 }
