@@ -11,9 +11,7 @@ on:
         description: Rewrites to try
         default: '3'
 
-permissions:
-  contents: write
-  pull-requests: write
+permissions: {}
 
 concurrency:
   group: answer-loop
@@ -21,6 +19,9 @@ concurrency:
 
 jobs:
   loop:
+    permissions:
+      contents: write
+      pull-requests: write
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
