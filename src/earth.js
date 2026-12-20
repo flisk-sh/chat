@@ -236,7 +236,7 @@ function earthClient(U, SRC, G, TG) {
   }
   const check = () => {
     if (!want()) return;
-    if (!started) start();
+    if (!started) start().catch(console.error);
     else if (run) run();
   };
   new MutationObserver(check).observe(ROOT, { attributes: true, attributeFilter: ['data-theme', 'class'] });
@@ -396,7 +396,7 @@ function orbClient(SRC, G, HERE) {
   }
   const check = () => {
     if (!want()) return;
-    if (!started) start();
+    if (!started) start().catch(console.error);
     else if (run) run();
   };
   new MutationObserver(check).observe(box, { attributes: true, attributeFilter: ['hidden'] });

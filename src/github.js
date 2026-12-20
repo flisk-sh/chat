@@ -46,7 +46,7 @@ export function githubNote(github, origin) {
 // not part of any command text, and the file is removed once gh has stored it.
 export async function setupGithub({ computer, podId, github }) {
   if (!github?.token || !canPush(github.scope)) return { skipped: true };
-  const tokenFile = '/tmp/.flisk-gh-token';
+  const tokenFile = '~/.config/flisk-gh/token'; // under the home folder, which other users of the computer cannot swap
   const w = await computer.write(podId, tokenFile, github.token);
   if (w.error) return { error: w.error };
   const login = String(github.login).replace(/[^A-Za-z0-9-]/g, '');
@@ -56,7 +56,7 @@ export async function setupGithub({ computer, podId, github }) {
   const cmd = [
     'set +e; mkdir -p "$HOME/.local/bin" "$HOME/.config/flisk-gh"; export PATH="$HOME/.local/bin:$PATH"',
     `REAL=$(command -v gh); if [ -z "$REAL" ]; then a=$(uname -m); case "$a" in aarch64|arm64) a=arm64;; *) a=amd64;; esac; curl -fsSL "https://github.com/cli/cli/releases/download/v${GH_VERSION}/gh_${GH_VERSION}_linux_$a.tar.gz" | tar xz -C /tmp && cp /tmp/gh_${GH_VERSION}_linux_$a/bin/gh "$HOME/.local/bin/gh-real" && REAL="$HOME/.local/bin/gh-real"; fi`,
-    `mv ${tokenFile} "$HOME/.config/flisk-gh/token"; chmod 600 "$HOME/.config/flisk-gh/token"`,
+    `chmod 700 "$HOME/.config/flisk-gh"; chmod 600 ${tokenFile}`,
     `printf '#!/bin/sh\nGH_TOKEN="$(cat "$HOME/.config/flisk-gh/token")" exec %s "$@"\n' "$REAL" > "$HOME/.local/bin/gh"; chmod +x "$HOME/.local/bin/gh"`,
     `printf 'https://%s:%s@github.com\n' "${login}" "$(cat "$HOME/.config/flisk-gh/token")" > "$HOME/.git-credentials"; chmod 600 "$HOME/.git-credentials"; git config --global credential.helper store`,
     `git config --global user.name "${login}"; git config --global user.email "${login}@users.noreply.github.com"`,

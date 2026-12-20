@@ -95,7 +95,7 @@ const dayOf = (time) =>
     .replace(/\s+/g, ' ')
     .trim()
     .toLowerCase();
-const list = (v, n, fn) => (Array.isArray(v) ? v.slice(0, n).map(fn).filter(Boolean) : []);
+const list = (v, n, fn) => (Array.isArray(v) ? v.slice(0, n).map((item) => fn(item)).filter(Boolean) : []);
 // A price written as a bare number ("29", "4.50") takes the page's currency symbol; one that already carries a
 // symbol ("£29") is left as the model wrote it (#826).
 const BARE_PRICE = /^\d[\d.,\s]*$/;

@@ -78,7 +78,8 @@ function ask(words, lang, open, totalMs, rec = {}, t0 = Date.now()) {
         finished = true;
         clearTimeout(total); try { sock.close(); } catch {}
         // Frames still being read finish first; only then is it clear whether any audio came.
-        chain.then(() => out.close()).catch(() => {}).then(() => { if (!started) reject(new Error('the voice service sent no audio')); });
+        const settle = () => { if (!started) reject(new Error('the voice service sent no audio')); };
+        chain.then(() => out.close()).then(settle, settle);
       };
       sock.addEventListener('message', (e) => {
         if (typeof e.data === 'string') { if (rec.s == null && e.data.includes('Path:turn.start')) rec.s = Date.now() - t0; if (e.data.includes('Path:turn.end')) end(); return; }

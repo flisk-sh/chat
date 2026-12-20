@@ -619,7 +619,7 @@ describe('video', () => {
     const r = await makeVideo({ computer, podId: 'p', spec: { title: 'T', scenes: [{ text: 'a', say: 'b' }] }, save: async (parts, title) => ((saved = { parts, title }), { url: 'https://chat.flisk.si/v/x.mp4' }), emit: (e) => notes.push(e.text) });
     expect(r).toEqual({ url: 'https://chat.flisk.si/v/x.mp4' });
     expect(saved).toEqual({ parts: [btoa('aa'), btoa('ab')], title: 'T' });
-    expect(calls[0]).toEqual(['write', '/tmp/flisk-video/make.py', VIDEO_PY.length]);
+    expect(calls[0]).toEqual(['write', '~/.flisk-video/make.py', VIDEO_PY.length]);
     expect(notes).toContain('scene 1 of 2 done');
   });
 

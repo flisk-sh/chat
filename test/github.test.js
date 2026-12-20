@@ -51,7 +51,7 @@ test('a task signs gh in on the computer with a file, never in a command, and sc
   const events = [];
   await runTask({ task: 'open a PR', model, computer, github: { login: 'ann', token: TOKEN, scope: 'public_repo' }, emit: (e) => events.push(e), wait: async () => {} });
   expect(seen[0][0].content).toMatch(/@ann is signed in on the computer/);
-  expect(calls[0]).toEqual({ write: '/tmp/.flisk-gh-token', content: TOKEN });
+  expect(calls[0]).toEqual({ write: '~/.config/flisk-gh/token', content: TOKEN });
   expect(calls.filter((c) => c.run).every((c) => !c.run.includes(TOKEN))).toBe(true);
   expect(events.find((e) => e.type === 'github')?.ok).toBe(true);
   expect(JSON.stringify(events)).not.toContain(TOKEN);

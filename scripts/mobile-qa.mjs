@@ -3,9 +3,15 @@
 // and whether typing works. Usage: node scripts/mobile-qa.mjs [url] [outdir]
 import { chromium, webkit, devices } from "playwright";
 import { mkdirSync } from "node:fs";
+import { resolve, sep } from "node:path";
 
 const url = process.argv[2] || "https://chat.flisk.si/";
-const out = process.argv[3] || "mobile-shots";
+const out = resolve(process.argv[3] || "mobile-shots");
+// The folder is typed on the command line, by a person or a model: the screenshots stay inside the folder this runs in.
+if (!(out + sep).startsWith(process.cwd() + sep)) {
+  console.error(`${out}: the screenshot folder has to be inside ${process.cwd()}`);
+  process.exit(1);
+}
 mkdirSync(out, { recursive: true });
 
 const targets = [

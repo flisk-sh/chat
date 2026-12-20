@@ -39,8 +39,15 @@ export async function deadImages(page, fetchImpl = fetch) {
   return dead;
 }
 
+// The address is typed on the command line, by a person or a model: only a chat page (live or a local dev server) is fetched.
+const PAGE_HOSTS = ['chat.flisk.si', 'localhost', '127.0.0.1'];
+
 if (import.meta.url === `file://${process.argv[1]}` && process.argv[2]) {
-  const url = process.argv[2];
+  const url = new URL(process.argv[2]);
+  if (!['https:', 'http:'].includes(url.protocol) || !PAGE_HOSTS.includes(url.hostname)) {
+    console.error(`${url.host}: not a chat page (${PAGE_HOSTS.join(', ')})`);
+    process.exit(2);
+  }
   const r = await fetch(url);
   if (!r.ok) { console.error(`${url}: HTTP ${r.status}`); process.exit(1); }
   const page = await r.text();
