@@ -26,6 +26,8 @@ jobs:
     if: >-
       ((github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch') || github.event.workflow_run.conclusion == 'success') &&
       (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository)
+    # The deploy token is in this environment, which only main can use: people outside the maintainers can write here.
+    environment: production
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
