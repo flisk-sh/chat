@@ -82,6 +82,20 @@ export function asksToBuild(task, history = []) {
   const said = [task, ...(Array.isArray(history) ? history.filter((h) => h?.role === 'user').map((h) => h.content) : [])];
   return said.some((t) => BUILD_WORDS.test(typeof t === 'string' ? t : JSON.stringify(t ?? '')));
 }
+// A show-only page for a named kind of place or event ("a one-page website for my coffee shop", "a menu page for my bakery"):
+// that is enough to make it. A small free model read it as too vague and asked "what kind of page?" (2026-12-21), so the
+// visitor got a question and no link. Apps (data that is saved) and questions are not this.
+const PAGE_WORDS = /\b(web ?sites?|one-page|landing( page)?|home ?page|(?:menu|invite|invitation|event|wedding|portfolio|price|pricing) page|page for|page with|page about)\b/i;
+const NOT_A_PAGE = /\b(apps?|crm|erp|tracker|dashboard|booking (tool|system)|to-?do|database|backend|api|system|online (?:shop|store)|web ?shop|e-?shop|checkout|cart|sell|selling|quiz|video|picture|photo of|image)\b/i;
+// It must read as a thing to make ("a website for ...", "build me a page ..."), not something done to a page ("promote my website").
+const MAKING = /^\s*(?:(?:please\s+)?(?:make|build|create|design|generate|set up|put together)\s+(?:me\s+|us\s+)?)?(?:a|an|my|our|one)\b/i;
+const ASKING = /^\s*(?:what|how|why|which|who|is|are|can|could|should|do|does)\b|\?\s*$/i;
+export const asksShowSite = (task) => {
+  const t = String(task ?? '');
+  return MAKING.test(t) && PAGE_WORDS.test(t) && !NOT_A_PAGE.test(t) && !ASKING.test(t);
+};
+export const SHOW_SITE_NOTE = '\n\nThis task asks for a show-only page and says enough to make it: never ask what kind of page, what to put on it or which layout. Your FIRST action must be ONE "site" action now: pick the layout that fits (a menu for a coffee shop, a bakery or a restaurant, an event for a wedding or a party), fill it with plain sensible content that fits this business or event (made-up names, items and prices are fine when the user gave none), describe a hero "photo" of this very place or event (coffee and pastries for a coffee shop, never another kind of food), and a "button" that fits it. Then "say" the link and invite the user to tell you their real details.';
+
 // Playbooks ("skills") matched to the task: known keyless sources, so the model does not reach for an API that needs a key.
 export const PLAYBOOKS = [
   { when: /\b(news|headlines?|today'?s? stories)\b/i, text: 'News: {"widget": {"kind": "web", "url": "https://feeds.bbci.co.uk/news/rss.xml"}} first (or curl -s https://feeds.bbci.co.uk/news/rss.xml (or https://news.google.com/rss?hl=en-US&gl=US&ceid=US:en, https://hnrss.org/frontpage) and pull <title> and <link> with grep/sed or python3 xml.etree. No key needed. Never use newsapi.org.' },
@@ -148,5 +162,5 @@ export function taskPrompt({ task, maxSteps = MAX_STEPS, modelName = '', github,
   // No "system" without a network, and hand-written files do not fit in the free steps: the ready layout holds the app.
   const crm = offline && !editing && wantsCrm(task) ? '\n\nThis task is a CRM and this computer has no network: your FIRST action must be ONE "site" action with layout "crm" (teams with contacts and deals), then "say" the link. Do not write files.' : '';
   const appNote = app ? `\n\nChat has a ready app for this ask: your FIRST action must be ONE "site" action, then "say" the link. Do not write files and do not send "system". Fill it with made-up records that fit the ask (3 to 6 per list):\n${appShape(app)}` : '';
-  return systemFor(maxSteps) + todayNote(now) + who + (app ? appNote : force + crm) + playbooksFor(task) + sourceNote(task) + (asksAnalysis(task) ? ANALYSIS_NOTE : '') + (asksStats(task) ? STATS_NOTE : '') + (github === undefined ? '' : githubNote(github, origin)) + note + `\n\n${PRODUCT_FACTS}` + (replyRule(lang) ? `\n${replyRule(lang)} (This only sets the language of "say" and of the answer text.)` : '') + memoNote(memo) + ui;
+  return systemFor(maxSteps) + todayNote(now) + who + (app ? appNote : force + crm + (asksShowSite(task) && !editing ? SHOW_SITE_NOTE : '')) + playbooksFor(task) + sourceNote(task) + (asksAnalysis(task) ? ANALYSIS_NOTE : '') + (asksStats(task) ? STATS_NOTE : '') + (github === undefined ? '' : githubNote(github, origin)) + note + `\n\n${PRODUCT_FACTS}` + (replyRule(lang) ? `\n${replyRule(lang)} (This only sets the language of "say" and of the answer text.)` : '') + memoNote(memo) + ui;
 }

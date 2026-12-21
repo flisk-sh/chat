@@ -608,7 +608,7 @@ test('localizes menu controls without translating the menu itself', () => {
     hours: ['月曜日 9:00-17:00'],
   });
   const html = renderSite(site, '', 'ja');
-  for (const label of ['席を予約する', 'メニューを見る', '営業時間', '住所を追加', '電話番号を追加', 'お飲み物', 'コーヒー']) {
+  for (const label of ['ご来店ください', 'メニューを見る', '営業時間', '住所を追加', '電話番号を追加', 'お飲み物', 'コーヒー']) {
     expect(html).toContain(label);
   }
 });

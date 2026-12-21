@@ -1,3 +1,4 @@
+import {STARTERS} from '../../src/starters.js';
 import { keepComposerFocused } from './autofocus.js';
 import { Notice } from './Notice.jsx';
 import { LANG_PAGES, LANG_SHORT, langHref } from './lang-pill.js';
@@ -263,11 +264,8 @@ function LimitCard({info, task, onPick}) {
   );
 }
 
-const GUEST_STARTERS = [
-  {label: 'A coffee shop website', prompt: 'A one-page website for my coffee shop'},
-  {label: 'A wedding invite page', prompt: 'A wedding page with the date, the place and an RSVP form'},
-  {label: 'A bakery menu page', prompt: 'A menu page for my bakery with prices and opening hours'},
-];
+// The example chips and their ready pages live in src/starters.js, shared with the Worker.
+const GUEST_STARTERS = STARTERS.map(({label, prompt}) => ({label, prompt}));
 const LOOKS = {earth: 'Earth', light: 'Light', dark: 'Dark', system: 'Same as your phone'};
 const nextLook = (s) => (s === 'earth' ? 'light' : s === 'light' ? 'dark' : s === 'dark' ? 'system' : 'earth');
 

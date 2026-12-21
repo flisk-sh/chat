@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
-import { FREE_BUSY, freeOpenRouterModels, modelFrom, OPENROUTER_URL, POLLINATIONS_TEXT_URL, modelShown, resetFallbacks, WORKERS_AI_FALLBACK } from '../src/model.js';
+import { FREE_BUSY, freeOpenRouterModels, modelFrom, OPENROUTER_REST_MS, OPENROUTER_URL, POLLINATIONS_TEXT_URL, modelShown, resetFallbacks, WORKERS_AI_FALLBACK } from '../src/model.js';
 
 const WOLF = 'https://inf.test/v1/chat/completions';
 const msgs = [{ role: 'user', content: 'hi' }];
@@ -308,4 +308,45 @@ test('Wolf answering says nothing about switching, and is not named', async () =
   expect(notes).toEqual([]);
   expect(modelShown(r.by)).toBe('');
   expect(modelShown(WORKERS_AI_FALLBACK)).toBe('Mistral Small 3.1 on Cloudflare');
+});
+
+// 2026-12-21: a first example ask went through nine "busy, switching to ..." rows, because every request asked all six
+// free OpenRouter models again although they had just failed.
+// One request at the clock's time: what answered, and which OpenRouter models it asked.
+const at = (w, clock) => {
+  const ask = modelFrom(w.env, w.fetchImpl, undefined, { now: () => clock.t });
+  return async (o) => {
+    w.calls.length = 0;
+    const r = await ask(msgs, o);
+    return { by: r.by, or: w.calls.filter((c) => c.url === OPENROUTER_URL).map((c) => c.model) };
+  };
+};
+const NEMOTRON = 'nvidia/nemotron-3.5-lightning:free';
+const GEMMA = 'google/gemma-4-31b-it:free';
+
+test('a free OpenRouter model that just failed is skipped on the next request, and asked again after its rest', async () => {
+  const clock = { t: 1000 };
+  const send = at(world({ or: { [GEMMA]: () => answer('gemma here') } }), clock);
+  expect(await send()).toEqual({ by: GEMMA, or: [NEMOTRON, GEMMA] });
+  expect((await send()).or).toEqual([GEMMA]);
+  clock.t += OPENROUTER_REST_MS;
+  expect((await send()).or).toEqual([NEMOTRON, GEMMA]);
+});
+
+test('every free OpenRouter model resting: the request goes straight to Workers AI with no busy rows for them', async () => {
+  const send = at(world(), { t: 1000 });
+  expect((await send()).by).toBe(WORKERS_AI_FALLBACK);
+  const rows = [];
+  expect(await send({ onReroute: (r) => rows.push(r) })).toEqual({ by: WORKERS_AI_FALLBACK, or: [] });
+  expect(rows).toEqual(['The free AI is resting after a limit, using Mistral Small 3.1 on Cloudflare']);
+});
+
+test("the key's daily free allowance used: OpenRouter is not asked again until midnight UTC", async () => {
+  const clock = { t: Date.UTC(2026, 11, 21, 15) };
+  const send = at(world({ or: { [NEMOTRON]: () => Response.json({ error: { message: 'Rate limit exceeded: free-models-per-day', code: 429 } }, { status: 429 }) } }), clock);
+  expect((await send()).or).toEqual([NEMOTRON]);
+  clock.t += 3_600_000;
+  expect((await send()).or).toEqual([]);
+  clock.t = Date.UTC(2026, 11, 22, 0, 1);
+  expect((await send()).or.length).toBeGreaterThan(0);
 });

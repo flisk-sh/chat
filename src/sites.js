@@ -207,7 +207,7 @@ export function cleanSite(raw) {
 const SCENE = {
   landing: 'the product or the place it is used, in a beautiful real setting',
   portfolio: 'the workspace and tools of this kind of work, with finished work in view',
-  menu: 'a signature dish on a table in the restaurant',
+  menu: 'what this place is known for (its coffee, bread, cakes or dishes), fresh on its own counter or table',
   event: 'the venue prepared for the event at golden hour',
   prices: 'the service being done well, calm and tidy',
   crm: 'the two sides of this contest facing each other, in their world',
@@ -260,7 +260,7 @@ const JAPANESE_SITE_LABELS = {
   Introducing: 'ご紹介', About: '概要', Overview: '概要', 'What you get': 'サービス',
   'Made with care': 'こだわり', Menu: 'メニュー', Visit: 'ご来店案内', 'Opening hours': '営業時間',
   Contact: 'お問い合わせ', 'Get in touch': 'お問い合わせ', 'Learn more': '詳しく見る',
-  'Book a table': '席を予約する', 'See the menu': 'メニューを見る',
+  'Book a table': '席を予約する', 'Visit us': 'ご来店ください', 'See the menu': 'メニューを見る',
   'Add your email here': 'メールアドレスを追加', 'Add your address here': '住所を追加',
   'Add your phone number here': '電話番号を追加', 'Made with': '制作ツール',
 };
@@ -436,7 +436,7 @@ export function renderSite(s, photo = '', lang = '') {
   const fl = facts(s);
   const crm = s.layout === 'crm';
   const ps = parts(s, label);
-  const btns = crm ? '' : `<div class="bt"><a class="btn" href="#contact">${esc(s.button || label(s.layout === 'menu' ? 'Book a table' : s.layout === 'portfolio' ? 'Work with me' : s.layout === 'prices' ? 'Get started' : 'Get in touch'))} <span aria-hidden="true">${s.look === 'editorial' ? '→' : '›'}</span></a>${ps.length ? `<a class="btn ghost" href="#more">${label(s.layout === 'menu' ? 'See the menu' : s.layout === 'event' ? 'The programme' : 'Learn more')} <span aria-hidden="true">${s.look === 'editorial' ? '↓' : '›'}</span></a>` : ''}</div>`;
+  const btns = crm ? '' : `<div class="bt"><a class="btn" href="#contact">${esc(s.button || label(s.layout === 'menu' ? 'Visit us' : s.layout === 'portfolio' ? 'Work with me' : s.layout === 'prices' ? 'Get started' : 'Get in touch'))} <span aria-hidden="true">${s.look === 'editorial' ? '→' : '›'}</span></a>${ps.length ? `<a class="btn ghost" href="#more">${label(s.layout === 'menu' ? 'See the menu' : s.layout === 'event' ? 'The programme' : 'Learn more')} <span aria-hidden="true">${s.look === 'editorial' ? '↓' : '›'}</span></a>` : ''}</div>`;
   const contact = (CONTACT[s.layout] || []).map((c, i) => ({ n: pad(i), t: label(c) }));
   const contactRows = `<div class="rows">${contact.map((r) => `<div class="r"><span class="n">${r.n}</span><b>${esc(r.t)}</b></div>`).join('')}</div>`;
   const vars = hasPhoto ? `:root{--photo:url(${photo})}` : '';

@@ -5,13 +5,14 @@ import { sayStreamer } from './say-stream.js';
 import { joinAnswer, lastProgram, plainAnswer, splitUi, takeReplyUi, uiToText } from './openui-text.js';
 import { uiSection } from './openui-prompt.js';
 import { BAD_REPLIES, modelShown, SUBREQUESTS_RE, SUBREQUESTS_USED } from './model.js';
-import { MAX_STEPS, asksToBuild, githubSourceIn, isBigApp, taskPrompt, wantsCrm } from './prompt.js';
+import { MAX_STEPS, asksShowSite, asksToBuild, githubSourceIn, isBigApp, taskPrompt, wantsCrm } from './prompt.js';
 import { parseWidget } from './widgets.js';
 import { cleanVideo, makeVideo } from './video.js';
 import { cleanSystem, makeSystem } from './system.js';
 import { cleanShare, KEEP_DAYS, shareApp } from './share.js';
 import { SHOP_ASK, cleanShop, shouldAskShop } from './shop.js';
 import { cleanSite, LAYOUTS, groundPortfolio, photoPrompt, renderSite } from './sites.js';
+import { starterAnswer, starterFor } from './starters.js';
 import { appShape, blueprint, matchBlueprint } from './app-site.js';
 import { withLook } from './kit.js';
 import { withPageLang } from './lang.js';
@@ -820,6 +821,8 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   let appPort = null; // the website port a bigger app answered with
   let shareRefused = false; // the provider cannot give this computer a public link
   let askedForLink = false;
+  const showSite = asksShowSite(task) && !before;
+  let pushedToBuild = false; // a show-only page ask answered with a question is sent back once
   let askedForComputer = false; // computer mode: a first answer with no computer used is sent back once
   let searches = prefetched ? 1 : 0;
   let askedNoComputer = false; // search mode: a computer action is sent back once
@@ -883,6 +886,25 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     const text = r.error ? `Sorry, ${r.error}.` : imageAnswer(direct, r.url);
     emit({ type: 'answer', text });
     return await finish(text);
+  }
+  // An example chip sent as it is: its ready page, published at once, with no model call and no question (src/starters.js).
+  const starter = !files.length && !before && !picked ? starterFor(task, past) : null;
+  if (starter) {
+    const spec = cleanSite(starter.site);
+    stats.firstAction = 'site';
+    stats.starter = true;
+    emit({ type: 'site', layout: spec.layout, title: spec.title });
+    emit({ type: 'photo', title: spec.title });
+    const pic = await Promise.resolve(photo(photoPrompt(spec))).catch(() => '');
+    const made = await Promise.resolve(publish(withSiteSpec(renderSite(spec, pic || '', lang), spec), { limit: MAX_LAYOUT_BYTES })).catch((e) => ({ error: String(e?.message || e) }));
+    if (made?.url && !made.error) {
+      stats.copy = true;
+      links.push(made.url);
+      const text = starterAnswer(starter, made.url);
+      emit({ type: 'answer', text });
+      return await finish(text);
+    }
+    // Publishing failed: the model makes the page instead, as for any other ask.
   }
   const publishPage = async (path, { canRetry = true } = {}) => {
     const r = await computer.read(podId, path);
@@ -1121,6 +1143,15 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         askedForLink = true;
         emit({ type: 'retry' });
         messages.push({ role: 'user', content: `No public link yet, and the computer stops when you answer unless the app is shared. Send {"share": ${appPort || '<the website port>'}} so the running app gets a public link. Never make a copy of the app. Next action as JSON only.` });
+        continue;
+      }
+      // A show-only page was asked for and the model asked a question back ("What kind of page do you want?"): the visitor
+      // gets no link. Send it back once to make the page now (prompt.js asksShowSite).
+      if (action.type === 'say' && !last && showSite && !links.length && !pushedToBuild && /\?/.test(String(action.text || ''))) {
+        pushedToBuild = true;
+        stats.askedBack = true;
+        emit({ type: 'retry' });
+        messages.push({ role: 'user', content: 'Do not ask the user anything: they asked for a show-only page and gave enough to make it. Send ONE "site" action now with the layout that fits, plain sensible content that fits this business or event (made-up names, items and prices are fine), a hero "photo" of this very place, then "say" the link. Next action as JSON only.' });
         continue;
       }
       // The model gave up or asked the user for a key: make it try another way (twice per task) instead of failing in front of the user.

@@ -224,6 +224,12 @@ export function modelShown(by) {
 }
 let wolfOutUntil = 0; // after a budget or rate-limit answer, skip Wolf for a while instead of asking it every step
 let orModels = { at: 0, ids: null };
+// A free OpenRouter model that was rate limited or failed is skipped for a few minutes, and the whole route until midnight
+// UTC once the key's daily free allowance is used. Without this every request asked all six again: on 2026-12-21 a first
+// example ask went through nine "busy, switching to ..." rows (minutes of waiting, six wasted subrequests) before an answer.
+export const OPENROUTER_REST_MS = 3 * 60 * 1000;
+const orRestUntil = new Map(); // model id -> ms
+let orOutUntil = 0;
 
 // OpenRouter's free models right now (they come and go), in our preferred order first, kept 1 hour.
 export async function freeOpenRouterModels(fetchImpl = fetch, now = Date.now()) {
@@ -439,17 +445,20 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = { ai: 'wolf', fr
       if (outOfCalls(r)) return noCalls();
       if (r.kind === 'limit') wolfOutUntil = wolfRestUntil(r.error, now());
     }
-    if (env.OPENROUTER_KEY) {
-      const ids = (await freeOpenRouterModels(fetchImpl)).slice(0, OPENROUTER_TRIES);
+    if (env.OPENROUTER_KEY && now() >= orOutUntil) {
+      const ids = (await freeOpenRouterModels(fetchImpl)).slice(0, OPENROUTER_TRIES).filter((id) => !(now() < (orRestUntil.get(id) || 0)));
+      if (!ids.length) tried.push('openrouter: every free model is resting after a failure');
       for (const id of ids) {
         switchTo(`${shortModel(id)} (OpenRouter, free)`);
         const r = await oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model: id, key: env.OPENROUTER_KEY, referer: true })(messages, { onDelta: o.onDelta });
-        if (!r.error) { rerouted('openrouter', id); return { ...r, by: id }; }
+        if (!r.error) { orRestUntil.delete(id); rerouted('openrouter', id); return { ...r, by: id }; }
         tried.push(`${id}: ${r.error}`);
         if (outOfCalls(r)) return noCalls();
-        if (dailyFreeUsed(r)) break; // the key's daily free allowance is shared by every free model
+        // The key's daily free allowance is shared by every free model: none can answer until it resets.
+        if (dailyFreeUsed(r)) { orOutUntil = wolfRestUntil('daily', now()); break; }
+        if (['limit', 'provider', 'model', 'empty'].includes(r.kind)) orRestUntil.set(id, now() + OPENROUTER_REST_MS);
       }
-    }
+    } else if (env.OPENROUTER_KEY) tried.push('openrouter: daily free allowance used');
     const viaWorkers = async () => {
       switchTo(BACKUP_NAMES['workers-ai']);
       const r = await workers(messages, { onDelta: o.onDelta });
@@ -483,4 +492,4 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = { ai: 'wolf', fr
 }
 
 // Tests only: forget that Wolf was out and the cached OpenRouter list.
-export function resetFallbacks() { wolfOutUntil = 0; orModels = { at: 0, ids: null }; }
+export function resetFallbacks() { wolfOutUntil = 0; orModels = { at: 0, ids: null }; orRestUntil.clear(); orOutUntil = 0; }
