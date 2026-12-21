@@ -1,0 +1,146 @@
+// Every example chip on the empty chat ends in a live page on the first try, with no question back and content that fits.
+// On 2026-12-21 "A coffee shop website" went through nine busy models and came back with "What kind of page do you want?".
+import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { runTask } from '../src/loop.js';
+import { asksShowSite, SHOW_SITE_NOTE, taskPrompt } from '../src/prompt.js';
+import { STARTERS, starterFor } from '../src/starters.js';
+import { cleanSite, photoPrompt, renderSite } from '../src/sites.js';
+
+const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+const LINK = 'https://chat.flisk.si/s/0123456789abcdef';
+const noModel = async () => { throw new Error('an example chip must not need the model'); };
+
+async function send(task, { model = noModel, history = [], publish } = {}) {
+  const published = [];
+  const photos = [];
+  const events = [];
+  const r = await runTask({
+    task, history, mode: 'chat', model, wait: async () => {},
+    computer: { noServer: true, start: async () => ({ error: 'needs a computer' }) },
+    publish: publish || (async (html) => { published.push(html); return { url: LINK }; }),
+    photo: async (p) => { photos.push(p); return ''; },
+    emit: (e) => events.push(e),
+  });
+  return { r, published, photos, events };
+}
+
+describe('the example chips', () => {
+  test('both chat pages show exactly these three examples, read from src/starters.js', () => {
+    expect(STARTERS.map((s) => s.label)).toEqual(['A coffee shop website', 'A wedding invite page', 'A bakery menu page']);
+    expect(read('src/page.js')).toContain('${STARTERS.map((x) => `<button type="button" class="eg" data-t="${esc(x.prompt)}">${esc(x.label)}</button>`)');
+    expect(read('web/src/App.jsx')).toContain('const GUEST_STARTERS = STARTERS.map(');
+    const built = read('src/app.generated.js'); // what / really serves
+    for (const s of STARTERS) expect(built).toContain(s.prompt);
+  });
+
+  for (const s of STARTERS) {
+    test(`"${s.label}" publishes its page on the first try, with no model call and no question`, async () => {
+      const { r, published, events } = await send(s.prompt);
+      expect(r.error).toBeNull();
+      expect(r.links).toEqual([LINK]);
+      expect(published).toHaveLength(1);
+      expect(r.answer.startsWith(`Here is your `)).toBe(true);
+      expect(r.answer).toContain(LINK);
+      expect(r.answer).not.toContain('?');
+      expect(r.stats.firstAction).toBe('site');
+      expect(events.filter((e) => e.type === 'answer').map((e) => e.text)).toEqual([r.answer]);
+      expect(events.some((e) => e.type === 'reroute' || e.type === 'retry')).toBe(false);
+    });
+  }
+
+  test('each page fits what was asked: the right photo, button and parts', async () => {
+    const [coffee, wedding, bakery] = await Promise.all(STARTERS.map((s) => send(s.prompt)));
+    expect(coffee.photos[0]).toMatch(/coffee/i);
+    expect(coffee.photos[0]).toMatch(/latte|espresso|barista/i);
+    expect(coffee.published[0]).toContain('Cappuccino');
+    expect(coffee.published[0]).toContain('Opening hours');
+    expect(wedding.photos[0]).toMatch(/wedding/i);
+    expect(wedding.published[0]).toContain('RSVP');
+    expect(bakery.photos[0]).toMatch(/bakery|loaves|bread/i);
+    expect(bakery.published[0]).toContain('Sourdough');
+    expect(bakery.published[0]).toContain('Opening hours');
+    for (const page of [coffee, wedding, bakery].map((x) => x.published[0])) {
+      expect(page).not.toMatch(/Book a table|stew/i);
+      expect(page).toContain('Add your'); // contacts stay placeholders, never invented
+    }
+  });
+
+  test('an example with a trailing dot or extra spaces is still the example', () => {
+    expect(starterFor('  A one-page website for my coffee shop.  ')).toBe(STARTERS[0]);
+    expect(starterFor('a one-page WEBSITE for my coffee shop')).toBe(STARTERS[0]);
+  });
+
+  test('what the visitor typed themselves, or a later turn, goes to the model', async () => {
+    expect(starterFor('A one-page website for my coffee shop called Moon Roast')).toBeNull();
+    const history = [{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'Hello!' }];
+    expect(starterFor(STARTERS[0].prompt, history)).toBeNull();
+    // The page sends the new task as the last history entry too: that alone is still a first message.
+    expect(starterFor(STARTERS[0].prompt, [{ role: 'user', content: STARTERS[0].prompt }])).toBe(STARTERS[0]);
+    let asked = 0;
+    const r = await send('A one-page website for my coffee shop called Moon Roast', { model: async () => (asked++ ? { text: '{"say": "Done: ' + LINK + '"}' } : { text: '{"site": {"layout": "menu", "title": "Moon Roast", "sections": [{"name": "Coffee", "items": [{"name": "Latte"}]}]}}' }) });
+    expect(asked).toBe(2);
+    expect(r.published[0]).toContain('Moon Roast');
+  });
+
+  test('when publishing fails, the model makes the page instead of the visitor seeing an error', async () => {
+    let asked = 0;
+    const replies = ['{"site": {"layout": "menu", "title": "Bean There", "sections": [{"name": "Coffee", "items": [{"name": "Espresso"}]}]}}', `{"say": "Here it is: ${LINK}"}`];
+    let tries = 0;
+    const { r } = await send(STARTERS[0].prompt, {
+      model: async () => ({ text: replies[asked++] }),
+      publish: async () => (tries++ ? { url: LINK } : { error: 'publish is down' }),
+    });
+    expect(asked).toBe(2);
+    expect(r.links).toEqual([LINK]);
+  });
+});
+
+describe('a typed show-only page ask is built, never asked about', () => {
+  test('each example prompt routes to the site builder: the model is told to send one "site" action and not to ask', () => {
+    for (const s of STARTERS) {
+      expect(asksShowSite(s.prompt)).toBe(true);
+      expect(taskPrompt({ task: s.prompt })).toContain(SHOW_SITE_NOTE);
+    }
+    for (const t of ['Build me a website for my coffee shop', 'a landing page for my yoga studio', 'Make a one-page website for my bakery Golden Crust']) expect(asksShowSite(t)).toBe(true);
+  });
+
+  test('apps, questions and work on an existing page are not show-only page asks', () => {
+    for (const t of ['promote my website', 'a booking system for my salon', 'a CRM for my coffee shop', 'what is a landing page?', 'how do I make a website', 'a quiz page about coffee', 'a todo app', 'fix my website']) {
+      expect(asksShowSite(t)).toBe(false);
+      expect(taskPrompt({ task: t })).not.toContain(SHOW_SITE_NOTE);
+    }
+  });
+
+  test('a model that asks "what kind of page?" is sent back once and the page is made', async () => {
+    const seen = [];
+    const replies = [
+      '{"say": "What kind of page do you want? A landing page with a photo of your coffee shop, a menu page, or a prices page?"}',
+      '{"site": {"layout": "menu", "title": "Moon Roast", "photo": "a latte on a coffee shop counter", "sections": [{"name": "Coffee", "items": [{"name": "Latte", "price": "€3"}]}]}}',
+      `{"say": "Here is your page: ${LINK}"}`,
+    ];
+    const { r, published } = await send('A one-page website for my coffee shop Moon Roast', { model: async (messages) => { seen.push(messages.at(-1).content); return { text: replies.shift() }; } });
+    expect(published).toHaveLength(1);
+    expect(r.answer).toContain(LINK);
+    expect(r.answer).not.toContain('What kind of page');
+    expect(seen[1]).toContain('Do not ask the user anything');
+    expect(r.stats.askedBack).toBe(true);
+  });
+
+  test('it is sent back only once: a second question reaches the visitor', async () => {
+    const replies = ['{"say": "Which colours do you like?"}', '{"say": "Which colours do you like, really?"}'];
+    const { r } = await send('A one-page website for my coffee shop Moon Roast', { model: async () => ({ text: replies.shift() || '{"say": "ok"}' }) });
+    expect(r.answer).toContain('really?');
+  });
+});
+
+describe('a menu page that the model leaves bare still fits a coffee shop or a bakery', () => {
+  test('no "Book a table" button and no restaurant dish by default', () => {
+    const spec = cleanSite({ layout: 'menu', title: 'Bean There', sections: [{ name: 'Coffee', items: [{ name: 'Espresso' }] }] });
+    expect(renderSite(spec)).not.toContain('Book a table');
+    expect(renderSite(spec)).toContain('Visit us');
+    expect(photoPrompt(spec)).not.toMatch(/signature dish|in the restaurant/);
+    // A model that names its own button still gets it.
+    expect(renderSite({ ...spec, button: 'Book a table' })).toContain('Book a table');
+  });
+});
