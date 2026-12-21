@@ -61,12 +61,17 @@ const IMAGE_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', g
 const LOCAL = (href) => href && !/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(href);
 // A click handler attached with querySelectorAll('.x') before the script has made the .x elements wires nothing, and the page
 // looks fine but is dead (#760). Only a class the markup never has and a function builds, called after the handlers, is caught.
-export function lateHandlerError(html) {
-  const scripts = [...String(html).matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join('\n');
-  const markup = String(html).replace(/<script\b[\s\S]*?<\/script>/gi, '');
+export async function lateHandlerError(html) {
+  let scripts = '';
+  const classes = [];
+  const rewriter = new HTMLRewriter()
+    .on('[class]', { element(el) { classes.push(el.getAttribute('class')); } })
+    .on('script:not([src])', { text(chunk) { scripts += chunk.text; } });
+  await rewriter.transform(new Response(String(html))).arrayBuffer();
+  const markupClasses = new Set(classes.join(' ').split(/\s+/));
   for (const reg of scripts.matchAll(/querySelectorAll\(\s*(['"])\.([\w-]+)\1\s*\)\s*\.forEach\([^;]*?addEventListener/g)) {
     const cls = reg[2];
-    const inMarkup = new RegExp(`class\\s*=\\s*["'][^"']*\\b${cls}\\b`).test(markup);
+    const inMarkup = markupClasses.has(cls);
     const made = new RegExp(`class(?:Name)?\\s*=\\s*\\\\?["'\`][^"'\`]*\\b${cls}\\b|classList\\.add\\(\\s*['"]${cls}['"]`).exec(scripts);
     if (inMarkup || !made) continue;
     const before = scripts.slice(0, made.index);
@@ -851,7 +856,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     if (page.missing.length) return { error: `the page links ${page.missing.join(', ')}, which could not be read next to it: write ${page.missing.length === 1 ? 'that file' : 'those files'} first, then publish again` };
     const formError = await formScriptError(page.html);
     if (formError) return { error: formError };
-    const lateError = lateHandlerError(page.html);
+    const lateError = await lateHandlerError(page.html);
     if (lateError) return { error: lateError };
     // Only while the model can still fix it: a salvaged page with a missing picture beats no page at all.
     const external = canRetry ? externalAssets(page.html) : [];

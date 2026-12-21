@@ -14,15 +14,15 @@ document.addEventListener('DOMContentLoaded', () => {
   renderProducts();
 });`;
 
-test('handlers attached before the buttons exist are refused (#760)', () => {
-  expect(lateHandlerError(page(dead))).toContain('.add');
-  expect(lateHandlerError(page(dead))).toContain('renderProducts()');
+test('handlers attached before the buttons exist are refused (#760)', async () => {
+  expect(await lateHandlerError(page(dead))).toContain('.add');
+  expect(await lateHandlerError(page(dead))).toContain('renderProducts()');
 });
 
-test('handlers attached after rendering, by delegation, or to buttons in the markup are fine', () => {
+test('handlers attached after rendering, by delegation, or to buttons in the markup are fine', async () => {
   const after = dead.replace("  document.querySelectorAll('.add').forEach((btn) => btn.addEventListener('click', () => { cart++; }));\n  renderProducts();", "  renderProducts();\n  document.querySelectorAll('.add').forEach((btn) => btn.addEventListener('click', () => { cart++; }));");
-  expect(lateHandlerError(page(after))).toBe('');
+  expect(await lateHandlerError(page(after))).toBe('');
   const delegated = dead.replace("document.querySelectorAll('.add').forEach((btn) => btn.addEventListener('click', () => { cart++; }));", "document.getElementById('products').addEventListener('click', () => { cart++; });");
-  expect(lateHandlerError(page(delegated))).toBe('');
-  expect(lateHandlerError(page(dead, '<button class="add">Add</button>'))).toBe('');
+  expect(await lateHandlerError(page(delegated))).toBe('');
+  expect(await lateHandlerError(page(dead, '<button class="add">Add</button>'))).toBe('');
 });
