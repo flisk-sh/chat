@@ -639,3 +639,16 @@ describe('a portfolio never states facts the user did not give (#842)', () => {
     expect(groundPortfolio(menu, 'x')).toBe(menu);
   });
 });
+
+test('bakery ranges, bare amounts and unknown prices stay distinct (#841)', () => {
+  expect(SITE_HELP).toContain('Keep a range as a range');
+  const items = [
+    { name: 'Bread', price: '£3.50–£4.20' },
+    { name: 'Cake', price: '£12–£18' },
+    { name: 'Roll', price: '2.50' },
+    { name: 'Special', price: '' },
+  ];
+  const html = renderSite(cleanSite({ layout: 'menu', title: 'Bakery', currency: '£', sections: [{ name: 'Bakes', items }] }));
+  const prices = [...html.matchAll(/<span class="pr">([^<]+)<[/]span>/g)].map((m) => m[1]);
+  expect(prices).toEqual(['£3.50–£4.20', '£12–£18', '£2.50', 'Add price here']);
+});
