@@ -28,6 +28,13 @@ as `MEASURE_SECRET`).
 
 The analytics beacon counts one pageview per page load, and chat never navigates. From 2026-11-22 the first task of a visit sends one more pageview, `/ask`, with the same visit id (`web/src/engaged.js`, `markEngaged`). A visit that asks for something is two pageviews, so it no longer reads as a bounce. Readings before that date counted every engaged visitor as a bounce, so they are not comparable: the 66% baseline and the first 74% reading both overstate the bounce.
 
+## What counts as owned
+
+A visitor first owns a chat with an answer, saved in their browser's history. It needs no sign-in. When such a chat is saved
+for the first time (or copied), the page sends the Flisk Analytics custom event `owned` (`web/src/owned.js`, `markOwned`;
+`/classic` does the same in `src/page.js`). The event name only: no text of the chat and no chat id. Endowed share is daily
+visitors who sent `owned` divided by daily visitors.
+
 ## Product brief numbers
 
 `node bench/brief.mjs` writes `docs/brief.json`, the six numbers behind the answers in `docs/gel.json` (`brief`). The

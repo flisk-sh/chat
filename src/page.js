@@ -855,8 +855,12 @@ document.querySelectorAll('[data-idea]').forEach(b=>b.onclick=()=>{box.value=b.d
 // Past chats live in this browser only (localStorage), never on our server.
 const KEY='chat_history_v1';let chatId=null;
 const loadAll=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]');}catch(e){return [];}};
-const saveAll=(all)=>{try{localStorage.setItem(KEY,JSON.stringify(all.slice(0,30)));}catch(e){}};
-const saveChat=()=>{if(!history.length)return;const prev=loadAll().find(c=>c.id===chatId);const all=loadAll().filter(c=>c.id!==chatId);if(!chatId)chatId=Date.now().toString(36);all.unshift({id:chatId,at:(prev&&prev.at)||Date.now(),title:history[0].content.split('\\n')[0].slice(0,80),msgs:history,memo,memoN});saveAll(all);drawHist();};
+const saveAll=(all)=>{try{localStorage.setItem(KEY,JSON.stringify(all.slice(0,30)));return true;}catch(e){return false;}};
+// Flisk Analytics "owned": a chat with an answer was really saved for the first time. The event name only.
+// ownedSent: "Try again" drops the answer and may save the chat without it; the next answer is not a new chat.
+const ownedSent=new Set();
+const answered=(c)=>!!c&&(c.msgs||[]).some(m=>m.role==='assistant');
+const saveChat=()=>{if(!history.length)return;const prev=loadAll().find(c=>c.id===chatId);const all=loadAll().filter(c=>c.id!==chatId);if(!chatId)chatId=Date.now().toString(36);all.unshift({id:chatId,at:(prev&&prev.at)||Date.now(),title:history[0].content.split('\\n')[0].slice(0,80),msgs:history,memo,memoN});if(saveAll(all)&&answered(all[0])&&!answered(prev)&&!ownedSent.has(chatId)){ownedSent.add(chatId);try{window.flisk&&window.flisk('owned');}catch(e){}}drawHist();};
 function drawHist(){const q=($('q').value||'').toLowerCase();const all=loadAll().filter(c=>!q||c.title.toLowerCase().includes(q)||(c.msgs||[]).some(m=>String(m.content||'').toLowerCase().includes(q)||(m.files||[]).some(n=>String(n).toLowerCase().includes(q))));hist.textContent='';
   if(!all.length){hist.appendChild(node('li','none',q?'No chats match.':'Your chats show here. They stay in this browser.'));return;}
   const folded=drawHist.folded||(drawHist.folded=new Set());const LIM=10;let showAll=!!q||hist.dataset.all==='1';const rows=showAll?all:all.slice(0,LIM);let lastDay='';
