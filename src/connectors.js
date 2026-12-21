@@ -148,7 +148,10 @@ async function mapsViaGateway(req, env, login, fetchImpl) {
 // five countries (#700). Ask where instead. A name, or a kind with a place, is searched as typed.
 const KINDS = new Set(['pharmacy', 'chemist', 'restaurant', 'cafe', 'café', 'bar', 'pub', 'bakery', 'hotel', 'hostel', 'supermarket', 'grocery store', 'atm', 'bank', 'hospital', 'doctor', 'dentist', 'gas station', 'petrol station', 'parking', 'toilet', 'post office', 'school', 'park', 'playground', 'pool', 'gym', 'museum', 'cinema']);
 const bareKind = (q) => {
-  const kind = String(q).toLowerCase().replace(/[.!?]+$/, '').replace(/^(?:(?:a|an|the|nearest|closest) )+/, '').replace(/ (?:near me|nearby|near here)$/, '').trim();
+  // A loop for the trailing marks: the regex for it backtracks on a long run of them (SonarCloud S8786).
+  let end = String(q).length;
+  while (end > 0 && '.!?'.includes(String(q)[end - 1])) end--;
+  const kind = String(q).slice(0, end).toLowerCase().replace(/^(?:(?:a|an|the|nearest|closest) )+/, '').replace(/ (?:near me|nearby|near here)$/, '').trim();
   return KINDS.has(kind) ? kind : '';
 };
 
