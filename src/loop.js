@@ -508,7 +508,7 @@ function parseOne(text) {
   }
   // An action that starts but never closes (the answer was cut off at the length limit, often a long file with no } in
   // it) is a bad reply to retry, never an answer to show.
-  if (start >= 0 && /^\s*\{\s*"(run|write|read|publish|worker|image|site|shop|video|system|share|search|widget)"\s*:/.test(s.slice(start))) {
+  if (start >= 0 && /^\s*\{\s*"(run|write|read|publish|worker|image|site|shop|video|system|share|search|widget)"?\s*:/.test(s.slice(start))) {
     // A cut-off CRM sent again as it was is cut off again: ask for a smaller one.
     const why = /"layout"\s*:\s*"crm"/.test(s) ? 'That "site" reply was cut off or is not valid JSON. Send a SHORTER one: layout "crm", 2 contacts and 3 deals per team, no comments, no trailing commas.' : undefined;
     return { type: 'bad', text: s, ...(why ? { why } : {}) };
@@ -529,7 +529,7 @@ function parseOne(text) {
 
 // The last guard before a person reads an answer. Cuts model plumbing out of the text: a leftover {"say": ...} wrapper (also two of
 // them, or one nested in another), other action JSON (no words in it), and tool tags. Returns { text, changed, empty }.
-const PLUMBING_START = /^\s*(?:```(?:json)?\s*)?\{\s*"(say|run|write|read|publish|worker|image|site|shop|video|system|share|search|widget)"/;
+const PLUMBING_START = /^\s*(?:```(?:json)?\s*)?\{\s*"(say|run|write|read|publish|worker|image|site|shop|video|system|share|search|widget)(?:"|\s*:\s*[{["])/;
 const TOOL_TAGS = /<\|DSML\|>[\s\S]*?<\|\/DSML\|>|<\/?(?:invoke|parameter|tool_call|function_call)[^>]*>|<\|[^|]+\|>/gi;
 export function guardAnswer(text) {
   const orig = String(text ?? '');
