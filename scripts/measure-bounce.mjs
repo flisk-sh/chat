@@ -11,13 +11,14 @@ export const BASELINE = 66;
 export const MIN_VISITS = 50;
 const URL_BASE = 'https://analytics.flisk.si/api/stats';
 
-// Pure: stats JSON from /api/stats -> the measurement, or { error } saying why there is none.
+// Pure: stats JSON from /api/stats -> the measurement, { skipped } when there is too little traffic to measure (GEL
+// then leaves the run green and publishes nothing), or { error } when the measurement is broken.
 export function bounceRate(stats) {
   const cur = stats?.current;
   const rate = Number(cur?.bounceRate);
   const visits = Number(cur?.visits);
   if (cur?.bounceRate == null || !Number.isFinite(rate) || rate < 0 || rate > 100) return { error: 'the stats have no bounce rate' };
-  if (!Number.isInteger(visits) || visits < MIN_VISITS) return { error: `only ${cur?.visits ?? 0} visits in ${RANGE}, need ${MIN_VISITS} for a bounce rate that means something` };
+  if (!Number.isInteger(visits) || visits < MIN_VISITS) return { skipped: `only ${cur?.visits ?? 0} visits in ${RANGE}, need ${MIN_VISITS} for a bounce rate that means something` };
   // GEL needs a positive value; 0% bounce reads as 0.1.
   return { value: Math.max(0.1, rate), baseline: BASELINE, unit: '% bounce', site: SITE, range: RANGE, visits, visitors: Number(cur.visitors) || null };
 }
