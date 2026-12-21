@@ -130,7 +130,7 @@ describe('web search and maps (MCP over HTTP)', () => {
   });
 
   it('lists places and passes the service message through when nothing is found', async () => {
-    const places = await runConnector({ id: 'maps', cmd: 'find-place', query: 'pharmacy' }, ctxOf({}, async () => mcpReply({ content: [], structuredContent: { places: [{ name: 'Lekarna', address: 'Cesta 1', kind: 'pharmacy', map_url: 'https://maps.flisk.si/?place=1,2' }] } })));
+    const places = await runConnector({ id: 'maps', cmd: 'find-place', query: 'pharmacy Ljubljana' }, ctxOf({}, async () => mcpReply({ content: [], structuredContent: { places: [{ name: 'Lekarna', address: 'Cesta 1', kind: 'pharmacy', map_url: 'https://maps.flisk.si/?place=1,2' }] } })));
     expect(places.text).toBe('1. **Lekarna** — Cesta 1 (pharmacy) · [map](https://maps.flisk.si/?place=1,2)');
     const nope = await runConnector({ id: 'maps', cmd: 'directions', from: 'zzz', to: 'Bled' }, ctxOf({}, async () => mcpReply({ isError: true, content: [{ type: 'text', text: 'No place found for "zzz".' }] })));
     expect(nope.text).toContain('No place found');
