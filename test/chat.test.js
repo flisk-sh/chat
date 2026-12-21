@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { answeredModel, handle, overDailyLimit, usageOf, usedToday, publishSite, refundDailyLimit, resetHealthCache, MAX_SITE_BYTES, withStorageShim } from '../src/index.js';
-import { parseAction, runTask } from '../src/loop.js';
+import { MAX_LAYOUT_BYTES, parseAction, runTask } from '../src/loop.js';
 import { SYSTEM } from '../src/prompt.js';
 import { modelLabel, resolveModel } from '../src/model.js';
 import { EARTH_JS, shortCount, THREE_SRC, USERS, USERS_DATE } from '../src/earth.js';
@@ -1234,6 +1234,23 @@ describe('a build ends with a public link', () => {
     const seen = [];
     return { seen, model: async (m) => (seen.push(m[m.length - 1].content), { text: replies.shift() }) };
   };
+
+  test('layout budget warns only above 300000 bytes and keeps the default limit', async () => {
+    const e = env();
+    const atLimit = '<html>'.padEnd(300_000, 'x');
+    expect((await publishSite(e, 'octo', atLimit, ORIGIN, MAX_LAYOUT_BYTES)).warning).toBeUndefined();
+    const over = await publishSite(e, 'octo', atLimit + 'x', ORIGIN, MAX_LAYOUT_BYTES);
+    expect(over.warning).toContain('300001 bytes (over 300000 bytes)');
+    expect((await publishSite(e, 'octo', atLimit, ORIGIN)).error).toContain('limit');
+  });
+
+  test('file publication forwards the warning with the link', async () => {
+    const { seen, model } = script(['{"publish":"/tmp/site.html"}', '{"say":"Done"}']);
+    await runTask({ task: 'publish my page', computer: fakeComputer(), model,
+      publish: async () => ({ url: ORIGIN, warning: 'large page' }), maxSteps: 5 });
+    expect(seen.at(-1)).toContain('large page');
+    expect(seen.at(-1)).toContain(ORIGIN);
+  });
 
   test('the recipe shares the running app, and an app is never a published copy', () => {
     expect(SYSTEM).toContain('{"share": <the website\'s port from that log>}');
