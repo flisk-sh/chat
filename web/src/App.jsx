@@ -52,7 +52,7 @@ import {isPhotoFile} from '../../src/ocr.js';
 import {isReadAloudCommand, resultText, createReader} from './read-aloud.js';
 import {parseVoiceCommand} from './voice-commands.js';
 import {parseConnectorCommand, connectorReply, connectorWorking, runLiveConnector} from './connector-commands.js';
-import {newTurn, applyEv, nextSteps, chatTitle, shownText, liveText, pictures, wantsVoice, linkQuestion, resetText, holdEnter, podProgress} from './events.js';
+import {newTurn, applyEv, nextSteps, chatTitle, shownText, liveText, pictures, wantsVoice, linkQuestion, resetText, holdEnter, podProgress, liveStatus, toolRows} from './events.js';
 import {QuestionMarkCircleIcon} from '@heroicons/react/24/outline';
 import {AppShell, useAppShellMobile} from '@astryxdesign/core/AppShell';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
@@ -130,6 +130,13 @@ const INTERRUPTED_CHAT = 'chat_interrupted_v1';
 
 const copy = (u) => navigator.clipboard && navigator.clipboard.writeText(u).catch(() => {});
 
+// The line under the running turn, redrawn every second so the seconds keep moving while nothing else does (#670).
+function LiveStatus({t}) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, []);
+  return <Text type="supporting" color="secondary">{liveStatus(t, now).map((part, i) => <span key={i}>{i ? ' · ' : ''}<span>{part}</span></span>)}</Text>;
+}
+
 // The computer start-up bar, redrawn every second until pod_started clears t.podStarted.
 function PodProgress({startedAt}) {
   const [now, setNow] = useState(Date.now());
@@ -146,7 +153,7 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
   return (
     <>
       {t.steps.length > 0 && (
-        <ChatToolCalls defaultIsExpanded calls={t.steps.map((s) => ({name: s.name, target: s.target, status: s.status, duration: s.duration, node: s.node, errorMessage: s.errorMessage}))} />
+        <ChatToolCalls defaultIsExpanded calls={toolRows(t.steps).map((s) => ({name: s.name, target: s.target, status: s.status, duration: s.duration, node: s.node, errorMessage: s.errorMessage}))} />
       )}
       <TurnOutputs outputs={t.outs} />
       {running && t.podStarted > 0 && <PodProgress startedAt={t.podStarted} />}
@@ -1429,7 +1436,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
             <div key={i}>
               <ChatMessage sender="user"><AnswerActions raw text={x.task} quoteLabel="Edit and resend" QuoteIcon={PencilSquareIcon} againLabel="Send again" onQuote={(txt) => { setValue(txt); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})}><ChatMessageBubble>{x.task}{x.files && x.files.length ? '\n📎 ' + x.files.join(', ') : ''}</ChatMessageBubble></AnswerActions></ChatMessage>
               <ChatMessage sender="assistant" avatar={<Brand name="wolf" size={32} />}>
-                {busy && i === runAt && <Text type="supporting" color="secondary">{x.t.status}…</Text>}
+                {busy && i === runAt && <LiveStatus t={x.t} />}
                 <Answer t={x.t} running={busy && i === runAt} openUrl={panel} onPreview={setPanel} onOpenChat={openChat} onShopStore={setShopStore} onShopAsk={(how) => { if (x.t.shopAsk) shopAnswer(i, x.t.shopAsk, how).catch(() => {}); }} shopBusy={shopBusy} onQuote={(txt) => { setValue((v) => quoteText(txt) + v); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})} onPick={pick}
                   ui={{id: x.uid || chatId + ':' + i, streaming: busy && i === runAt, previous: x.previous, state: x.ui, tools: !x.own,
                     onSend: (a) => { runnerRef.current.press(x.uid, a).catch(() => {}); },

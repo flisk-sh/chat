@@ -12,6 +12,8 @@ export const holdEnter = (e, {busy, value}) => !!(busy && e.key === 'Enter' && !
 export const newTurn = (task) => ({
   task, steps: [], text: '', answer: null, status: 'Working', link: '', video: '', outs: [], sources: [], widgets: [], workers: [],
   error: null, needPod: false, browser: null, model: '', podStarted: 0, kept: null,
+  // #670: the highest step the server has reached, its step budget, and when the turn started, for the live status line.
+  step: 0, of: 0, startedAt: Date.now(),
 });
 
 const step = (t, s) => ({ ...t, steps: [...t.steps, { status: 'complete', ...s }] });
@@ -21,7 +23,8 @@ const chars = (n) => Number(n || 0).toLocaleString();
 
 export function applyEv(t, ev) {
   switch (ev.type) {
-    case 'thinking': return { ...t, status: 'Thinking, step ' + ev.step, text: '' };
+    // A retry repeats a step and a backup model can start counting again: the shown step only goes up (#670).
+    case 'thinking': return { ...t, status: 'Thinking…', step: Math.max(t.step || 0, Number(ev.step) || 0), of: Number(ev.of) || t.of || 0, text: '' };
     case 'sources': return { ...t, status: 'Read ' + ev.sources.length + (ev.sources.length > 1 ? ' sources' : ' source') + ' on Wikipedia' };
     case 'pod_starting': return { ...step(t, { name: 'computer', target: 'Starting a computer' }), status: 'Starting a computer', podStarted: Date.now() };
     case 'pod_started': return { ...t, podStarted: 0, status: 'Computer ready on ' + ev.provider, node: ev.provider };
@@ -107,6 +110,28 @@ export function podProgress(startedAt, now = Date.now()) {
   const pct = Math.round(s < POD_EXP ? (s / POD_EXP) * 90 : 90 + (1 - Math.exp(-(s - POD_EXP) / 30)) * 8);
   const left = Math.max(0, Math.ceil(POD_EXP - s));
   return {pct, text: pct + '%' + (left > 0 ? ' · about ' + left + 's left' : ' · taking longer than usual, still starting')};
+}
+
+// The line under a running turn (#670): what it is doing, the step out of the budget, and the seconds so far once the
+// wait is long enough to notice: ["Thinking…", "step 2 of 8", "23 s"]. Each part is its own text node, so the page
+// translator matches each one ("Thinking…" from the dictionary, "step 2 of 8" from a pattern).
+export function liveStatus(t, now = Date.now()) {
+  const secs = t.startedAt ? Math.floor((now - t.startedAt) / 1000) : 0;
+  return [t.status || 'Working', t.step ? 'step ' + t.step + (t.of ? ' of ' + t.of : '') : '', secs >= 5 ? secs + ' s' : ''].filter(Boolean);
+}
+
+// The tool rows of a turn (#670): every model row (who answered, a switch to a backup model) becomes one line, placed
+// where the first one was, so 3 writes and a publish stay 4 action rows however often the model changed.
+export function toolRows(steps) {
+  const models = steps.filter((s) => s.name === 'model');
+  if (models.length < 2) return steps;
+  const answered = models.filter((s) => /^Answered by /.test(s.target || ''));
+  const names = answered.map((s) => s.target.slice('Answered by '.length));
+  const switches = names.filter((n, i) => i > 0 && n !== names[i - 1]).length + (models.length - answered.length);
+  const last = answered.length ? answered[answered.length - 1].target : models[models.length - 1].target;
+  const one = { ...models[0], target: last + (switches ? ' · switched model ' + switches + (switches === 1 ? ' time' : ' times') : '') };
+  const first = steps.indexOf(models[0]);
+  return steps.filter((s, i) => s.name !== 'model' || i === first).map((s) => (s === models[0] ? one : s));
 }
 
 export const shownText = (t) => (t.answer !== null ? t.answer : t.text);
