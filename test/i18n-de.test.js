@@ -34,7 +34,9 @@ test('the Worker serves /de and /de/ in German, lists it in the sitemap and robo
   const get = (p) => worker.fetch(new Request(`https://chat.flisk.si${p}`), {}, { waitUntil() {} });
   const [en, de, de2, map, robots] = await Promise.all([get('/'), get('/de'), get('/de/'), get('/sitemap.xml'), get('/robots.txt')]);
   expect(await en.text()).toContain('<html lang="en">');
-  for (const r of [de, de2]) { expect(r.status).toBe(200); expect(await r.text()).toContain('<html lang="de">'); }
+  expect([de.status, de.headers.get('location')]).toEqual([301, '/de/']); // one address per page (#624)
+  expect(de2.status).toBe(200);
+  expect(await de2.text()).toContain('<html lang="de">');
   const xml = await map.text();
   expect(xml).toContain('<loc>https://chat.flisk.si/de/</loc>');
   expect(xml).toContain('hreflang="de" href="https://chat.flisk.si/de/"');

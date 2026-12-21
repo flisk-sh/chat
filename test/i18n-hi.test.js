@@ -34,7 +34,9 @@ test('the Worker serves /hi and /hi/ in Hindi, lists it in the sitemap and robot
   const get = (p) => worker.fetch(new Request(`https://chat.flisk.si${p}`), {}, { waitUntil() {} });
   const [en, hi, hi2, map, robots] = await Promise.all([get('/'), get('/hi'), get('/hi/'), get('/sitemap.xml'), get('/robots.txt')]);
   expect(await en.text()).toContain('<html lang="en">');
-  for (const r of [hi, hi2]) { expect(r.status).toBe(200); expect(await r.text()).toContain('<html lang="hi">'); }
+  expect([hi.status, hi.headers.get('location')]).toEqual([301, '/hi/']); // one address per page (#624)
+  expect(hi2.status).toBe(200);
+  expect(await hi2.text()).toContain('<html lang="hi">');
   const xml = await map.text();
   expect(xml).toContain('<loc>https://chat.flisk.si/hi/</loc>');
   expect(xml).toContain('hreflang="hi" href="https://chat.flisk.si/hi/"');

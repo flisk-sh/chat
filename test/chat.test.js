@@ -1068,9 +1068,9 @@ test('localhost links in an answer get a note that the computer has stopped', as
 describe('search visibility', () => {
   test('the home page can be indexed, published sites and the API cannot', async () => {
     const e = env();
-    const home = await (await handle(new Request(`${ORIGIN}/classic`), e, {})).text();
-    expect(home).toContain('content="index,follow"');
-    expect(home).not.toContain('content="noindex"');
+    // The previous page stays at /classic, out of search so the home page has no second copy (#629).
+    const classic = await (await handle(new Request(`${ORIGIN}/classic`), e, {})).text();
+    expect(classic).toContain('content="noindex"');
     const next = await (await handle(new Request(`${ORIGIN}/`), e, {})).text();
     expect(next).toContain('content="index,follow"');
     expect(next).not.toContain('content="noindex"');
