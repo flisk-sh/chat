@@ -1,4 +1,4 @@
-import {STARTERS} from '../../src/starters.js';
+import {CHIPS} from '../../src/starter-chips.js';
 import { keepComposerFocused } from './autofocus.js';
 import { Notice } from './Notice.jsx';
 import { LANG_PAGES, LANG_SHORT, langHref } from './lang-pill.js';
@@ -264,8 +264,8 @@ function LimitCard({info, task, onPick}) {
   );
 }
 
-// The example chips and their ready pages live in src/starters.js, shared with the Worker.
-const GUEST_STARTERS = STARTERS.map(({label, prompt}) => ({label, prompt}));
+// Only the chips: their ready pages (src/starters.js) stay in the Worker.
+const GUEST_STARTERS = CHIPS;
 const LOOKS = {earth: 'Earth', light: 'Light', dark: 'Dark', system: 'Same as your phone'};
 const nextLook = (s) => (s === 'earth' ? 'light' : s === 'light' ? 'dark' : s === 'dark' ? 'system' : 'earth');
 
