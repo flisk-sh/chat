@@ -102,3 +102,10 @@ test('a counter the store cannot read is left out instead of shown as unused', a
   await expect(usageOf({ LIMIT_CACHE: broken }, 'chat', { anon: true, id: 'x' })).rejects.toThrow('cache down');
   expect(await usageOf({ LIMIT_CACHE: { match: async () => null } }, 'chat', { anon: true, id: 'x' })).toEqual({ used: 0, limit: 10 });
 });
+
+test('the weather card and the progress rows have no English left on /ja/ (#685)', () => {
+  const tr = (s) => JA[s] ?? JA_PATTERNS.reduce((out, [re, to]) => out ?? (re.exec(s) ? to(re.exec(s)) : null), null) ?? s;
+  for (const s of ['Clear sky', 'Partly cloudy', 'Feels like 4°', 'Humidity 83%', 'Wind 4 km/h', '0% rain', 'Thinking, step 3…', '2 tool calls', 'Complete', 'model']) {
+    expect(tr(s).replace('km/h', ''), s).not.toMatch(/[A-Za-z]{4,}/);
+  }
+});

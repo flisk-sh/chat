@@ -7,7 +7,10 @@ import {BOOT, lsGet, lsSet} from './api.js';
 
 const COL = ['#2F6FDE', '#F28C28', '#1FA463', '#C2389B', '#E5484D', '#7A5AF8'];
 const fmtT = (v) => (v == null ? '–' : Math.round(v) + '°');
-const dayName = (d, i) => (i === 0 ? 'Today' : new Date(d + 'T12:00:00').toLocaleDateString(undefined, {weekday: 'short'}));
+// The page's language, not the browser's: /ja/ shows Japanese weekdays to an English browser too (#685).
+const dayName = (d, i) => (i === 0 ? 'Today' : new Date(d + 'T12:00:00').toLocaleDateString(document.documentElement.lang || undefined, {weekday: 'short'}));
+// "Clear" alone is also a button, which translates as "erase", so the sky says "Clear sky".
+const skyWord = (s) => (s === 'Clear' ? 'Clear sky' : s);
 const host = (u) => String(u).replace(/^https?:\/\//, '').replace(/\/$/, '');
 
 export function SkyIcon({kind, size}) {
@@ -45,7 +48,7 @@ function Weather({d}) {
       <div className="wtop">
         <div className="wbig"><SkyIcon kind={d.now.icon} size={56} /><span className="wtemp">{fmtT(d.now.temp)}</span><span className="wunit">{d.unit}</span></div>
         <div className="wmeta">
-          <span>{d.now.sky}</span><span>{'Feels like ' + fmtT(d.now.feels)}</span>
+          <span>{skyWord(d.now.sky)}</span><span>{'Feels like ' + fmtT(d.now.feels)}</span>
           {d.now.humidity == null ? null : <span>{'Humidity ' + d.now.humidity + '%'}</span>}
           <span>{'Wind ' + (d.now.wind == null ? '–' : Math.round(d.now.wind) + ' ' + d.wind)}</span>
         </div>
@@ -53,7 +56,7 @@ function Weather({d}) {
       </div>
       {line}
       <div className="wdays">{d.days.map((x, i) => (
-        <div className="wday" key={x.date || i} title={x.sky}><b>{dayName(x.date, i)}</b><SkyIcon kind={x.icon} size={30} />
+        <div className="wday" key={x.date || i} title={skyWord(x.sky)}><b>{dayName(x.date, i)}</b><SkyIcon kind={x.icon} size={30} />
           <span>{fmtT(x.high) + ' / ' + fmtT(x.low)}</span><em>{x.rain == null ? '' : x.rain + '% rain'}</em></div>))}</div>
     </div>
   );
