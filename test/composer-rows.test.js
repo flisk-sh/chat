@@ -20,3 +20,11 @@ test('on a phone an unchosen mode shows its icon on a 44px target', () => {
   expect(phone).toContain('.astryx-segmented-control-item{min-width:44px!important;min-height:44px!important}');
   expect(phone).toContain('.astryx-segmented-control-item[aria-checked="false"] svg{display:block!important}');
 });
+
+test('#582: on a phone the composer buttons, scroll-to-bottom, top bar and example chips are 44px tap targets', () => {
+  const css = readFileSync(new URL('../web/src/app.css', import.meta.url), 'utf8');
+  const rule = css.match(/@media \(pointer:coarse\),\(max-width:600px\)\{([^\n]*)\}\n/);
+  expect(rule).not.toBeNull();
+  for (const sel of ['.astryx-chat-composer button', '.astryx-chat-layout button[aria-label]', '.astryx-app-shell-header button', '.start .chips button']) expect(rule[1]).toContain(sel);
+  expect(rule[1]).toContain('min-height:44px!important;min-width:44px!important');
+});

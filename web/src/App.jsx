@@ -510,11 +510,15 @@ export function createChatRunner(deps) {
     const previous = previousProgram(sel.runner ? before.filter((m) => !m.connector).slice(-20) : seen.slice(-6));
     const meta = {uid, previous, live: true, ...(fromUi ? {ctx, fromUi} : {})};
     const ac = new AbortController();
+    // #587: while the task runs, the chat is already in the sidebar. Only the list on screen shows it; nothing is saved until the answer
+    // is there, so a stopped or refused task leaves no entry. When the wait ends, the list is read back from storage.
+    let listed = false;
+    const unlist = () => { if (listed) { listed = false; setChats(loadChats().slice(0, 30)); } };
     // A stopped or failed answer is half written: it is never sent for correction.
     const halt = () => setTurns((all) => all.map((x) => (x.uid === uid ? {...x, live: false} : x)));
     const isStale = () => ac.signal.aborted || runId !== runSeq.current || runChatId !== chatIdRef.current;
     const finishCtl = () => { if (ctl.current === ac) { setBusy(false); ctl.current = null; } };
-    ac.signal.addEventListener('abort', () => { halt(); finishCtl(); }, { once: true });
+    ac.signal.addEventListener('abort', () => { halt(); finishCtl(); unlist(); }, { once: true });
     const put = (nt) => {
       if (isStale()) return;
       t = nt;
@@ -529,6 +533,11 @@ export function createChatRunner(deps) {
       message: {role: 'user', content: task, interrupted: true, ...(ctx ? {ctx} : {}),
         ...(sendFiles.length > 0 || before.some((x) => x.hadFiles) ? {hadFiles: true} : {}), ...(sel.runner ? {own: true} : {})},
     };
+    if (pending && runChatId === chatIdRef.current) {
+      const msgs = hist.current.filter((m) => !m.connectorPending).concat(pending.message);
+      listed = true;
+      setChats(fitChats(withSaved(loadChats(), {id: runChatId, at: Date.now(), title: chatTitle(msgs), msgs: msgs.slice(-40), memo: memo.current.text, memoN: memo.current.n})).slice(0, 30));
+    }
     const payload = {genui: true, ...(fromUi ? {fromUi: true} : {}), mode: m, pod: !!opts.pod, cat, task: opts.send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: sendFiles, ai: aiBlock(), ...(opts.plugin ? {plugin: opts.plugin} : {})};
     const rid = opts.long && !opts.reuse && !sel.runner ? crypto.randomUUID() : '';
     if (rid) startLong(idx, payload, rid);
@@ -547,6 +556,7 @@ export function createChatRunner(deps) {
     try { res = await ask(); }
     catch (e) { res = {status: e.name === 'AbortError' ? 0 : -1}; if (res.status === -1 && !isStale()) put({...t, error: {message: 'Could not reach Chat. Check your connection and try again.', kind: 'busy'}}); }
     finishCtl();
+    unlist();
     if (isStale()) return;
     if (res.status === -1 || t.error) halt();
     if (res.status === 401) {

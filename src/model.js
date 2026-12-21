@@ -63,10 +63,21 @@ export function explainModelError(body, status, chosen = {}) {
 
 // An OpenAI-style event stream ("data: {...}" lines, ending "data: [DONE]"): each piece of text goes to onDelta as it
 // arrives. Resolves { text, finish }, or { error } when the provider sends one in the stream.
+// What a reply says it used: a token count, and the cost when the provider reports one (OpenRouter and the Vercel gateway send a dollar amount).
+// Numbers only, never text. null when the provider says nothing.
+export function usageFrom(u) {
+  if (!u || typeof u !== 'object') return null;
+  const total = Number(u.total_tokens ?? (Number(u.prompt_tokens || 0) + Number(u.completion_tokens || 0)));
+  const tokens = Number.isFinite(total) && total > 0 ? Math.round(total) : 0;
+  const dollars = Number(u.cost);
+  const cost_micro = Number.isFinite(dollars) && dollars > 0 ? Math.round(dollars * 1e6) : 0;
+  return tokens || cost_micro ? { tokens, cost_micro } : null;
+}
+
 async function readStream(res, onDelta) {
   const rd = res.body.getReader();
   const dec = new TextDecoder();
-  let buf = '', text = '', finish = '', error = null;
+  let buf = '', text = '', finish = '', error = null, usage = null;
   const line = (raw) => {
     const l = raw.trim();
     if (!l.startsWith('data:')) return;
@@ -79,6 +90,7 @@ async function readStream(res, onDelta) {
     const d = c?.delta?.content;
     if (typeof d === 'string' && d) { text += d; onDelta(d); }
     if (c?.finish_reason) finish = c.finish_reason;
+    usage = usageFrom(j?.usage) || usage;
   };
   for (;;) {
     const { value, done } = await rd.read();
@@ -88,7 +100,7 @@ async function readStream(res, onDelta) {
     while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i)); buf = buf.slice(i + 1); }
   }
   line(buf);
-  return error ? { error, text, finish } : { text, finish };
+  return error ? { error, text, finish, usage } : { text, finish, usage };
 }
 
 // Calls one model (OpenAI-compatible). Errors come back as { error }. A second argument { onDelta } streams the answer.
@@ -148,13 +160,14 @@ function oneModel(env = {}, fetchImpl = fetch, chosen = { ai: 'wolf', free: true
       let got;
       try { got = await readStream(res, o.onDelta); } catch (e) { return { error: `the model stopped answering: ${String(e?.message || e).slice(0, 150)}`, kind: 'provider' }; }
       if (got.error) return explainModelError({ error: got.error }, 0, chosen);
-      if (got.text.trim()) return got.finish === 'length' ? { text: got.text, cut: true } : { text: got.text };
+      if (got.text.trim()) return { text: got.text, ...(got.finish === 'length' ? { cut: true } : {}), ...(got.usage ? { usage: got.usage } : {}) };
       return { error: 'the model sent an empty answer' + (got.finish ? ` (finish reason: ${String(got.finish).slice(0, 30)})` : ''), kind: 'empty' };
     }
     const text = body?.choices?.[0]?.message?.content;
     const finish = body?.choices?.[0]?.finish_reason;
     // cut: the answer stopped at the length limit, so an action in it may be missing its end.
-    if (typeof text === 'string' && text.trim()) return finish === 'length' ? { text, cut: true } : { text };
+    const usage = usageFrom(body?.usage);
+    if (typeof text === 'string' && text.trim()) return { text, ...(finish === 'length' ? { cut: true } : {}), ...(usage ? { usage } : {}) };
     if (text && typeof text === 'object') return { text: JSON.stringify(text) };
     // Reasoning models sometimes spend the whole answer thinking and write nothing; say so, and let the loop retry.
     const thought = body?.choices?.[0]?.message?.reasoning;

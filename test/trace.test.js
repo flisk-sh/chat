@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
-import { modelFrom, OPENROUTER_URL, resetFallbacks } from '../src/model.js';
+import { modelFrom, OPENROUTER_URL, resetFallbacks, usageFrom } from '../src/model.js';
+import { answeredModel } from '../src/limits.js';
 import { deploySha, runEvents, sampleRate, sendTrace } from '../src/trace.js';
 
 const WOLF = 'https://inf.test/v1/chat/completions';
@@ -137,4 +138,32 @@ test('sendTrace adds the deploy commit and keeps a request id the caller gave', 
   const env = { TRACE_KEY: 'k', CF_VERSION_METADATA: { tag: 'abc1234' }, TRACES: { fetch: async (u, init) => { sent.push(JSON.parse(init.body)); return new Response('{}'); } } };
   await sendTrace(env, { route: '/a', kind: 'error', why: 'x', req: 'abcd1234efgh' });
   expect(sent[0]).toMatchObject({ sha: 'abc1234', req: 'abcd1234efgh' });
+});
+
+test('a reply that reports usage gives a token count and a cost in millionths of a dollar, and nothing else', () => {
+  expect(usageFrom({ prompt_tokens: 100, completion_tokens: 50, cost: 0.00123 })).toEqual({ tokens: 150, cost_micro: 1230 });
+  expect(usageFrom({ total_tokens: 90 })).toEqual({ tokens: 90, cost_micro: 0 });
+  expect(usageFrom({ total_tokens: 'many', cost: -1 })).toBeNull();
+  expect(usageFrom(null)).toBeNull();
+  expect(usageFrom({ prompt_tokens: 3, completion_tokens: 4, text: 'a prompt' })).toEqual({ tokens: 7, cost_micro: 0 });
+});
+
+test('the model hands the usage of a plain reply and of a streamed one to its caller', async () => {
+  const plain = async () => Response.json({ choices: [{ message: { content: 'hi' } }], usage: { total_tokens: 12, cost: 0.000002 } });
+  const r = await modelFrom({ INFERENCE_KEY: 'ik', INFERENCE_URL: WOLF }, plain, { ai: 'wolf', free: true })(msgs);
+  expect(r).toMatchObject({ text: 'hi', usage: { tokens: 12, cost_micro: 2 } });
+  const sse = (...chunks) => new Response(chunks.map((c) => `data: ${JSON.stringify(c)}\n\n`).join('') + 'data: [DONE]\n\n', { headers: { 'content-type': 'text/event-stream' } });
+  const streamed = async () => sse({ choices: [{ delta: { content: 'he' } }] }, { choices: [{ delta: { content: 'llo' }, finish_reason: 'stop' }] }, { choices: [], usage: { prompt_tokens: 4, completion_tokens: 6 } });
+  const got = await modelFrom({ INFERENCE_KEY: 'ik', INFERENCE_URL: WOLF }, streamed, { ai: 'wolf', free: true })(msgs, { onDelta: () => {} });
+  expect(got).toMatchObject({ text: 'hello', usage: { tokens: 10 } });
+  const none = await modelFrom({ INFERENCE_KEY: 'ik', INFERENCE_URL: WOLF }, async () => ok('no usage here'), { ai: 'wolf', free: true })(msgs);
+  expect(none.usage).toBeUndefined();
+});
+
+test('a task adds up what its calls used, and reports nothing when no reply said', async () => {
+  const replies = [{ text: 'a', usage: { tokens: 10, cost_micro: 5 } }, { text: 'b', usage: { tokens: 7, cost_micro: 0 } }, { text: 'c' }];
+  const m = answeredModel(async () => replies.shift());
+  expect(m.used()).toEqual({});
+  await m.ask([]); await m.ask([]); await m.ask([]);
+  expect(m.used()).toEqual({ tokens: 17, cost_micro: 5 });
 });
