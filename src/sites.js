@@ -41,13 +41,31 @@ export const SITE_HELP = `{"site": {"layout": "landing", "look": "<cinematic|edi
 "cinematic" is a black page with a full-screen photo (food, venues, products, launches); "editorial" is a ruled paper page (portfolios, studios, services, price lists).
 Extra fields per layout (all optional, short words, only what the user gave or plain sensible text; never invent a phone number, email or street address, chat adds "Add your ... here" lines itself):
 - landing: "button": "<call to action>", "features": [{"title": "", "text": ""}] (3 to 6)
-- portfolio: "skills": ["..."], "projects": [{"title": "", "text": "", "tag": ""}]
+- portfolio: "skills": ["..."], "projects": [{"title": "", "text": "", "tag": ""}]. About a named person: no city, years, client counts or other numbers the user did not give; leave "about" empty instead
 - menu: "sections": [{"name": "Breakfast", "items": [{"name": "", "price": "£4.50", "text": ""}]}], "hours": ["Mon-Fri 8:00-18:00"]
 - event: "when": "", "where": "<venue or city>", "button": "", "schedule": [{"time": "", "title": "", "text": ""}], "speakers": [{"name": "", "text": ""}]
 - prices: "currency": "<the symbol the user gave, e.g. £, €, $>", "plans": [{"name": "", "price": "€29", "per": "month", "features": [""], "best": true}], "faq": [{"q": "", "a": ""}]
 Every price carries its currency symbol ("€29", "£4.50"); a bare number ("29") is shown with the page's "currency" symbol instead.
 - quiz: "questions": [{"prompt": "", "choices": ["...", "..."], "correctIndex": 0}] (required, 1 to 20 questions with 2 to 6 distinct choices and a zero-based correct index; no photo needed)
 - crm: a CRM demo with sample data (scoreboard, pipeline, contacts; changes are not saved): "currency": "$", "teams": [{"name": "", "contacts": [{"name": "", "role": "", "company": ""}], "deals": [{"name": "", "value": 12000, "stage": "Lead|Qualified|Proposal|Won"}]}] (1 to 4 teams, 3 contacts and 4 deals each is plenty, made-up data is fine, no emails or phone numbers)`;
+
+// A portfolio is about a real person: a place, a count or a career claim the user never typed is dropped (#842).
+const CLAIM = /\d|\b(?:based|located|living|lives|born|working|from|across|throughout)\s+(?:in|out of|the|\p{Lu})\s*\p{Lu}/u;
+export function groundPortfolio(spec, task = '') {
+  if (!spec || spec.layout !== 'portfolio') return spec;
+  const given = String(task).toLowerCase();
+  const grounded = (sentence) => {
+    if (!CLAIM.test(sentence)) return true;
+    const hits = sentence.replace(/^\s*\p{L}+/u, '').match(/\d[\d,.]*\d|\d|\p{Lu}[\p{L}-]+/gu) || [];
+    return hits.every((h) => given.includes(h.toLowerCase()));
+  };
+  const keep = (text) => (String(text || '').match(/[^.!?\n]+[.!?]*\s*/g) || []).filter((x) => grounded(x.trim())).join('').trim();
+  return {
+    ...spec,
+    about: keep(spec.about),
+    projects: (spec.projects || []).map((p) => ({ ...p, text: keep(p.text) })),
+  };
+}
 
 const EMAIL = /[^\s@<>()"']+@[^\s@<>()"']+\.[a-z]{2,}/gi;
 const PHONEISH = /\+?\(?\d[\d\s().-]{7,}\d/g;
