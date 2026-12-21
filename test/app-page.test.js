@@ -219,3 +219,19 @@ test('the per-visitor home HTML stays no-store (#164)', async () => {
   const res = await home();
   expect(res.headers.get('cache-control')).toBe('no-store');
 });
+
+test('the server HTML of a logged-out page has a heading, text and a noscript message (#625)', () => {
+  for (const lang of ['en', 'ja']) {
+    const html = chatPage({ lang });
+    expect(html.match(/<h1[ >]/g).length).toBe(1);
+    expect(html).toContain('<noscript>');
+    const text = html.slice(html.indexOf('<div id="root">'), html.indexOf('</main>')).replace(/<[^>]+>/g, ' ');
+    expect(text.split(/\s+/).filter(Boolean).length).toBeGreaterThanOrEqual(40);
+  }
+});
+
+test('the static home is left out for a signed-in visitor and for an embed (#625)', () => {
+  expect(chatPage({ login: 'ada' })).not.toContain('<h1');
+  expect(chatPage({ embed: true })).not.toContain('<h1');
+  expect(chatPage({ embed: true })).not.toContain('<noscript>');
+});

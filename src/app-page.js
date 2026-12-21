@@ -57,6 +57,16 @@ function pageLangScript(lang, geo, acceptLanguage) {
 // Locales that read right-to-left. Only `ar` ships today; he/fa/ur stay listed so a future language page gets dir=rtl without another pass (#731).
 export const RTL_LANGS = new Set(['ar', 'he', 'fa', 'ur']);
 
+const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+// What a crawler, a link preview and a text browser read (#625): the heading, the line under it and the example prompts a logged-out
+// visitor sees once the app runs. It sits inside #root, and createRoot() clears the container on its first render, so the app
+// replaces it and the heading is never doubled. The strings are the app's own, so /ja/ and the other language scripts translate them.
+export function staticHome({ login = null, embed = false } = {}) {
+  if (login || embed) return '';
+  const ideas = CATS.filter((c) => c.id === 'website' || c.id === 'app').flatMap((c) => c.ideas);
+  return `<main class="ssr-home"><h1>Make real websites and apps from a sentence</h1><p>Flisk Chat makes them on a computer that is yours. You can look around first.</p><p>Examples to try:</p><ul>${ideas.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></main>`;
+}
+
 export function chatPage({ login = null, anon = false, connected = [], models = [], names = {}, theme = 'earth', here = null, pod = '', inf = '', embed = false, autoSubmit = false, lang = 'en', geo = '', acceptLanguage = '' } = {}) {
   const boot = { embed, autoSubmit, login, anon, connected, models, names, theme, here, pod, inf, cats: CATS, cards: PROVIDER_CARDS, providerNames: PROVIDER_NAMES, keyPages: KEY_PAGES, appUrl: GITHUB_APP_URL, computersUrl: COMPUTERS_URL, openui: { js: OPENUI_JS_PATH, css: OPENUI_CSS_PATH } };
   const LANGS = ['ja', 'zh', 'hi', 'de', 'uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'];
@@ -67,7 +77,7 @@ ${ICON_HEAD}
 <script defer data-domain="chat.flisk.si" src="https://flisk.sh/a.js"></script>
 ${embed ? '' : `<script src="https://flisk.si/assets/bar.js" data-product="Chat" data-icon="chat" data-accent="#2F7D4A" data-free-key data-siblings="Cilytics,Ranker" data-text="Type a task and a computer does it." defer></script>`}
 <link rel="modulepreload" href="${APP_JS_PATH}"><link rel="stylesheet" href="${APP_CSS_PATH}">
-<style>${embed ? '' : BAR_CSS}</style></head><body>${embed ? '' : '<canvas id="earth" class="earthc" aria-hidden="true"></canvas>'}<div id="root"></div>${loginHook(login, anon)}
+<style>${embed ? '' : BAR_CSS}</style></head><body>${embed ? '' : '<canvas id="earth" class="earthc" aria-hidden="true"></canvas>'}<div id="root">${staticHome({ login, embed })}</div>${embed ? '' : '<noscript><p>Flisk Chat needs JavaScript to run. Turn it on and reload this page.</p></noscript>'}${loginHook(login, anon)}
 <script>window.__BOOT__=${json(boot)}</script>
 <script type="module" src="${APP_JS_PATH}"></script>
 ${embed ? '' : `<script src="${EARTH_PATH}"></script>\n<script>${BAR_JS}</script>`}${pageLangScript(lang, geo, acceptLanguage)}</body></html>`;
