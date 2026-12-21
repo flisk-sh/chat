@@ -746,6 +746,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     return { answer, error, steps, links, provider, ms: Date.now() - t0, stats, ...(picked ? { picked: String(kind).toLowerCase(), refusedImage } : {}) };
   };
   let emptyRetries = 0;
+  let badRetries = 0;
   let giveUps = 0;
   let providerRetries = 0;
   let busyRetries = 0;
@@ -1028,6 +1029,8 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       if (stats.firstAction === null && action.type !== 'bad') stats.firstAction = action.type;
       if (action.type === 'bad' && !last) {
         emit({ type: 'retry' });
+        // A backup model's first replies are often not valid JSON; asking again must not use up the budget the build needs (#696).
+        if (badRetries++ < 3) step--;
         messages.push({ role: 'user', content: reply.cut
           ? 'That reply was cut off: it was longer than the answer limit, so the action was lost. Send a shorter action: "write" a smaller file (under about 12 KB) and put the rest in other files (styles in styles.css, scripts in app.js), one "write" at a time.'
           : action.why || 'That reply is not valid JSON. Send the same action again as one valid JSON object only (no tags, no XML, no explanations). Escape " as \\" inside strings.' });
