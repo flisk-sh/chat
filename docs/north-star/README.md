@@ -37,7 +37,7 @@ visitors who sent `owned` divided by daily visitors.
 
 ## Product brief numbers
 
-`node bench/brief.mjs` writes `docs/brief.json`, the six numbers behind the answers in `docs/gel.json` (`brief`). The
+`node docs/bench/brief.mjs` writes `docs/brief.json`, the six numbers behind the answers in `docs/gel.json` (`brief`). The
 visitor numbers are `docs/analytics-30d.json`: Flisk Analytics `site_stats` for chat.flisk.si over 30 days, read on
 2026-11-29 and copied as returned. The test count is the `*.test.js` files in `test/`. A target that is not met is reported
 as it is: 66% bounce against a target of 44% (the north star's 1.5x) and 2.89 visits per visitor against 3. Numbers go

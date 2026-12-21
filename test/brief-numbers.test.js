@@ -2,7 +2,7 @@ import { test, expect } from 'bun:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-// docs/brief.json is written by bench/brief.mjs and read as the product brief numbers. The "how" row is the count of
+// docs/brief.json is written by docs/bench/brief.mjs and read as the product brief numbers. The "how" row is the count of
 // test files; it must match the repo now, not a count from an earlier run.
 const root = join(import.meta.dir, '..');
 const brief = JSON.parse(readFileSync(join(root, 'docs/brief.json'), 'utf8'));

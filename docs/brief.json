@@ -20,7 +20,7 @@
   "how": {
     "value": 200,
     "unit": "test files",
-    "source": "bench/brief.mjs",
+    "source": "docs/bench/brief.mjs",
     "measuredAt": "2026-12-21"
   },
   "where": {

@@ -1,16 +1,16 @@
 #!/usr/bin/env bun
 // Before/after for the search cache in src/search.js: replays one query stream through two copies of searchWeb.
-//   bun bench/search-cache.mjs <before-search.js> [after-search.js]
+//   bun docs/bench/search-cache.mjs <before-search.js> [after-search.js]
 // The before copy is `git show <rev>:src/search.js`. The after copy defaults to src/search.js.
 // Sources are simulated (two free APIs answer after 40 ms each), so the numbers repeat run to run. Live network is not
 // measured. The in-memory cache ignores max-age, so this shows hit rate and wrong-answer rate, not expiry (tests cover TTL).
 import { resolve, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const root = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const [beforePath, afterPath = join(root, "src/search.js")] = process.argv.slice(2);
 if (!beforePath) {
-  console.error("usage: bun bench/search-cache.mjs <before-search.js> [after-search.js]");
+  console.error("usage: bun docs/bench/search-cache.mjs <before-search.js> [after-search.js]");
   process.exit(1);
 }
 
