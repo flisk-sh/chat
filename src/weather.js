@@ -2,6 +2,7 @@
 // (open-meteo.com: free, no key, no account) and hands the model the numbers to say. With CONNECTORS_GATEWAY on and a
 // signed-in visitor, the lookup goes through connectors.flisk.si (the weather connector, ADR 0109) instead.
 import { readVia, usesGateway } from './connectors-gateway.js';
+import { CJK, cjkPlaces } from './geocode-cjk.js';
 const WORDS = /(weather|forecast|temperature|rain|snow|погод|температур|дощ|дождь|прогноз|тепло|холодно|clima|tiempo|temperatura|lluvia|wetter|temperatur|regen|météo|meteo|temps|pluie|tempo|pioggia|pogoda|hava)/i;
 export const asksWeather = (text) => WORDS.test(String(text || ''));
 
@@ -61,6 +62,11 @@ async function cachedJson(url, fetchImpl, ttl, timeout) {
 export const clearWeatherCache = () => mem.clear();
 
 async function geocode(name, fetchImpl, minPop = 0) {
+  if (CJK.test(name)) {
+    const found = await cjkPlaces(name, (query) => cachedJson(`https://geocoding-api.open-meteo.com/v1/search?${query}`, fetchImpl, 86400, 2000));
+    if (!found) throw new Error('no answer');
+    return found[0] && (found[0].population || 0) >= minPop ? found[0] : null;
+  }
   const cyr = /\p{Script=Cyrillic}/u.test(name);
   const lang = cyr ? 'uk' : 'en';
   const q = (n) => cachedJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(n)}&count=10&language=${lang}`, fetchImpl, 86400, 2000);

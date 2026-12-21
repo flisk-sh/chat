@@ -589,7 +589,7 @@ export function createChatRunner(deps) {
       listed = true;
       setChats(fitChats(withSaved(loadChats(), {id: runChatId, at: Date.now(), title: chatTitle(msgs), msgs: msgs.slice(-40), memo: memo.current.text, memoN: memo.current.n})).slice(0, 30));
     }
-    const payload = {genui: true, ...(fromUi ? {fromUi: true} : {}), mode: m, pod: !!opts.pod, cat, task: opts.send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: sendFiles, ai: aiBlock(), ...(opts.plugin ? {plugin: opts.plugin} : {})};
+    const payload = {genui: true, ...(fromUi ? {fromUi: true} : {}), mode: opts.fast && m === 'chat' ? 'fast' : m, pod: !!opts.pod, cat, task: opts.send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: sendFiles, ai: aiBlock(), ...(opts.plugin ? {plugin: opts.plugin} : {})};
     const rid = opts.long && !opts.reuse && !sel.runner ? crypto.randomUUID() : '';
     if (rid) startLong(idx, payload, rid);
     let res;
@@ -1161,7 +1161,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (!words && !files.length) { setValue(''); return; }
     const fs = files; setValue(''); setFiles([]);
     if (picked1 === 'ask') { setAsking({task: words, files: fs}); return; }
-    run(words, {files: fs, send: picked1 === 'long' ? undefined : frame(words, picked1), long: picked1 === 'long'}).catch(() => {});
+    run(words, {files: fs, send: picked1 === 'long' ? undefined : frame(words, picked1), fast: picked1 === 'fast', long: picked1 === 'long'}).catch(() => {});
   };
   const startAsked = (answers) => { const a = asking; setAsking(null); if (a) run(a.task, {files: a.files, send: frame(a.task, 'ask', answers)}).catch(() => {}); };
   const skipAsked = () => startAsked([]);

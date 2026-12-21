@@ -48,6 +48,22 @@ describe('widgets registry', () => {
     expect((await WIDGETS.weather.run({ place: 'Nowhereville', units: 'c' }, { fetch: fakeFetch })).error).toContain('Nowhereville');
     expect(calls.some((c) => c.includes('fahrenheit'))).toBe(false);
   });
+  test('weather: a Japanese city name is found on the first call (#686)', async () => {
+    // What Open-Meteo answered on 2026-12-21: each name is known only under some forms and language hints.
+    const known = { '東京 zh': 9733276, '大阪市 ja': 2753862, '京都 zh': 1463723, '札幌市 ja': 1973832, '福岡 ja': 0, '福岡市 ja': 1612392 };
+    const jaFetch = async (url) => {
+      const u = new URL(url);
+      if (u.hostname !== 'geocoding-api.open-meteo.com') return fakeFetch(url);
+      const [name, lang] = [u.searchParams.get('name'), u.searchParams.get('language')];
+      const population = known[`${name} ${lang}`];
+      return new Response(JSON.stringify(population === undefined ? {} : { results: [{ name, country: 'Japan', latitude: 35, longitude: 139, population }] }));
+    };
+    for (const [asked, found] of [['東京', '東京'], ['大阪', '大阪市'], ['京都', '京都'], ['札幌', '札幌市'], ['福岡', '福岡市']]) {
+      const r = await WIDGETS.weather.run({ place: asked, units: 'c' }, { fetch: jaFetch });
+      expect({ asked, error: r.error, place: r.data?.place }).toEqual({ asked, error: undefined, place: `${found}, Japan` });
+    }
+  });
+
   test('weather: a Cyrillic place name is looked up in Ukrainian, the same as the voice path', async () => {
     // Open-Meteo only knows "Львів" when asked in Ukrainian; with language=en the widget said "could not find" (gateway on found it).
     const seen = [];
