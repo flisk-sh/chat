@@ -80,7 +80,7 @@ export function withPageLang(html, lang = '') {
   let code = String(lang || '').trim().slice(0, 2).toLowerCase();
   if (!/^[a-z]{2}$/.test(code)) code = '';
   if (!code || code === 'en') {
-    const text = s.replace(/<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>|<[^>]+>/gi, ' ');
+    const text = s.replace(/<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>|<style\b[^>]*>[\s\S]*?<\/style\b[^>]*>|<[^>]+>/gi, ' ');
     const detected = detectLang(text);
     if (detected) code = detected;
   }
