@@ -41,7 +41,7 @@
       - any-glob-to-any-file:
           - 'test/**'
           - 'testers/**'
-          - 'bench/**'
+          - 'docs/bench/**'
           - 'evals/**'
 
 "documentation":

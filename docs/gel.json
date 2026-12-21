@@ -76,7 +76,7 @@
   },
   "next_cta": {
     "rendered": {
-      "result": "bench/five-second.json"
+      "result": "docs/bench/five-second.json"
     }
   },
   "status": "active",
