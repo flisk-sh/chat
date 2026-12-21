@@ -723,6 +723,15 @@ const SCAFFOLD = /\bflisk\s+create\b|flisk\.sh\/install\.sh/;
 
 // Kinds picked in the chat that make something other than a picture: the name is what the model is told.
 export const BUILD_KINDS = { website: 'a website to build', build: 'a website, app or system to build', app: 'a small app to build', system: 'a system to build' };
+// The step budget, said to the model in its last few steps (#678): "Step 6 of 8: 2 actions left, then reply with say."
+// A build is also told to keep a small page in one file, since three files cost three actions.
+export function budgetNote(step, maxSteps, build = false) {
+  const left = maxSteps - step;
+  if (left < 1 || left > 3) return '';
+  return `\n\nStep ${step} of ${maxSteps}: ${left} ${left === 1 ? 'action' : 'actions'} left, then reply with "say".` +
+    (build ? ' If the page is not written yet, write it as one index.html with its CSS and JS inside, then publish.' : '');
+}
+
 export async function runTask({ grade = null, stream = false, decision = null, classify = null, task, history = [], github = undefined, origin = 'https://chat.flisk.si', model, computer, publish, publishShop = null, askShop = false, shopState = '', loadSite = null, photo = async () => '', saveImage = null, ocrText = null, plugin = '', track = {}, saveVideo = async () => ({ error: 'videos are not set up here' }), lookupFacts = null, webRead = null, mode = 'chat', search = null, fetchImpl = fetch, citable = null, maps = null, gateway = null, order = [], files = [], vision = false, modelName = '', note = '', lang = '', kind = '', memo = '', genui = null, emit = () => {}, maxSteps = MAX_STEPS, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const wantsOcr = (plugin === 'studio.ocr' || !!parseOcrCommand(task)) && files.some((f) => f.image || isPdfFile(f));
   const where = files.length ? `\n\nThe user attached ${files.length} file(s), already on the computer in the current folder: ${files.map((f) => f.path).join(', ')}. Use them.` : '';
@@ -948,12 +957,20 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     emit({ type: 'error', error, ...(kind ? { kind } : {}) });
     return await finish(answer, error);
   };
+  const budgetNoted = new Set(); // steps whose budget note was sent
   try {
     for (let step = 1; step <= maxSteps; step++) {
       emit({ type: 'thinking', step, of: maxSteps });
       stats.step = step;
       const last = step === maxSteps;
       if (last) messages.push({ role: 'user', content: 'That was the last action. Reply with {"say": ...} now.' });
+      // #678: near the end the model is told how many actions it has left, so a small page is written as one file in time.
+      // Added once per step to the newest result (a retry repeats the step and must not add it again), only in the last few steps.
+      else if (step > 1) {
+        const note = budgetNote(step, maxSteps, stats.build);
+        const m = messages[messages.length - 1];
+        if (note && m?.role === 'user' && !budgetNoted.has(step)) { budgetNoted.add(step); m.content += note; }
+      }
       // Words go out as the model writes them (Workers AI streams); the finished answer then replaces them on the page.
       const say = stream ? sayStreamer(emit) : null;
       if (say) say.proseOnly = !genui;
