@@ -125,7 +125,7 @@ export function matchesChat(chat, query) {
 }
 
 // CommonMark backslash escapes apply to ASCII punctuation inside inline text.
-const markdownText = (text) => String(text).replace(/[\r\n]+/g, ' ').replace(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/g, '\\$&');
+const markdownText = (text) => String(text).replace(/[\r\n]+/g, ' ').replace(/\\/g, "\\\\").replace(/[\x21-\x2f\x3a-\x40\x5b-\x60\x7b-\x7e]/g, '\\$&');
 
 export function formatHistorySummary(query, results) {
   if (!results || !results.length) {

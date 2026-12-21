@@ -27,7 +27,7 @@ const text = (s, n) => {
   let t = String(s ?? '');
   for (let prev = ''; prev !== t; ) {
     prev = t;
-    t = t.replace(/<[^>]*>/g, '');
+    t = t.split("<").map((part, i) => (!i ? part : /^[\s\d=-]/.test(part) ? "<" + part : part.slice(part.indexOf(">") + 1))).join("");
   }
   return t.replace(/&(amp|quot|lt|gt|apos|#\d{1,7}|#[xX][0-9a-fA-F]{1,6});/g, decodeEntity).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 };
