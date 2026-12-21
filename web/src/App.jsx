@@ -219,7 +219,14 @@ function ErrorCard({t, onPick}) {
 const HERO_SIGNIN = '/auth/start?utm_source=chat&utm_medium=cta&utm_campaign=free-key';
 
 // Only what the limit card reads is kept from the server's answer.
-const limitInfo = (body, task) => ({error: body?.error, limit: body?.limit, resetsIn: body?.resetsIn, task});
+const limitInfo = (body, task, files = []) => ({error: body?.error, limit: body?.limit, resetsIn: body?.resetsIn, task, files});
+
+// The task waits in this tab while the visitor signs in with GitHub; back home it runs once, signed in (#689).
+// Plain text we read back into the composer: control characters are dropped first, so only text lands in storage.
+export function keepPending(task, files = [], store = globalThis.sessionStorage) {
+  if (!task) return;
+  try { store.setItem('chat_pending', String(task).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 8000)); if (files.length) store.setItem('chat_pending_files', JSON.stringify(files)); } catch (e) { /* storage blocked or files too big */ }
+}
 
 function LimitCard({info, task, onPick}) {
   const err = info.error ? (info.error.endsWith('.') ? info.error : info.error + '.') : 'You used all ' + (info.limit || '') + ' free tasks today.';
@@ -229,7 +236,7 @@ function LimitCard({info, task, onPick}) {
       <Heading level={4}>Daily limit reached</Heading>
       <Text color="secondary">{err} {reset ? 'It resets at midnight UTC, in ' + reset + '.' : ''} Use your own key for no limit, or wait.</Text>
       <HStack gap={2} wrap="wrap">
-        {(!BOOT.login || BOOT.anon) && <VStack gap={1}><Button label="Start free with GitHub" variant="primary" size="sm" href={HERO_SIGNIN} /><Text type="supporting">No card. Free to start.</Text></VStack>}
+        {(!BOOT.login || BOOT.anon) && <VStack gap={1}><Button label="Start free with GitHub" variant="primary" size="sm" href={HERO_SIGNIN} onClick={() => keepPending(task, info.files)} /><Text type="supporting">No card. Free to start.</Text></VStack>}
         <Button label="Log in with OpenRouter, free" variant={BOOT.login && !BOOT.anon ? 'primary' : 'secondary'} size="sm" onClick={() => orStartLogin(task).catch(() => {})} />
         <Button label="Use my own key" variant="secondary" size="sm" onClick={() => onPick('setup-key')} />
         <Button label="Copy my task" variant="ghost" size="sm" onClick={() => navigator.clipboard && navigator.clipboard.writeText(task).catch(() => {})} />
@@ -492,7 +499,7 @@ export function createChatRunner(deps) {
     const dropTurn = (all) => all.filter((_, i) => i !== idx);
     // A message refused at the free limit goes back in the box with its files (#689), unless there is a newer draft or file: the two are never mixed.
     const refused = (body) => {
-      setTurns(dropTurn); setLimit(limitInfo(body, fromUi ? '' : task));
+      setTurns(dropTurn); setLimit(limitInfo(body, fromUi ? '' : task, fromUi ? [] : sendFiles));
       const now = getState();
       if (fromUi || now.value || now.files?.length) return;
       setValue(task);
@@ -562,7 +569,7 @@ export function createChatRunner(deps) {
     if (res.status === 401) {
       // Keep the task (and its files) so it runs on its own once the visitor is back from GitHub sign-in, as on /classic.
       // Plain text we read back into the composer: control characters are dropped first, so only text lands in storage.
-      if (!fromUi) try { sessionStorage.setItem('chat_pending', String(task).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 8000)); if (sendFiles.length) sessionStorage.setItem('chat_pending_files', JSON.stringify(sendFiles)); } catch (e) { /* storage blocked or files too big */ }
+      if (!fromUi) keepPending(task, sendFiles);
       setTurns(dropTurn); setNotice('Sign in with GitHub to run tasks.'); return; }
     if (res.status === 429) { refused(res.body); return; }
     // No cloud computer connected: run the task on the small Linux in this tab, as /classic does. If the tab cannot start it,

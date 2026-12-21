@@ -28,7 +28,7 @@ test('guests see the standard button in the header and in the daily-limit card, 
   expect(app).toContain("onClick: () => { location.href = HERO_SIGNIN; }");
   expect(app).not.toContain('<Button label="Sign in"');
   // The limit card shows it to guests only, with the line under it.
-  expect(app).toMatch(/\(!BOOT\.login \|\| BOOT\.anon\) && <VStack gap=\{1\}><Button label="Start free with GitHub" variant="primary" size="sm" href=\{HERO_SIGNIN\} \/><Text type="supporting">No card\. Free to start\.<\/Text>/);
+  expect(app).toMatch(/\(!BOOT\.login \|\| BOOT\.anon\) && <VStack gap=\{1\}><Button label="Start free with GitHub" variant="primary" size="sm" href=\{HERO_SIGNIN\} onClick=\{\(\) => keepPending\(task, info\.files\)\} \/><Text type="supporting">No card\. Free to start\.<\/Text>/);
   // Everything goes through the one constant, so the utm text exists once.
   expect(app.match(/utm_campaign=free-key/g)).toHaveLength(1);
 });
