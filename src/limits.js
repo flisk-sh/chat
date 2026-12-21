@@ -177,9 +177,9 @@ export function answeredModel(model, defaults = { effort: 'medium' }) {
 // A run that ended in an error with no step that worked (no file written, nothing published, no computer started) built nothing: its free task is given back.
 export const madeNothing = (r) => !!r?.error && Array.isArray(r.steps) && r.steps.every((st) => st?.error);
 
-export const freeModelOpts = (env, login = '', anon = false) => ({
+export const freeModelOpts = (env, login = '', anon = false, req = '') => ({
   overLimit: async () => (login && (await overDailyLimit(login, { cache: env.LIMIT_CACHE, limit: anon ? ANON_PER_PERSON_BACKUP : WORKERS_AI_PER_PERSON, scope: anon ? 'workers-ai-anon' : 'workers-ai-person' }))) || overDailyLimit('everyone', { cache: env.LIMIT_CACHE, limit: WORKERS_AI_PER_DAY, scope: 'workers-ai-fallback' }),
   overVercel: (cap) => overDailyLimit('everyone', { cache: env.LIMIT_CACHE, limit: cap, scope: 'vercel-backup' }),
   log: (tried) => console.log('free model fallbacks all failed', JSON.stringify(tried).slice(0, 600)),
-  trace: (event) => sendTrace(env, { route: '/api/run', ...event }),
+  trace: (event) => sendTrace(env, { route: '/api/run', ...(req ? { req } : {}), ...event }),
 });

@@ -14,12 +14,19 @@ export function redactSecrets(text) {
     .replace(/\bBearer\s+\S+/gi, 'Bearer [key]')
     .replace(/(Incorrect API key provided:)[^.]*\./i, '$1 [key].');
 }
+// The commit this Worker was deployed from: the deploy workflow tags the version with it (wrangler deploy --tag <sha>) and the
+// [version_metadata] binding reads it back. Anything that is not a hex commit is not sent.
+export const deploySha = (env) => { const t = String(env?.CF_VERSION_METADATA?.tag || ''); return /^[0-9a-f]{7,40}$/i.test(t) ? t.toLowerCase() : ''; };
+// One request in a hundred that went well is kept for comparison with the ones that did not. TRACE_SAMPLE=0 turns it off, 1 keeps all.
+export const sampleRate = (env) => { const n = Number(env?.TRACE_SAMPLE ?? 0.01); return Number.isFinite(n) ? Math.min(1, Math.max(0, n)) : 0.01; };
+export const runDetail = (result) => `${result?.steps?.length || 0} steps · ${result?.stats?.errors || 0} failed · ${result?.provider || 'no provider'}`;
 const clean = (v) => typeof v === 'string' ? redactSecrets(v) : v;
 
 export async function sendTrace(env, event, fetchImpl = fetch) {
   if (!env?.TRACE_KEY) return;
   try {
-    event = Object.fromEntries(Object.entries(event || {}).map(([k, v]) => [k, clean(v)]));
+    const sha = deploySha(env);
+    event = Object.fromEntries(Object.entries({ ...(sha ? { sha } : {}), ...(event || {}) }).map(([k, v]) => [k, clean(v)]));
     const init = { method: 'POST', headers: { authorization: `Bearer ${env.TRACE_KEY}`, 'content-type': 'application/json' }, body: JSON.stringify(event), signal: AbortSignal.timeout(2000) };
     if (env.TRACES) await env.TRACES.fetch('https://traces.flisk.si/v1/trace', init);
     else await fetchImpl('https://traces.flisk.si/v1/trace', init);

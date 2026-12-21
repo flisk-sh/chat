@@ -47,7 +47,7 @@ import { askedShop, attachPublicStore, handleShop } from './shop-route.js';
 import { MAX_SHOP_BYTES } from './shop.js';
 import { asksBuild, MAX_TALK_SENTENCES, spokenReply, talkMessages, talkReply, transcribe } from './voice.js';
 export * from './voice.js';
-import { buildOutcome, runEvents, sendTrace } from './trace.js';
+import { buildOutcome, runEvents, runDetail, sampleRate, sendTrace } from './trace.js';
 import { madeNothing, SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, limitOf, overBurstLimit, overDailyLimit, overQuota, refundQuota, taskLimitBody } from './limits.js';
 import { thorDone, thorGatewayStart, thorGatewayStores, thorStart, thorStores } from './connect-thor.js';
 import { forgetAllConnectorGrants } from './connector-grants.js';
@@ -782,9 +782,9 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   const who = async (login) => (isAnon(login) ? `ip-${[...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(request.headers.get('cf-connecting-ip') || 'unknown')))].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('')}` : login);
   // One gate for a task, whichever way it arrives (POST /api/run or the browser-computer WebSocket): the daily cap for the shared
   // free model, the model that answers, and the refund of a free task the free AI never answered (or that needs a computer).
-  const admitTask = async (login, chosen) => {
+  const admitTask = async (login, chosen, req) => {
     if (chosen.free && (await overQuota(env, 'chat', { anon, id: await who(login) }))) return { refuse: taskLimitBody(anon) };
-    const m = answeredModel(modelFrom(env, fetchImpl, chosen, freeModelOpts(env, await who(login), anon)));
+    const m = answeredModel(modelFrom(env, fetchImpl, chosen, freeModelOpts(env, await who(login), anon, req)));
     const refund = async (force = false, result = null) => chosen.free && (force || !m.answered() || madeNothing(result)) && refundQuota(env, 'chat', { anon, id: await who(login) });
     return { m, refund };
   };
@@ -1181,6 +1181,11 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       // Which AI answers, and which of the user's computers may be used (empty = fleet picks the cheapest).
       const chosen = resolveModel(body.ai);
       if (chosen.error) return json(400, { error: chosen.error, kind: chosen.kind });
+      // One id for every trace this request writes, so a row in traces can be followed to its siblings (traces.flisk.si /api/events?req=).
+      const req = crypto.randomUUID().replace(/-/g, '');
+      const traceRun = (e) => sendTrace(env, { req, ...e }, fetchImpl);
+      // A normal request is kept for comparison one time in a hundred (TRACE_SAMPLE overrides it, 0 turns it off); a problem is never sampled twice.
+      const sampleRun = async (r) => { if (!r?.error && Math.random() < sampleRate(env)) await traceRun({ route: '/api/run', kind: 'sampled', why: 'a normal request kept for comparison', detail: runDetail(r), ms: r.ms || 0 }); };
       const order = Array.isArray(body.providers) ? [...new Set(body.providers.map(String))].slice(0, 20) : [];
       const missing = order.find((p) => !connections[p]);
       if (missing) return json(400, { error: `${missing} is not connected yet. Connect it, or tick another computer` });
@@ -1193,14 +1198,14 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       let admitted;
       if (longOf && chosen.free && cache && (await cache.match(ridUrl(longOf)))) {
         await cache.delete(ridUrl(longOf));
-        admitted = { m: answeredModel(modelFrom(env, fetchImpl, chosen, freeModelOpts(env, whoId, anon))), refund: async () => false };
+        admitted = { m: answeredModel(modelFrom(env, fetchImpl, chosen, freeModelOpts(env, whoId, anon, req))), refund: async () => false };
       } else {
-        admitted = await admitTask(login, chosen);
+        admitted = await admitTask(login, chosen, req);
         if (!admitted.refuse && rid && chosen.free && cache) {
           await cache.put(ridUrl(rid), new Response('1', { headers: { 'cache-control': 'max-age=90000' } }));
         }
       }
-      if (admitted.refuse) { await sendTrace(env, { route: '/api/run', kind: 'capped', why: 'the free daily limit stopped a task', status: 429 }, fetchImpl); return json(429, admitted.refuse); }
+      if (admitted.refuse) { await traceRun({ route: '/api/run', kind: 'capped', why: 'the free daily limit stopped a task', status: 429 }); return json(429, admitted.refuse); }
       const { m, refund } = admitted;
       const { readable, writable } = new TransformStream();
       const w = writable.getWriter();
@@ -1222,7 +1227,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       // Jev names the language and the kind of ask; the word lists only win when they are certain (Ukrainian vs Russian words).
       const decision = await (decide(env)?.(task, { needLang: !detectLang(task) }) ?? null);
       const turnLang = decision?.lang && !detectLang(task) ? decision.lang : heuristicLang;
-      if (decision?.lang && heuristicLang && decision.lang !== heuristicLang) await sendTrace(env, { route: '/api/run', kind: 'unexpected', why: `Jev says ${decision.lang}, word lists say ${heuristicLang}`, lang: turnLang }, fetchImpl);
+      if (decision?.lang && heuristicLang && decision.lang !== heuristicLang) await traceRun({ route: '/api/run', kind: 'unexpected', why: `Jev says ${decision.lang}, word lists say ${heuristicLang}`, lang: turnLang });
       // An interface may be told about connector reads: only those this person can call, and only when the ask is about them.
       const tools = body.genui === true ? await toolsForUi(env, { login, anon, free: !!chosen.free, task, history: body.history, fleetOn: !noPod, fetchImpl }) : [];
       const genui = body.genui === true ? { free: !!chosen.free, ...(tools.length ? { tools } : {}) } : null;
@@ -1232,10 +1237,11 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
           for (const e of buffered) send(e);
           await recordRun(env, { task, ai: modelLabel(chosen), free: !!chosen.free, anon, result: r, login }).catch(() => {});
           await alertRun(env, { task, ai: modelLabel(chosen), anon, result: r }, fetchImpl).catch(() => {});
-          for (const t of [...runEvents(r, runProblem(r), '/api/run', turnLang), buildOutcome(r, noPod ? 'none' : 'fleet')]) if (t) await sendTrace(env, t, fetchImpl);
+          for (const t of [...runEvents(r, runProblem(r), '/api/run', turnLang), buildOutcome(r, noPod ? 'none' : 'fleet')]) if (t) await traceRun(t);
+          await sampleRun(r);
           if (!needPod) send({ type: 'done', ms: r.ms, error: r.error });
         })
-        .catch(async (e) => { await sendTrace(env, { route: '/api/run', kind: 'error', why: `task crashed: ${String(e?.message || e).slice(0, 150)}` }, fetchImpl); for (const x of buffered) send(x); send({ type: 'error', error: String(e?.message || e).slice(0, 200) }); })
+        .catch(async (e) => { await traceRun({ route: '/api/run', kind: 'error', why: `task crashed: ${String(e?.message || e).slice(0, 150)}` }); for (const x of buffered) send(x); send({ type: 'error', error: String(e?.message || e).slice(0, 200) }); })
         .finally(async () => {
           if (needPod) send({ type: 'needcomputer' });
           await refund(needPod);

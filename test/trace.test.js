@@ -1,6 +1,6 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { modelFrom, OPENROUTER_URL, resetFallbacks } from '../src/model.js';
-import { runEvents, sendTrace } from '../src/trace.js';
+import { deploySha, runEvents, sampleRate, sendTrace } from '../src/trace.js';
 
 const WOLF = 'https://inf.test/v1/chat/completions';
 const msgs = [{ role: 'user', content: 'hi' }];
@@ -114,4 +114,27 @@ test('a Ukrainian request skips weak Workers AI for the backups, and the row rec
   expect(seen[0].detail).toContain('lang uk');
   expect(seen[0].lang).toBe('uk');
   expect(seen[0].actual).toContain('pollinations');
+});
+
+test('the deploy commit is read from the version tag, and only when it is a commit', () => {
+  expect(deploySha({ CF_VERSION_METADATA: { tag: 'ABCDEF1' } })).toBe('abcdef1');
+  expect(deploySha({ CF_VERSION_METADATA: { tag: 'release 12' } })).toBe('');
+  expect(deploySha({ CF_VERSION_METADATA: { id: 'x' } })).toBe('');
+  expect(deploySha({})).toBe('');
+});
+
+test('sampling is one in a hundred unless TRACE_SAMPLE says otherwise, and stays between 0 and 1', () => {
+  expect(sampleRate({})).toBe(0.01);
+  expect(sampleRate({ TRACE_SAMPLE: '0' })).toBe(0);
+  expect(sampleRate({ TRACE_SAMPLE: '1' })).toBe(1);
+  expect(sampleRate({ TRACE_SAMPLE: '7' })).toBe(1);
+  expect(sampleRate({ TRACE_SAMPLE: '-1' })).toBe(0);
+  expect(sampleRate({ TRACE_SAMPLE: 'lots' })).toBe(0.01);
+});
+
+test('sendTrace adds the deploy commit and keeps a request id the caller gave', async () => {
+  const sent = [];
+  const env = { TRACE_KEY: 'k', CF_VERSION_METADATA: { tag: 'abc1234' }, TRACES: { fetch: async (u, init) => { sent.push(JSON.parse(init.body)); return new Response('{}'); } } };
+  await sendTrace(env, { route: '/a', kind: 'error', why: 'x', req: 'abcd1234efgh' });
+  expect(sent[0]).toMatchObject({ sha: 'abc1234', req: 'abcd1234efgh' });
 });

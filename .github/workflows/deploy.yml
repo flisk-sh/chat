@@ -61,4 +61,4 @@ jobs:
           url: https://chat.flisk.si
           wrangler: bunx wrangler@4
           deploy: |
-            bunx wrangler@4 deploy
+            bunx wrangler@4 deploy --tag ${{ github.event.workflow_run.head_sha || github.sha }}
