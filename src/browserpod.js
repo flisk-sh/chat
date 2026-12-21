@@ -122,6 +122,7 @@ export function runOverSocket(socket, { gate, origin, publish, loadSite, publish
     if (msg?.type !== 'task' || started) return;
     started = true;
     let ok;
+    let result = null;
     try {
       const task = String(msg.task || '').trim();
       const refuse = !task ? { status: 400, error: 'type a task' } : task.length > MAX_TASK ? { status: 400, error: `keep the task under ${MAX_TASK} characters` } : null;
@@ -134,7 +135,7 @@ export function runOverSocket(socket, { gate, origin, publish, loadSite, publish
       const model = async (messages) => (pod.closed ? { error: 'the browser tab closed', kind: 'other' } : ok.model(messages));
       const tools = msg.genui === true && uiTools ? await uiTools(task, msg.history, !!ok.free) : [];
       const genui = msg.genui === true ? { free: !!ok.free, ...(tools.length ? { tools } : {}) } : null;
-      const r = await run({ mode: cleanMode(msg.mode), search: search ?? ((q) => searchWeb(q, { fetch: fetchImpl })), lookupFacts, webRead, task, genui, history: msg.history, origin, model, maxSteps: ok.maxSteps, computer: pod.computer, fetchImpl, files: cleanFiles(msg.files), vision: ok.vision, modelName: ok.modelName, note: noteFor(msg.pod), publish, publishShop, loadSite, photo, saveImage, saveVideo, emit: send, ...(wait ? { wait } : {}) });
+      const r = (result = await run({ mode: cleanMode(msg.mode), search: search ?? ((q) => searchWeb(q, { fetch: fetchImpl })), lookupFacts, webRead, task, genui, history: msg.history, origin, model, maxSteps: ok.maxSteps, computer: pod.computer, fetchImpl, files: cleanFiles(msg.files), vision: ok.vision, modelName: ok.modelName, note: noteFor(msg.pod), publish, publishShop, loadSite, photo, saveImage, saveVideo, emit: send, ...(wait ? { wait } : {}) }));
       // Started before 'done': the page may close the socket on it, and the job must still wait for this.
       if (onResult && !pod.closed) reported = Promise.resolve(r).then(onResult).catch(() => {});
       send({ type: 'done', ms: r.ms, error: r.error });
@@ -144,7 +145,7 @@ export function runOverSocket(socket, { gate, origin, publish, loadSite, publish
     }
     // A free task the free AI never answered is given back (gate's settle).
     try {
-      await ok?.settle?.();
+      await ok?.settle?.(result);
     } catch {}
     end();
   });

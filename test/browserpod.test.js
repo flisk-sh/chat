@@ -143,6 +143,18 @@ describe('a task over the socket', () => {
     expect(PYTHON_NOTE).toMatch(/NO internet/);
   });
 
+  test('settle gets the run result, so a run that built nothing can be refunded', async () => {
+    const t = tab();
+    const s = fakeSocket(t.page);
+    let got;
+    const gate = async () => ({ model: async () => ({ error: 'x', kind: 'other' }), settle: async (r) => { got = r; }, maxSteps: 8 });
+    const job = runOverSocket(s, { gate, origin: ORIGIN, publish: async () => ({ error: 'no' }), wait: async () => {} });
+    s.say({ type: 'task', task: 'make website coffee', history: [], files: [] });
+    await job;
+    expect(got).toBeTruthy();
+    expect(Array.isArray(got.steps)).toBe(true);
+  });
+
   test('settle runs once after the task, and not for a refused one', async () => {
     const t = tab();
     const s = fakeSocket(t.page);
