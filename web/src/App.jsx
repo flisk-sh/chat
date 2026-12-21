@@ -28,6 +28,7 @@ import {hasUi, stripUi, plainAnswer, capAnswer} from '../../src/openui-text.js';
 import {buttonTurn, buttonSend, previousProgram, mergeAnswer, programAt, replaceBlock, fixable, fixRequest, programFromReply, plainChat, restoreTurns, historyBefore, typedTask} from './openui-chat.js';
 import {BOOT, runTask, podOk, getPod, runInBrowser, keyFor, modelFor, lsGet, orStartLogin, orFinishLogin, loadChats, saveChats, deleteChat, vaultReady, fixUi} from './api.js';
 import {markEngaged} from './engaged.js';
+import {markOwned} from './owned.js';
 import {Widget, WorkerCard, BrowserAnswer} from './Cards.jsx';
 import {PagePanel} from './Panel.jsx';
 import {StudioPanel, sendToStudio} from './Studio.jsx';
@@ -351,7 +352,7 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
   );
 }
 
-const RUNNER_DEPS = {loadChats, saveChats, vaultReady, runTask, runWithLogin, podOk, getPod, runInBrowser, markEngaged, loadOpenUI, fixUi};
+const RUNNER_DEPS = {loadChats, saveChats, vaultReady, runTask, runWithLogin, podOk, getPod, runInBrowser, markEngaged, markOwned, loadOpenUI, fixUi};
 
 const newId = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(4));
@@ -377,6 +378,7 @@ export function createChatRunner(deps) {
     getPod = RUNNER_DEPS.getPod,
     runInBrowser = RUNNER_DEPS.runInBrowser,
     markEngaged = RUNNER_DEPS.markEngaged,
+    markOwned = RUNNER_DEPS.markOwned,
     loadOpenUI = RUNNER_DEPS.loadOpenUI,
     fixUi = RUNNER_DEPS.fixUi,
   } = deps;
@@ -393,8 +395,10 @@ export function createChatRunner(deps) {
   const persist = (id, msgs = hist.current) => {
     msgs = msgs.filter((m) => !m.connectorPending);
     if (!msgs.length || id !== chatIdRef.current) return false;
-    const all = fitChats(withSaved(loadChats(), {id, at: Date.now(), title: chatTitle(msgs), msgs: msgs.slice(-40), memo: memo.current.text, memoN: memo.current.n}));
-    saveChats(all); setChats(all.slice(0, 30));
+    const before = loadChats();
+    const all = fitChats(withSaved(before, {id, at: Date.now(), title: chatTitle(msgs), msgs: msgs.slice(-40), memo: memo.current.text, memoN: memo.current.n}));
+    if (saveChats(all)) markOwned(before, all);
+    setChats(all.slice(0, 30));
     return true;
   };
   // Reserve the position while requests race. Only completed results belong in the saved transcript.
@@ -1125,7 +1129,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const storeEdit = (fn) => { const next = fn(loadChats()); saveChats(next); setChats(next.slice(0, 30)); };
   const renameOne = (c, name) => storeEdit((l) => renameChat(l, c.id, name));
   const pinOne = (c) => storeEdit((l) => togglePin(l, c.id));
-  const dupOne = (c) => { storeEdit((l) => duplicateChat(l, c.id)); toast({body: 'Duplicated "' + chatLabel(c) + '"'}); };
+  const dupOne = (c) => { const before = loadChats(), next = duplicateChat(before, c.id); if (saveChats(next)) markOwned(before, next); setChats(next.slice(0, 30)); toast({body: 'Duplicated "' + chatLabel(c) + '"'}); };
   const chatUrl = (c) => location.origin + location.pathname + '#chat=' + encodeURIComponent(c.id);
   const linkOne = (c) => { void copy(chatUrl(c)); toast({body: 'Link copied. It opens this chat in this browser.'}); };
   const tabOne = (c) => { window.open(chatUrl(c), '_blank', 'noopener'); };
