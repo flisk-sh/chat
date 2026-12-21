@@ -62,7 +62,13 @@ export const STARTERS = [
   },
 ];
 
-const norm = (s) => String(s ?? '').normalize('NFKC').toLowerCase().replace(/[\s.!]+$/u, '').replace(/\s+/g, ' ').trim();
+// Case, spacing and a closing dot or "!" do not make another ask. Trailing marks are cut in a loop, not with /[\s.!]+$/,
+// which backtracks on a long run of spaces in the middle (SonarCloud S8786).
+const norm = (s) => {
+  let t = String(s ?? '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim();
+  while (t.endsWith('.') || t.endsWith('!') || t.endsWith(' ')) t = t.slice(0, -1);
+  return t;
+};
 
 // The example this message is, or null. Only an example sent as it is, as the first message of a chat: anything the visitor
 // added ("... called Moon Roast") or a later turn is theirs, and goes to the model as usual.
