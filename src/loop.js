@@ -75,10 +75,10 @@ export async function lateHandlerError(html) {
     const made = new RegExp(`class(?:Name)?\\s*=\\s*\\\\?["'\`][^"'\`]*\\b${cls}\\b|classList\\.add\\(\\s*['"]${cls}['"]`).exec(scripts);
     if (inMarkup || !made) continue;
     const before = scripts.slice(0, made.index);
-    const def = [...before.matchAll(/function\s+([\w$]+)\s*\(|(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>|[\w$]+\s*=>)/g)].at(-1);
+    const def = [...before.matchAll(/function\s+(\w+)\s*\(|(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>|[\w$]+\s*=>)/g)].at(-1);
     const name = def && (def[1] || def[2]);
     if (!name || reg.index > made.index && reg.index < made.index + 2000 && reg.index > def.index && made.index > reg.index - 1) continue;
-    const call = [...scripts.matchAll(new RegExp(`(?<!function\\s)(?<![\\w$])${name.replace(/\$/g, '\\$')}\\s*\\(`, 'g'))].filter((m) => m.index !== def.index + def[0].indexOf(name) && m.index > made.index).at(-1);
+    const call = [...scripts.matchAll(new RegExp(`(?<!function\\s)(?<!\\w)${name}\\s*\\(`, 'g'))].filter((m) => m.index !== def.index + def[0].indexOf(name) && m.index > made.index).at(-1);
     if (call && reg.index < call.index && (reg.index < def.index || reg.index > made.index)) {
       return `The script attaches click handlers to .${cls} before ${name}() has created those elements, so no button works. Attach one handler to their container after they exist (container.addEventListener('click', ...)) or call ${name}() first, then publish again.`;
     }
