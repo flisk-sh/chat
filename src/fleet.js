@@ -1,27 +1,37 @@
-// Chat's view of fleet.flisk.si: a trusted site that signs users in itself and calls fleet for them.
+// Chat's view of fleet.flisk.si: a trusted site that signs users in itself and calls fleet for them. Every call is signed for one
+// person and one action (a JWT, flisk-sh/connectors ADR 0129). Until flisk-sh/secrets has given chat a key, the shared
+// FLEET_SERVICE_SECRET is used instead.
 // One computer (pod) per task: start on the first action, stop at the end, unless the task shared the running app (share.js).
 // The routes for pod actions come from fleet's connector file (capabilities/fleet.json).
 import { CAPABILITIES } from './capabilities.generated.js';
+import { newestKey, signServiceJwt } from './service-jwt.js';
 import { friendlyUrl } from './share.js';
 
 export const UNREACHABLE = 'chat could not reach fleet, try again in a minute';
 
 const ROUTES = Object.fromEntries(CAPABILITIES.find((m) => m.service === 'fleet').capabilities.map((c) => [c.id, c.http]));
 
-// "pod_run" and a pod id -> ['POST', '/v1/pods/<id>/run']
-function route(action, id) {
-  const [method, path] = ROUTES[action].split(' ');
-  return [method, path.replace('{id}', () => encodeURIComponent(id))];
+// The routes that file does not list.
+Object.assign(ROUTES, { pod_share: 'POST /v1/pods/{id}/public', connections: 'GET /v1/connections', connect_provider: 'PUT /v1/connections/{id}' });
+
+async function proof(env, base, login, action, why) {
+  const key = newestKey(env);
+  if (!key) return { authorization: `Bearer ${env.FLEET_SERVICE_SECRET}`, 'x-on-behalf-of': login };
+  const token = await signServiceJwt({ iss: 'chat', kid: key.kid, aud: new URL(base).origin, login, action, why }, key.privateKey, Date.now() / 1000);
+  return { authorization: `Bearer ${token}` };
 }
 
 export function fleetClient(env, login, fetchImpl = fetch) {
   const base = (env.FLEET_URL || 'https://fleet.flisk.si').replace(/\/$/, '');
-  const call = async (method, path, body, timeoutMs = 10_000) => {
+  // "pod_run" and a pod id -> POST /v1/pods/<id>/run
+  const call = async (action, id, body, { query = '', timeoutMs = 10_000, why = 'person' } = {}) => {
+    const [method, path] = ROUTES[action].split(' ');
+    const headers = { ...(await proof(env, base, login, action, why)), 'content-type': 'application/json', 'user-agent': 'flisk-chat' };
     // A network failure (fleet down, DNS, timeout) is an answer like any other: callers already check `.error`, and the person
     // gets a message they can act on instead of an unhandled exception.
-    const res = await fetchImpl(`${base}${path}`, {
+    const res = await fetchImpl(`${base}${path.replace('{id}', () => encodeURIComponent(id))}${query}`, {
       method,
-      headers: { authorization: `Bearer ${env.FLEET_SERVICE_SECRET}`, 'x-on-behalf-of': login, 'content-type': 'application/json', 'user-agent': 'flisk-chat' },
+      headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(timeoutMs),
     }).catch(() => null);
@@ -32,25 +42,23 @@ export function fleetClient(env, login, fetchImpl = fetch) {
   return {
     // Throws when fleet cannot be reached or answers 4xx/5xx (callers use .catch to tell "no answer" from "no computers").
     connections: async () => {
-      const r = await call('GET', '/v1/connections', undefined, 8_000);
+      const r = await call('connections', '', undefined, { timeoutMs: 8_000 });
       if (r.error) throw new Error(r.error);
       return r.data.connections || {};
     },
-    connect: async (provider, key) => call('PUT', `/v1/connections/${encodeURIComponent(provider)}`, { key }),
+    connect: async (provider, key) => call('connect_provider', provider, { key }),
     // order: provider ids to use, in this order; empty means fleet picks the cheapest of the connected ones.
     // public: a computer that can later give a port a public URL (share.js). Fleet starts a normal one where that is not possible.
-    start: async (order = []) => call(...route('pod_create'), { cpu: 2, ram: 4, public: true, ...(order.length ? { order } : {}) }),
+    start: async (order = []) => call('pod_create', '', { cpu: 2, ram: 4, public: true, ...(order.length ? { order } : {}) }),
     share: async (id, port, startup) => {
-      const r = await call('POST', `/v1/pods/${encodeURIComponent(id)}/public`, { port, startup });
+      const r = await call('pod_share', id, { port, startup });
       if (r.data?.url && env.APP_HOST) r.data.url = friendlyUrl(r.data.url, env.APP_HOST); // https://name-3000.app.flisk.si instead of the provider's address
       return r;
     },
-    run: async (id, command) => call(...route('pod_run', id), { command, timeout: 60 }),
-    write: async (id, path, content) => call(...route('pod_write_file', id), { path, content }),
-    read: async (id, path) => {
-      const [method, files] = route('pod_read_file', id);
-      return call(method, `${files}?path=${encodeURIComponent(path)}`);
-    },
-    stop: async (id) => call(...route('pod_stop', id)),
+    run: async (id, command) => call('pod_run', id, { command, timeout: 60 }),
+    write: async (id, path, content) => call('pod_write_file', id, { path, content }),
+    read: async (id, path) => call('pod_read_file', id, undefined, { query: `?path=${encodeURIComponent(path)}` }),
+    // why: 'cleanup' when chat stops a computer by itself and nobody asked.
+    stop: async (id, why = 'person') => call('pod_stop', id, undefined, { why }),
   };
 }
