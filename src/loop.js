@@ -1,3 +1,4 @@
+import { parse as parseJs } from 'acorn';
 import { asksAnalysis } from './analysis-style.js';
 import { fence } from './safety.js';
 import { sayStreamer } from './say-stream.js';
@@ -82,6 +83,32 @@ export async function lateHandlerError(html) {
     const call = [...scripts.matchAll(new RegExp(`(?<!function\\s)(?<!\\w)${name}\\s*\\(`, 'g'))].filter((m) => m.index !== def.index + def[0].indexOf(name) && m.index > made.index).at(-1);
     if (call && reg.index < call.index && (reg.index < def.index || reg.index > made.index)) {
       return `The script attaches click handlers to .${cls} before ${name}() has created those elements, so no button works. Attach one handler to their container after they exist (container.addEventListener('click', ...)) or call ${name}() first, then publish again.`;
+    }
+  }
+  return '';
+}
+// A script that does not parse never runs, so the page looks fine and every button is dead (#671). Each inline script is
+// parsed, never run (a Worker has no eval). JSON, import maps and templates are data, not code, and are left alone.
+const JS_TYPE = /^(?:module|(?:text|application)\/(?:javascript|ecmascript))?$/i;
+export async function scriptSyntaxError(html) {
+  const scripts = [];
+  let current = null;
+  const rewriter = new HTMLRewriter().on('script:not([src])', {
+    element(el) {
+      const type = (el.getAttribute('type') || '').trim();
+      current = JS_TYPE.test(type) ? { module: /^module$/i.test(type), code: '' } : null;
+      if (current) scripts.push(current);
+    },
+    text(chunk) { if (current) current.code += chunk.text; },
+  });
+  await rewriter.transform(new Response(String(html))).arrayBuffer();
+  for (const [i, script] of scripts.entries()) {
+    try {
+      parseJs(script.code, { ecmaVersion: 'latest', sourceType: script.module ? 'module' : 'script' });
+    } catch (e) {
+      if (!e?.loc) continue; // not a syntax error: never block a page on the checker itself
+      const line = script.code.split('\n')[e.loc.line - 1] || '';
+      return `script ${i + 1}, line ${e.loc.line}: ${String(e.message).replace(/ \(\d+:\d+\)$/, '')} near "${line.slice(Math.max(0, e.loc.column - 30), e.loc.column + 30).trim()}"`;
     }
   }
   return '';
@@ -697,6 +724,15 @@ const SCAFFOLD = /\bflisk\s+create\b|flisk\.sh\/install\.sh/;
 
 // Kinds picked in the chat that make something other than a picture: the name is what the model is told.
 export const BUILD_KINDS = { website: 'a website to build', build: 'a website, app or system to build', app: 'a small app to build', system: 'a system to build' };
+// The step budget, said to the model in its last few steps (#678): "Step 6 of 8: 2 actions left, then reply with say."
+// A build is also told to keep a small page in one file, since three files cost three actions.
+export function budgetNote(step, maxSteps, build = false) {
+  const left = maxSteps - step;
+  if (left < 1 || left > 3) return '';
+  return `\n\nStep ${step} of ${maxSteps}: ${left} ${left === 1 ? 'action' : 'actions'} left, then reply with "say".` +
+    (build ? ' If the page is not written yet, write it as one index.html with its CSS and JS inside, then publish.' : '');
+}
+
 export async function runTask({ grade = null, stream = false, decision = null, classify = null, task, history = [], github = undefined, origin = 'https://chat.flisk.si', model, computer, publish, publishShop = null, askShop = false, shopState = '', loadSite = null, photo = async () => '', saveImage = null, ocrText = null, plugin = '', track = {}, saveVideo = async () => ({ error: 'videos are not set up here' }), lookupFacts = null, webRead = null, mode = 'chat', search = null, fetchImpl = fetch, citable = null, maps = null, gateway = null, order = [], files = [], vision = false, modelName = '', note = '', lang = '', kind = '', memo = '', genui = null, emit = () => {}, maxSteps = MAX_STEPS, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const wantsOcr = (plugin === 'studio.ocr' || !!parseOcrCommand(task)) && files.some((f) => f.image || isPdfFile(f));
   const where = files.length ? `\n\nThe user attached ${files.length} file(s), already on the computer in the current folder: ${files.map((f) => f.path).join(', ')}. Use them.` : '';
@@ -881,6 +917,13 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     if (formError) return { error: formError };
     const lateError = await lateHandlerError(page.html);
     if (lateError) return { error: lateError };
+    // A broken script goes back to the model, twice at most. After that, or for a salvaged page, the page is published and
+    // marked, so it is never shown as working (#671).
+    const broken = await scriptSyntaxError(page.html);
+    if (broken && canRetry && (stats.scriptRefused || 0) < 2) {
+      stats.scriptRefused = (stats.scriptRefused || 0) + 1;
+      return { error: `the page's JavaScript does not parse, so nothing on it would work: ${broken}. Fix that file, then publish again` };
+    }
     // Only while the model can still fix it: a salvaged page with a missing picture beats no page at all.
     const external = canRetry ? externalAssets(page.html) : [];
     if (external.length) return { error: `the page loads external resources blocked by its CSP (${external.slice(0, 3).join(', ')}): replace external images, fonts, stylesheets and scripts with inline SVG, CSS gradients, data: URIs or inline <style>/<script>, then publish again` };
@@ -888,7 +931,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     const made = await publish(withLook(withPageLang(page.html, lang)), page.pictures ? { limit: MAX_LAYOUT_BYTES } : undefined);
     if (made.error) return { error: made.error };
     links.push(made.url);
-    return { published: made.url };
+    return { published: made.url, ...(broken ? { scriptError: broken } : {}) };
   };
   // About to end with a page written but no link: the computer stops with the answer, so publish the page first or the
   // files are lost. No model call. `pending` is the last step's action: its write is done first, as the page may link it.
@@ -936,12 +979,20 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     emit({ type: 'error', error, ...(kind ? { kind } : {}) });
     return await finish(answer, error);
   };
+  const budgetNoted = new Set(); // steps whose budget note was sent
   try {
     for (let step = 1; step <= maxSteps; step++) {
       emit({ type: 'thinking', step, of: maxSteps });
       stats.step = step;
       const last = step === maxSteps;
       if (last) messages.push({ role: 'user', content: 'That was the last action. Reply with {"say": ...} now.' });
+      // #678: near the end the model is told how many actions it has left, so a small page is written as one file in time.
+      // Added once per step to the newest result (a retry repeats the step and must not add it again), only in the last few steps.
+      else if (step > 1) {
+        const note = budgetNote(step, maxSteps, stats.build);
+        const m = messages[messages.length - 1];
+        if (note && m?.role === 'user' && !budgetNoted.has(step)) { budgetNoted.add(step); m.content += note; }
+      }
       // Words go out as the model writes them (Workers AI streams); the finished answer then replaces them on the page.
       const say = stream ? sayStreamer(emit) : null;
       if (say) say.proseOnly = !genui;
@@ -1453,7 +1504,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         : shown.live
           ? `Shared. The running app's public link is ${shown.live}. ${shown.note}`
         : shown.published
-          ? `Published. The live link is ${shown.published}${shown.shopNote ? ` ${shown.shopNote}` : ''}`
+          ? `Published. The live link is ${shown.published}${shown.shopNote ? ` ${shown.shopNote}` : ''}${shown.scriptError ? `. Its JavaScript does not parse (${shown.scriptError}), so say plainly that the page has a script error and do not say it works` : ''}`
           : shown.video
             ? `The video is ready. Its link is ${shown.video}`
           : shown.exitCode !== undefined
