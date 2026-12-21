@@ -639,3 +639,45 @@ describe('a portfolio never states facts the user did not give (#842)', () => {
     expect(groundPortfolio(menu, 'x')).toBe(menu);
   });
 });
+
+test('bakery ranges, bare amounts and unknown prices stay distinct (#841)', () => {
+  expect(SITE_HELP).toContain('Keep a range as a range');
+  const items = [
+    { name: 'Bread', price: '£3.50–£4.20' },
+    { name: 'Cake', price: '£12–£18' },
+    { name: 'Roll', price: '2.50' },
+    { name: 'Special', price: '' },
+  ];
+  const html = renderSite(cleanSite({ layout: 'menu', title: 'Bakery', currency: '£', sections: [{ name: 'Bakes', items }] }));
+  const prices = [...html.matchAll(/<span class="pr">([^<]+)<[/]span>/g)].map((m) => m[1]);
+  expect(prices).toEqual(['£3.50–£4.20', '£12–£18', '£2.50', 'Add price here']);
+});
+
+test('a wedding time in the header is independent of the programme rows (#840)', async () => {
+  expect(SITE_HELP).toContain('Omit "schedule" when no programme was supplied');
+  const event = { layout: 'event', title: 'Sam and Priya', when: 'Saturday 14 March 2027 at 4:30 pm', where: 'Lakeside Pavilion', about: 'RSVP by 1 February. Dress code: smart casual.' };
+  let invitation;
+  const task = 'A wedding invitation for Sam and Priya on Saturday 14 March 2027 at 4:30 pm, Lakeside Pavilion, with an RSVP by 1 February and a dress code of smart casual';
+  const model = scripted(JSON.stringify({ site: event }), '{"say":"Dress code: smart casual. https://chat.flisk.si/s/abc"}');
+  const result = await runTask({ task, model, computer: {}, publish: async (html) => {
+    invitation = html;
+    return { url: 'https://chat.flisk.si/s/abc' };
+  } });
+  expect(result.answer).toContain('smart casual');
+  expect(invitation).toContain('smart casual');
+  expect(invitation).not.toContain('Programme');
+  const withProgramme = renderSite(cleanSite({ ...event, schedule: [{ time: '4:30 pm', title: 'Ceremony' }] }));
+  const programme = withProgramme.split('Programme')[1].split('</section>')[0];
+  const rows = [...programme.matchAll(/<div class="r"><span class="n">([^<]*)<[/]span><b>([^<]+)<[/]b>/g)];
+  expect(rows.map((row) => row.slice(1))).toEqual([['4:30 pm', 'Ceremony']]);
+});
+
+test('a photographer portfolio can omit a bio and keep formatted user copy (#842)', () => {
+  expect(SITE_HELP).toContain('identify any added copy');
+  const spec = { layout: 'portfolio', title: 'Lena Park', tagline: 'Wedding photographer', projects: [{ title: 'Portraits', text: '$250' }] };
+  const html = renderSite(cleanSite(spec));
+  expect(html).not.toContain('<h2>About me</h2>');
+  expect(html).toContain('$250');
+  const supplied = renderSite(cleanSite({ ...spec, about: 'Based in Leeds.' }));
+  expect(supplied).toContain('Based in Leeds.');
+});
