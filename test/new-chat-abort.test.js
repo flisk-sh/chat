@@ -414,3 +414,37 @@ test('a search completed during an earlier model turn reopens after the model an
       .toEqual([['Six times seven?', '42'], ['search the web for flights', 'Flights']]);
   });
 });
+
+test('a running task is listed in the sidebar at once, but saved only when it is answered (#587)', async () => {
+  await withBrowserGlobals(async () => {
+    const started = Promise.withResolvers();
+    const done = Promise.withResolvers();
+    const h = makeHarness({
+      runTask: async (_payload, onEv) => { started.resolve(); await done.promise; onEv({type: 'answer', text: 'Kiwi'}); return {status: 200}; },
+    });
+    const pending = h.runner.run('say the word kiwi');
+    await started.promise;
+    expect(h.chats).toHaveLength(1);
+    expect(h.chats[0].id).toBe(h.chatIdRef.current);
+    expect(h.loadChats()).toEqual([]);
+    done.resolve();
+    await pending;
+    expect(h.chats).toHaveLength(1);
+    expect(h.loadChats()).toHaveLength(1);
+  });
+});
+
+test('a stopped task leaves no sidebar entry behind (#587)', async () => {
+  await withBrowserGlobals(async () => {
+    const started = Promise.withResolvers();
+    const h = makeHarness({
+      runTask: (_p, _onEv, signal) => new Promise((_res, rej) => { started.resolve(); signal.addEventListener('abort', () => { const e = new Error('x'); e.name = 'AbortError'; rej(e); }, {once: true}); }),
+    });
+    const pending = h.runner.run('stop me');
+    await started.promise;
+    expect(h.chats).toHaveLength(1);
+    h.ctl.current.abort();
+    await pending;
+    expect(h.chats).toEqual([]);
+  });
+});
