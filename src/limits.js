@@ -165,13 +165,15 @@ export function taskLimitBody(anon, now = new Date()) {
 // Wraps a model so the task can tell, at its end, whether the model answered even once.
 // A task (a website, code, a video) thinks harder than a chat reply: the free AI is asked at medium reasoning effort, chat at low.
 export function answeredModel(model, defaults = { effort: 'medium' }) {
-  let answered = false;
+  let answered = false, tokens = 0, cost = 0;
   const ask = async (messages, o = {}) => {
     const r = await model(messages, { ...defaults, ...o });
     if (!r?.error) answered = true;
+    // What the calls so far used, for the trace of this task: counts only. Only a reply that reports it adds to it.
+    if (r?.usage) { tokens += r.usage.tokens || 0; cost += r.usage.cost_micro || 0; }
     return r;
   };
-  return { ask, answered: () => answered };
+  return { ask, answered: () => answered, used: () => ({ ...(tokens ? { tokens } : {}), ...(cost ? { cost_micro: cost } : {}) }) };
 }
 
 // A run that ended in an error with no step that worked (no file written, nothing published, no computer started) built nothing: its free task is given back.
