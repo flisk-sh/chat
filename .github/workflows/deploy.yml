@@ -1,64 +1,42 @@
 name: Deploy
 
-# chat.flisk.si deploys itself once the Check workflow is green on main. Needs the repo secret CLOUDFLARE_API_TOKEN
-# (Workers Scripts: edit, D1: edit) and CLOUDFLARE_ACCOUNT_ID. Without them the run stops early and says so.
+# chat.flisk.si deploys itself once the Check workflow is green on main. The steps are shared: flisk-sh/.github deploy-worker.yml
+# (live check, rollback, the commit as the Worker version tag). Needs the repo secret CLOUDFLARE_API_TOKEN (Workers Scripts: edit,
+# D1: edit) and CLOUDFLARE_ACCOUNT_ID. flisk-sh/secrets makes and replaces the token, and starts this after it stores a new one (ADR-0028).
 on:
   workflow_run:
     workflows: [Check]
     types: [completed]
     branches: [main]
   workflow_dispatch:
-  # flisk-sh/secrets starts this after it stores a new token (ADR-0028)
   repository_dispatch:
     types: [deploy-token-rotated]
 
 permissions:
   contents: read
 
-concurrency:
-  group: deploy-chat
-  cancel-in-progress: false
-
 jobs:
   deploy:
-    # Only code from this repository is checked out and deployed: a workflow_run that
-    # came from a fork (head_repository differs) never reaches the checkout below.
+    # Only code from this repository is deployed: a workflow_run that came from a fork never reaches it.
     if: >-
       ((github.event_name == 'workflow_dispatch' || github.event_name == 'repository_dispatch') || github.event.workflow_run.conclusion == 'success') &&
       (github.event_name != 'workflow_run' || github.event.workflow_run.head_repository.full_name == github.repository)
-    # The deploy token is in this environment, which only main can use: people outside the maintainers can write here.
-    environment: production
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    env:
+    uses: flisk-sh/.github/.github/workflows/deploy-worker.yml@main
+    with:
+      url: https://chat.flisk.si
+      # The token is in this environment, which only main can use: people outside the maintainers can write here.
+      environment: production
+      bun_version: 1.4.4
+      # The Check workflow this one follows has already run every test.
+      test: echo "tested by the Check workflow this deploy follows"
+      # src/app.generated.js and public/_app are built, not committed. Then schema.sql is applied only when a table or index is
+      # missing; a failure warns instead of blocking the deploy (the counters have a fallback), so the database step of the shared
+      # workflow is off.
+      build: |
+        bun install --frozen-lockfile --ignore-scripts --cwd web
+        (cd web && bun run build)
+        bun scripts/apply-schema.mjs || echo "::warning::schema.sql was not applied. Check that CLOUDFLARE_API_TOKEN has the D1 edit permission."
+      database: false
+    secrets:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-    steps:
-      - name: Secrets present
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::error::Add the repo secret CLOUDFLARE_API_TOKEN (and CLOUDFLARE_ACCOUNT_ID) to deploy"; exit 1; fi
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-          persist-credentials: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
-        with:
-          bun-version: 1.4.4
-      - name: Install dependencies
-        run: bun install --frozen-lockfile --ignore-scripts
-      - name: Build the web bundle (src/app.generated.js and public/_app are built, not committed)
-        run: |
-          bun install --frozen-lockfile --ignore-scripts --cwd web
-          cd web && bun run build
-      # Applies schema.sql only when a table or index is missing. The token also needs D1: edit.
-      # A failure warns instead of blocking the deploy; the counters have a fallback.
-      - name: Apply the database schema
-        run: bun scripts/apply-schema.mjs || echo "::warning::schema.sql was not applied. Check that CLOUDFLARE_API_TOKEN has the D1 edit permission."
-      - name: Deploy the Worker
-        # Checks the live site and rolls back a deploy that broke it (flisk-sh/.github ADR-0001). Added by flisk-sh/gel.
-        uses: flisk-sh/.github/actions/safe-deploy@72b0d873614fe6a918f9e5b9025a7320661fd190 # v1.5.0 (+72b0d87)
-        with:
-          url: https://chat.flisk.si
-          wrangler: bunx wrangler@4
-          deploy: |
-            bunx wrangler@4 deploy --tag ${{ github.event.workflow_run.head_sha || github.sha }}
