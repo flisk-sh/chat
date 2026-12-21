@@ -344,8 +344,9 @@ function workersAiModel(env, overLimit) {
       if (typeof o.onDelta === 'function') {
         const s = await env.AI.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0, stream: true });
         if (s && typeof s.getReader === 'function') {
-          const text = await readAiStream(s, o.onDelta);
-          return text.trim() ? { text } : { error: 'the model sent an empty answer', kind: 'empty' };
+          const text = await readAiStream(s, o.onDelta, { stopOnAction: true });
+          // null: the answer is an action (a page, a command), which the stream breaks. Fall through and take it whole.
+          if (text !== null) return text.trim() ? { text } : { error: 'the model sent an empty answer', kind: 'empty' };
         }
       }
       const r = await env.AI.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0 });

@@ -49,8 +49,15 @@ export function sayStreamer(emit) {
   return feed;
 }
 
+// Workers AI decodes every streamed token as JSON when it can: 2022 arrives as a number, and the token ":" (quotes included) as a bare
+// colon. Words survive that, but JSON loses its quotes for good: {"site":{"layout":"menu"}} came out as {"site:{layout:menu}}.
+// So a stream that starts any action other than "say" is not worth reading: ask again for the whole answer.
+const ACTION_START = /^\s*(?:```(?:json)?\s*)?\{\s*"?([a-z]{3,})/i;
+export const startsAction = (text) => { const m = ACTION_START.exec(text); return !!m && m[1].toLowerCase() !== 'say'; };
+
 // Workers AI streams "data: {"response":"tok"}" lines (older models) or OpenAI-style choices deltas, ending "data: [DONE]".
-export async function readAiStream(stream, onDelta) {
+// With stopOnAction, a reply that turns out to be an action is dropped there and null comes back.
+export async function readAiStream(stream, onDelta, { stopOnAction = false } = {}) {
   const rd = stream.getReader(), dec = new TextDecoder();
   let buf = '', text = '';
   const line = (l) => {
@@ -66,7 +73,8 @@ export async function readAiStream(stream, onDelta) {
     buf += dec.decode(value, { stream: true });
     let i;
     while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i)); buf = buf.slice(i + 1); }
+    if (stopOnAction && startsAction(text)) { rd.cancel().catch(() => {}); return null; }
   }
   line(buf);
-  return text;
+  return stopOnAction && startsAction(text) ? null : text;
 }
