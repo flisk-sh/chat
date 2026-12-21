@@ -131,3 +131,14 @@ describe('widgets through the gateway', () => {
     expect(r.summary).toContain('Day out card shown for near Bled on 2026-12-01 (rain, 60% rain, up to 6°C), 1 places fit within 25 km');
   });
 });
+
+describe('find place with no town (#700)', () => {
+  it('asks near where, without calling maps', async () => {
+    for (const query of ['pharmacy', 'a pharmacy near me', 'nearest ATM']) {
+      let calls = 0;
+      const r = await runConnector({ id: 'maps', cmd: 'find-place', query }, { env: {}, login: 'ada', fetchImpl: async () => { calls++; return new Response('{}'); } });
+      expect(r.text, query).toContain('Near where?');
+      expect(calls, query).toBe(0);
+    }
+  });
+});

@@ -144,7 +144,20 @@ async function mapsViaGateway(req, env, login, fetchImpl) {
   return fail('Say "directions from A to B" or "find place ...".');
 }
 
+// A search for a kind of place with no town ("find place pharmacy") has no area, so maps answers with one from each of
+// five countries (#700). Ask where instead. A name, or a kind with a place, is searched as typed.
+const KINDS = new Set(['pharmacy', 'chemist', 'restaurant', 'cafe', 'café', 'bar', 'pub', 'bakery', 'hotel', 'hostel', 'supermarket', 'grocery store', 'atm', 'bank', 'hospital', 'doctor', 'dentist', 'gas station', 'petrol station', 'parking', 'toilet', 'post office', 'school', 'park', 'playground', 'pool', 'gym', 'museum', 'cinema']);
+const bareKind = (q) => {
+  // A loop for the trailing marks: the regex for it backtracks on a long run of them (SonarCloud S8786).
+  let end = String(q).length;
+  while (end > 0 && '.!?'.includes(String(q)[end - 1])) end--;
+  const kind = String(q).slice(0, end).toLowerCase().replace(/^(?:(?:a|an|the|nearest|closest) )+/, '').replace(/ (?:near me|nearby|near here)$/, '').trim();
+  return KINDS.has(kind) ? kind : '';
+};
+
 async function runMaps(req, { env, fetchImpl, login }) {
+  const kind = req.cmd === 'find-place' ? bareKind(clip(req.query, 200)) : '';
+  if (kind) return ok(`Near where? Say the town too, for example "find place ${kind} Ljubljana".`);
   if (usesGateway(env, login)) return mapsViaGateway(req, env, login, fetchImpl);
   const base = env.MAPS_URL || 'https://maps.flisk.si';
   if (req.cmd === 'directions') {
