@@ -57,7 +57,9 @@
     "sri-integrity": "report",
     "docker-pip-binary": "report",
     "vite-client-types": "report",
-    "endowment": "report"
+    "endowment": "report",
+    "workflow-pipe-to-shell": "report",
+    "shared-files": "report"
   },
   "north_star": {
     "metric": "bounce rate of chat.flisk.si visits (last 7 days, Flisk Analytics)",

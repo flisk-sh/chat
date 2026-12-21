@@ -938,7 +938,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   };
   try {
     for (let step = 1; step <= maxSteps; step++) {
-      emit({ type: 'thinking', step });
+      emit({ type: 'thinking', step, of: maxSteps });
       stats.step = step;
       const last = step === maxSteps;
       if (last) messages.push({ role: 'user', content: 'That was the last action. Reply with {"say": ...} now.' });

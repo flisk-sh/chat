@@ -508,6 +508,8 @@ Object.assign(UK, {
   'Tasks that ran on a computer, in this tab or in the cloud.': 'Завдання, виконані на комп’ютері: у цій вкладці або в хмарі.',
 });
 UK_PATTERNS.push(
+  [/^step (\d+) of (\d+)$/, (m) => `крок ${m[1]} з ${m[2]}`],
+  [/^step (\d+)$/, (m) => `крок ${m[1]}`],
   [/^Thinking, step (\d+)$/, (m) => `Думаю, крок ${m[1]}`],
   [/^Computer ready on (.+)$/, (m) => `Комп’ютер готовий: ${m[1]}`],
   [/^Searching the web: (.+)$/, (m) => `Шукаю в інтернеті: ${m[1]}`],
