@@ -4,6 +4,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { runTask } from '../src/loop.js';
 import { asksShowSite, SHOW_SITE_NOTE, taskPrompt } from '../src/prompt.js';
+import { STARTER_CHIPS } from '../src/starter-chips.js';
 import { STARTERS, starterFor } from '../src/starters.js';
 import { cleanSite, photoPrompt, renderSite } from '../src/sites.js';
 
@@ -29,9 +30,11 @@ describe('the example chips', () => {
   test('both chat pages show exactly these three examples, read from src/starters.js', () => {
     expect(STARTERS.map((s) => s.label)).toEqual(['A coffee shop website', 'A wedding invite page', 'A bakery menu page']);
     expect(read('src/page.js')).toContain('${STARTERS.map((x) => `<button type="button" class="eg" data-t="${esc(x.prompt)}">${esc(x.label)}</button>`)');
-    expect(read('web/src/App.jsx')).toContain('const GUEST_STARTERS = STARTERS.map(');
+    expect(read('web/src/App.jsx')).toContain('const GUEST_STARTERS = STARTER_CHIPS;');
+    expect(STARTERS.map(({ label, prompt }) => ({ label, prompt }))).toEqual(STARTER_CHIPS);
     const built = read('src/app.generated.js'); // what / really serves
     for (const s of STARTERS) expect(built).toContain(s.prompt);
+    expect(built).not.toContain('Sourdough loaf'); // the ready pages stay on the Worker, out of the browser bundle
   });
 
   for (const s of STARTERS) {

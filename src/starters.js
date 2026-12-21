@@ -2,7 +2,10 @@
 // one must end in a live page on the first try. A free model that is busy, or that asks "what kind of page?" (2026-12-21:
 // nine reroutes, then a question and no link), loses that visitor. So an example sent as it is gets a ready page that fits
 // it: no model call, no question, the right photo and button. The visitor then changes it in plain words, like any page.
-// Both chat pages (src/page.js and web/src/App.jsx) read their chips from here, so a chip and its page never drift apart.
+// The chips themselves (label and prompt) are in src/starter-chips.js, so the browser bundle does not carry these pages.
+import { STARTER_CHIPS } from './starter-chips.js';
+
+const [COFFEE, WEDDING, BAKERY] = STARTER_CHIPS;
 
 // A menu page in the shared look. Each item is one [name, price, text] row.
 const menuPage = ({ sections, ...rest }) => ({
@@ -12,8 +15,7 @@ const menuPage = ({ sections, ...rest }) => ({
 
 export const STARTERS = [
   {
-    label: 'A coffee shop website',
-    prompt: 'A one-page website for my coffee shop',
+    ...COFFEE,
     site: menuPage({
       photo: 'A barista pouring latte art into a ceramic cup on the wooden counter of a cosy coffee shop, an espresso machine and a tray of croissants behind',
       title: 'Bean There',
@@ -29,8 +31,7 @@ export const STARTERS = [
     say: 'Here is your coffee shop website: {link}\n\nIt has a menu with prices, opening hours and a place for your address. Tell me your shop name, your drinks and prices, or your hours, and I will change it.',
   },
   {
-    label: 'A wedding invite page',
-    prompt: 'A wedding page with the date, the place and an RSVP form',
+    ...WEDDING,
     site: {
       layout: 'event', look: 'cinematic', accent: 'forest', button: 'RSVP',
       photo: 'An outdoor wedding ceremony set up in a garden at golden hour, white chairs in rows, an arch of white flowers and soft string lights',
@@ -44,8 +45,7 @@ export const STARTERS = [
     say: 'Here is your wedding page: {link}\n\nIt has the date, the place, the plan for the day and an RSVP button. Tell me your names, the date and the venue, and I will put them in.',
   },
   {
-    label: 'A bakery menu page',
-    prompt: 'A menu page for my bakery with prices and opening hours',
+    ...BAKERY,
     site: menuPage({
       photo: 'Fresh sourdough loaves, croissants and fruit tarts on the wooden shelves and counter of a small artisan bakery in warm morning light',
       title: 'Golden Crust Bakery',
