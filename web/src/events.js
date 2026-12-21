@@ -10,7 +10,7 @@ import { siteProgress } from '../../src/site-progress.js';
 export const holdEnter = (e, {busy, value}) => !!(busy && e.key === 'Enter' && !e.shiftKey && !e.isComposing && !e.nativeEvent?.isComposing && e.keyCode !== 229 && String(value || '').trim());
 
 export const newTurn = (task) => ({
-  task, steps: [], text: '', answer: null, status: 'Working', link: '', video: '', outs: [], sources: [], widgets: [], workers: [],
+  task, steps: [], text: '', answer: null, status: 'Working', link: '', linkError: '', video: '', outs: [], sources: [], widgets: [], workers: [],
   error: null, needPod: false, browser: null, model: '', podStarted: 0, kept: null,
   // #670: the highest step the server has reached, its step budget, and when the turn started, for the live status line.
   step: 0, of: 0, startedAt: Date.now(),
@@ -57,6 +57,8 @@ export function applyEv(t, ev) {
       return {
         ...t,
         link: webUrl(ev.live || ev.published) || t.link,
+        // The newest link decides: a later good publish clears the mark of a broken one (#671).
+        linkError: webUrl(ev.live || ev.published) ? ev.scriptError || '' : t.linkError,
         video: ev.video || t.video,
         outs: line ? [...t.outs, { text: line, bad, exitCode }] : t.outs,
       };

@@ -20,6 +20,7 @@
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
+    "acorn": "8.19.2",
     "flisk-connectors": "github:flisk-sh/connectors#caa71ac61de3441d82d98d2e46d9fbf496a3fc49",
     "msedge-tts": "2.1.1"
   },
