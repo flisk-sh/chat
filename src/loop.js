@@ -88,7 +88,7 @@ export async function lateHandlerError(html) {
 }
 // A script that does not parse never runs, so the page looks fine and every button is dead (#671). Each inline script is
 // parsed, never run (a Worker has no eval). JSON, import maps and templates are data, not code, and are left alone.
-const JS_TYPE = /^(?:|module|(?:text|application)\/(?:javascript|ecmascript))$/i;
+const JS_TYPE = /^(?:module|(?:text|application)\/(?:javascript|ecmascript))?$/i;
 export async function scriptSyntaxError(html) {
   const scripts = [];
   let current = null;
