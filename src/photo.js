@@ -44,6 +44,12 @@ export async function takePhotoSlot(env, login, day = new Date().toISOString().s
 export const POLLINATIONS_IMAGE_URL = 'https://image.pollinations.ai/prompt/';
 const MAX_PHOTO_BYTES = 3 * 1024 * 1024;
 
+function dataUrl(type, bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:${type};base64,${btoa(bin)}`;
+}
+
 export async function pollinationsPhoto(prompt, { fetchImpl = fetch, ms = PHOTO_MS, base = POLLINATIONS_IMAGE_URL, retryMs = 1500 } = {}) {
   try {
     const url = `${base}${encodeURIComponent(String(prompt).slice(0, 800))}?width=1024&height=1024&nologo=true&private=true`;
@@ -57,18 +63,30 @@ export async function pollinationsPhoto(prompt, { fetchImpl = fetch, ms = PHOTO_
     if (!res.ok || !/^image\/(jpeg|png|webp)$/.test(type)) { console.warn('pollinations: no picture', res.status, type); return ''; }
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (bytes.length < 1000 || bytes.length > MAX_PHOTO_BYTES) return '';
-    let bin = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return `data:${type};base64,${btoa(bin)}`;
+    return dataUrl(type, bytes);
   } catch (e) {
     console.warn('pollinations failed:', String(e?.message || e).slice(0, 200));
     return '';
   }
 }
 
-// A data: URL of the photo, or '' when there is none.
-export async function sitePhoto(env, login, prompt, { ms = PHOTO_MS, fetchImpl = fetch } = {}) {
+// A photo that ships with chat (public/), as a data: URL. '' when it cannot be read.
+async function filePhoto(env, file) {
+  try {
+    const res = await env.ASSETS.fetch(new URL(file, 'https://assets.local'));
+    if (!res.ok || !/^image\/jpeg/.test(res.headers.get('content-type') || '')) return '';
+    return dataUrl('image/jpeg', new Uint8Array(await res.arrayBuffer()));
+  } catch (e) {
+    console.warn('photo file failed:', String(e?.message || e).slice(0, 200));
+    return '';
+  }
+}
+
+// A data: URL of the photo, or '' when there is none. With `file`, the photo that ships with chat; it is drawn only if that fails.
+export async function sitePhoto(env, login, prompt, { ms = PHOTO_MS, fetchImpl = fetch, file = '' } = {}) {
   if (!prompt) return '';
+  const ready = file ? await filePhoto(env, file) : '';
+  if (ready) return ready;
   // The daily cap protects the account's FLUX neurons only. Pollinations costs none, so a spent cap (or no table yet)
   // skips FLUX but still tries Pollinations: a picture must not end on "limit used up" while a free source works.
   let slot = false;

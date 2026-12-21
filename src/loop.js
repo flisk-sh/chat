@@ -922,7 +922,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     stats.starter = true;
     emit({ type: 'site', layout: spec.layout, title: spec.title });
     emit({ type: 'photo', title: spec.title });
-    const pic = await Promise.resolve(photo(photoPrompt(spec))).catch(() => '');
+    const pic = await Promise.resolve(photo(photoPrompt(spec), { file: starter.photoFile })).catch(() => '');
     const made = await Promise.resolve(publish(withSiteSpec(renderSite(spec, pic || '', lang), spec), { limit: MAX_LAYOUT_BYTES })).catch((e) => ({ error: String(e?.message || e) }));
     if (made?.url && !made.error) {
       stats.copy = true;

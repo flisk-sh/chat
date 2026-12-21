@@ -3,6 +3,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { runTask } from '../src/loop.js';
+import { sitePhoto } from '../src/photo.js';
 import { asksShowSite, SHOW_SITE_NOTE, taskPrompt } from '../src/prompt.js';
 import { STARTERS, starterFor } from '../src/starters.js';
 import { cleanSite, photoPrompt, renderSite } from '../src/sites.js';
@@ -52,6 +53,20 @@ describe('the example chips', () => {
       expect(events.some((e) => e.type === 'reroute' || e.type === 'retry')).toBe(false);
     });
   }
+
+  test('each page carries the photo that ships with chat, with no drawing service asked', async () => {
+    const ASSETS = { fetch: async (u) => new Response(readFileSync(new URL('../public' + new URL(u).pathname, import.meta.url)), { headers: { 'content-type': 'image/jpeg' } }) };
+    const noService = async () => { throw new Error('no drawing service'); };
+    for (const s of STARTERS) {
+      const pic = await sitePhoto({ ASSETS }, 'anon-1', 'a photo', { file: s.photoFile, fetchImpl: noService });
+      expect(renderSite(cleanSite(s.site), pic)).toContain('--photo:url(data:image/jpeg;base64,/9j/');
+      expect(pic.length).toBeLessThan(300_000);
+    }
+    // A missing file falls back to drawing one.
+    let asked = 0;
+    await sitePhoto({ ASSETS: { fetch: async () => new Response('', { status: 404 }) } }, 'anon-1', 'a photo', { file: '/starters/x.jpg', fetchImpl: async () => { asked++; return new Response('', { status: 500 }); } });
+    expect(asked).toBe(1);
+  });
 
   test('each page fits what was asked: the right photo, button and parts', async () => {
     const [coffee, wedding, bakery] = await Promise.all(STARTERS.map((s) => send(s.prompt)));
