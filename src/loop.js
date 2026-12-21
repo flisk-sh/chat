@@ -59,6 +59,27 @@ function firstObject(s, start) {
 // next to the page too; when it is not there the page is not published, as its CSP would block it (#936).
 const IMAGE_TYPES = { jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp', avif: 'image/avif', svg: 'image/svg+xml' };
 const LOCAL = (href) => href && !/^(?:[a-z][a-z0-9+.-]*:|\/|#)/i.test(href);
+// A click handler attached with querySelectorAll('.x') before the script has made the .x elements wires nothing, and the page
+// looks fine but is dead (#760). Only a class the markup never has and a function builds, called after the handlers, is caught.
+export function lateHandlerError(html) {
+  const scripts = [...String(html).matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)].map((m) => m[1]).join('\n');
+  const markup = String(html).replace(/<script\b[\s\S]*?<\/script>/gi, '');
+  for (const reg of scripts.matchAll(/querySelectorAll\(\s*(['"])\.([\w-]+)\1\s*\)\s*\.forEach\([^;]*?addEventListener/g)) {
+    const cls = reg[2];
+    const inMarkup = new RegExp(`class\\s*=\\s*["'][^"']*\\b${cls}\\b`).test(markup);
+    const made = new RegExp(`class(?:Name)?\\s*=\\s*\\\\?["'\`][^"'\`]*\\b${cls}\\b|classList\\.add\\(\\s*['"]${cls}['"]`).exec(scripts);
+    if (inMarkup || !made) continue;
+    const before = scripts.slice(0, made.index);
+    const def = [...before.matchAll(/function\s+([\w$]+)\s*\(|(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:function\b|\([^)]*\)\s*=>|[\w$]+\s*=>)/g)].at(-1);
+    const name = def && (def[1] || def[2]);
+    if (!name || reg.index > made.index && reg.index < made.index + 2000 && reg.index > def.index && made.index > reg.index - 1) continue;
+    const call = [...scripts.matchAll(new RegExp(`(?<!function\\s)(?<![\\w$])${name.replace(/\$/g, '\\$')}\\s*\\(`, 'g'))].filter((m) => m.index !== def.index + def[0].indexOf(name) && m.index > made.index).at(-1);
+    if (call && reg.index < call.index && (reg.index < def.index || reg.index > made.index)) {
+      return `The script attaches click handlers to .${cls} before ${name}() has created those elements, so no button works. Attach one handler to their container after they exist (container.addEventListener('click', ...)) or call ${name}() first, then publish again.`;
+    }
+  }
+  return '';
+}
 // These class methods belong to jQuery and are unavailable on native form elements.
 async function formScriptError(html) {
   if (!/<form\b/i.test(html)) return '';
@@ -830,6 +851,8 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     if (page.missing.length) return { error: `the page links ${page.missing.join(', ')}, which could not be read next to it: write ${page.missing.length === 1 ? 'that file' : 'those files'} first, then publish again` };
     const formError = await formScriptError(page.html);
     if (formError) return { error: formError };
+    const lateError = lateHandlerError(page.html);
+    if (lateError) return { error: lateError };
     // Only while the model can still fix it: a salvaged page with a missing picture beats no page at all.
     const external = canRetry ? externalAssets(page.html) : [];
     if (external.length) return { error: `the page loads external resources blocked by its CSP (${external.slice(0, 3).join(', ')}): replace external images, fonts, stylesheets and scripts with inline SVG, CSS gradients, data: URIs or inline <style>/<script>, then publish again` };
