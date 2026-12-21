@@ -2,6 +2,8 @@
 // one must end in a live page on the first try. A free model that is busy, or that asks "what kind of page?" (2026-12-21:
 // nine reroutes, then a question and no link), loses that visitor. So an example sent as it is gets a ready page that fits
 // it: no model call, no question, the right photo and button. The visitor then changes it in plain words, like any page.
+// Its photo is a file in public/starters/, drawn once: drawing it on every press gave a page with no photo when the picture
+// service refused (2 of 3 bakery pages on 2026-12-21).
 // The chips are in src/starter-chips.js, which both chat pages show; each page here takes its label and prompt from there.
 
 import { CHIPS } from './starter-chips.js';
@@ -15,6 +17,7 @@ const menuPage = ({ sections, ...rest }) => ({
 export const STARTERS = [
   {
     ...CHIPS[0],
+    photoFile: '/starters/coffee.jpg',
     site: menuPage({
       photo: 'A barista pouring latte art into a ceramic cup on the wooden counter of a cosy coffee shop, an espresso machine and a tray of croissants behind',
       title: 'Bean There',
@@ -31,6 +34,7 @@ export const STARTERS = [
   },
   {
     ...CHIPS[1],
+    photoFile: '/starters/wedding.jpg',
     site: {
       layout: 'event', look: 'cinematic', accent: 'forest', button: 'RSVP',
       photo: 'An outdoor wedding ceremony set up in a garden at golden hour, white chairs in rows, an arch of white flowers and soft string lights',
@@ -45,6 +49,7 @@ export const STARTERS = [
   },
   {
     ...CHIPS[2],
+    photoFile: '/starters/bakery.jpg',
     site: menuPage({
       photo: 'Fresh sourdough loaves, croissants and fruit tarts on the wooden shelves and counter of a small artisan bakery in warm morning light',
       title: 'Golden Crust Bakery',
