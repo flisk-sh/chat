@@ -42,3 +42,12 @@ test('the Worker serves /hi and /hi/ in Hindi, lists it in the sitemap and robot
   expect(xml).toContain('hreflang="hi" href="https://chat.flisk.si/hi/"');
   expect(await robots.text()).toContain('Allow: /hi/$');
 });
+
+test('the labels of the composer, the menus and the settings are translated on /ja/, /zh/ and /hi/ (#715, #707)', async () => {
+  const { JA } = await import('../src/i18n-ja.js');
+  const { ZH } = await import('../src/i18n-zh.js');
+  const labels = ['Open navigation', 'Close navigation', 'Language', 'Quick', 'Ask me', 'Take time', 'High (95%)', 'Balanced (92%)', 'Smaller (80%)',
+    'Quick answer', 'Ask me first', 'Take your time', 'Photos and PDFs', 'Close settings', 'Settings sections', 'Profile', 'Identity', 'Appearance',
+    'Plugins', 'Signature pad', 'Search models: name, company or word'];
+  for (const [lang, dict] of Object.entries({ ja: JA, zh: ZH, hi: HI })) expect(labels.filter((k) => !dict[k]), lang).toEqual([]);
+});

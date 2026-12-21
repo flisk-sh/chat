@@ -323,6 +323,16 @@ export const JA = {
   'send the store ids': 'ストアのIDを送ってください',
   'sign in first': '先にサインインしてください',
   'this only works from chat itself': 'これはチャット自身からのみ使えます',
+  'Open navigation': 'ナビゲーションを開く',
+  'Close navigation': 'ナビゲーションを閉じる',
+  'Language': '言語',
+  'Quick': 'すぐ',
+  'Ask me': '先に質問',
+  'Take time': 'じっくり',
+  'High (95%)': '高（95%）',
+  'Balanced (92%)': '標準（92%）',
+  'Smaller (80%)': '小さめ（80%）',
+  'Quick answer first': 'すぐ回答を優先',
 };
 
 // Messages the app builds from a number or a name: the Japanese is rebuilt from the English shape.

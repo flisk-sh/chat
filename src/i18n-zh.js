@@ -749,6 +749,12 @@ export const ZH = {
   'No plugin matches': '没有匹配的插件',
   'Try other words, or pick All.': '换个词试试，或选择“全部”。',
   'Type a task and a computer does it.': '输入任务，由电脑来完成。',
+  'Open navigation': '打开导航',
+  'Close navigation': '关闭导航',
+  'Language': '语言',
+  'Quick': '快速',
+  'Take time': '慢慢来',
+  'Quick answer first': '优先快速回答',
 };
 
 // ---- later additions
