@@ -176,7 +176,7 @@ const attr = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)
 // reply about it (#937).
 export const withSiteSpec = (html, spec) => html.replace(/<\/body>(?![\s\S]*<\/body>)/i, () => `<script type="application/json" id="flisk-site">${JSON.stringify(spec).replace(/</g, '\\u003c')}</script></body>`);
 export function readSiteSpec(html) {
-  const json = String(html ?? '').match(/<script type="application\/json" id="flisk-site">([\s\S]*?)<\/script>/)?.[1];
+  const json = String(html ?? '').match(/<script type="application\/json" id="flisk-site">([\s\S]*?)<\/script\b[^>]*>/)?.[1];
   try { return json ? cleanSite(JSON.parse(json)) : null; } catch { return null; }
 }
 export const lastSiteId = (history) => (Array.isArray(history) ? history : []).filter((m) => m?.role === 'assistant').map((m) => [...String(m.content ?? '').matchAll(/\/s\/([0-9a-f]{16})\b/g)].at(-1)?.[1]).filter(Boolean).at(-1) || '';
@@ -315,7 +315,7 @@ export function externalAssets(html) {
     if (href && EXTERNAL_URL.test(href.trim())) found.push(href.trim());
   }
   const cssBlocks = [
-    ...[...s.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]),
+    ...[...s.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style\b[^>]*>/gi)].map((m) => m[1]),
     ...[...s.matchAll(/\sstyle\s*=\s*(?:"([^"]*)"|'([^']*)')/gi)].map((m) => m[1] ?? m[2] ?? ''),
   ];
   for (const rawCss of cssBlocks) {
