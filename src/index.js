@@ -1183,7 +1183,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       if (chosen.error) return json(400, { error: chosen.error, kind: chosen.kind });
       // One id for every trace this request writes, so a row in traces can be followed to its siblings (traces.flisk.si /api/events?req=).
       const req = crypto.randomUUID().replace(/-/g, '');
-      const traceRun = (e) => sendTrace(env, { req, ...e }, fetchImpl);
+      const traceRun = (e) => sendTrace(env, { req, ...(admitted?.m?.used?.() || {}), ...e }, fetchImpl);
       // A normal request is kept for comparison one time in a hundred (TRACE_SAMPLE overrides it, 0 turns it off); a problem is never sampled twice.
       const sampleRun = async (r) => { if (!r?.error && Math.random() < sampleRate(env)) await traceRun({ route: '/api/run', kind: 'sampled', why: 'a normal request kept for comparison', detail: runDetail(r), ms: r.ms || 0 }); };
       const order = Array.isArray(body.providers) ? [...new Set(body.providers.map(String))].slice(0, 20) : [];

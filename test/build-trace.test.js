@@ -160,7 +160,7 @@ const world = (replies, { connected = true } = {}) => {
   const env = { DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 'x'.repeat(40), INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions', TRACE_KEY: 'tk', TRACES: { fetch: async (_u, init) => (traces.push(JSON.parse(init.body)), new Response('{}')) } };
   const fetchImpl = async (url, init = {}) => {
     const u = new URL(url);
-    if (u.host === 'inf.test') return Response.json({ choices: [{ message: { content: replies.shift() ?? '{"say":"out of script"}' } }] });
+    if (u.host === 'inf.test') return Response.json({ choices: [{ message: { content: replies.shift() ?? '{"say":"out of script"}' } }], usage: { total_tokens: 100, cost: 0.000004 } });
     if (u.host !== 'fleet.test') return new Response('?', { status: 404 });
     if (u.pathname === '/v1/connections') return Response.json({ connections: connected ? { daytona: { hint: 'abcd' } } : {} });
     if (u.pathname === '/v1/pods' && init.method === 'POST') return Response.json({ id: 'pod_x', provider: 'daytona' }, { status: 201 });
@@ -195,6 +195,16 @@ describe('POST /api/run', () => {
     expect(w.traces[0].req).toMatch(/^[0-9a-f]{32}$/);
     expect(new Set(w.traces.map((t) => t.req)).size).toBe(1);
     expect(w.traces.every((t) => t.sha === 'abcdef1234567890')).toBe(true);
+  });
+
+  test('a trace of a task carries the tokens and the cost its model calls reported, as counts only', async () => {
+    const w = world([...GOOD]);
+    w.env.TRACE_SAMPLE = '1';
+    await post(w);
+    const kept = w.traces.find((t) => t.kind === 'sampled');
+    expect(kept.tokens).toBe(300);
+    expect(kept.cost_micro).toBe(12);
+    expect(JSON.stringify(kept)).not.toMatch(/zebra|octo/);
   });
 
   test('two requests get two different ids', async () => {
