@@ -133,5 +133,10 @@
       "metric": "visits per visitor",
       "target": 3
     }
+  },
+  "endowment": {
+    "url": "https://chat.flisk.si/",
+    "unit": "saved chats",
+    "count": "https://analytics.flisk.si/api/endowment?site=chat.flisk.si&event=owned&days=30"
   }
 }
