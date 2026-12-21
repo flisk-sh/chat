@@ -1,6 +1,6 @@
 # Privacy
 
-<!-- gel:privacy facts=263d08ac -->
+<!-- gel:privacy facts=59cf48ac -->
 
 This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows.
 
@@ -19,6 +19,7 @@ Lifetime found in the code: 365 days, 600 seconds.
 The code calls or loads these hosts:
 
 - analytics.flisk.si
+- assets.local
 - export.arxiv.org
 - flisk.sh (a script: flisk.sh/a.js)
 - flisk.si (a script: flisk.si/assets/bar.js)
@@ -42,4 +43,4 @@ Sign-in goes through login.flisk.si (GitHub).
 
 Questions or a request to remove your data: open an issue at https://github.com/flisk-sh/chat/issues.
 
-Last generated: 2026-12-20
+Last generated: 2026-12-21
