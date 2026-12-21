@@ -18,9 +18,9 @@ jobs:
   measure:
     permissions:
       contents: write
-    uses: flisk-sh/gel/.github/workflows/north-star.yml@6563e70f01f1b596151cb4d118957a5154b2346e # v1.17.0 (+8a6afd1)
+    uses: flisk-sh/gel/.github/workflows/north-star.yml@6563e70f01f1b596151cb4d118957a5154b2346e # v1.17.0 (+fdae643)
     with:
-      gel_ref: 8a6afd1fa2257406d0b1d69f978c3d707d9c95a6
+      gel_ref: fdae64327f0b705a83119a91b54324daaaf59df5
       timeout: 10
     secrets:
       measure_secret: ${{ secrets.FLISK_ANALYTICS_KEY }}

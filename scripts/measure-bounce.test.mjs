@@ -27,13 +27,19 @@ test('0% bounce is floored to 0.1, because GEL needs a positive value', () => {
   assert.equal(bounceRate(stats({ bounceRate: 0 })).value, 0.1);
 });
 
-test('no number: null or missing bounce rate, out of range, too few visits', () => {
+test('no number: a null, missing or out of range bounce rate is an error', () => {
   assert.match(bounceRate(stats({ bounceRate: null })).error, /no bounce rate/);
   assert.match(bounceRate({}).error, /no bounce rate/);
   assert.match(bounceRate(stats({ bounceRate: 140 })).error, /no bounce rate/);
   assert.match(bounceRate(stats({ bounceRate: -5 })).error, /no bounce rate/);
-  assert.match(bounceRate(stats({ visits: MIN_VISITS - 1 })).error, /only 49 visits/);
-  assert.match(bounceRate(stats({ visits: 0, bounceRate: 100 })).error, /only 0 visits/);
+});
+
+test('too few visits is nothing to measure yet: skipped, not an error, and no number', () => {
+  const few = bounceRate(stats({ visits: MIN_VISITS - 1 }));
+  assert.match(few.skipped, /only 49 visits/);
+  assert.equal(few.error, undefined);
+  assert.equal(few.value, undefined);
+  assert.match(bounceRate(stats({ visits: 0, bounceRate: 100 })).skipped, /only 0 visits/);
 });
 
 test('measure: no key, a rejected key, a failing API and a non-JSON answer all give no number', async () => {
