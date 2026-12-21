@@ -19,6 +19,10 @@ directory = "./public"
 [triggers]
 crons = ["17 * * * *"]
 
+# The deploy workflow tags each version with its git commit (wrangler deploy --tag), and src/trace.js sends it as `sha` on every trace.
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
 [vars]
 PUBLIC_ORIGIN = "https://chat.flisk.si"
 LOGIN_PUBLIC_KEY = "g_3cGlqaMDf4mM4Bgfv8EO6js7yW_bcSW7cOUpSwLc0"

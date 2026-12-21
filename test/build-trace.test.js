@@ -168,7 +168,7 @@ const world = (replies, { connected = true } = {}) => {
     return Response.json({ ok: true });
   };
   const builds = () => traces.filter((t) => t.why.startsWith('build.'));
-  return { env, fetchImpl, builds };
+  return { env, fetchImpl, builds, traces };
 };
 const cookie = async (env) => (await makeSession(env, 'octo')).split(';')[0];
 const BROKEN = ['{"publish": "index.html"}', '{"say": "Your website is ready."}'];
@@ -184,6 +184,38 @@ describe('POST /api/run', () => {
     expect(w.builds()[0]).toMatchObject({ route: '/api/run', kind: 'unexpected', actual: 'computer=fleet steps=2/8 published=0' });
     expect(w.builds()[0].why).toStartWith('build.claimed_success: ');
     expect(JSON.stringify(w.builds())).not.toMatch(/zebra|is ready|octo/);
+  });
+
+  test('every trace of one request carries the same request id, and the deploy commit when the Worker knows it', async () => {
+    const w = world([...BROKEN]);
+    w.env.TRACE_SAMPLE = '0';
+    w.env.CF_VERSION_METADATA = { id: 'v1', tag: 'ABCDEF1234567890' };
+    await post(w);
+    expect(w.traces.length).toBeGreaterThan(0);
+    expect(w.traces[0].req).toMatch(/^[0-9a-f]{32}$/);
+    expect(new Set(w.traces.map((t) => t.req)).size).toBe(1);
+    expect(w.traces.every((t) => t.sha === 'abcdef1234567890')).toBe(true);
+  });
+
+  test('two requests get two different ids', async () => {
+    const a = world([...BROKEN]), b = world([...BROKEN]);
+    await post(a); await post(b);
+    expect(a.traces[0].req).not.toBe(b.traces[0].req);
+  });
+
+  test('a normal request is kept as a sampled row only when sampling picks it, without the task or the reply', async () => {
+    const on = world([...GOOD]);
+    on.env.TRACE_SAMPLE = '1';
+    await post(on);
+    const kept = on.traces.filter((t) => t.kind === 'sampled');
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatchObject({ route: '/api/run', why: 'a normal request kept for comparison' });
+    expect(kept[0].req).toMatch(/^[0-9a-f]{32}$/);
+    expect(JSON.stringify(on.traces)).not.toMatch(/zebra|Done\.|octo/);
+    const off = world([...GOOD]);
+    off.env.TRACE_SAMPLE = '0';
+    await post(off);
+    expect(off.traces.filter((t) => t.kind === 'sampled')).toEqual([]);
   });
 
   test('with no computer connected the trace says computer=none', async () => {
