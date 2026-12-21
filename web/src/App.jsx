@@ -52,7 +52,7 @@ import {isPhotoFile} from '../../src/ocr.js';
 import {isReadAloudCommand, resultText, createReader} from './read-aloud.js';
 import {parseVoiceCommand} from './voice-commands.js';
 import {parseConnectorCommand, connectorReply, connectorWorking, runLiveConnector} from './connector-commands.js';
-import {newTurn, applyEv, nextSteps, chatTitle, shownText, liveText, pictures, wantsVoice, linkQuestion, resetText, holdEnter} from './events.js';
+import {newTurn, applyEv, nextSteps, chatTitle, shownText, liveText, pictures, wantsVoice, linkQuestion, resetText, holdEnter, podProgress} from './events.js';
 import {QuestionMarkCircleIcon} from '@heroicons/react/24/outline';
 import {AppShell, useAppShellMobile} from '@astryxdesign/core/AppShell';
 import {MoreMenu} from '@astryxdesign/core/MoreMenu';
@@ -64,6 +64,7 @@ import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
 import {Card} from '@astryxdesign/core/Card';
 import {Badge} from '@astryxdesign/core/Badge';
+import {ProgressBar} from '@astryxdesign/core/ProgressBar';
 import {Token} from '@astryxdesign/core/Token';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {Markdown} from '@astryxdesign/core/Markdown';
@@ -129,7 +130,15 @@ const INTERRUPTED_CHAT = 'chat_interrupted_v1';
 
 const copy = (u) => navigator.clipboard && navigator.clipboard.writeText(u).catch(() => {});
 
-export function Answer({t, onAgain, onPick, onPreview, openUrl, onOpenChat, onQuote, onShopStore, onShopAsk, shopBusy, ui = {}}) {
+// The computer start-up bar, redrawn every second until pod_started clears t.podStarted.
+function PodProgress({startedAt}) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const id = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(id); }, [startedAt]);
+  const p = podProgress(startedAt, now);
+  return <VStack gap={1}><ProgressBar label="Starting a computer" isLabelHidden value={p.pct} max={100} /><Text type="supporting" color="secondary">{p.text}</Text></VStack>;
+}
+
+export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl, onOpenChat, onQuote, onShopStore, onShopAsk, shopBusy, ui = {}}) {
   const owner = !!BOOT.login && !BOOT.anon;
   const text = shownText(t);
   const links = t.link ? [t.link] : [];
@@ -140,6 +149,7 @@ export function Answer({t, onAgain, onPick, onPreview, openUrl, onOpenChat, onQu
         <ChatToolCalls defaultIsExpanded calls={t.steps.map((s) => ({name: s.name, target: s.target, status: s.status, duration: s.duration, node: s.node, errorMessage: s.errorMessage}))} />
       )}
       <TurnOutputs outputs={t.outs} />
+      {running && t.podStarted > 0 && <PodProgress startedAt={t.podStarted} />}
       {text && <AnswerActions text={text} onAgain={onAgain} onQuote={onQuote}><ChatMessageBubble variant="ghost">{hasUi(text)
         ? <UiAnswer key={ui.id} text={text} streaming={!!ui.streaming} previous={ui.previous || ''} state={ui.state} tools={ui.tools !== false} onSend={ui.onSend} onState={ui.onState} onErrors={ui.onErrors} />
         : <Markdown density="compact">{ui.streaming ? stripUi(text) : text}</Markdown>}</ChatMessageBubble></AnswerActions>}
@@ -1420,7 +1430,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
               <ChatMessage sender="user"><AnswerActions raw text={x.task} quoteLabel="Edit and resend" QuoteIcon={PencilSquareIcon} againLabel="Send again" onQuote={(txt) => { setValue(txt); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})}><ChatMessageBubble>{x.task}{x.files && x.files.length ? '\n📎 ' + x.files.join(', ') : ''}</ChatMessageBubble></AnswerActions></ChatMessage>
               <ChatMessage sender="assistant" avatar={<Brand name="wolf" size={32} />}>
                 {busy && i === runAt && <Text type="supporting" color="secondary">{x.t.status}…</Text>}
-                <Answer t={x.t} openUrl={panel} onPreview={setPanel} onOpenChat={openChat} onShopStore={setShopStore} onShopAsk={(how) => { if (x.t.shopAsk) shopAnswer(i, x.t.shopAsk, how).catch(() => {}); }} shopBusy={shopBusy} onQuote={(txt) => { setValue((v) => quoteText(txt) + v); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})} onPick={pick}
+                <Answer t={x.t} running={busy && i === runAt} openUrl={panel} onPreview={setPanel} onOpenChat={openChat} onShopStore={setShopStore} onShopAsk={(how) => { if (x.t.shopAsk) shopAnswer(i, x.t.shopAsk, how).catch(() => {}); }} shopBusy={shopBusy} onQuote={(txt) => { setValue((v) => quoteText(txt) + v); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})} onPick={pick}
                   ui={{id: x.uid || chatId + ':' + i, streaming: busy && i === runAt, previous: x.previous, state: x.ui, tools: !x.own,
                     onSend: (a) => { runnerRef.current.press(x.uid, a).catch(() => {}); },
                     onState: (n, state) => runnerRef.current.saveState(x.uid, n, state),

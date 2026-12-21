@@ -99,6 +99,16 @@ export function nextSteps(kind, onFree) {
 export const chatTitle = (msgs) => String((msgs[0] && msgs[0].content) || '').split('\n')[0].slice(0, 80);
 
 // The part of a task's streamed text and answer the user reads: the final answer wins over the live text.
+// While a computer starts (#347, as on /classic): a start usually takes about POD_EXP seconds. The bar runs to 90% in that time,
+// then creeps toward 98% so it never looks done before pod_started says so.
+export const POD_EXP = 40;
+export function podProgress(startedAt, now = Date.now()) {
+  const s = Math.max(0, (now - startedAt) / 1000);
+  const pct = Math.round(s < POD_EXP ? (s / POD_EXP) * 90 : 90 + (1 - Math.exp(-(s - POD_EXP) / 30)) * 8);
+  const left = Math.max(0, Math.ceil(POD_EXP - s));
+  return {pct, text: pct + '%' + (left > 0 ? ' · about ' + left + 's left' : ' · taking longer than usual, still starting')};
+}
+
 export const shownText = (t) => (t.answer !== null ? t.answer : t.text);
 
 function announceAnswer(answer) {

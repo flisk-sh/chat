@@ -13,7 +13,6 @@ const page = readdirSync(dir).filter((f) => /\.(jsx?|mjs)$/.test(f)).map((f) => 
 const NOT_DRAWN = {
   task: 'the prompt is drawn from the turn wrapper (x.task), the copy on t is for the stream state only',
   model: 'the model is shown as its own "Answered by" step row',
-  podStarted: 'known gap (#347): /classic draws a start-up progress bar from it, the new page does not yet',
 };
 
 // The top-level keys of every `{ ...t, key: ... }` and `{ ...step(...), key: ... }` object in events.js. Nested objects
