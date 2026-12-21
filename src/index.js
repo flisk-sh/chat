@@ -48,7 +48,7 @@ import { MAX_SHOP_BYTES } from './shop.js';
 import { asksBuild, MAX_TALK_SENTENCES, spokenReply, talkMessages, talkReply, transcribe } from './voice.js';
 export * from './voice.js';
 import { buildOutcome, runEvents, sendTrace } from './trace.js';
-import { SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, limitOf, overBurstLimit, overDailyLimit, overQuota, refundQuota, taskLimitBody } from './limits.js';
+import { madeNothing, SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, limitOf, overBurstLimit, overDailyLimit, overQuota, refundQuota, taskLimitBody } from './limits.js';
 import { thorDone, thorGatewayStart, thorGatewayStores, thorStart, thorStores } from './connect-thor.js';
 import { forgetAllConnectorGrants } from './connector-grants.js';
 import { approve as gatewayApprove, connections as gatewayConnections, gatewayOn, isConnected as gatewayIsConnected, revoke as gatewayRevoke, revokeAll as gatewayRevokeAll, usesGateway } from './connectors-gateway.js';
@@ -785,7 +785,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   const admitTask = async (login, chosen) => {
     if (chosen.free && (await overQuota(env, 'chat', { anon, id: await who(login) }))) return { refuse: taskLimitBody(anon) };
     const m = answeredModel(modelFrom(env, fetchImpl, chosen, freeModelOpts(env, await who(login), anon)));
-    const refund = async (force = false) => chosen.free && (force || !m.answered()) && refundQuota(env, 'chat', { anon, id: await who(login) });
+    const refund = async (force = false, result = null) => chosen.free && (force || !m.answered() || madeNothing(result)) && refundQuota(env, 'chat', { anon, id: await who(login) });
     return { m, refund };
   };
   if (request.method === 'GET' && (path === '/' || path === '/ja' || path === '/zh' || path === '/hi' || path === '/de' || ['/uk', '/nl', '/ar', '/fr', '/es', '/da', '/tr'].includes(path) || path === '/next' || path === '/classic' || path === '/embed' || path === '/settings' || path === '/reviews')) {
@@ -935,7 +935,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       if (admitted.refuse) return { refuse: { status: 429, ...admitted.refuse } };
       const { m, refund } = admitted;
       overQuota(env, 'computer', { anon, id: await who(login) }).catch(() => {}); // counted for Usage today, never refused
-      return { model: m.ask, free: !!chosen.free, settle: () => refund(), maxSteps: chosen.free ? MAX_STEPS : BYO_STEPS, vision: !chosen.free && body.ai?.vision !== false, modelName: modelLabel(chosen) };
+      return { model: m.ask, free: !!chosen.free, settle: (result) => refund(false, result), maxSteps: chosen.free ? MAX_STEPS : BYO_STEPS, vision: !chosen.free && body.ai?.vision !== false, modelName: modelLabel(chosen) };
     };
     const uiTools = async (task, history, free) => {
       const connected = await fleetClient(env, login, fetchImpl).connections().catch(() => null);
