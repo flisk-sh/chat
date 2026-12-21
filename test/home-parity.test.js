@@ -191,9 +191,9 @@ test('videos, pictures and published pages can be downloaded, as on /classic (#3
   expect(app).toContain('<Button label="Download mp4" variant="primary" href={t.video} download="flisk-video.mp4"');
   expect(app).toContain('<Button label="Copy link" variant="secondary" onClick={() => copy(t.video)} />');
   expect(app).toContain('{page && <Button label="Download" variant="secondary" href={u} download="index.html"');
-  expect(app).toContain("'Kept 7 days. Download the page to keep it.'");
+  expect(app).toContain('label="Keep this page"');
   expect(app).toContain("a.download = 'flisk-picture.' + ext;");
-  for (const s of ['flisk-video.mp4', 'index.html', 'flisk-picture.', 'Download the page to keep it.', 'Save picture']) expect({s, in: built.includes(s)}).toEqual({s, in: true});
+  for (const s of ['flisk-video.mp4', 'index.html', 'flisk-picture.', 'Keep this page', 'Save picture']) expect({s, in: built.includes(s)}).toEqual({s, in: true});
 });
 
 test('pictures in an answer are found for their Save picture buttons (#354)', () => {

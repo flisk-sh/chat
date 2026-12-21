@@ -27,6 +27,7 @@ import UiAnswer from './UiAnswer.jsx';
 import {loadOpenUI} from './openui-loader.js';
 import {hasUi, stripUi, plainAnswer, capAnswer} from '../../src/openui-text.js';
 import {buttonTurn, buttonSend, previousProgram, mergeAnswer, programAt, replaceBlock, fixable, fixRequest, programFromReply, plainChat, restoreTurns, historyBefore, typedTask} from './openui-chat.js';
+import {keepPage, keptPage, pageIdOf} from './keep.js';
 import {BOOT, runTask, podOk, getPod, runInBrowser, keyFor, modelFor, lsGet, orStartLogin, orFinishLogin, loadChats, saveChats, deleteChat, vaultReady, fixUi} from './api.js';
 import {markEngaged} from './engaged.js';
 import {markOwned} from './owned.js';
@@ -146,6 +147,33 @@ function PodProgress({startedAt}) {
   return <VStack gap={1}><ProgressBar label="Starting a computer" isLabelHidden value={p.pct} max={100} /><Text type="supporting" color="secondary">{p.text}</Text></VStack>;
 }
 
+// A page someone just made is theirs to keep: one button, no account. Before it: how long the link lasts. After it: that it stays.
+function KeepPage({id}) {
+  const [kept, setKept] = useState(() => keptPage(id));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const press = async (on) => {
+    setBusy(true); setError('');
+    const r = await keepPage(id, on);
+    setBusy(false);
+    if (r.ok) setKept(r.kept ? {until: r.until} : null); else setError(r.error);
+  };
+  const date = kept && kept.until ? new Date(kept.until).toLocaleDateString(document.documentElement.lang || undefined, {day: 'numeric', month: 'long', year: 'numeric'}) : '';
+  return (
+    <VStack gap={1}>
+      <HStack gap={2} wrap="wrap" align="center" role="status">
+        {kept
+          ? <><Text weight="semibold">{date ? 'Yours. This link stays up until' : 'Yours. This link stays up.'}</Text>{date && <Text weight="semibold">{date}</Text>}</>
+          : <Text>This link works for 7 days.</Text>}
+        {kept
+          ? <Tip text="The link then works for 7 more days."><Button label="Stop keeping" variant="ghost" size="sm" isDisabled={busy} onClick={() => press(false)} /></Tip>
+          : <Button label="Keep this page" variant="primary" size="sm" isDisabled={busy} onClick={() => press(true)} />}
+      </HStack>
+      {error && <Text type="supporting" role="alert">{error}</Text>}
+    </VStack>
+  );
+}
+
 export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl, onOpenChat, onQuote, onShopStore, onShopAsk, shopBusy, ui = {}}) {
   const owner = !!BOOT.login && !BOOT.anon;
   const text = shownText(t);
@@ -182,14 +210,15 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
         </VStack></Card>
       )}
       {links.map((u) => {
-        // A page this chat published (/s/<id>) is kept 7 days, so it can be downloaded to keep it, as on /classic (#354).
+        // A page this chat published (/s/<id>) is up for 7 days: its maker can keep it (KeepPage) or download it, as on /classic (#354).
         // Compare the parsed address: a raw prefix check would accept /s/../ paths that leave /s/ once the browser normalizes them.
         const page = typeof location !== 'undefined' && (() => { try { const x = new URL(u, location.origin); return x.origin === location.origin && x.pathname.startsWith('/s/'); } catch { return false; } })();
         const shop = onShopStore && typeof location !== 'undefined' ? shopLinkOf(u, location.origin) : '';
         return (
           <Card key={u}><VStack gap={2}>
-            <HStack gap={2} align="center"><Badge label={t.linkError ? 'Script error' : shop ? 'Shop' : 'Live'} variant={t.linkError ? 'error' : shop ? 'neutral' : 'success'} /><Text type="supporting" color="secondary">{shop ? (t.shopMade === 'thor' ? 'Saved with your Thor store ids. Products and prices come from Thor if the store is public. A protected store shows the preview; a wrong id shows an error instead of products.' : 'Sample products until a public Thor store is connected. Connecting works on your own shops only.') : page ? 'Kept 7 days. Download the page to keep it.' : t.kept && t.kept.days ? 'Kept ' + t.kept.days + ' days' : 'Real link'}</Text></HStack>
+            <HStack gap={2} align="center"><Badge label={t.linkError ? 'Script error' : shop ? 'Shop' : 'Live'} variant={t.linkError ? 'error' : shop ? 'neutral' : 'success'} /><Text type="supporting" color="secondary">{shop ? (t.shopMade === 'thor' ? 'Saved with your Thor store ids. Products and prices come from Thor if the store is public. A protected store shows the preview; a wrong id shows an error instead of products.' : 'Sample products until a public Thor store is connected. Connecting works on your own shops only.') : page ? 'Real link' : t.kept && t.kept.days ? 'Kept ' + t.kept.days + ' days' : 'Real link'}</Text></HStack>
             <Text weight="semibold" style={{wordBreak: 'break-all'}}>{u}</Text>
+            {page && pageIdOf(u) && <KeepPage key={u} id={pageIdOf(u)} />}
             <HStack gap={2} wrap="wrap">
               {page && onPreview && <Button label={openUrl === u ? 'Preview open' : 'Preview'} variant="primary" onClick={() => onPreview(u)} />}
               <Tip text="Open the real thing in a new tab."><Button label="Open" variant="primary" href={u} target="_blank" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} /></Tip>

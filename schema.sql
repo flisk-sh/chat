@@ -1,4 +1,4 @@
--- chat on D1. Sites are single HTML files a task made; they expire after 7 days and are served sandboxed.
+-- chat on D1. Sites are single HTML files a task made; they expire after 7 days unless kept (kept_sites) and are served sandboxed.
 CREATE TABLE IF NOT EXISTS sites (
   id TEXT PRIMARY KEY,          -- 16 random hex characters: the link is unguessable
   login TEXT NOT NULL,
@@ -6,6 +6,15 @@ CREATE TABLE IF NOT EXISTS sites (
   created TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS sites_login ON sites (login, created);
+
+-- Pages their maker chose to keep past the 7 days (src/keep.js). active = 0: they stopped keeping it, and it stays up until `until`.
+CREATE TABLE IF NOT EXISTS kept_sites (
+  id TEXT PRIMARY KEY,          -- sites.id
+  login TEXT NOT NULL,
+  until TEXT NOT NULL,          -- a guest: 90 days; signed in: 9999-12-31
+  active INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS kept_sites_login ON kept_sites (login);
 
 -- Photos drawn for layout pages, counted per day: one row per login and one for everybody (login '*').
 CREATE TABLE IF NOT EXISTS site_photos (

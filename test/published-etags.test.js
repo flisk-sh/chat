@@ -8,7 +8,7 @@ const request = (path, init, env) => handle(new Request(url + path, init), env);
 for (const path of [`/s/${id}`, '/apple-touch-icon.png']) {
   test(`${path} revalidates for GET and HEAD`, async () => {
     const row = { id, login: 'owner', created: new Date().toISOString(), html: '<p>About us</p>' };
-    const env = { DB: { prepare: () => ({ bind: () => ({ first: async () => row }) }) } };
+    const env = { DB: { prepare: (sql) => ({ bind: () => ({ first: async () => (sql.includes('kept_sites') ? null : row) }) }) } };
     const first = await request(path, {}, env);
     const etag = first.headers.get('etag');
     expect(etag).toMatch(/^"[a-f0-9]{64}"$/);

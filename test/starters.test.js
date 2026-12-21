@@ -47,6 +47,8 @@ describe('the example chips', () => {
       expect(r.answer).not.toContain('?');
       expect(r.stats.firstAction).toBe('site');
       expect(events.filter((e) => e.type === 'answer').map((e) => e.text)).toEqual([r.answer]);
+      // Without this event the page shows a bare link: no Preview, no Open, no Keep this page.
+      expect(events.filter((e) => e.published).map((e) => e.published)).toEqual([LINK]);
       expect(events.some((e) => e.type === 'reroute' || e.type === 'retry')).toBe(false);
     });
   }
