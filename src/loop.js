@@ -10,7 +10,7 @@ import { cleanVideo, makeVideo } from './video.js';
 import { cleanSystem, makeSystem } from './system.js';
 import { cleanShare, KEEP_DAYS, shareApp } from './share.js';
 import { SHOP_ASK, cleanShop, shouldAskShop } from './shop.js';
-import { cleanSite, LAYOUTS, photoPrompt, renderSite } from './sites.js';
+import { cleanSite, LAYOUTS, groundPortfolio, photoPrompt, renderSite } from './sites.js';
 import { appShape, blueprint, matchBlueprint } from './app-site.js';
 import { withLook } from './kit.js';
 import { withPageLang } from './lang.js';
@@ -1338,7 +1338,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         const kept = keepSite(before, action.spec, task);
         if (kept.error) shown = { error: kept.error };
         else {
-        action.spec = kept.spec;
+        action.spec = groundPortfolio(kept.spec, task);
         stats.copy = true;
         emit({ type: 'site', layout: action.spec.layout, title: action.spec.title });
         // The photo is a nice extra: when it cannot be drawn the page is published with its plain hero.

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { MAX_LAYOUT_BYTES, parseAction, runTask } from '../src/loop.js';
 import { SYSTEM } from '../src/prompt.js';
 import { BROWSER_NOTE } from '../src/browserpod.js';
-import { ACCENTS, SITE_HELP, cleanSite, LAYOUTS, money, photoPrompt, renderSite } from '../src/sites.js';
+import { ACCENTS, SITE_HELP, cleanSite, groundPortfolio, LAYOUTS, money, photoPrompt, renderSite } from '../src/sites.js';
 import { withPageLang } from '../src/lang.js';
 import { PHOTOS_PER_DAY, PHOTOS_PER_LOGIN, pollinationsPhoto, sitePhoto } from '../src/photo.js';
 
@@ -611,4 +611,30 @@ test('localizes menu controls without translating the menu itself', () => {
   for (const label of ['席を予約する', 'メニューを見る', '営業時間', '住所を追加', '電話番号を追加', 'お飲み物', 'コーヒー']) {
     expect(html).toContain(label);
   }
+});
+
+describe('a portfolio never states facts the user did not give (#842)', () => {
+  const task = 'A photographer\'s portfolio for Lena Park, wedding and portrait photography, with 3 packages: Essential 900 dollars, Signature 1,800 dollars, Premium 3,200 dollars';
+  const spec = cleanSite({
+    layout: 'portfolio', title: 'Lena Park', tagline: 'Wedding and portrait photography',
+    about: 'Lena Park is a photographer. Based in Portland, she has photographed over 200 weddings across the Pacific Northwest. She loves light.',
+    projects: [{ title: 'Essential', text: '4 hours of coverage and 50 edited photos.' }, { title: 'Signature', text: 'Wedding and portrait sessions.' }],
+  });
+  test('no city, count or number the prompt lacks survives', () => {
+    const out = groundPortfolio(spec, task);
+    expect(out.about).toBe('Lena Park is a photographer. She loves light.');
+    expect(out.projects[0].text).toBe('');
+    expect(out.projects[1].text).toBe('Wedding and portrait sessions.');
+    const body = renderSite(out).replace(/<style>[\s\S]*?<\/style>/g, '');
+    for (const bad of ['Portland', '200 ', 'Pacific', 'edited photos']) expect(body).not.toContain(bad);
+  });
+  test('a place or number the user typed stays', () => {
+    const out = groundPortfolio(spec, `${task}, based in Portland, 200 weddings, Pacific Northwest`);
+    expect(out.about).toContain('Portland');
+    expect(out.about).toContain('200 weddings');
+  });
+  test('other layouts are untouched', () => {
+    const menu = cleanSite(SAMPLES.menu);
+    expect(groundPortfolio(menu, 'x')).toBe(menu);
+  });
 });
