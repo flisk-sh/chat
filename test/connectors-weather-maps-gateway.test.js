@@ -142,3 +142,14 @@ describe('find place with no town (#700)', () => {
     }
   });
 });
+
+describe('a very long route (#701)', () => {
+  it('asks to check both ends, and a short one does not', async () => {
+    const run = async (km) => {
+      const g = gateway({ 'maps.directions': { summary: `Ljubljana to Atlantis by car: ${km} km, about 3011 min.`, steps: [{ text: 'Go', meters: 2000 }], mapUrl: 'https://maps.flisk.si/?r=1' } });
+      return (await runConnector({ id: 'maps', cmd: 'directions', from: 'Ljubljana', to: 'Atlantis' }, { env, login: 'ada', fetchImpl: g.fetchImpl })).text;
+    };
+    expect(await run('4178.0')).toContain('That is 4178 km. Check on the map');
+    expect(await run('57.2')).not.toContain('Check on the map');
+  });
+});

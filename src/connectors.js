@@ -129,7 +129,7 @@ async function mapsViaGateway(req, env, login, fetchImpl) {
     const d = formatDirections(r.data || {});
     const link = safeUrl(r.data?.mapUrl);
     const shown = d.truncated ? [...d.steps, `_${d.total} steps in all; the map has every one._`] : d.steps;
-    return ok([`**${esc(clip(d.summary, 200))}**`, '', ...shown.map((l) => (l === '…' ? l : l.startsWith('_') ? `\n${l}` : `- ${esc(clip(l, 200))}`)), ...(link ? ['', `[Open on the map](${link})`] : [])].join('\n'));
+    return ok([`**${esc(clip(d.summary, 200))}**`, '', ...farNote(d.summary), ...shown.map((l) => (l === '…' ? l : l.startsWith('_') ? `\n${l}` : `- ${esc(clip(l, 200))}`)), ...(link ? ['', `[Open on the map](${link})`] : [])].join('\n'));
   }
   if (req.cmd === 'find-place') {
     const q = clip(req.query, 200);
@@ -155,6 +155,13 @@ const bareKind = (q) => {
   return KINDS.has(kind) ? kind : '';
 };
 
+// A route this long is often a wrong match for a vague or mistyped name ("Atlantis"), and maps does not say which place
+// it took (#701), so the answer asks.
+const farNote = (summary) => {
+  const km = Number(/(\d+(?:\.\d+)?) km\b/.exec(summary)?.[1] || 0);
+  return km > 1500 ? [`That is ${Math.round(km)} km. Check on the map that both ends are the places you meant.`, ''] : [];
+};
+
 async function runMaps(req, { env, fetchImpl, login }) {
   const kind = req.cmd === 'find-place' ? bareKind(clip(req.query, 200)) : '';
   if (kind) return ok(`Near where? Say the town too, for example "find place ${kind} Ljubljana".`);
@@ -177,7 +184,7 @@ async function runMaps(req, { env, fetchImpl, login }) {
     let steps = all.filter((l, i) => i === 0 || i === all.length - 1 || meters(l) >= 1000 || (all.length <= 12 && !/^Leave the roundabout/.test(l)));
     if (steps.length > 12) steps = [...steps.slice(0, 8), '…', ...steps.slice(-3)];
     const shown = steps.length < all.length ? [...steps, `_${all.length} steps in all; the map has every one._`] : steps;
-    return ok([`**${esc(clip(lines[0], 200))}**`, '', ...shown.map((l) => (l === '…' ? l : l.startsWith('_') ? `\n${l}` : `- ${esc(clip(l, 200))}`)), ...(link ? ['', `[Open on the map](${link})`] : [])].join('\n'));
+    return ok([`**${esc(clip(lines[0], 200))}**`, '', ...farNote(lines[0]), ...shown.map((l) => (l === '…' ? l : l.startsWith('_') ? `\n${l}` : `- ${esc(clip(l, 200))}`)), ...(link ? ['', `[Open on the map](${link})`] : [])].join('\n'));
   }
   if (req.cmd === 'find-place') {
     const q = clip(req.query, 200);
