@@ -144,9 +144,9 @@ test('a guest sees what they get and three concrete examples, not category names
   expect(app).toContain("const guestHome = !!BOOT.login && !!BOOT.anon;");
   expect(app).toContain("'Describe a website or app. Get a live link.'");
   expect(app).toContain("guestHome ? GUEST_STARTERS : (BOOT.cats || []).slice(0, 6)");
-  // The chips come from src/starters.js, which also holds the ready page each one makes (test/starters.test.js).
-  expect(app).toContain("const GUEST_STARTERS = STARTERS.map(({label, prompt}) => ({label, prompt}));");
-  const examples = read('src/starters.js').match(/label: '[^']*'/g).join(' ');
+  // The chips come from src/starter-chips.js; src/starters.js holds the ready page each one makes (test/starters.test.js).
+  expect(app).toContain('const GUEST_STARTERS = CHIPS;');
+  const examples = read('src/starter-chips.js').match(/label: '[^']*'/g).join(' ');
   expect(examples.match(/label: '/g).length).toBe(3);
   // Plain words a first-time visitor knows: no jargon in the heading, the lead or the examples.
   const copy = ["Describe a website or app. Get a live link.", 'Free, no sign-up. Pick an example or type your own.', examples].join(' ');

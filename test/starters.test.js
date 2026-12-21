@@ -26,12 +26,14 @@ async function send(task, { model = noModel, history = [], publish } = {}) {
 }
 
 describe('the example chips', () => {
-  test('both chat pages show exactly these three examples, read from src/starters.js', () => {
+  test('both chat pages show exactly these three examples, and the app carries none of their ready pages', () => {
     expect(STARTERS.map((s) => s.label)).toEqual(['A coffee shop website', 'A wedding invite page', 'A bakery menu page']);
     expect(read('src/page.js')).toContain('${STARTERS.map((x) => `<button type="button" class="eg" data-t="${esc(x.prompt)}">${esc(x.label)}</button>`)');
-    expect(read('web/src/App.jsx')).toContain('const GUEST_STARTERS = STARTERS.map(');
+    expect(read('web/src/App.jsx')).toContain('const GUEST_STARTERS = CHIPS;');
     const built = read('src/app.generated.js'); // what / really serves
     for (const s of STARTERS) expect(built).toContain(s.prompt);
+    // The ready pages stay in the Worker: in the app's bundle they pushed it over its size budget.
+    for (const s of STARTERS) expect(built).not.toContain(s.site.title);
   });
 
   for (const s of STARTERS) {
