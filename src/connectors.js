@@ -158,7 +158,9 @@ const bareKind = (q) => {
 // A route this long is often a wrong match for a vague or mistyped name ("Atlantis"), and maps does not say which place
 // it took (#701), so the answer asks.
 const farNote = (summary) => {
-  const km = Number(/(\d+(?:\.\d+)?) km\b/.exec(summary)?.[1] || 0);
+  // Read from the words, not a regex, which backtracks on a long run of digits (SonarCloud S8786).
+  const words = String(summary).split(' ');
+  const km = Number(words[words.findIndex((w) => w === 'km,' || w === 'km.' || w === 'km') - 1]) || 0;
   return km > 1500 ? [`That is ${Math.round(km)} km. Check on the map that both ends are the places you meant.`, ''] : [];
 };
 
