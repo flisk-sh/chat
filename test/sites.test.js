@@ -193,7 +193,8 @@ describe('the model can ask for a layout', () => {
     const published = [];
     const events = [];
     const model = scripted(JSON.stringify({ site: SAMPLES.menu }), '{"say": "Your bakery page: https://chat.flisk.si/s/abc"}');
-    const r = await runTask({ task: 'a menu page for my bakery', model, computer, emit: (e) => events.push(e), publish: async (html) => (published.push(html), { url: 'https://chat.flisk.si/s/abc' }) });
+    const r = await runTask({ task: 'a menu page for my bakery', model, computer, emit: (e) => events.push(e), publish: async (html) => (published.push(html), { url: 'https://chat.flisk.si/s/abc', warning: 'large layout' }) });
+    expect(events).toContainEqual({ type: 'output', published: 'https://chat.flisk.si/s/abc', warning: 'large layout' });
     expect(started).toBe(0);
     expect(published).toHaveLength(1);
     expect(published[0]).toContain('Sourdough');
