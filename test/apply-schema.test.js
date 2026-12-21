@@ -26,6 +26,9 @@ test('every CREATE statement in schema.sql is found and safe to re-run', () => {
 
 test('the deploy workflow applies the schema before the Worker, without blocking the deploy', () => {
   const yml = read('.github/workflows/deploy.yml');
+  // The Worker itself is deployed by the shared deploy-worker.yml, which runs the `build` input before it deploys.
+  expect(yml).toContain('deploy-worker.yml');
   expect(yml.indexOf('bun scripts/apply-schema.mjs ||')).toBeGreaterThan(0);
-  expect(yml.indexOf('bun scripts/apply-schema.mjs')).toBeLessThan(yml.indexOf('wrangler@4 deploy'));
+  expect(yml.indexOf('build: |')).toBeLessThan(yml.indexOf('bun scripts/apply-schema.mjs'));
+  expect(yml).toContain('database: false');
 });
