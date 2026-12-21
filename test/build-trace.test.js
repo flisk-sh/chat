@@ -187,8 +187,8 @@ describe('POST /api/run', () => {
   });
 
   test('with no computer connected the trace says computer=none', async () => {
-    // Broken action JSON to the last step: no computer is ever asked for, and the budget ends with nothing.
-    const w = world(Array(8).fill('{"run": "echo "x""}'), { connected: false });
+    // Broken action JSON to the last step (the first 3 retries are free, #696): no computer is ever asked for, and the budget ends with nothing.
+    const w = world(Array(11).fill('{"run": "echo "x""}'), { connected: false });
     await post(w);
     expect(w.builds()).toHaveLength(1);
     expect(w.builds()[0]).toMatchObject({ actual: 'computer=none steps=8/8 published=0' });
