@@ -30,6 +30,7 @@ import { appPage, cleanModels, compactMessagePage, DEFAULT_MODELS, FAVICON_SVG, 
 import { deleteSettings, loadSettings, saveSettings } from './keys.js';
 import { githubWebhook, reportLostReviews, REVIEWS_PER_DAY } from './review.js';
 import { runResult } from './run.js';
+import { isKept, keepSite } from './keep.js';
 import { KEEP_DAYS, KEPT_PER_LOGIN } from './share.js';
 import { runOverSocket } from './browserpod.js';
 import { PHOTOS_PER_LOGIN, photoHistory, photosUsed, sitePhoto } from './photo.js';
@@ -267,7 +268,8 @@ async function adminRuns(request, env) {
   return json(200, { days, totals, byAi: byAi.results, recent: recent.results, reviews, recentReviews: recentReviews.results });
 }
 
-// A site a task made (limit: a layout page with its photo may be bigger): stored as one HTML file, linked by an unguessable id, kept 7 days, the oldest dropped over 5.
+// A site a task made (limit: a layout page with its photo may be bigger): stored as one HTML file, linked by an unguessable id, up for 7 days, the oldest dropped over 5.
+// A page its maker keeps (src/keep.js) is neither dropped nor counted here.
 export const WARN_SITE_BYTES = 300_000;
 export async function publishSite(env, login, content, origin, limit = MAX_SITE_BYTES) {
   const bytes = new TextEncoder().encode(String(content)).length;
@@ -276,7 +278,10 @@ export async function publishSite(env, login, content, origin, limit = MAX_SITE_
   const id = hex(8);
   await env.DB.prepare('INSERT INTO sites (id, login, html, created) VALUES (?, ?, ?, ?)').bind(id, login, content, new Date().toISOString()).run();
   // Shops share the table (ids "shop-..."); they are counted and dropped on their own, never here.
-  await env.DB.prepare("DELETE FROM sites WHERE login = ? AND id NOT LIKE 'shop-%' AND id NOT IN (SELECT id FROM sites WHERE login = ? AND id NOT LIKE 'shop-%' ORDER BY created DESC LIMIT ?)").bind(login, login, SITES_PER_LOGIN).run();
+  const nowIso = new Date().toISOString();
+  await env.DB.prepare(`DELETE FROM sites WHERE login = ? AND id NOT LIKE 'shop-%' AND id NOT IN (SELECT id FROM kept_sites WHERE until > ?)
+    AND id NOT IN (SELECT id FROM sites WHERE login = ? AND id NOT LIKE 'shop-%' AND id NOT IN (SELECT id FROM kept_sites WHERE until > ?) ORDER BY created DESC LIMIT ?)`)
+    .bind(login, nowIso, login, nowIso, SITES_PER_LOGIN).run().catch((e) => console.error('old pages not dropped', e)); // the new page is up either way
   const url = `${(env.APP_ORIGIN || origin).replace(/\/$/, '')}/s/${id}`;
   const warning = bytes > WARN_SITE_BYTES ? `the page is ${bytes} bytes (over ${WARN_SITE_BYTES} bytes): consider shrinking or externalizing large inlined images` : undefined;
   return warning ? { url, warning } : { url };
@@ -367,8 +372,13 @@ export async function cleanExpired(env, nowMs = Date.now(), batchLimit = 200) {
     return res?.meta?.changes ?? 0;
   };
 
+  // Old pages go, except those still kept; then the marks whose page is gone.
+  const nowIso = new Date(nowMs).toISOString();
+  const oldSites = await env.DB.prepare('DELETE FROM sites WHERE rowid IN (SELECT rowid FROM sites WHERE created < ? AND id NOT IN (SELECT id FROM kept_sites WHERE until > ?) LIMIT ?)').bind(siteCutoff, nowIso, batchLimit).run();
+  await env.DB.prepare('DELETE FROM kept_sites WHERE rowid IN (SELECT rowid FROM kept_sites WHERE until <= ? LIMIT ?)').bind(nowIso, batchLimit).run();
+
   return {
-    sites: await del('sites', 'created', siteCutoff),
+    sites: oldSites?.meta?.changes ?? 0,
     videos: await del('videos', 'created', siteCutoff),
     images: await del('images', 'created', imageCutoff),
     site_photos: await del('site_photos', 'day', dayCutoff),
@@ -633,7 +643,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   const sm = /^\/s\/([a-f0-9]{16})$/.exec(path);
   if (sm && request.method === 'GET') {
     const row = await env.DB.prepare("SELECT * FROM sites WHERE id = ? AND id NOT LIKE 'shop-%'").bind(sm[1]).first();
-    if (!row || Date.now() - Date.parse(row.created) > SITE_DAYS * 86400_000) return html(notFoundPage('Page not found', 'This page expired or never existed.'), 404);
+    if (!row || (Date.now() - Date.parse(row.created) > SITE_DAYS * 86400_000 && !(await isKept(env, row.id)))) return html(notFoundPage('Page not found', 'This page expired or never existed.'), 404);
     return siteResponse(request, row);
   }
 
@@ -763,6 +773,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     '/api/answer',
     '/api/run',
     '/api/connections',
+    '/api/keep',
     '/api/shop-store',
     '/api/shop-create',
     '/api/review-ai',
@@ -981,6 +992,15 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       if (anon) return json(403, { error: 'sign in with GitHub first' });
       const r = await gatewayApprove(env, login, pendingApprove[1], fetchImpl);
       return json(r.status, r.body);
+    }
+
+    // "Keep this page": the maker's own session, guest or signed in, is the proof (src/keep.js).
+    if (path === '/api/keep') {
+      const body = await readJson(request);
+      if (!body || typeof body !== 'object') return json(400, { error: 'not allowed' });
+      if (await overQuota(env, 'keep', { anon, id: await who(login) })) return json(429, { error: 'That is enough for today. Try again tomorrow.' });
+      const r = await keepSite(env, login, body.id, body.on !== false);
+      return json(r.status, r.error ? { error: r.error } : { ok: true, kept: r.kept, until: r.until });
     }
 
     // The owner attaches a PUBLIC Thor store to one of their own shops (no token; a protected store stays a preview). Never from the model.

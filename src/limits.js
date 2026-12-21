@@ -27,6 +27,7 @@ export const ANON_CONNECTOR_PER_DAY = 100;
 // SHOP_QUOTA: store calls (cart actions, and page loads that read Thor) per visitor network address per day.
 export const SHOPS_PER_LOGIN = 2;
 export const SHOP_QUOTA = 600;
+export const KEEP_TRIES_PER_DAY = 30; // presses of Keep / Stop keeping, per login (a guest: per network address) per day
 export const SHOP_STORE_PER_DAY = 20; // attaching a public store, per owner per day
 export const SPEAK_PER_DAY = 2000;
 export const ANON_SPEAK_PER_DAY = 600; // one ask per sentence: 150 ran out after a few talks and the page fell back to the robotic browser voice
@@ -45,6 +46,7 @@ const KINDS = {
   memo: [MEMO_PER_DAY, ANON_MEMO_PER_DAY, 'memo-limit', 'memo-anon'],
   speak: [SPEAK_PER_DAY, ANON_SPEAK_PER_DAY, 'speak-limit', 'speak-anon'],
   connector: [CONNECTOR_PER_DAY, ANON_CONNECTOR_PER_DAY, 'connector-limit', 'connector-anon'],
+  keep: [KEEP_TRIES_PER_DAY, KEEP_TRIES_PER_DAY, 'keep-limit', 'keep-anon'],
   'shop-store': [SHOP_STORE_PER_DAY, SHOP_STORE_PER_DAY, 'shop-store-limit', 'shop-store-anon'],
   shop: [SHOP_QUOTA, SHOP_QUOTA, 'shop-limit', 'shop-anon'],
 };

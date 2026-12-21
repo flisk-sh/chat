@@ -928,6 +928,8 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       stats.copy = true;
       links.push(made.url);
       const text = starterAnswer(starter, made.url);
+      // The page draws its card (Preview, Open, Keep this page) from this event; the link in the text alone is only text.
+      emit({ type: 'output', published: made.url });
       emit({ type: 'answer', text });
       return await finish(text);
     }

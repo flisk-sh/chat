@@ -75,7 +75,7 @@ Ask for a task or a website. A free model plans it, a real computer from [fleet]
 - The model is [Flisk Inference](https://inference.flisk.si) (`flisk-wolf-chat`, free).
 - Computers come from your own sandbox account (Daytona, Upstash Box, E2B, Isorun). Paste one key the first time a task needs a computer. It is stored encrypted in fleet.
 - With no sandbox account connected, a task runs on the **browser computer**: a small Linux inside the visitor's own tab ([linux2wasm](https://github.com/flisk-sh/linux2wasm), served by fleet at `/browserpod/`). No key, no cost. It has busybox `sh` only: no internet, Python, Node or Flisk, and no public link for a port, so it fits "make a website" and file tasks. The page opens a WebSocket to `/api/run`; chat thinks, the tab runs each step (`src/browserpod.js`). `BROWSER_POD_URL` moves it, and an empty value turns it off.
-- "Make a website": the model writes one `index.html`, chat stores it and serves it at `/s/<id>` in a sandbox (no cookies, noindex, 7 days, 5 per person, 200 KB).
+- "Make a website": the model writes one `index.html`, chat stores it and serves it at `/s/<id>` in a sandbox (no cookies, noindex, 7 days, 5 per person, 200 KB). **Keep this page** keeps its link up: no end date when signed in, 90 days for a guest, 5 kept pages each.
 - 20 tasks a day signed in (10 for guests).
 
 ### Prerequisites
@@ -243,7 +243,7 @@ Settings has a Computers page that opens fleet, where you connect the computers 
 
 - **Sign-in.** GitHub only. The session secret is required, or sign-in shows "Sign-in is not set up".
 - **Keys.** The sandbox key you paste is stored encrypted in fleet. `KEY_SECRET` encrypts saved AI keys. Never change it.
-- **Published sites.** Served in a sandbox with no cookies, noindex, for 7 days, 5 per person, 200 KB each.
+- **Published sites.** Served in a sandbox with no cookies, noindex, for 7 days (longer when their maker keeps them), 5 per person, 200 KB each.
 - **Reporting.** Do not report vulnerabilities in public issues, discussions or pull requests. Submit a draft [security advisory](https://github.com/flisk-sh/chat/security/advisories/new) or write to security@flisk.si. Include reproduction steps, impact and affected configurations. Reports are acknowledged within 48 hours. Only the latest commit on `main` is supported. See [SECURITY.md](SECURITY.md).
 
 <div align="right">
