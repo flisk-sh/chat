@@ -235,3 +235,15 @@ test('the static home is left out for a signed-in visitor and for an embed (#625
   expect(chatPage({ embed: true })).not.toContain('<h1');
   expect(chatPage({ embed: true })).not.toContain('<noscript>');
 });
+
+test('each page has one address, and only the home pages are for search (#624, #629, #637)', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const env = { SESSION_SECRET: 'x'.repeat(32) };
+  const get = (p) => worker.fetch(new Request('https://chat.test' + p), env);
+  for (const [from, to] of [['/ja', '/ja/'], ['/de?utm=x', '/de/?utm=x'], ['//', '/'], ['//evil.example//x', '/evil.example/x']]) {
+    const res = await get(from);
+    expect({ from, status: res.status, to: res.headers.get('location') }).toEqual({ from, status: 301, to });
+  }
+  for (const p of ['/', '/ja/']) expect(await (await get(p)).text()).toContain('content="index,follow"');
+  for (const p of ['/settings', '/classic']) expect(await (await get(p)).text()).not.toContain('content="index,follow"');
+});

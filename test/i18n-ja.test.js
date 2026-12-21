@@ -59,7 +59,9 @@ test('the Worker serves /ja and /ja/ in Japanese and / in English, lists both in
   const get = (p) => worker.fetch(new Request(`https://chat.flisk.si${p}`), env, { waitUntil() {} });
   const [en, ja, ja2, map, robots] = await Promise.all([get('/'), get('/ja'), get('/ja/'), get('/sitemap.xml'), get('/robots.txt')]);
   expect(await en.text()).toContain('<html lang="en">');
-  for (const r of [ja, ja2]) { expect(r.status).toBe(200); expect(await r.text()).toContain('<html lang="ja">'); }
+  expect([ja.status, ja.headers.get('location')]).toEqual([301, '/ja/']); // one address per page (#624)
+  expect(ja2.status).toBe(200);
+  expect(await ja2.text()).toContain('<html lang="ja">');
   const xml = await map.text();
   expect(xml).toContain('<loc>https://chat.flisk.si/ja/</loc>');
   expect(xml).toContain('hreflang="ja" href="https://chat.flisk.si/ja/"');

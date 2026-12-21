@@ -484,6 +484,9 @@ export async function handle(request, env = {}, opts = {}) {
   return handleRequest(request, env, opts);
 }
 
+const LANG_DIRS = new Set(['/ja', '/zh', '/hi', '/de', '/uk', '/nl', '/ar', '/fr', '/es', '/da', '/tr']);
+const noIndex = (page) => page.replace('<meta name="robots" content="index,follow">', '<meta name="robots" content="noindex">');
+
 async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil = null, socketPair = null, now = Date.now(), commerceConn = null } = {}) {
   const url = new URL(request.url);
   const path = url.pathname.replace(/\/+$/, '') || '/';
@@ -791,6 +794,13 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const refund = async (force = false, result = null) => chosen.free && (force || !m.answered() || madeNothing(result)) && refundQuota(env, 'chat', { anon, id: await who(login) });
     return { m, refund };
   };
+  // One address per page: repeated slashes (#637) and a language page without its slash (#624) move to the canonical one.
+  if (request.method === 'GET') {
+    const clean = url.pathname.replace(/\/{2,}/g, '/');
+    const to = LANG_DIRS.has(clean) ? `${clean}/` : clean;
+    if (to !== url.pathname) return new Response(null, { status: 301, headers: { location: to + url.search } });
+  }
+
   if (request.method === 'GET' && (path === '/' || path === '/ja' || path === '/zh' || path === '/hi' || path === '/de' || ['/uk', '/nl', '/ar', '/fr', '/es', '/da', '/tr'].includes(path) || path === '/next' || path === '/classic' || path === '/embed' || path === '/settings' || path === '/reviews')) {
     // The new Astryx page is the home page; the previous page stays at /classic.
     const isApp = path !== '/classic';  // /settings and /reviews are the chat with the settings dialog open over it (the page script opens it)
@@ -813,10 +823,11 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const page = (opts) => {
       const inf = inferenceOrigin(env);
       const csp = withFrame(cspWithPod(pod, origin), inf);
-      if (isApp) return html(chatPage({ ...opts, models: [...models, ...logins], theme: embed ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), lang: path === '/ja' ? 'ja' : path === '/zh' ? 'zh' : path === '/hi' ? 'hi' : path === '/de' ? 'de' : ['uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'].find((c) => path === '/' + c) || 'en', geo, acceptLanguage: request.headers.get('accept-language') || '' }), 200, { 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
+      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, models: [...models, ...logins], theme: embed ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), lang: path === '/ja' ? 'ja' : path === '/zh' ? 'zh' : path === '/hi' ? 'hi' : path === '/de' ? 'de' : ['uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'].find((c) => path === '/' + c) || 'en', geo, acceptLanguage: request.headers.get('accept-language') || '' })), 200, { 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
       let body = appPage({ ...opts, models, theme, here, pod, inf, names });
       if (geo === 'UA') body = body.replace('<head>', `<head><script>window.__GEO="UA"</script>`);
-      return html(body, 200, { 'content-security-policy': csp });
+      // /classic is the previous page at its own address: it is not for search (#629).
+      return html(noIndex(body), 200, { 'content-security-policy': csp });
     };
     if (!session) {
       if (!env.SESSION_SECRET) return withLook(page({ login: null, connected: [] }));
