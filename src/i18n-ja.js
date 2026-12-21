@@ -912,6 +912,8 @@ JA_PATTERNS.push(
   [/^Paste your (.+) API key first, then press Run again\.$/, (m) => `先に ${m[1]} のAPIキーを貼り付けてから、もう一度「実行」を押してください。`],
   [/^Your (.+) API key$/, (m) => `あなたの ${m[1]} APIキー`],
   [/^(.+) API key$/, (m) => `${m[1]} APIキー`],
+  [/^step (\d+) of (\d+)$/, (m) => `ステップ ${m[1]}/${m[2]}`],
+  [/^step (\d+)$/, (m) => `ステップ ${m[1]}`],
   [/^Thinking, step (\d+)$/, (m) => `考え中、ステップ ${m[1]}`],
   [/^Computer ready on (.+)$/, (m) => `コンピューター準備完了:${m[1]}`],
   [/^Searching the web: (.+)$/, (m) => `ウェブを検索中:${m[1]}`],

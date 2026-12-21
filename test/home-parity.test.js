@@ -11,7 +11,8 @@ const built = read('src/app.generated.js'); // what / really serves
 
 test('every field a turn collects is read by the page', () => {
   // A field events.js fills but nothing renders is a card the visitor never sees (widgets, workers and browser were).
-  const internal = ['task', 'status', 'answer', 'podStarted', 'model', 'text'];
+  // step, of and startedAt are read by liveStatus in events.js, which draws the line under the running turn (#670).
+  const internal = ['task', 'status', 'answer', 'podStarted', 'model', 'text', 'step', 'of', 'startedAt'];
   for (const k of Object.keys(newTurn('x'))) {
     if (internal.includes(k)) continue;
     expect({k, read: new RegExp('t\\.' + k + '\\b').test(app)}).toEqual({k, read: true});
