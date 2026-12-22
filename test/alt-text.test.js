@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { FLEET_KEY } from './fleet-key.js';
 import { parseChatCommand } from '../web/src/chat-commands.js';
 import { altTextForFiles, ALT_TEXT_PROMPT, VISION_MODELS } from '../src/see.js';
 import { cleanFiles, runTask } from '../src/loop.js';
@@ -151,6 +152,7 @@ describe('altTextForFiles and runTask alt-text execution', () => {
 
   test('POST /api/run describes an attached photo via Workers AI when chat.alt-text is called', async () => {
     const env = {
+      ...FLEET_KEY,
       SESSION_SECRET: 's'.repeat(32),
       AI: { run: async () => ({ response: 'A white lighthouse overlooking calm blue water.' }) },
     };

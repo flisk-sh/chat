@@ -7,6 +7,7 @@ import {mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {handle} from '../src/index.js';
 import {makeSession} from '../src/session.js';
+import {FLEET_KEY} from '../test/fleet-key.js';
 
 const PORT = Number(process.env.PORT) || (process.argv.includes('--serve') ? 8788 : 0);
 const SHOTS = process.env.SHOTS || '';
@@ -133,7 +134,7 @@ const server = Bun.serve({
       const file = Bun.file(PUB + url.pathname);
       if (await file.exists()) return new Response(file);
     }
-    const env = {PUBLIC_ORIGIN: url.origin, SESSION_SECRET: SECRET, CONNECTORS_GATEWAY: '1', CONNECTORS_APP_SECRET: SECRET, CONNECTORS, FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 'x'.repeat(40), LIMIT_CACHE: cache, INFERENCE, INFERENCE_KEY: 'local-qa-only', INFERENCE_URL: 'https://inference.test/v1/chat/completions', BROWSER_POD_URL: ''};
+    const env = {PUBLIC_ORIGIN: url.origin, SESSION_SECRET: SECRET, CONNECTORS_GATEWAY: '1', CONNECTORS_APP_SECRET: SECRET, CONNECTORS, FLEET_URL: 'https://fleet.test', ...FLEET_KEY, LIMIT_CACHE: cache, INFERENCE, INFERENCE_KEY: 'local-qa-only', INFERENCE_URL: 'https://inference.test/v1/chat/completions', BROWSER_POD_URL: ''};
     // As behind Cloudflare: without this the Worker sends plain http to https.
     const asHttps = new Request(request);
     asHttps.headers.set('x-forwarded-proto', 'https');

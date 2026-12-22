@@ -2,11 +2,12 @@ import { expect, test } from 'bun:test';
 import { ANON_TALK_PER_DAY, ANON_TASKS_PER_DAY, handle } from '../src/index.js';
 import { TALK_BURST_LIMIT, TALK_BURST_WINDOW_MS } from '../src/limits.js';
 import { isAnon, makeSession, newAnonLogin, readSession } from '../src/session.js';
+import { FLEET_KEY } from './fleet-key.js';
 
 const ORIGIN = 'https://chat.test';
 const memCache = () => { const m = new Map(); return { match: async (k) => m.get(String(k.url || k))?.clone(), put: async (k, r) => { m.set(String(k.url || k), r); } }; };
 const INFERENCE = { fetch: async () => Response.json({ choices: [{ message: { content: 'Hello.' } }] }) };
-const env = () => ({ PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 'x'.repeat(40), LIMIT_CACHE: memCache(), INFERENCE, INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions' });
+const env = () => ({ PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', ...FLEET_KEY, LIMIT_CACHE: memCache(), INFERENCE, INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions' });
 const net = async (u, init) => (String(u).includes('/v1/connections') ? Response.json({ connections: { e2b: true } }) : Response.json({}));
 const home = (e, cookie = '') => handle(new Request(`${ORIGIN}/classic`, { headers: { cookie } }), e, { fetchImpl: net });
 const anonCookie = async (e) => (await makeSession(e, newAnonLogin())).split(';')[0];

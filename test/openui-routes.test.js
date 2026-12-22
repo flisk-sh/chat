@@ -11,6 +11,7 @@ import { i18nScript } from '../src/i18n.js';
 import { langScript } from '../src/i18n-script.js';
 import { CONNECTOR_PER_DAY, limitOf } from '../src/limits.js';
 import { makeSession, newAnonLogin } from '../src/session.js';
+import { FLEET_KEY } from './fleet-key.js';
 
 const ORIGIN = 'https://chat.test';
 const memCache = () => { const m = new Map(); return { match: async (k) => m.get(String(k.url || k))?.clone(), put: async (k, r) => { m.set(String(k.url || k), r); } }; };
@@ -126,7 +127,7 @@ describe('POST /api/ui-fix', () => {
 describe('/api/run flags', () => {
   const run = async (body) => {
     const looked = [];
-    const e = env({ FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 'x'.repeat(40), KEY_SECRET: 'k'.repeat(40), DB: { prepare: (sql) => { looked.push(sql); const q = { bind: () => q, first: async () => null, all: async () => ({ results: [] }), run: async () => ({}) }; return q; } } });
+    const e = env({ FLEET_URL: 'https://fleet.test', ...FLEET_KEY, KEY_SECRET: 'k'.repeat(40), DB: { prepare: (sql) => { looked.push(sql); const q = { bind: () => q, first: async () => null, all: async () => ({ results: [] }), run: async () => ({}) }; return q; } } });
     const cookie = (await makeSession(e, 'octocat')).split(';')[0];
     const seen = [];
     const model = openai('{"say":"hi"}', seen);

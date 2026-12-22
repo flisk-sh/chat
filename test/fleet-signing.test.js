@@ -21,9 +21,9 @@ const claims = ({ headers }, action) =>
   verifyServiceJwt(headers.authorization.replace('Bearer ', ''), { callers: { chat: { ...RULES, keys: { [KID]: pub } } }, aud: FLEET, action, now: Date.now() / 1000 });
 
 describe('signed calls to fleet', () => {
-  test('each one is signed for its own action and person, and carries no shared secret', async () => {
+  test('each one is signed for its own action and person, and carries no on-behalf-of header', async () => {
     const { sent, fetchImpl } = recorder();
-    const c = fleetClient({ [`FS1_KEY_${KID}`]: priv, FLEET_SERVICE_SECRET: 'shared', FLEET_URL: `${FLEET}/` }, 'octo', fetchImpl);
+    const c = fleetClient({ [`FS1_KEY_${KID}`]: priv, FLEET_URL: `${FLEET}/` }, 'octo', fetchImpl);
     const calls = [
       [() => c.start(['e2b']), 'pod_create', 'POST', '/v1/pods'],
       [() => c.run('a/b', 'ls'), 'pod_run', 'POST', '/v1/pods/a%2Fb/run'],
@@ -41,7 +41,6 @@ describe('signed calls to fleet', () => {
       expect([req.method, req.url]).toEqual([method, FLEET + path]);
       expect(await claims(req, action)).toMatchObject({ iss: 'chat', login: 'octo', why: 'person' });
       expect(req.headers['x-on-behalf-of']).toBeUndefined();
-      expect(JSON.stringify(req)).not.toContain('shared');
     }
     expect(new Set(sent.map((r) => r.headers.authorization)).size).toBe(sent.length);
   });
@@ -53,9 +52,9 @@ describe('signed calls to fleet', () => {
     expect(await claims(sent[0], 'pod_stop')).toMatchObject({ login: 'ada', why: 'cleanup' });
   });
 
-  test('without a key it uses the shared secret', async () => {
+  test('without a key it does not call fleet at all', async () => {
     const { sent, fetchImpl } = recorder();
-    await fleetClient({ FLEET_SERVICE_SECRET: 'shared' }, 'octo', fetchImpl).stop('p');
-    expect(sent[0].headers).toMatchObject({ authorization: 'Bearer shared', 'x-on-behalf-of': 'octo' });
+    expect((await fleetClient({}, 'octo', fetchImpl).stop('p')).error).toMatch(/signing key/);
+    expect(sent).toEqual([]);
   });
 });

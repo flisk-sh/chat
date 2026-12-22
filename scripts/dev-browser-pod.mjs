@@ -8,13 +8,14 @@ import { readFileSync } from 'node:fs';
 import { join, normalize } from 'node:path';
 import { handle } from '../src/index.js';
 import { fakeD1 } from '../test/d1.js';
+import { FLEET_KEY } from '../test/fleet-key.js';
 
 const web = process.argv[2];
 if (!web) throw new Error('give the path to fleet\'s web folder');
 const PORT = Number(process.env.PORT || 8853);
 const POD_PORT = PORT + 1;
 const ORIGIN = `http://localhost:${PORT}`;
-const env = { DB: fakeD1(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8')), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 'dev-only', FLEET_URL: 'https://fleet.invalid', FLEET_SERVICE_SECRET: 'x'.repeat(40), INFERENCE_KEY: 'dev', INFERENCE_URL: 'https://model.invalid/v1/chat/completions', BROWSER_POD_URL: `http://localhost:${POD_PORT}/browserpod/` };
+const env = { DB: fakeD1(readFileSync(new URL('../schema.sql', import.meta.url), 'utf8')), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 'dev-only', FLEET_URL: 'https://fleet.invalid', ...FLEET_KEY, INFERENCE_KEY: 'dev', INFERENCE_URL: 'https://model.invalid/v1/chat/completions', BROWSER_POD_URL: `http://localhost:${POD_PORT}/browserpod/` };
 
 const SITE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Moon Roast Coffee</title>
 <style>body{margin:0;font:18px/1.6 Georgia,serif;background:#f6efe6;color:#2b1d14}header{padding:18vh 8vw;background:#2b1d14;color:#f6efe6}h1{font-size:clamp(40px,8vw,96px);margin:0}main{padding:8vh 8vw;display:grid;gap:24px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr))}article{border-top:2px solid #2b1d14;padding-top:12px}</style></head>

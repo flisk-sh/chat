@@ -6,12 +6,13 @@ import { SYSTEM } from '../src/prompt.js';
 import { modelLabel, resolveModel } from '../src/model.js';
 import { EARTH_JS, shortCount, THREE_SRC, USERS, USERS_DATE } from '../src/earth.js';
 import { makeSession } from '../src/session.js';
+import { decodeJwt } from 'jose';
 import { fakeD1 } from './d1.js';
 import { COGITO_TYPE, cogitoStream, fromFrame } from '../src/cogito.js';
 
 const SCHEMA = readFileSync(new URL('../schema.sql', import.meta.url), 'utf8');
 const ORIGIN = 'https://chat.test';
-const env = (extra = {}) => ({ DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 'x'.repeat(40), INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions', ...extra });
+const env = (extra = {}) => ({ DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', ...FLEET_KEY, INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions', ...extra });
 
 // A fake fleet and a scripted model behind one fetch.
 function world({ connected = true, replies = [] } = {}) {
@@ -27,7 +28,7 @@ function world({ connected = true, replies = [] } = {}) {
       log.push({ model: body.messages });
       return Response.json({ choices: [{ message: { content: replies.shift() ?? '{"say":"out of script"}' } }] });
     }
-    state.onBehalf.add(init.headers['x-on-behalf-of']);
+    state.onBehalf.add(decodeJwt(init.headers.authorization.replace('Bearer ', '')).sub);
     log.push({ fleet: `${init.method} ${u.pathname}` });
     if (u.pathname === '/v1/connections' && init.method === 'GET') return Response.json({ connections: state.connected ? { daytona: { hint: 'abcd' } } : {} });
     if (u.pathname.startsWith('/v1/connections/') && init.method === 'PUT') {
@@ -674,6 +675,7 @@ test('a square is chosen only by a click or tap; hover just outlines it, and onl
 
 import { cleanFiles, putFile, runTask as runTask2 } from '../src/loop.js';
 import { explainModelError, modelFrom as modelFrom2 } from '../src/model.js';
+import { FLEET_KEY } from './fleet-key.js';
 
 describe('model errors a person can act on', () => {
   test('OpenRouter "Provider returned error" shows the real reason and a kind', () => {

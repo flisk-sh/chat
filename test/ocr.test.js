@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { FLEET_KEY } from './fleet-key.js';
 import { deflateSync } from 'node:zlib';
 import { extractPdfText, isPdfFile, isPhotoFile } from '../src/ocr.js';
 import { parseOcrCommand } from 'flisk-connectors/client/ocr.js';
@@ -175,6 +176,7 @@ describe('runTask and /api/run studio.ocr integration', () => {
 
   test('POST /api/run reads text from an attached photo via Workers AI when studio.ocr is called', async () => {
     const env = {
+      ...FLEET_KEY,
       SESSION_SECRET: 's'.repeat(32),
       AI: { run: async () => ({ response: 'HELLO WORLD' }) },
     };
@@ -200,7 +202,7 @@ describe('runTask and /api/run studio.ocr integration', () => {
 
 describe('POST /api/run reads a PDF the way the page sends it', () => {
   test('base64 PDF text comes back without a vision model or a computer', async () => {
-    const env = { SESSION_SECRET: 's'.repeat(32) };
+    const env = { ...FLEET_KEY, SESSION_SECRET: 's'.repeat(32) };
     const cookie = (await makeSession(env, 'ada')).split(';')[0];
     const pdf = '%PDF-1.4\n1 0 obj\n<< /Length 44 >>\nstream\nBT /F1 12 Tf 72 700 Td (Hello from a PDF) Tj ET\nendstream\nendobj\n%%EOF';
     const req = new Request('https://chat.flisk.si/api/run', {

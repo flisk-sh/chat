@@ -8,6 +8,7 @@ import { runOverSocket } from '../src/browserpod.js';
 import { handle } from '../src/index.js';
 import { makeSession } from '../src/session.js';
 import { fakeD1 } from './d1.js';
+import { FLEET_KEY } from './fleet-key.js';
 
 const run = (stats = {}, extra = {}) => ({ answer: 'Here is what happened.', links: [], steps: [], ms: 1200, stats: { build: true, step: 3, maxSteps: 8, ...stats }, ...extra });
 const failed = (type) => ({ action: { type }, error: 'boom' });
@@ -157,7 +158,7 @@ const SCHEMA = readFileSync(new URL('../schema.sql', import.meta.url), 'utf8');
 const ORIGIN = 'https://chat.test';
 const world = (replies, { connected = true } = {}) => {
   const traces = [];
-  const env = { DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 'x'.repeat(40), INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions', TRACE_KEY: 'tk', TRACES: { fetch: async (_u, init) => (traces.push(JSON.parse(init.body)), new Response('{}')) } };
+  const env = { DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', ...FLEET_KEY, INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions', TRACE_KEY: 'tk', TRACES: { fetch: async (_u, init) => (traces.push(JSON.parse(init.body)), new Response('{}')) } };
   const fetchImpl = async (url, init = {}) => {
     const u = new URL(url);
     if (u.host === 'inf.test') return Response.json({ choices: [{ message: { content: replies.shift() ?? '{"say":"out of script"}' } }], usage: { total_tokens: 100, cost: 0.000004 } });

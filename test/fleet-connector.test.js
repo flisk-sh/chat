@@ -3,6 +3,7 @@
 import { expect, test } from 'bun:test';
 import { CAPABILITIES } from '../src/capabilities.generated.js';
 import { fleetClient } from '../src/fleet.js';
+import { FLEET_KEY } from './fleet-key.js';
 
 const actions = CAPABILITIES.find((m) => m.service === 'fleet').capabilities;
 
@@ -19,7 +20,7 @@ test.each([
     seen = `${init.method} ${u.pathname}${u.search}`;
     return new Response('{}');
   };
-  await use(fleetClient({ FLEET_SERVICE_SECRET: 'test' }, 'octocat', fetchImpl));
+  await use(fleetClient({ ...FLEET_KEY }, 'octocat', fetchImpl));
   expect(seen).toBe(expected);
 });
 

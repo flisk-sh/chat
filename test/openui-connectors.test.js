@@ -13,6 +13,7 @@ import { TOOL_NAMES, createTools, isPrivateTool } from '../web/src/openui/tools.
 import { blockTools, createGate, privateNamesIn, visibleWords } from '../web/src/openui/private.js';
 import { cleanProps } from '../web/src/openui/rules.js';
 import { decide } from '../web/src/openui/View.jsx';
+import { FLEET_KEY } from './fleet-key.js';
 
 const dir = new URL('../node_modules/flisk-connectors/connectors/', import.meta.url);
 const MANIFESTS = readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => [f.slice(0, -5), JSON.parse(readFileSync(new URL(f, dir), 'utf8'))]);
@@ -21,7 +22,7 @@ const NAMES = Object.keys(CONNECTOR_TOOLS);
 
 const ORIGIN = 'https://chat.test';
 const memCache = () => { const m = new Map(); return { match: async (k) => m.get(String(k.url || k))?.clone(), put: async (k, r) => { m.set(String(k.url || k), r); } }; };
-const env = (extra = {}) => ({ PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', LIMIT_CACHE: memCache(), CONNECTORS_GATEWAY: '1', CONNECTORS_APP_SECRET: 'app', FLEET_SERVICE_SECRET: 'fleet', ...extra });
+const env = (extra = {}) => ({ PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', LIMIT_CACHE: memCache(), CONNECTORS_GATEWAY: '1', CONNECTORS_APP_SECRET: 'app', ...FLEET_KEY, ...extra });
 const cookie = async (e, login) => (await makeSession(e, login)).split(';')[0];
 const post = (e, c, body, { fetchImpl, origin = ORIGIN } = {}) => handle(new Request(`${ORIGIN}/api/ui-tool`, { method: 'POST', headers: { ...(c ? { cookie: c } : {}), origin, 'content-type': 'application/json', 'cf-connecting-ip': '5.5.5.5' }, body: JSON.stringify(body) }), e, { fetchImpl });
 const claimsOf = (init) => JSON.parse(atob(init.headers.authorization.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
