@@ -13,19 +13,20 @@ const ROUTES = Object.fromEntries(CAPABILITIES.find((m) => m.service === 'fleet'
 // The routes that file does not list.
 Object.assign(ROUTES, { pod_share: 'POST /v1/pods/{id}/public', connections: 'GET /v1/connections', connect_provider: 'PUT /v1/connections/{id}' });
 
-async function proof(env, base, login, action, why) {
+async function proof(env, base, login, action, why, iss = 'chat') {
   const key = newestKey(env);
   if (!key) throw new Error('chat has no signing key for fleet (FS1_KEY_<time>)');
-  const token = await signServiceJwt({ iss: 'chat', kid: key.kid, aud: new URL(base).origin, login, action, why }, key.privateKey, Date.now() / 1000);
+  const token = await signServiceJwt({ iss, kid: key.kid, aud: new URL(base).origin, login, action, why }, key.privateKey, Date.now() / 1000);
   return { authorization: `Bearer ${token}` };
 }
 
-export function fleetClient(env, login, fetchImpl = fetch) {
+// iss: who signs. Always chat, except chat's own live test, which has its own key and its own place in fleet's caller list.
+export function fleetClient(env, login, fetchImpl = fetch, { iss = 'chat' } = {}) {
   const base = (env.FLEET_URL || 'https://fleet.flisk.si').replace(/\/$/, '');
   // "pod_run" and a pod id -> POST /v1/pods/<id>/run
   const call = async (action, id, body, { query = '', timeoutMs = 10_000, why = 'person' } = {}) => {
     const [method, path] = ROUTES[action].split(' ');
-    const signed = await proof(env, base, login, action, why).catch((e) => ({ error: e.message }));
+    const signed = await proof(env, base, login, action, why, iss).catch((e) => ({ error: e.message }));
     if (signed.error) return { status: 500, data: {}, error: signed.error };
     const headers = { ...signed, 'content-type': 'application/json', 'user-agent': 'flisk-chat' };
     // A network failure (fleet down, DNS, timeout) is an answer like any other: callers already check `.error`, and the person
