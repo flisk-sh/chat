@@ -542,6 +542,12 @@ async function withGuestSession(request, env, opts) {
   headers.set('cookie', [...others, cookie.split(';')[0]].join('; '));
   const res = await handleRequest(new Request(request, { headers }), env, opts);
   if (res.status >= 400) return res; // refused: nothing was started, so nothing is stored
+  // A WebSocket upgrade keeps its socket: it is rebuilt from the socket itself, never copied through the body.
+  if (res.webSocket) {
+    const h = new Headers(res.headers);
+    h.append('set-cookie', cookie);
+    return new Response(null, { status: 101, webSocket: res.webSocket, headers: h });
+  }
   const out = new Response(res.body, res);
   out.headers.append('set-cookie', cookie);
   return out;
