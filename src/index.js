@@ -1,6 +1,6 @@
 import { OG_PNG } from './og.js';
 import { fence } from './safety.js';
-import { TOUCH_ICON_PNG } from './touch-icon.js';
+import { TOUCH_PNG_BASE64 } from './icon.js';
 import { cleanMemo, memoMessages } from './memo.js';
 import { detectLang, resolveLang } from './lang.js';
 import { verifyLoginToken } from './login-token.js';
@@ -490,6 +490,7 @@ function revalidatableResponse(request, body, etag, headers) {
   });
 }
 
+const TOUCH_ICON_PNG = Uint8Array.from(atob(TOUCH_PNG_BASE64), (c) => c.charCodeAt(0));
 let touchIconETag;
 
 async function siteResponse(request, row) {
