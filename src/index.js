@@ -52,7 +52,7 @@ import { buildOutcome, runEvents, runDetail, sampleRate, sendTrace } from './tra
 import { madeNothing, SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, limitOf, overBurstLimit, overDailyLimit, overQuota, refundQuota, taskLimitBody } from './limits.js';
 import { thorDone, thorGatewayStart, thorGatewayStores, thorStart, thorStores } from './connect-thor.js';
 import { forgetAllConnectorGrants } from './connector-grants.js';
-import { approve as gatewayApprove, connections as gatewayConnections, gatewayOn, isConnected as gatewayIsConnected, revoke as gatewayRevoke, revokeAll as gatewayRevokeAll, usesGateway } from './connectors-gateway.js';
+import { approve as gatewayApprove, connections as gatewayConnections, gatewayOn, isConnected as gatewayIsConnected, revoke as gatewayRevoke, usesGateway } from './connectors-gateway.js';
 import { connectGatewayPage } from './connect-generic.js';
 import { gatewayLookup, gatewayRead, gatewaySearchChat, viaGateway } from './web-search-gateway.js';
 
@@ -763,7 +763,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (request.headers.get('sec-fetch-site') === 'cross-site') return redirect('/');
     const was = await readSession(env, request);
     if (was && !isAnon(was.login)) { await Promise.resolve(forgetGithubToken(env, was.login)).catch(() => {}); await forgetLinearKey(env, was.login); await forgetAllConnectorGrants(env, was.login); }
-    if (was && !isAnon(was.login) && gatewayOn(env)) gatewayRevokeAll(env, was.login, fetchImpl).catch(() => {});
+    // Signing out of chat no longer revokes connectors.flisk.si connections (ADR 0128, changing 0007): an outside agent signed in
+    // by the same person would stop working without a word. The person ends connections on account.flisk.si.
     return redirect('/', { 'set-cookie': clearSession() });
   }
   // Reject unknown API paths before authentication, so typos return a JSON 404.
