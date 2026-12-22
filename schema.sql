@@ -171,3 +171,10 @@ CREATE TABLE IF NOT EXISTS limits (
   n INTEGER NOT NULL,
   PRIMARY KEY (day, scope, id)
 );
+
+-- The GitHub number each login name belongs to (src/people.js). github_id is empty when not known; reused = 1 keeps it empty.
+CREATE TABLE IF NOT EXISTS people (
+  login TEXT PRIMARY KEY,
+  github_id INTEGER,
+  reused INTEGER NOT NULL DEFAULT 0
+);

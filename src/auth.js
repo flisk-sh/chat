@@ -9,7 +9,7 @@ export function githubAuthorizeUrl(env, state) {
   return u.toString();
 }
 
-// { login, token, scope } of the person who signed in, or null.
+// { login, id, token, scope } of the person who signed in, or null.
 export async function githubLogin(env, code, fetchImpl = fetch) {
   const tokenRes = await fetchImpl('https://github.com/login/oauth/access_token', {
     method: 'POST',
@@ -20,6 +20,6 @@ export async function githubLogin(env, code, fetchImpl = fetch) {
   const token = got.access_token;
   if (!token) return null;
   const userRes = await fetchImpl('https://api.github.com/user', { headers: { authorization: `Bearer ${token}`, 'user-agent': 'flisk-chat', accept: 'application/vnd.github+json' } });
-  const login = (await userRes.json().catch(() => ({}))).login;
-  return typeof login === 'string' && /^[A-Za-z0-9-]{1,39}$/.test(login) ? { login, token, scope: String(got.scope || '') } : null;
+  const { login, id } = await userRes.json().catch(() => ({}));
+  return typeof login === 'string' && /^[A-Za-z0-9-]{1,39}$/.test(login) ? { login, id: Number.isSafeInteger(id) ? id : null, token, scope: String(got.scope || '') } : null;
 }

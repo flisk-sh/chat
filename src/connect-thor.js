@@ -2,6 +2,7 @@
 // login posts back a login token plus an opaque Thor grant. Chat checks the state it set, stores the grant (connector-grants.js)
 // and signs the visitor in, the same way /auth/done does. Nothing in this file reads or prints a Thor token.
 import { verifyLoginToken } from './login-token.js';
+import { claimName } from './people.js';
 import { makeSession } from './session.js';
 import { loadConnectorGrant, saveConnectorGrant } from './connector-grants.js';
 import { connectorsOrigin, mintAppToken, readAction } from './connectors-gateway.js';
@@ -65,9 +66,10 @@ export async function thorDone(request, env, origin, now = Date.now()) {
   const grant = String(form?.get('flisk_thor_grant') || '');
   const who = await verifyLoginToken(token, env.LOGIN_PUBLIC_KEY, origin, now);
   if (!who || !/^[A-Za-z0-9-]{1,39}$/.test(who.login) || /^anon-/i.test(who.login)) return fail('the sign-in expired');
+  if (!(await claimName(env, who.login, who.id))) return fail('this GitHub name belonged to another account in chat');
   if (!grant.startsWith('t1.') || !(await saveConnectorGrant(env, who.login, 'thor', grant, now))) return fail('the store could not be saved');
   const headers = new Headers({ location: '/?connected=thor', 'cache-control': 'no-store' });
-  headers.append('set-cookie', await makeSession(env, who.login, now));
+  headers.append('set-cookie', await makeSession(env, who.login, now, undefined, who.id));
   headers.append('set-cookie', stateCookie('', 0));
   return new Response(null, { status: 303, headers });
 }

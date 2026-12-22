@@ -54,6 +54,7 @@ import { asksBuild, MAX_TALK_SENTENCES, spokenReply, talkMessages, talkReply, tr
 export * from './voice.js';
 import { buildOutcome, runEvents, runDetail, sampleRate, sendTrace } from './trace.js';
 import { madeNothing, SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, limitOf, overBurstLimit, overDailyLimit, overQuota, refundQuota, taskLimitBody } from './limits.js';
+import { claimName, fillPeople } from './people.js';
 import { thorDone, thorGatewayStart, thorGatewayStores, thorStart, thorStores } from './connect-thor.js';
 import { forgetAllConnectorGrants } from './connector-grants.js';
 import { approve as gatewayApprove, connections as gatewayConnections, gatewayOn, isConnected as gatewayIsConnected, revoke as gatewayRevoke, usesGateway } from './connectors-gateway.js';
@@ -778,8 +779,9 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const st = url.searchParams.get('s') || '';
     const who = env.LOGIN_PUBLIC_KEY && env.SESSION_SECRET && st && st === cookie ? await verifyLoginToken(url.searchParams.get('flisk_token'), env.LOGIN_PUBLIC_KEY, origin) : null;
     if (!who || !/^[A-Za-z0-9-]{1,39}$/.test(who.login) || /^anon-/i.test(who.login)) return html(compactMessagePage('Sign-in failed', 'The sign-in link expired. Start again.'), 400);
+    if (!(await claimName(env, who.login, who.id, fetchImpl))) return nameTaken();
     const headers = new Headers({ location: nextPath(cookieValue(request, '__Host-chat_next')) });
-    headers.append('set-cookie', await makeSession(env, who.login));
+    headers.append('set-cookie', await makeSession(env, who.login, Date.now(), undefined, who.id));
     headers.append('set-cookie', nextCookie('/', 0));
     headers.append('set-cookie', '__Host-chat_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
     return new Response(null, { status: 303, headers });
@@ -792,9 +794,10 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const signed = await githubLogin(env, code, fetchImpl);
     const login = signed?.login;
     if (!login || /^anon-/i.test(login)) return html(compactMessagePage('Sign-in failed', "GitHub didn't confirm the sign-in. Start again."), 400);
+    if (!(await claimName(env, login, signed.id, fetchImpl))) return nameTaken();
     await saveGithubToken(env, login, signed.token, signed.scope).catch(() => {});
     const headers = new Headers({ location: nextPath(cookieValue(request, '__Host-chat_next')) });
-    headers.append('set-cookie', await makeSession(env, login));
+    headers.append('set-cookie', await makeSession(env, login, Date.now(), undefined, signed.id));
     headers.append('set-cookie', nextCookie('/', 0));
     headers.append('set-cookie', '__Host-chat_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
     return new Response(null, { status: 303, headers });
@@ -1405,9 +1408,12 @@ export default {
   scheduled: (event, env, ectx) => {
     ectx.waitUntil(cleanPods(env).then((r) => console.log('cleanPods', JSON.stringify(r))));
     ectx.waitUntil(cleanExpired(env).then((r) => console.log('cleanExpired', JSON.stringify(r))).catch((e) => console.log('cleanExpired failed', String(e?.message || e))));
+    ectx.waitUntil(fillPeople(env).then((r) => console.log('fillPeople', JSON.stringify(r))).catch((e) => console.log('fillPeople failed', String(e?.message || e))));
     ectx.waitUntil(reportLostReviews(env).then((r) => console.log('lostReviews', JSON.stringify(r))).catch((e) => console.log('lostReviews failed', String(e?.message || e))));
   },
 };
+
+const nameTaken = () => html(compactMessagePage('Sign-in refused', 'Another GitHub account used this name in chat before. What it saved stays with that account. You can still use chat without signing in.'), 403);
 
 // Where sign-in goes afterwards: only a connect link (/connect/<name> or /connect/<name>/start) is allowed, so it can never send someone off site.
 const NEXT = /^\/connect\/[a-z0-9-]{1,40}(\/start)?$/;
