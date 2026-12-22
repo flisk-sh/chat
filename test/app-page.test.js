@@ -26,10 +26,10 @@ test('a hostile value cannot close the boot script', () => {
 });
 
 test('the page policy allows the app files from this origin and no data: fonts (#351)', () => {
-  const csp = appCsp("default-src 'none'; style-src 'unsafe-inline'; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'");
+  const csp = appCsp("default-src 'none'; style-src 'unsafe-inline'; font-src https://fonts.gstatic.com https://flisk.si; script-src 'unsafe-inline'");
   expect(csp).toContain("script-src 'self' 'unsafe-inline'");
   expect(csp).toContain("style-src 'self' 'unsafe-inline'");
-  expect(csp).toContain("font-src 'self' https://fonts.gstatic.com");
+  expect(csp).toContain("font-src 'self' https://fonts.gstatic.com https://flisk.si");
   expect(csp).not.toContain('data:');
   expect(csp).toContain("default-src 'none'");
 });
@@ -246,4 +246,10 @@ test('each page has one address, and only the home pages are for search (#624, #
   }
   for (const p of ['/', '/ja/']) expect(await (await get(p)).text()).toContain('content="index,follow"');
   for (const p of ['/settings', '/classic']) expect(await (await get(p)).text()).not.toContain('content="index,follow"');
+});
+
+test('the page policy lets the shared bar load its fonts from flisk.si', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const r = await worker.fetch(new Request('https://chat.test/'), { SESSION_SECRET: 'x'.repeat(32) });
+  expect(r.headers.get('content-security-policy')).toMatch(/font-src [^;]*https:\/\/flisk\.si/);
 });
