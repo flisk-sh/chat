@@ -138,6 +138,19 @@ describe('Delete my data', () => {
     expect(DB.raw.query('SELECT COUNT(*) AS n FROM sites').get().n).toBe(1);
   });
 
+  test('POST /account/delete: a signed-in person with connections on: they are disconnected and the rows go', async () => {
+    const DB = fakeD1(SCHEMA);
+    const env = { DB, PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's'.repeat(32), CONNECTORS_GATEWAY: '1', CONNECTORS_APP_SECRET: 'x'.repeat(40) };
+    DB.raw.query('INSERT INTO sites (id, login, html, created) VALUES (?, ?, ?, ?)').run('s1', 'ann', '<p>', new Date().toISOString());
+    const cookie = (await makeSession(env, 'ann', Date.now(), 7)).split(';')[0];
+    const asked = [];
+    const fetchImpl = async (url) => { asked.push(new URL(url).pathname); return Response.json({ revoked: 0 }); };
+    const res = await handle(new Request(`${ORIGIN}/account/delete`, { method: 'POST', headers: { cookie, origin: ORIGIN } }), env, { fetchImpl });
+    expect(res.status).toBe(200);
+    expect(asked).toContain('/api/revoke-all');
+    expect(DB.raw.query('SELECT COUNT(*) AS n FROM sites').get().n).toBe(0);
+  });
+
   test('POST /account/delete: needs a session and the same origin, deletes, and clears the cookies; a guest can use it', async () => {
     const DB = fakeD1(SCHEMA);
     const env = { DB, PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's'.repeat(32), FLEET_URL: 'https://fleet.test' };
