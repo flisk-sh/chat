@@ -13,7 +13,7 @@ Nothing is stored on your device when you only open the page. The first thing th
 - `__Host-chat_sess`: your session. A guest gets it when they send their first task or press a button that needs it (90 days, a random id that looks like `anon-` and 16 characters, no name). Signing in with GitHub replaces it with a session for 7 days, which holds your GitHub login and account number. It is kept only in this browser and is not readable by scripts.
 - `chat_sess`: the guest session's old name. It is only read, never set again.
 - `chat_theme`: the look you picked on the classic page (365 days). Set only when you pick one.
-- `__Host-chat_state`, `__Host-chat_next`, `__Host-chat_thor_state`, `__Host-chat_linear`: set while you sign in or connect a service, kept 10 minutes.
+- `__Host-chat_state`, `__Host-chat_next`, `__Host-chat_linear`: set while you sign in or connect a service, kept 10 minutes.
 - Browser storage, written when you use the feature: your chats (`chat_history_v1`, kept in this browser), your language and look (`chat_lang`, `chat_scheme`), the AI you chose, and in a tab the task you were typing when you went to sign in. An AI key you paste is kept in this browser, encrypted, in IndexedDB (`chat_vault`). "Delete my data" does not clear browser storage: clear this site's data in your browser for that.
 
 ## What is stored on our servers
@@ -34,7 +34,7 @@ All of it is in one database at Cloudflare. A person's rows are deleted by the b
 - `github_tokens`: your GitHub token from signing in (permission `public_repo`), sealed with a server secret, so a task's computer can open pull requests as you. Replaced at every sign-in, deleted at sign-out, and after 30 days at the latest.
 - `ai_settings`: the AI you picked for pull request reviews, and its key, sealed with a server secret. Until you delete it in Settings, or after a year without saving it again.
 - `linear_tokens`: your Linear key, sealed. Deleted at sign-out, and after a year without saving it again.
-- `connector_grants`: the grant that login.flisk.si gives back for a service you connected, sealed. Deleted at sign-out, and after a year without saving it again.
+- `connector_grants`: sealed grants from an older way to connect a service. Nothing new is saved here. Deleted at sign-out, and a year after they were last saved.
 - `people`: your GitHub login and the number of your GitHub account, so that when a name passes to someone else, they cannot open what you saved. Kept until you press "Delete my data", which deletes it last.
 - `auto_repos`: repositories where you switched on "auto" reviews, with your login. Until you switch them off, or after a year.
 
