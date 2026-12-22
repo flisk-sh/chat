@@ -128,7 +128,7 @@ test('a computer that cannot be stopped: nothing is deleted and no access is end
     const before = dump(env);
     expect((await ask('DELETE')).status).toBe(502);
     expect(dump(env)).toEqual(before);
-    expect(calls.every((c) => c.url.startsWith(FLEET))).toBe(true);
+    expect(calls.every((c) => new URL(c.url).origin === FLEET)).toBe(true);
   }
   const gone = start({ 'fleet.test': 404 });
   await fill(gone.env, 'alice', 42);
