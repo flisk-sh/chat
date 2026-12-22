@@ -7,10 +7,11 @@ import { friendlyUrl, previewHost } from '../src/share.js';
 import { fleetClient } from '../src/fleet.js';
 import { indexHtml } from '../src/system.js';
 import { fakeD1 } from './d1.js';
+import { FLEET_KEY } from './fleet-key.js';
 
 const SCHEMA = readFileSync(new URL('../schema.sql', import.meta.url), 'utf8');
 const ORIGIN = 'https://chat.test';
-const env = (extra = {}) => ({ DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 'x'.repeat(40), INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions', ...extra });
+const env = (extra = {}) => ({ DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', ...FLEET_KEY, INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions', ...extra });
 
 describe('the Astryx app kit', () => {
   test('uses Astryx tokens in light and dark and stays small', () => {
@@ -86,8 +87,8 @@ describe('links on our own host', () => {
 
   test('a fleet share link is rewritten with APP_HOST, and left alone without it', async () => {
     const f = async () => new Response(JSON.stringify({ url: 'https://q-9-3000.preview.box.upstash.com' }), { status: 200 });
-    expect((await fleetClient({ APP_HOST: 'app.flisk.si', FLEET_SERVICE_SECRET: 'x' }, 'o', f).share('p', 3000, 's')).data.url).toBe('https://q-9-3000.app.flisk.si');
-    expect((await fleetClient({ FLEET_SERVICE_SECRET: 'x' }, 'o', f).share('p', 3000, 's')).data.url).toBe('https://q-9-3000.preview.box.upstash.com');
+    expect((await fleetClient({ APP_HOST: 'app.flisk.si', ...FLEET_KEY }, 'o', f).share('p', 3000, 's')).data.url).toBe('https://q-9-3000.app.flisk.si');
+    expect((await fleetClient({ ...FLEET_KEY }, 'o', f).share('p', 3000, 's')).data.url).toBe('https://q-9-3000.preview.box.upstash.com');
   });
 
   test('the Worker passes name-port.APP_HOST through to the sandbox preview', async () => {

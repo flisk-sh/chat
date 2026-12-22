@@ -1206,7 +1206,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const task = String(body?.task || '').trim();
       if (!task) return json(400, { error: 'type a task' });
       if (task.length > MAX_TASK) return json(400, { error: `keep the task under ${MAX_TASK} characters` });
-      const connections = await fleet.connections().catch(() => null);
+      // A signed-out guest has no GitHub login to sign for, so fleet is not asked: no computer is connected.
+      const connections = isAnon(login) ? {} : await fleet.connections().catch(() => null);
       if (connections === null) return json(502, { error: 'chat could not reach fleet, try again in a minute' });
       // No computer connected: answer straight away on the Worker, and only when the model asks for a computer, send the page
       // to start the one in the visitor's browser (body.pod). A plain question then needs no Linux boot (4 s on a phone).

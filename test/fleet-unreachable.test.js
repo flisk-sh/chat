@@ -6,26 +6,27 @@ import { handle } from '../src/index.js';
 import { fleetClient, UNREACHABLE } from '../src/fleet.js';
 import { makeSession } from '../src/session.js';
 import { fakeD1 } from './d1.js';
+import { FLEET_KEY } from './fleet-key.js';
 
 const SCHEMA = readFileSync(new URL('../schema.sql', import.meta.url), 'utf8');
 const ORIGIN = 'https://chat.test';
-const env = () => ({ DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 'x'.repeat(40), INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions' });
+const env = () => ({ DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', ...FLEET_KEY, INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions' });
 const down = async () => { throw new TypeError('fetch failed'); };
 
 describe('fleet unreachable', () => {
   test('a pod action returns an error instead of throwing', async () => {
-    const r = await fleetClient({ FLEET_SERVICE_SECRET: 'x' }, 'octo', down).start([]);
+    const r = await fleetClient({ ...FLEET_KEY }, 'octo', down).start([]);
     expect(r.error).toBe(UNREACHABLE);
     expect(r.data).toEqual({});
   });
 
   test('connections() throws the same message so callers can tell "no answer" from "no computers"', async () => {
-    await expect(fleetClient({ FLEET_SERVICE_SECRET: 'x' }, 'octo', down).connections()).rejects.toThrow(UNREACHABLE);
+    await expect(fleetClient({ ...FLEET_KEY }, 'octo', down).connections()).rejects.toThrow(UNREACHABLE);
   });
 
   test('fleet answering with an error is still passed through, not mistaken for unreachable', async () => {
     const fleet401 = async () => new Response(JSON.stringify({ error: 'bad secret' }), { status: 401 });
-    const r = await fleetClient({ FLEET_SERVICE_SECRET: 'x' }, 'octo', fleet401).start([]);
+    const r = await fleetClient({ ...FLEET_KEY }, 'octo', fleet401).start([]);
     expect(r.error).toBe('bad secret');
     expect(r.status).toBe(401);
   });

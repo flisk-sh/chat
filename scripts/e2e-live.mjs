@@ -3,19 +3,19 @@
 // Delete sends DELETE /api/<part>/<id> (200), and each change is still there (or gone) after a reload.
 // The computer is always deleted at the end.
 //
-// Needs: FLEET_SERVICE_SECRET (chat's secret for fleet) and UPSTASH_BOX_KEY (a test account's Upstash Box key, sent per
+// Needs: E2E_FS1_KID (12 digits) and E2E_FS1_KEY (the private key fleet trusts for chat, as chat's FS1_KEY_<time>) and UPSTASH_BOX_KEY (a test account's Upstash Box key, sent per
 // call in X-Upstash-Key and never stored). Optional: FLEET_URL, E2E_LOGIN. Run: node scripts/e2e-live.mjs
 import { fleetClient } from '../src/fleet.js';
 import { shareApp } from '../src/share.js';
 import { cleanSystem, makeSystem } from '../src/system.js';
 
-const { FLEET_SERVICE_SECRET, UPSTASH_BOX_KEY } = process.env;
-if (!FLEET_SERVICE_SECRET || !UPSTASH_BOX_KEY) {
-  console.log('Skipped: set FLEET_SERVICE_SECRET and UPSTASH_BOX_KEY to run the live check.');
+const { E2E_FS1_KID, E2E_FS1_KEY, UPSTASH_BOX_KEY } = process.env;
+if (!E2E_FS1_KID || !E2E_FS1_KEY || !UPSTASH_BOX_KEY) {
+  console.log('Skipped: set E2E_FS1_KID, E2E_FS1_KEY and UPSTASH_BOX_KEY to run the live check.');
   process.exit(0);
 }
 const { chromium } = await import('playwright');
-const env = { FLEET_URL: process.env.FLEET_URL || 'https://fleet.flisk.si', FLEET_SERVICE_SECRET };
+const env = { FLEET_URL: process.env.FLEET_URL || 'https://fleet.flisk.si', [`FS1_KEY_${E2E_FS1_KID}`]: E2E_FS1_KEY };
 const login = process.env.E2E_LOGIN || 'flisk-chat-e2e';
 const withKey = (url, init = {}) => fetch(url, { ...init, headers: { ...init.headers, 'x-upstash-key': UPSTASH_BOX_KEY } });
 const computer = fleetClient(env, login, withKey);

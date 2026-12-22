@@ -5,10 +5,11 @@ import { parseAction, runTask } from '../src/loop.js';
 import { bm25Rank, cleanMode, cleanQuery, parseDuckDuckGo, relevant, searchWeb, titled } from '../src/search.js';
 import { makeSession } from '../src/session.js';
 import { fakeD1 } from './d1.js';
+import { FLEET_KEY } from './fleet-key.js';
 
 const SCHEMA = readFileSync(new URL('../schema.sql', import.meta.url), 'utf8');
 const ORIGIN = 'https://chat.test';
-const env = () => ({ DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 'x'.repeat(40), INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions' });
+const env = () => ({ DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', ...FLEET_KEY, INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions' });
 
 // A model that plays a script and records every prompt it was sent.
 const scripted = (replies) => {

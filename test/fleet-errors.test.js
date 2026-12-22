@@ -2,12 +2,13 @@ import { test, expect } from 'bun:test';
 import { fleetClient } from '../src/fleet.js';
 import { handle } from '../src/index.js';
 import { makeSession } from '../src/session.js';
+import { FLEET_KEY } from './fleet-key.js';
 
 const env = {
   SESSION_SECRET: 'test-secret-test-secret',
   PUBLIC_ORIGIN: 'https://chat.flisk.si',
   FLEET_URL: 'https://fleet.flisk.si',
-  FLEET_SERVICE_SECRET: 'bad',
+  ...FLEET_KEY,
 };
 
 test("a fleet HTTP error is a 502, not 'connect a computer first'", async () => {

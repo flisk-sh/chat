@@ -78,7 +78,6 @@ database_id = "fea52917-992e-4d99-98c9-cf007f233fd7"
 
 # Secrets: GITHUB_CLIENT_ID, GITHUB_CLIENT_SECRET (OAuth app, callback https://chat.flisk.si/auth/callback),
 # SESSION_SECRET (long random), FS1_KEY_<time> (signs chat's calls to fleet; set and replaced by flisk-sh/secrets, never by hand),
-# FLEET_SERVICE_SECRET (used only while there is no FS1_KEY_<time>),
 # INFERENCE_KEY (one key from inference.flisk.si; chat counts each person's tasks itself).
 # Optional OPENROUTER_KEY (a free key from openrouter.ai/keys): when free Flisk Wolf is out of its daily budget, the
 # free choice falls back to OpenRouter's free models, then to a small Workers AI model (src/loop.js modelFrom).

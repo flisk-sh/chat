@@ -5,6 +5,7 @@ import { loadSettings, saveSettings } from '../src/keys.js';
 import { alertReview, reportLostReviews, cleanComments, diffLines, parseReview, priorityLine, verdictFor, verifySignature } from '../src/review.js';
 import { makeSession } from '../src/session.js';
 import { fakeD1 } from './d1.js';
+import { FLEET_KEY } from './fleet-key.js';
 
 const SCHEMA = readFileSync(new URL('../schema.sql', import.meta.url), 'utf8');
 const DIFF = 'diff --git a/src/a.js b/src/a.js\n--- a/src/a.js\n+++ b/src/a.js\n@@ -1,3 +1,4 @@\n const a = 1;\n-const b = 2;\n+const b = 3;\n+const c = eval(x);\n end\n';
@@ -20,7 +21,7 @@ const sign = async (secret, body) => {
 const event = (over = {}) => ({ action: 'created', installation: { id: 7 }, repository: { full_name: 'o/r' }, issue: { number: 5, state: 'open', pull_request: {} }, comment: { id: 99, body: '@flisk-chat review pr', user: { login: 'odykyi', type: 'User' } }, ...over });
 
 async function setup({ permission = 'write', model = { summary: 'Adds eval.', verdict: 'request_changes', comments: [{ path: 'src/a.js', line: 3, priority: 'P0', impact: 9, confidence: 9, ease: 8, body: 'eval is unsafe', suggestion: 'const c = parse(x);' }, { path: 'src/a.js', line: 99, body: 'not in the diff' }] }, reject = [], diff = DIFF, ...extra } = {}) {
-  const env = { DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: 'https://chat.test', SESSION_SECRET: 's', KEY_SECRET: 'k'.repeat(32), INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions', GITHUB_WEBHOOK_SECRET: 'whs', GITHUB_APP_ID: '123', GITHUB_APP_KEY: await pem(), FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 'x'.repeat(40), ...extra };
+  const env = { DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: 'https://chat.test', SESSION_SECRET: 's', KEY_SECRET: 'k'.repeat(32), INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions', GITHUB_WEBHOOK_SECRET: 'whs', GITHUB_APP_ID: '123', GITHUB_APP_KEY: await pem(), FLEET_URL: 'https://fleet.test', ...FLEET_KEY, ...extra };
   const calls = [];
   const stopped = [];
   const fleetDown = extra.fleetDown;

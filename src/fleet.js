@@ -1,6 +1,5 @@
 // Chat's view of fleet.flisk.si: a trusted site that signs users in itself and calls fleet for them. Every call is signed for one
-// person and one action (a JWT, flisk-sh/connectors ADR 0129). Until flisk-sh/secrets has given chat a key, the shared
-// FLEET_SERVICE_SECRET is used instead.
+// person and one action (a JWT, flisk-sh/connectors ADR 0129) with chat's FS1_KEY_<time>.
 // One computer (pod) per task: start on the first action, stop at the end, unless the task shared the running app (share.js).
 // The routes for pod actions come from fleet's connector file (capabilities/fleet.json).
 import { CAPABILITIES } from './capabilities.generated.js';
@@ -16,7 +15,7 @@ Object.assign(ROUTES, { pod_share: 'POST /v1/pods/{id}/public', connections: 'GE
 
 async function proof(env, base, login, action, why) {
   const key = newestKey(env);
-  if (!key) return { authorization: `Bearer ${env.FLEET_SERVICE_SECRET}`, 'x-on-behalf-of': login };
+  if (!key) throw new Error('chat has no signing key for fleet (FS1_KEY_<time>)');
   const token = await signServiceJwt({ iss: 'chat', kid: key.kid, aud: new URL(base).origin, login, action, why }, key.privateKey, Date.now() / 1000);
   return { authorization: `Bearer ${token}` };
 }
@@ -26,7 +25,9 @@ export function fleetClient(env, login, fetchImpl = fetch) {
   // "pod_run" and a pod id -> POST /v1/pods/<id>/run
   const call = async (action, id, body, { query = '', timeoutMs = 10_000, why = 'person' } = {}) => {
     const [method, path] = ROUTES[action].split(' ');
-    const headers = { ...(await proof(env, base, login, action, why)), 'content-type': 'application/json', 'user-agent': 'flisk-chat' };
+    const signed = await proof(env, base, login, action, why).catch((e) => ({ error: e.message }));
+    if (signed.error) return { status: 500, data: {}, error: signed.error };
+    const headers = { ...signed, 'content-type': 'application/json', 'user-agent': 'flisk-chat' };
     // A network failure (fleet down, DNS, timeout) is an answer like any other: callers already check `.error`, and the person
     // gets a message they can act on instead of an unhandled exception.
     const res = await fetchImpl(`${base}${path.replace('{id}', () => encodeURIComponent(id))}${query}`, {

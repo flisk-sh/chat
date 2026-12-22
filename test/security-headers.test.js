@@ -2,11 +2,12 @@ import { describe, expect, test } from 'bun:test';
 import worker from '../src/index.js';
 import { APP_JS_PATH } from '../src/app.generated.js';
 import { withSecurityHeaders } from '../src/security-headers.js';
+import { FLEET_KEY } from './fleet-key.js';
 
 const ORIGIN = 'https://chat.test';
 const memCache = () => { const m = new Map(); return { match: async (k) => m.get(String(k.url || k))?.clone(), put: async (k, r) => { m.set(String(k.url || k), r); } }; };
 const INFERENCE = { fetch: async () => Response.json({ choices: [{ message: { content: 'Hello.' } }] }) };
-const env = () => ({ PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 'x'.repeat(40), LIMIT_CACHE: memCache(), INFERENCE });
+const env = () => ({ PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', ...FLEET_KEY, LIMIT_CACHE: memCache(), INFERENCE });
 const get = (p) => worker.fetch(new Request(`${ORIGIN}${p}`), env());
 
 // Chat's own pages already send stricter values (DENY, same-origin, frame-ancestors 'none'); those stay.

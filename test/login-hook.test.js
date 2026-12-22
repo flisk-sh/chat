@@ -3,11 +3,12 @@ import { handle } from '../src/index.js';
 import { chatPage } from '../src/app-page.js';
 import { appPage } from '../src/page.js';
 import { makeSession, newAnonLogin } from '../src/session.js';
+import { FLEET_KEY } from './fleet-key.js';
 
 const ORIGIN = 'https://chat.test';
 const HOOK = /<span data-flisk-login hidden>([^<]*)<\/span>/;
 const memCache = () => { const m = new Map(); return { match: async (k) => m.get(String(k.url || k))?.clone(), put: async (k, r) => { m.set(String(k.url || k), r); } }; };
-const env = () => ({ PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 'x'.repeat(40), LIMIT_CACHE: memCache() });
+const env = () => ({ PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', ...FLEET_KEY, LIMIT_CACHE: memCache() });
 const net = async (u) => (String(u).includes('/v1/connections') ? Response.json({ connections: {} }) : Response.json({}));
 const get = (path, cookie = '') => handle(new Request(`${ORIGIN}${path}`, { headers: { cookie } }), env(), { fetchImpl: net });
 

@@ -4,6 +4,7 @@ import worker from '../src/index.js';
 import { resolveModel } from '../src/model.js';
 import { makeSession } from '../src/session.js';
 import { LOGIN_NO, loginGone, runWithLogin, serverMsgs } from '../web/src/ai-login.js';
+import { FLEET_KEY } from './fleet-key.js';
 
 globalThis.requestAnimationFrame ??= () => 0;
 const { createChatRunner } = await import('../web/src/App.jsx');
@@ -29,7 +30,7 @@ describe('which logins a person has comes from inference', () => {
     expect(cleanLogins([{ ...ROW, id: 'flisk-wolf-chat' }, null, 'x'], INF)).toEqual([]);
   });
   test('only a signed-in person on the full page gets them', async () => {
-    const env = { PUBLIC_ORIGIN: 'https://chat.test', SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 'x'.repeat(40), ...answers(async (u) => (String(u).endsWith('/v1/ai-logins') ? Response.json({ data: [ROW] }) : new Response('', { status: 500 }))) };
+    const env = { PUBLIC_ORIGIN: 'https://chat.test', SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', ...FLEET_KEY, ...answers(async (u) => (String(u).endsWith('/v1/ai-logins') ? Response.json({ data: [ROW] }) : new Response('', { status: 500 }))) };
     const page = async (path, login) => (await worker.fetch(new Request(`https://chat.test${path}`, { headers: login ? { cookie: (await makeSession(env, login)).split(';')[0] } : {} }), env)).text();
     expect(await page('/', 'ann')).toContain(ROW.id);
     expect(await page('/', '')).not.toContain(ROW.id);
@@ -141,7 +142,7 @@ describe('a message for a login model never reaches another AI', () => {
 });
 
 describe('voice never takes a login message to chat or to another AI', () => {
-  const env = { PUBLIC_ORIGIN: 'https://chat.test', SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 'x'.repeat(40) };
+  const env = { PUBLIC_ORIGIN: 'https://chat.test', SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', ...FLEET_KEY };
   test('voice talk refuses before it listens or writes anything down', async () => {
     let heard = 0;
     const cookie = (await makeSession(env, 'ann')).split(';')[0];

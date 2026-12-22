@@ -3,7 +3,9 @@ import { readFileSync } from 'node:fs';
 import { cleanPods, podTracker } from '../src/index.js';
 import { parseAction, runTask } from '../src/loop.js';
 import { cleanShare, KEPT_PER_LOGIN, openViteCommand, shareApp, startupCommand } from '../src/share.js';
+import { decodeJwt } from 'jose';
 import { fakeD1 } from './d1.js';
+import { FLEET_KEY } from './fleet-key.js';
 
 const SCHEMA = readFileSync(new URL('../schema.sql', import.meta.url), 'utf8');
 const URL1 = 'https://box_1-3000.preview.box.upstash.com';
@@ -164,20 +166,20 @@ describe('kept computers are deleted on time', () => {
   });
 
   test('the hourly clean deletes computers past their time, on behalf of their owner, and keeps the rest', async () => {
-    const env = { DB: fakeD1(SCHEMA), FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 's' };
+    const env = { DB: fakeD1(SCHEMA), FLEET_URL: 'https://fleet.test', ...FLEET_KEY };
     const t = podTracker(env, 'octo', fleetStub());
     await t.started('pod_old');
     await t.started('pod_new');
     env.DB.raw.query('UPDATE pods SET until = ? WHERE id = ?').run(new Date(Date.now() - 60_000).toISOString(), 'pod_old');
     const calls = [];
-    const fetchImpl = async (url, init) => (calls.push([init.method, new URL(url).pathname, init.headers['x-on-behalf-of']]), Response.json({ stopped: true }));
+    const fetchImpl = async (url, init) => (calls.push([init.method, new URL(url).pathname, decodeJwt(init.headers.authorization.replace('Bearer ', '')).sub]), Response.json({ stopped: true }));
     expect(await cleanPods(env, fetchImpl)).toEqual({ due: 1, stopped: 1 });
     expect(calls).toEqual([['DELETE', '/v1/pods/pod_old', 'octo']]);
     expect(env.DB.raw.query('SELECT id FROM pods').all().map((r) => r.id)).toEqual(['pod_new']);
   });
 
   test('a computer fleet could not delete stays on the list for the next hour', async () => {
-    const env = { DB: fakeD1(SCHEMA), FLEET_URL: 'https://fleet.test', FLEET_SERVICE_SECRET: 's' };
+    const env = { DB: fakeD1(SCHEMA), FLEET_URL: 'https://fleet.test', ...FLEET_KEY };
     await podTracker(env, 'octo', fleetStub()).started('pod_x');
     env.DB.raw.query('UPDATE pods SET until = ?').run(new Date(Date.now() - 60_000).toISOString());
     expect(await cleanPods(env, async () => Response.json({ error: 'upstash: down' }, { status: 502 }))).toEqual({ due: 1, stopped: 0 });
