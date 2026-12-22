@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { cspWithPod, handle, podBase, inferenceOrigin, withFrame } from '../src/index.js';
 import { BROWSER_NOTE, PYTHON_NOTE, browserComputer, noteFor, runOverSocket } from '../src/browserpod.js';
 import { appPage } from '../src/page.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { fakeD1 } from './d1.js';
 import { FLEET_KEY } from './fleet-key.js';
 

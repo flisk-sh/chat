@@ -1,7 +1,7 @@
 import { test, expect } from 'bun:test';
 import { fleetClient } from '../src/fleet.js';
 import { handle } from '../src/index.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { FLEET_KEY } from './fleet-key.js';
 
 const env = {

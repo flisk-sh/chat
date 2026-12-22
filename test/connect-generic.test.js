@@ -1,7 +1,8 @@
 // Generic connect links: GET /connect/<name> posts a fresh manage token to connectors, behind CONNECTORS_GATEWAY.
 import { expect, test } from 'bun:test';
 import { handle, nextPath } from '../src/index.js';
-import { makeSession, newAnonLogin } from '../src/session.js';
+import { newAnonLogin } from '../src/session.js';
+import { makeSession } from './sessions.js';
 
 const ORIGIN = 'https://chat.flisk.si';
 const CONNECTORS = 'https://connectors.flisk.si';

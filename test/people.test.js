@@ -3,7 +3,8 @@ import { readFileSync } from 'node:fs';
 import { handle } from '../src/index.js';
 import { loadGithubToken, saveGithubToken } from '../src/github.js';
 import { claimName, fillPeople, ownsName } from '../src/people.js';
-import { makeSession, readSession } from '../src/session.js';
+import { readSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { fakeD1 } from './d1.js';
 import { makeKeys, signToken } from './login-signer.js';
 
@@ -25,15 +26,15 @@ const request = (cookie, path = '/settings/data') => new Request(ORIGIN + path, 
 const cookieOf = (setCookie) => setCookie.split(';')[0];
 const signIn = async (env, login, id, fetchImpl = never) => {
   const token = await signToken(keys.signingKey, { login, id, aud: ORIGIN });
-  return handle(new Request(`${ORIGIN}/auth/done?s=x&flisk_token=${encodeURIComponent(token)}`, { headers: { cookie: '__Host-chat_state=x' } }), env, { fetchImpl });
+  return handle(new Request(`${ORIGIN}/auth/done?s=x&flisk_token=${encodeURIComponent(token)}`, { headers: { cookie: '__Host-flisk_chat_state=x.%2F' } }), env, { fetchImpl });
 };
-const sessionCookie = (res) => cookieOf(res.headers.getSetCookie().find((c) => c.startsWith('__Host-chat_sess=')) || '');
+const sessionCookie = (res) => cookieOf(res.headers.getSetCookie().find((c) => c.startsWith('__Host-flisk_chat=')) || '');
 
 describe('the GitHub id behind a login name', () => {
   test('a new name is stored at sign-in without asking GitHub, and the session keeps the id', async () => {
     const env = newEnv();
     const res = await signIn(env, 'ann', 7);
-    expect(res.status).toBe(303);
+    expect(res.status).toBe(302);
     expect(await person(env, 'ann')).toEqual({ github_id: 7, reused: 0 });
     expect(await readSession(env, request(sessionCookie(res)))).toEqual({ login: 'ann', id: 7 });
   });
@@ -41,7 +42,7 @@ describe('the GitHub id behind a login name', () => {
   test('sign-in fills the id for a name whose rows the account is old enough to have made', async () => {
     const env = newEnv();
     await oldRow(env, 'ann');
-    expect((await signIn(env, 'ann', 7, github({ ann: [7, '2020-01-01T00:00:00Z'] }))).status).toBe(303);
+    expect((await signIn(env, 'ann', 7, github({ ann: [7, '2020-01-01T00:00:00Z'] }))).status).toBe(302);
     expect(await person(env, 'ann')).toEqual({ github_id: 7, reused: 0 });
   });
 
@@ -62,7 +63,7 @@ describe('the GitHub id behind a login name', () => {
     expect(await person(env, 'ann')).toEqual({ github_id: null, reused: 1 });
     expect(lines.join('\n')).toContain('reused');
     expect(lines.join('\n')).not.toMatch(/ann|\b9\b/);
-    expect((await signIn(env, 'ann', 9)).status).toBe(303);
+    expect((await signIn(env, 'ann', 9)).status).toBe(302);
     expect(await person(env, 'ann')).toEqual({ github_id: null, reused: 1 });
   });
 
@@ -82,8 +83,8 @@ describe('the GitHub id behind a login name', () => {
     expect(res.headers.getSetCookie()).toEqual([]);
     expect(await person(env, 'ann')).toEqual({ github_id: 7, reused: 0 });
 
-    // A session made before the id was stored stops too.
-    const theirs = cookieOf(await makeSession(env, 'ann', Date.now(), 7, 8));
+    // A session that is already there stops too.
+    const theirs = cookieOf(await makeSession(env, 'ann', Date.now(), 8));
     expect(await readSession(env, request(theirs))).toBeNull();
     expect((await (await handle(request(theirs), env, {})).json()).named).toBe(false);
     await handle(request(theirs, '/auth/signout'), env, {});
@@ -106,15 +107,16 @@ describe('the GitHub id behind a login name', () => {
     await fillPeople(env, github({}));
     expect(await person(env, 'ann')).toEqual({ github_id: null, reused: 0 });
     expect(await ownsName(env, 'ann', 8)).toBe(true);
-    const cookie = cookieOf(await makeSession(env, 'ann', Date.now(), 7, 8));
+    const cookie = cookieOf(await makeSession(env, 'ann', Date.now(), 8));
     expect(await readSession(env, request(cookie))).toEqual({ login: 'ann', id: 8 });
   });
 
-  test('an old cookie, with no id, still signs the person in', async () => {
+  test('a session of another account under the name leaves this browser its guest id', async () => {
     const env = newEnv();
     await claimName(env, 'ann', 7);
-    const old = cookieOf(await makeSession(env, 'ann'));
-    expect(await readSession(env, request(old))).toEqual({ login: 'ann' });
+    const guest = 'anon-0123456789abcdef';
+    const both = [await makeSession(env, 'ann', Date.now(), 8), await makeSession(env, guest)].map(cookieOf).join('; ');
+    expect(await readSession(env, request(both))).toEqual({ login: guest });
   });
 
   test('the fill takes a few names a run, skips guests, asks about each name once and stops when GitHub says to wait', async () => {

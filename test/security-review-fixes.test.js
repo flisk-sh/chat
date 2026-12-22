@@ -54,7 +54,7 @@ test('task events only turn web addresses into links', () => {
 test('sign-in state cookie is a __Host- cookie, so another site cannot set it', async () => {
   const env = { PUBLIC_ORIGIN: 'https://chat.test', SESSION_SECRET: 's', LOGIN_PUBLIC_KEY: 'k', LOGIN_ORIGIN: 'https://login.test' };
   const res = await handle(new Request('https://chat.test/auth/start'), env, {});
-  expect(res.headers.get('set-cookie')).toMatch(/^__Host-chat_state=.+; Path=\/; HttpOnly; Secure/);
+  expect(res.headers.get('set-cookie')).toMatch(/^__Host-flisk_chat_state=.+; Path=\/; HttpOnly; Secure/);
 });
 
 test('sign-out from another site does not end the session', async () => {
@@ -65,5 +65,5 @@ test('sign-out from another site does not end the session', async () => {
 test('DEV_LOGIN is ignored outside localhost', async () => {
   const env = { PUBLIC_ORIGIN: 'https://chat.flisk.si', SESSION_SECRET: 's', DEV_LOGIN: 'someone' };
   const res = await handle(new Request('https://chat.flisk.si/auth/start'), env, {});
-  expect(res.headers.get('set-cookie') || '').not.toContain('chat_sess=');
+  expect(res.headers.get('set-cookie') || '').not.toMatch(/chat_sess=|flisk_chat=/);
 });

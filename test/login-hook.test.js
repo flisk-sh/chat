@@ -2,7 +2,8 @@ import { expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
 import { chatPage } from '../src/app-page.js';
 import { appPage } from '../src/page.js';
-import { makeSession, newAnonLogin } from '../src/session.js';
+import { newAnonLogin } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { FLEET_KEY } from './fleet-key.js';
 
 const ORIGIN = 'https://chat.test';

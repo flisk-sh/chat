@@ -19,25 +19,24 @@ test('only a connect start is a next path', () => {
   for (const bad of ['https://evil.example/', '//evil.example', '/connect/thor/start?x=1', '/settings', '/connect/../start', '', null]) expect(nextPath(bad)).toBe('/');
 });
 
+const comeBack = async (next) => {
+  const token = await signToken(env.signingKey, { login: 'ann', id: 1, aud: ORIGIN });
+  return get(`/auth/done?s=x&flisk_token=${encodeURIComponent(token)}`, `__Host-flisk_chat_state=x.${encodeURIComponent(next)}`);
+};
+
 test('sign-in remembers the connect start and goes there after login', async () => {
   const start = await get('/auth/start?next=/connect/thor/start');
   expect(start.status).toBe(302);
-  const next = cookieOf(start, '__Host-chat_next');
-  expect(next).toContain(encodeURIComponent('/connect/thor/start'));
-  const state = /__Host-chat_state=([^;]+)/.exec(cookieOf(start, '__Host-chat_state'))[1];
-  const token = await signToken(env.signingKey, { login: 'ann', id: 1, aud: ORIGIN });
-  const done = await get(`/auth/done?s=${state}&flisk_token=${encodeURIComponent(token)}`, `__Host-chat_state=${state}; ${next.split(';')[0]}`);
-  expect(done.status).toBe(303);
+  expect(cookieOf(start, '__Host-flisk_chat_state')).toContain(`.${encodeURIComponent('/connect/thor/start')};`);
+  const done = await comeBack('/connect/thor/start');
+  expect(done.status).toBe(302);
   expect(done.headers.get('location')).toBe('/connect/thor/start');
-  expect(cookieOf(done, '__Host-chat_next')).toContain('Max-Age=0');
+  expect(cookieOf(done, '__Host-flisk_chat_state')).toContain('Max-Age=0');
 });
 
-test('a forged next cookie still lands home', async () => {
-  const start = await get('/auth/start');
-  const state = /__Host-chat_state=([^;]+)/.exec(cookieOf(start, '__Host-chat_state'))[1];
-  const token = await signToken(env.signingKey, { login: 'ann', id: 1, aud: ORIGIN });
-  const done = await get(`/auth/done?s=${state}&flisk_token=${encodeURIComponent(token)}`, `__Host-chat_state=${state}; __Host-chat_next=${encodeURIComponent('https://evil.example/')}`);
-  expect(done.headers.get('location')).toBe('/');
+test('a page that is not a connect start is never remembered, and a forged cookie still lands home', async () => {
+  expect(cookieOf(await get('/auth/start?next=/settings'), '__Host-flisk_chat_state')).toContain('.%2F;');
+  for (const bad of ['https://evil.example/', '//evil.example', '/settings']) expect((await comeBack(bad)).headers.get('location')).toBe('/');
 });
 
 test('Thor connect with the gateway on sends a signed-out visitor to sign in and back', async () => {

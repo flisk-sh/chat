@@ -13,17 +13,18 @@ test('sign-in asks GitHub for public_repo and keeps the token sealed, sign-out f
   const env = { DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', KEY_SECRET: 'k', GITHUB_CLIENT_ID: 'id', GITHUB_CLIENT_SECRET: 'sec' };
   const start = await handle(new Request(`${ORIGIN}/auth/start`), env, {});
   expect(new URL(start.headers.get('location')).searchParams.get('scope')).toBe('public_repo');
-  const gh = async (u) => (String(u).includes('access_token') ? Response.json({ access_token: TOKEN, scope: 'public_repo' }) : Response.json({ login: 'ann' }));
+  const gh = async (u) => (String(u).includes('access_token') ? Response.json({ access_token: TOKEN, scope: 'public_repo' }) : Response.json({ login: 'ann', id: 7 }));
   const cb = await handle(new Request(`${ORIGIN}/auth/callback?code=c&state=st`, { headers: { cookie: '__Host-chat_state=st' } }), env, { fetchImpl: gh });
   expect(cb.status).toBe(303);
   const row = await env.DB.prepare('SELECT token_enc FROM github_tokens WHERE login = ?').bind('ann').first();
   expect(row.token_enc).not.toContain(TOKEN);
   expect(await loadGithubToken(env, 'ann')).toEqual({ token: TOKEN, scope: 'public_repo' });
-  const sess = cb.headers.getSetCookie().find((c) => c.startsWith('__Host-chat_sess=')).split(';')[0];
+  const sess = cb.headers.getSetCookie().find((c) => c.startsWith('__Host-flisk_chat=')).split(';')[0];
   // Signed in already: /auth/start goes home, unless ?again=1 asks GitHub once more.
   expect((await handle(new Request(`${ORIGIN}/auth/start`, { headers: { cookie: sess } }), env, {})).headers.get('location')).toBe('/');
   expect((await handle(new Request(`${ORIGIN}/auth/start?again=1`, { headers: { cookie: sess } }), env, {})).headers.get('location')).toContain('github.com/login/oauth/authorize');
-  await handle(new Request(`${ORIGIN}/auth/signout`, { headers: { cookie: sess } }), env, {});
+  const out = await handle(new Request(`${ORIGIN}/auth/signout`, { headers: { cookie: sess } }), env, {});
+  expect(out.headers.getSetCookie().some((c) => c.startsWith('__Host-flisk_chat=;'))).toBe(true);
   expect(await loadGithubToken(env, 'ann')).toBeNull();
 });
 

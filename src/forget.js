@@ -1,7 +1,6 @@
 // "Delete everything stored under my login" (docs/adr/0005). One list, so a new table cannot be forgotten: test/forget.test.js
 // reads schema.sql and fails when a table with a `login` column is not named here.
 import { fleetClient } from './fleet.js';
-import { clearSession, forgetAllSessionCookies } from './session.js';
 
 // [table, the column that holds the person's login]. Everything a login owns, one entry per table.
 export const PERSONAL_TABLES = [
@@ -43,6 +42,3 @@ export async function forgetEverything(env, login, fetchImpl = fetch, githubId =
   }
   return counts;
 }
-
-// The cookies to clear with it: the session, and the guest cookie it replaced.
-export const forgetCookies = () => [clearSession(), ...forgetAllSessionCookies()];

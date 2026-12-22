@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { cleanLogins, loadLogins } from '../src/ai-logins.js';
 import worker from '../src/index.js';
 import { resolveModel } from '../src/model.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { LOGIN_NO, loginGone, runWithLogin, serverMsgs } from '../web/src/ai-login.js';
 import { FLEET_KEY } from './fleet-key.js';
 

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { handle } from '../src/index.js';
 import { loadSettings, saveSettings } from '../src/keys.js';
 import { alertReview, reportLostReviews, cleanComments, diffLines, parseReview, priorityLine, verdictFor, verifySignature } from '../src/review.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { fakeD1 } from './d1.js';
 import { FLEET_KEY } from './fleet-key.js';
 

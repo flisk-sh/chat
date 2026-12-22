@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { handle } from '../src/index.js';
 import { forgetEverything, PERSONAL_TABLES } from '../src/forget.js';
 import { verifyServiceJwt } from '../src/service-jwt.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { fakeD1 } from './d1.js';
 
 const SCHEMA = readFileSync(new URL('../schema.sql', import.meta.url), 'utf8');
@@ -78,7 +78,7 @@ describe('Delete my data', () => {
     const env = { ...keys, DB, PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's'.repeat(32) };
     DB.raw.query("INSERT INTO people (login, github_id) VALUES ('ann', 7)").run();
     for (const [id, login] of [['p1', 'ann'], ['p2', 'ann'], ['p3', 'bob']]) addPod(DB, id, login);
-    const cookie = (await makeSession(env, 'ann', Date.now(), 7, 7)).split(';')[0];
+    const cookie = (await makeSession(env, 'ann', Date.now(), 7)).split(';')[0];
     const sent = [];
     const fetchImpl = async (url, init) => (sent.push({ url: String(url), ...init }), Response.json({}));
     const res = await handle(new Request(`${ORIGIN}/account/delete`, { method: 'POST', headers: { cookie, origin: ORIGIN } }), env, { fetchImpl });
@@ -126,7 +126,7 @@ describe('Delete my data', () => {
     const env = { DB, PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's'.repeat(32) };
     DB.raw.query("INSERT INTO people (login, github_id) VALUES ('ann', 7)").run();
     DB.raw.query('INSERT INTO sites (id, login, html, created) VALUES (?, ?, ?, ?)').run('s1', 'ann', '<p>', new Date().toISOString());
-    const cookie = (await makeSession(env, 'ann', Date.now(), 7, 8)).split(';')[0];
+    const cookie = (await makeSession(env, 'ann', Date.now(), 8)).split(';')[0];
     const post = (db) => handle(new Request(`${ORIGIN}/account/delete`, { method: 'POST', headers: { cookie, origin: ORIGIN } }), { ...env, DB: db }, {});
     expect((await post(DB)).status).toBe(401);
     let reads = 0;
@@ -152,6 +152,6 @@ describe('Delete my data', () => {
     expect(res.status).toBe(200);
     expect((await res.json()).deleted.sites).toBe(1);
     expect(DB.raw.query('SELECT COUNT(*) AS n FROM sites').get().n).toBe(0);
-    expect(res.headers.getSetCookie().join('\n')).toMatch(/__Host-chat_sess=; .*Max-Age=0/);
+    for (const name of ['__Host-flisk_chat', '__Host-chat_sess', 'chat_sess']) expect(res.headers.getSetCookie().some((c) => c.startsWith(`${name}=;`) && c.endsWith('Max-Age=0')), name).toBe(true);
   });
 });

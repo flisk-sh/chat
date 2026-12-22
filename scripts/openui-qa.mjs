@@ -6,7 +6,7 @@
 import {mkdirSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import {handle} from '../src/index.js';
-import {makeSession} from '../src/session.js';
+import {auth} from '../src/session.js';
 import {FLEET_KEY} from '../test/fleet-key.js';
 
 const PORT = Number(process.env.PORT) || (process.argv.includes('--serve') ? 8788 : 0);
@@ -173,7 +173,7 @@ async function check() {
       return route.fulfill({status: 200, contentType: type === 'stylesheet' ? 'text/css' : type === 'script' ? 'text/javascript' : 'text/plain', body: ''});
     });
     if (signedIn) {
-      const [name, value] = (await makeSession({SESSION_SECRET: SECRET}, 'qa-person')).split(';')[0].split('=');
+      const [name, value] = (await auth.cookie({SESSION_SECRET: SECRET, PUBLIC_ORIGIN: BASE}, {login: 'qa-person', id: 1})).split(';')[0].split('=');
       // A __Host- cookie must be Secure, so it is set for https; Chromium still sends it to http://localhost.
       await context.addCookies([{name, value, url: BASE.replace('http:', 'https:')}]);
     }

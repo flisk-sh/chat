@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 import { expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
 import { approve, pendingOf } from '../src/connectors-gateway.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { approvePending } from '../web/src/connector-commands.js';
 
 const ORIGIN = 'https://chat.test';

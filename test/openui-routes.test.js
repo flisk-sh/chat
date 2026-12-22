@@ -10,7 +10,8 @@ import { appPage, classicUi } from '../src/page.js';
 import { i18nScript } from '../src/i18n.js';
 import { langScript } from '../src/i18n-script.js';
 import { CONNECTOR_PER_DAY, limitOf } from '../src/limits.js';
-import { makeSession, newAnonLogin } from '../src/session.js';
+import { newAnonLogin } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { FLEET_KEY } from './fleet-key.js';
 
 const ORIGIN = 'https://chat.test';
@@ -140,7 +141,7 @@ describe('/api/run flags', () => {
           : new Response('', { status: 404 });
     };
     await (await post(e, cookie, '/api/run', { task: 'say hi', ai: OWN, ...body }, { fetchImpl })).text();
-    return { system: JSON.stringify(seen), github: looked.some((s) => /github/i.test(s)) };
+    return { system: JSON.stringify(seen), github: looked.some((s) => /github_tokens/i.test(s)) };
   };
   test('fromUi withholds the GitHub token', async () => {
     expect((await run({})).github).toBe(true);

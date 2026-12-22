@@ -61,7 +61,8 @@ test('the typed chat states the reply language and its own name to the model', a
 });
 
 import { handle } from '../src/index.js';
-import { makeSession, newAnonLogin } from '../src/session.js';
+import { newAnonLogin } from '../src/session.js';
+import { makeSession } from './sessions.js';
 test('a typed voice turn in Russian is answered in Russian even when the page sent uk', async () => {
   let system = '';
   const cache = new Map();

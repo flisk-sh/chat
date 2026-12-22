@@ -3,7 +3,7 @@
 import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { thorGatewayStart, thorGatewayStores } from '../src/connect-thor.js';
 
 const ORIGIN = 'https://chat.test';

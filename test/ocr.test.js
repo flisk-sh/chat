@@ -5,7 +5,7 @@ import { extractPdfText, isPdfFile, isPhotoFile } from '../src/ocr.js';
 import { parseOcrCommand } from 'flisk-connectors/client/ocr.js';
 import { OCR_PROMPT, VISION_MODELS, ocrForFiles } from '../src/see.js';
 import { cleanFiles, runTask } from '../src/loop.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { handle } from '../src/index.js';
 import { parseStudioCommand } from '../web/src/studio-commands.js';
 import catalog from '../plugins/catalog.json';

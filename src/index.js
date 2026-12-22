@@ -3,7 +3,6 @@ import { fence } from './safety.js';
 import { TOUCH_PNG_BASE64 } from './icon.js';
 import { cleanMemo, memoMessages } from './memo.js';
 import { detectLang, resolveLang } from './lang.js';
-import { verifyLoginToken } from './login-token.js';
 import { githubAuthorizeUrl, githubLogin } from './auth.js';
 import { forgetGithubToken, loadGithubToken, saveGithubToken } from './github.js';
 import { loadLogins } from './ai-logins.js';
@@ -38,8 +37,8 @@ import { runOverSocket } from './browserpod.js';
 import { PHOTOS_PER_LOGIN, photoHistory, photosUsed, sitePhoto } from './photo.js';
 import { pageShot } from './shot.js';
 import { markDataUrl, markVideoParts } from './ai-mark.js';
-import { forgetCookies, forgetEverything } from './forget.js';
-import { ANON_DAYS, clearSession, GUEST_PENDING, isAnon, makeSession, newAnonLogin, readSession, safeEqual, sameOrigin } from './session.js';
+import { forgetEverything } from './forget.js';
+import { auth, clearGuest, forgetCookies, GUEST_PENDING, guestCookie, isAnon, newAnonLogin, readSession, safeEqual, sameOrigin, siteOf } from './session.js';
 import { speakStream, MAX_SPEAK } from './tts.js';
 import { speakViaGateway } from './connectors-studio.js';
 import { sentenceSplitter, splitReply } from './talk-stream.js';
@@ -537,7 +536,7 @@ async function withGuestSession(request, env, opts) {
   const socket = (request.headers.get('upgrade') || '').toLowerCase() === 'websocket';
   const fromHere = socket ? request.headers.get('origin') === (env.PUBLIC_ORIGIN || url.origin) : request.method === 'POST' && sameOrigin(request, env.PUBLIC_ORIGIN || url.origin);
   if (!env.SESSION_SECRET || !GUEST_FIRST_USE.has(path) || !fromHere || (!socket && request.method !== 'POST') || (await readSession(env, request))) return handleRequest(request, env, opts);
-  const cookie = await makeSession(env, newAnonLogin(), Date.now(), ANON_DAYS);
+  const cookie = await guestCookie(env, newAnonLogin());
   const headers = new Headers(request.headers);
   // A cookie that failed to verify (forged, expired) is dropped, or readSession would read it first and refuse the new one.
   const others = (headers.get('cookie') || '').split(';').map((c) => c.trim()).filter((c) => c && !/^(__Host-chat_sess|chat_sess)=/.test(c));
@@ -754,18 +753,10 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     // ?next=/connect/<name>/start: where to go once signed in (only a connect start; anything else is home).
     const next = nextPath(url.searchParams.get('next'));
     // ?again=1: someone who signed in before chat asked for GitHub access goes through GitHub once more to allow it.
-    if (have && !isAnon(have.login) && !url.searchParams.get('again')) return redirect(next);
-    if (env.DEV_LOGIN && /^(localhost|127\.0\.0\.1)$/.test(url.hostname)) return redirect('/', { 'set-cookie': await makeSession(env, env.DEV_LOGIN) });
-    if (env.LOGIN_PUBLIC_KEY && !url.searchParams.get('again')) {
-      // Identity comes from login.flisk.si (one GitHub app for every Flisk site). GitHub repo access is a separate step: ?again=1.
-      const state = crypto.randomUUID();
-      const back = new URL('/auth/done', origin);
-      back.searchParams.set('s', state);
-      const headers = new Headers({ location: `${env.LOGIN_ORIGIN || 'https://login.flisk.si'}/start?return=${encodeURIComponent(back.href)}` });
-      headers.append('set-cookie', `__Host-chat_state=${state}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`);
-      headers.append('set-cookie', nextCookie(next));
-      return new Response(null, { status: 302, headers });
-    }
+    if (have && !isAnon(have.login) && !url.searchParams.get('again') && url.searchParams.get('switch') !== '1') return redirect(next);
+    if (env.DEV_LOGIN && /^(localhost|127\.0\.0\.1)$/.test(url.hostname)) return redirect('/', { 'set-cookie': await auth.cookie(siteOf(env, request), { login: env.DEV_LOGIN, id: 1 }) });
+    // Identity comes from login.flisk.si (one GitHub app for every Flisk site). GitHub repo access is a separate step: ?again=1.
+    if (env.LOGIN_PUBLIC_KEY && !url.searchParams.get('again')) return auth.start(request, siteOf(env, request), { next });
     if (!env.GITHUB_CLIENT_ID || !env.GITHUB_CLIENT_SECRET) return html(messagePage('Sign-in is not set up', 'GitHub sign-in has not been connected yet.'), 503);
     const state = crypto.randomUUID();
     const headers = new Headers({ location: githubAuthorizeUrl({ ...env, PUBLIC_ORIGIN: origin }, state) });
@@ -774,16 +765,13 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     return new Response(null, { status: 302, headers });
   }
   if (request.method === 'GET' && path === '/auth/done') {
-    const cookie = /(?:^|;\s*)__Host-chat_state=([^;]+)/.exec(request.headers.get('cookie') || '')?.[1] || '';
-    const st = url.searchParams.get('s') || '';
-    const who = env.LOGIN_PUBLIC_KEY && env.SESSION_SECRET && st && st === cookie ? await verifyLoginToken(url.searchParams.get('flisk_token'), env.LOGIN_PUBLIC_KEY, origin) : null;
-    if (!who || !/^[A-Za-z0-9-]{1,39}$/.test(who.login) || /^anon-/i.test(who.login)) return html(compactMessagePage('Sign-in failed', 'The sign-in link expired. Start again.'), 400);
-    if (!(await claimName(env, who.login, who.id, fetchImpl))) return nameTaken();
-    const headers = new Headers({ location: nextPath(cookieValue(request, '__Host-chat_next')) });
-    headers.append('set-cookie', await makeSession(env, who.login, Date.now(), undefined, who.id));
-    headers.append('set-cookie', nextCookie('/', 0));
-    headers.append('set-cookie', '__Host-chat_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
-    return new Response(null, { status: 303, headers });
+    const site = siteOf(env, request);
+    const { user, next } = await auth.done(request, site);
+    if (!env.SESSION_SECRET || !user || /^anon-/i.test(user.login)) return html(compactMessagePage('Sign-in failed', 'The sign-in link expired. Start again.'), 400, { 'set-cookie': auth.clearState(site) });
+    if (!(await claimName(env, user.login, user.id, fetchImpl))) return nameTaken();
+    const res = await auth.finish(site, user, nextPath(next));
+    res.headers.append('set-cookie', clearGuest());
+    return res;
   }
   if (request.method === 'GET' && path === '/auth/callback') {
     const state = url.searchParams.get('state') || '';
@@ -792,11 +780,12 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (!env.SESSION_SECRET || !code || !state || state !== cookie) return html(compactMessagePage('Sign-in failed', 'The sign-in link expired. Start again.'), 400);
     const signed = await githubLogin(env, code, fetchImpl);
     const login = signed?.login;
-    if (!login || /^anon-/i.test(login)) return html(compactMessagePage('Sign-in failed', "GitHub didn't confirm the sign-in. Start again."), 400);
+    if (!login || !signed.id || /^anon-/i.test(login)) return html(compactMessagePage('Sign-in failed', "GitHub didn't confirm the sign-in. Start again."), 400);
     if (!(await claimName(env, login, signed.id, fetchImpl))) return nameTaken();
     await saveGithubToken(env, login, signed.token, signed.scope).catch(() => {});
     const headers = new Headers({ location: nextPath(cookieValue(request, '__Host-chat_next')) });
-    headers.append('set-cookie', await makeSession(env, login, Date.now(), undefined, signed.id));
+    headers.append('set-cookie', await auth.cookie(siteOf(env, request), signed));
+    headers.append('set-cookie', clearGuest());
     headers.append('set-cookie', nextCookie('/', 0));
     headers.append('set-cookie', '__Host-chat_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
     return new Response(null, { status: 303, headers });
@@ -831,7 +820,9 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (was && !isAnon(was.login)) { await Promise.resolve(forgetGithubToken(env, was.login)).catch(() => {}); await forgetLinearKey(env, was.login); await forgetAllConnectorGrants(env, was.login); }
     // Signing out of chat no longer revokes connectors.flisk.si connections (ADR 0128, changing 0007): an outside agent signed in
     // by the same person would stop working without a word. The person ends connections on account.flisk.si.
-    return redirect('/', { 'set-cookie': clearSession() });
+    const res = redirect('/');
+    for (const c of forgetCookies(siteOf(env, request))) res.headers.append('set-cookie', c);
+    return res;
   }
   // Reject unknown API paths before authentication, so typos return a JSON 404.
   const apiPath = path === '/api' || path.startsWith('/api/');
@@ -943,7 +934,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (!anon && gatewayOn(env)) await gatewayRevokeAll(env, session.login, fetchImpl).catch(() => {});
     const deleted = await forgetEverything(env, session.login, fetchImpl, session.id);
     const res = json(200, { ok: true, deleted });
-    for (const c of forgetCookies()) res.headers.append('set-cookie', c);
+    for (const c of forgetCookies(siteOf(env, request))) res.headers.append('set-cookie', c);
     return res;
   }
   if (request.method === 'GET' && path === '/settings/data') {

@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { handle } from '../src/index.js';
 import { parseAction, runTask } from '../src/loop.js';
 import { bm25Rank, cleanMode, cleanQuery, parseDuckDuckGo, relevant, searchWeb, titled } from '../src/search.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { fakeD1 } from './d1.js';
 import { FLEET_KEY } from './fleet-key.js';
 

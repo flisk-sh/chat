@@ -3,7 +3,8 @@
 import { describe, expect, test } from 'bun:test';
 import { readdirSync, readFileSync } from 'node:fs';
 import { handle } from '../src/index.js';
-import { makeSession, newAnonLogin } from '../src/session.js';
+import { newAnonLogin } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { CONNECTOR_PER_DAY, limitOf } from '../src/limits.js';
 import { cleanArgs, cleanResult, ownUrl, runConnectorTool, uiToolsFor } from '../src/openui-connectors.js';
 import { backupUiSystem, connectorSection, dropUiSection, relevantUiTools, uiSection } from '../src/openui-prompt.js';
