@@ -6,7 +6,7 @@ import { MAX_LAYOUT_BYTES, parseAction, runTask } from '../src/loop.js';
 import { SYSTEM } from '../src/prompt.js';
 import { modelLabel, resolveModel } from '../src/model.js';
 import { EARTH_JS, shortCount, THREE_SRC, USERS, USERS_DATE } from '../src/earth.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { decodeJwt } from 'jose';
 import { fakeD1 } from './d1.js';
 import { COGITO_TYPE, cogitoStream, fromFrame } from '../src/cogito.js';

@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { ANON_TALK_PER_DAY, ANON_TASKS_PER_DAY, handle } from '../src/index.js';
 import { TALK_BURST_LIMIT, TALK_BURST_WINDOW_MS } from '../src/limits.js';
-import { isAnon, makeSession, newAnonLogin, readSession } from '../src/session.js';
+import { isAnon, newAnonLogin, readSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { FLEET_KEY } from './fleet-key.js';
 
 const ORIGIN = 'https://chat.test';
@@ -51,7 +52,7 @@ test('GitHub sign-in is still offered with an anonymous cookie, and refuses name
   const gh = async (u) => (String(u).includes('access_token') ? Response.json({ access_token: 't' }) : Response.json({ login: 'anon-0123456789abcdef' }));
   const cb = await handle(new Request(`${ORIGIN}/auth/callback?code=c&state=${state}`, { headers: { cookie: `__Host-chat_state=${state}` } }), e, { fetchImpl: gh });
   expect(cb.status).toBe(400);
-  expect(cb.headers.get('set-cookie') || '').not.toContain('chat_sess');
+  expect(cb.headers.get('set-cookie') || '').not.toMatch(/chat_sess|flisk_chat=/);
 });
 
 test('anonymous visitors can talk, but PR review settings need GitHub', async () => {

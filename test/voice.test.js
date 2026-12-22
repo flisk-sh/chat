@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { handle, voiceDesc, MAX_AUDIO_B64, transcribe, hedgedRun, VOICE_PARTS_PER_DAY, VOICE_PER_DAY, WHISPER_MODEL } from '../src/index.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { appPage } from '../src/page.js';
 
 const ORIGIN = 'https://chat.test';

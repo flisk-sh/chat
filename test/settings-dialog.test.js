@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { handle } from '../src/index.js';
 import { saveSettings } from '../src/keys.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { appPage, settingsPanelHtml } from '../src/page.js';
 import { chatPage } from '../src/app-page.js';
 import { SETTINGS_CSS, SETTINGS_JS, SETTINGS_SECTIONS } from '../src/settings-dialog.js';

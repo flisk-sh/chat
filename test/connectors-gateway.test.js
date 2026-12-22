@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { expect, spyOn, test } from 'bun:test';
 import { handle } from '../src/index.js';
 import { call, connections, gatewayOn, mintAppToken, revokeAll } from '../src/connectors-gateway.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { fakeD1 } from './d1.js';
 
 const ORIGIN = 'https://chat.test';

@@ -6,7 +6,7 @@ import { buildOutcome } from '../src/trace.js';
 import { runTask } from '../src/loop.js';
 import { runOverSocket } from '../src/browserpod.js';
 import { handle } from '../src/index.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { fakeD1 } from './d1.js';
 import { FLEET_KEY } from './fleet-key.js';
 

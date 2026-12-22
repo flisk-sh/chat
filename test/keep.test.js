@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { cleanExpired, handle, publishSite, SITES_PER_LOGIN } from '../src/index.js';
 import { KEEP_PER_LOGIN, keepSite } from '../src/keep.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { keepPage, keptPage, pageIdOf } from '../web/src/keep.js';
 import { fakeD1 } from './d1.js';
 

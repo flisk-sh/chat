@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { handle, publishShop } from '../src/index.js';
 import { cartScript, cleanShop } from '../src/shop.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { PROTECTED_NOTICE, publicThorSource, thorCheckoutUrl } from '../src/shop-source.js';
 import { fakeD1 } from './d1.js';
 

@@ -2,7 +2,8 @@
 import { expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
 import { ANON_CONNECTOR_PER_DAY, limitOf } from '../src/limits.js';
-import { makeSession, newAnonLogin } from '../src/session.js';
+import { newAnonLogin } from '../src/session.js';
+import { makeSession } from './sessions.js';
 
 const ORIGIN = 'https://chat.test';
 const memCache = () => { const m = new Map(); return { match: async (k) => m.get(String(k.url || k))?.clone(), put: async (k, r) => { m.set(String(k.url || k), r); } }; };

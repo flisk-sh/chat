@@ -38,7 +38,7 @@ describe('the privacy page', () => {
 
   test('lists every cookie the Worker sets', () => {
     const code = ['src/index.js', 'src/session.js', 'src/connect-thor.js'].map(read).join('\n');
-    for (const name of new Set([...code.matchAll(/['`](__Host-chat_\w+|chat_theme|chat_sess)=/g)].map((m) => m[1]))) expect(PRIVACY, `${name} is not in PRIVACY.md`).toContain(`\`${name}\``);
+    for (const name of new Set([...code.matchAll(/['`](__Host-chat_\w+|chat_theme|chat_sess)[=']/g)].map((m) => m[1]).concat('__Host-flisk_chat', '__Host-flisk_chat_state'))) expect(PRIVACY, `${name} is not in PRIVACY.md`).toContain(`\`${name}\``);
   });
 
   test('GET /privacy serves it, the file is served as it is, and a tag in the text cannot get through', async () => {

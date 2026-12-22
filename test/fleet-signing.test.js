@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { cleanPods, handle } from '../src/index.js';
 import { runResult, startRun } from '../src/run.js';
 import { verifyServiceJwt } from '../src/service-jwt.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import { fakeD1 } from './d1.js';
 
 const KID = '202612210923';
@@ -68,17 +68,13 @@ describe('the GitHub id in a signed call (connectors ADR 0136)', () => {
   const signing = (over = {}) => ({ [`FS1_KEY_${KID}`]: priv, FLEET_URL: FLEET, ...over });
   const idOf = async (req, action) => (await claims(req, action)).githubId;
 
-  test('a page of a signed-in person names their id; an old cookie without one names none', async () => {
+  test('a page of a signed-in person names their id', async () => {
     const env = signing({ DB: fakeD1(SCHEMA), SESSION_SECRET: 's'.repeat(32), PUBLIC_ORIGIN: 'https://chat.test' });
-    const seen = [];
-    for (const id of [42, null]) {
-      const { sent, fetchImpl } = recorder();
-      const cookie = (await makeSession(env, 'octo', Date.now(), 7, id)).split(';')[0];
-      expect((await handle(new Request('https://chat.test/classic', { headers: { cookie } }), env, { fetchImpl })).status).toBe(200);
-      const got = await claims(sent.find((r) => String(r.url) === `${FLEET}/v1/connections`), 'connections');
-      seen.push([got.login, got.githubId]);
-    }
-    expect(seen).toEqual([['octo', 42], ['octo', undefined]]);
+    const { sent, fetchImpl } = recorder();
+    const cookie = (await makeSession(env, 'octo', Date.now(), 42)).split(';')[0];
+    expect((await handle(new Request('https://chat.test/classic', { headers: { cookie } }), env, { fetchImpl })).status).toBe(200);
+    const got = await claims(sent.find((r) => String(r.url) === `${FLEET}/v1/connections`), 'connections');
+    expect([got.login, got.githubId]).toEqual(['octo', 42]);
   });
 
   test('the scheduled stop takes the id from the people table, and leaves it out for a name with none', async () => {

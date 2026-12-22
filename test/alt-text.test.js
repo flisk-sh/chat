@@ -5,7 +5,7 @@ import { altTextForFiles, ALT_TEXT_PROMPT, VISION_MODELS } from '../src/see.js';
 import { cleanFiles, runTask } from '../src/loop.js';
 import { asksAltText, runWithAltText } from '../src/alt-text.js';
 import { handle } from '../src/index.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 import catalog from '../plugins/catalog.json';
 
 const PNG_1PX = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';

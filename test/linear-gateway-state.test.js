@@ -1,7 +1,7 @@
 // With CONNECTORS_GATEWAY on, a Linear grant at connectors.flisk.si shows as connected, and Disconnect revokes it there too.
 import { expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
-import { makeSession } from '../src/session.js';
+import { makeSession } from './sessions.js';
 
 const ORIGIN = 'https://chat.flisk.si';
 const base = { PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's3' };
