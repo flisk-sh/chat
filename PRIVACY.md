@@ -10,7 +10,7 @@ You are talking to an AI, not a person. Its answers can be wrong, so check what 
 
 Nothing is stored on your device when you only open the page. The first thing that is stored is made by something you do:
 
-- `__Host-chat_sess`: your session. A guest gets it when they send their first task or press a button that needs it (90 days, a random id that looks like `anon-` and 16 characters, no name). Signing in with GitHub replaces it with a session for 7 days. It is kept only in this browser and is not readable by scripts.
+- `__Host-chat_sess`: your session. A guest gets it when they send their first task or press a button that needs it (90 days, a random id that looks like `anon-` and 16 characters, no name). Signing in with GitHub replaces it with a session for 7 days, which holds your GitHub login and account number. It is kept only in this browser and is not readable by scripts.
 - `chat_sess`: the guest session's old name. It is only read, never set again.
 - `chat_theme`: the look you picked on the classic page (365 days). Set only when you pick one.
 - `__Host-chat_state`, `__Host-chat_next`, `__Host-chat_thor_state`, `__Host-chat_linear`: set while you sign in or connect a service, kept 10 minutes.
@@ -35,6 +35,7 @@ All of it is in one database at Cloudflare. A person's rows are deleted by the b
 - `ai_settings`: the AI you picked for pull request reviews, and its key, sealed with a server secret. Until you delete it in Settings, or after a year without saving it again.
 - `linear_tokens`: your Linear key, sealed. Deleted at sign-out, and after a year without saving it again.
 - `connector_grants`: the grant that login.flisk.si gives back for a service you connected, sealed. Deleted at sign-out, and after a year without saving it again.
+- `people`: your GitHub login and the number of your GitHub account, so that when a name passes to someone else, they cannot open what you saved. Kept until you press "Delete my data", which deletes it last.
 - `auto_repos`: repositories where you switched on "auto" reviews, with your login. Until you switch them off, or after a year.
 
 No sale of data, no advertising, no profile of you is made from any of these.
@@ -46,7 +47,7 @@ No sale of data, no advertising, no profile of you is made from any of these.
 - Search and facts, when a question needs them: DuckDuckGo (search words), arXiv, Open-Meteo (a place name), and for a signed-in person connectors.flisk.si for weather, maps, search, GitHub, Linear and the rest.
 - Pictures: Cloudflare Workers AI (FLUX) and, when it cannot draw, image.pollinations.ai. The text that describes the picture goes there.
 - Voice: what you say is turned into text by Cloudflare Workers AI. What is read aloud goes to a speech service (Microsoft's, through the voice library chat uses).
-- Sign-in: login.flisk.si and GitHub.
+- Sign-in: login.flisk.si and GitHub. Chat also asks GitHub's public API for the account number and age behind a login name it already stores.
 - Counting visits: the page loads a counter from flisk.sh and sends page views to analytics.flisk.si.
 - Fonts: today the page still loads its fonts from Google (fonts.googleapis.com), so Google sees your network address. Serving them ourselves is in progress.
 - Discord: when a task fails or comes out weak, a private channel gets a line with the reason (a short label), counts, and a run number. Never the task, the answer or any of your words. Whoever has admin access can look the run up by its number in the 90 days of `task_runs`.

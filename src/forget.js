@@ -20,6 +20,8 @@ export const PERSONAL_TABLES = [
   // Not named login, but it is theirs: the daily counters are keyed by the login (a guest's by a hash of the address, which is not).
   ['limits', 'id'],
   ['review_runs', 'sender'],
+  // Last on purpose: if a delete above fails, the name still knows whose rows are left, and a reused mark stays with them.
+  ['people', 'login'],
 ];
 
 // Stops the computers first (they run on the person's own fleet account), then deletes every row. Returns the rows deleted per table.

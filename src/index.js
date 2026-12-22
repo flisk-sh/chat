@@ -54,7 +54,7 @@ import { asksBuild, MAX_TALK_SENTENCES, spokenReply, talkMessages, talkReply, tr
 export * from './voice.js';
 import { buildOutcome, runEvents, runDetail, sampleRate, sendTrace } from './trace.js';
 import { madeNothing, SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, limitOf, overBurstLimit, overDailyLimit, overQuota, refundQuota, taskLimitBody } from './limits.js';
-import { claimName, fillPeople } from './people.js';
+import { claimName, fillPeople, ownsName } from './people.js';
 import { thorDone, thorGatewayStart, thorGatewayStores, thorStart, thorStores } from './connect-thor.js';
 import { forgetAllConnectorGrants } from './connector-grants.js';
 import { approve as gatewayApprove, connections as gatewayConnections, gatewayOn, isConnected as gatewayIsConnected, revoke as gatewayRevoke, usesGateway } from './connectors-gateway.js';
@@ -940,6 +940,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   if (request.method === 'POST' && path === '/account/delete') {
     if (!session) return json(401, { error: 'nothing is stored for you' });
     if (!sameOrigin(request, origin)) return json(403, { error: 'this only works from chat itself' });
+    // readSession lets a failed read pass; a delete must not.
+    if (!(await ownsName(env, session.login, session.id, { strict: true }))) return json(401, { error: 'nothing is stored for you' });
     if (!anon && gatewayOn(env)) await gatewayRevokeAll(env, session.login, fetchImpl).catch(() => {});
     const deleted = await forgetEverything(env, session.login, fetchImpl);
     const res = json(200, { ok: true, deleted });

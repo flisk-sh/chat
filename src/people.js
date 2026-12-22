@@ -8,22 +8,37 @@
 
 // Every table with rows of a person, and the column that says how old a row is.
 const DATED = [['sites', 'created'], ['videos', 'created'], ['images', 'created'], ['pods', 'created'], ['user_days', 'day'], ['ai_settings', 'updated'], ['github_tokens', 'updated'], ['linear_tokens', 'updated'], ['connector_grants', 'updated']];
-const NAMES = DATED.map(([table, col]) => `SELECT login, ${col} AS at FROM ${table}`).join(' UNION ALL ');
-const BATCH = 10;
+const BATCH = 5; // about 20 D1 queries a run; the free plan allows 50 a call, shared with the other hourly jobs
 
 const personOf = (env, login) => env.DB.prepare('SELECT github_id, reused FROM people WHERE login = ?').bind(login).first();
 
 // False only when this name is known to belong to another account. No id (an old cookie, a guest) or no database: true.
-export async function ownsName(env, login, id) {
+// strict: a failed read throws instead of passing, for what cannot be undone.
+export async function ownsName(env, login, id, { strict = false } = {}) {
   if (!id || !env.DB) return true;
-  const person = await personOf(env, login).catch(() => null);
+  const person = await personOf(env, login).catch((e) => {
+    if (strict) throw e;
+    return null;
+  });
   return !person?.github_id || person.github_id === id;
 }
 
 // Writes only into an empty place: a number that is there, and a reused mark, never change.
 const save = (env, login, id, reused = 0) => env.DB.prepare('INSERT INTO people (login, github_id, reused) VALUES (?, ?, ?) ON CONFLICT(login) DO UPDATE SET github_id = excluded.github_id, reused = excluded.reused WHERE people.github_id IS NULL AND people.reused = 0').bind(login, id, reused).run();
 
-const oldestRow = async (env, login) => (await env.DB.prepare(`SELECT MIN(at) AS at FROM (${NAMES}) WHERE login = ?`).bind(login).first())?.at || null;
+// D1 refuses a UNION of more than five tables, so the nine are asked in two queries.
+const ROWS = [DATED.slice(0, 5), DATED.slice(5)].map((part) => part.map(([table, col]) => `SELECT login, ${col} AS at FROM ${table}`).join(' UNION ALL '));
+
+async function oldestRow(env, login) {
+  const firsts = await Promise.all(ROWS.map((rows) => env.DB.prepare(`SELECT MIN(at) AS at FROM (${rows}) WHERE login = ?`).bind(login).first()));
+  return firsts.map((r) => r?.at).filter(Boolean).reduce((a, b) => (a && a <= b ? a : b), null); // ISO times sort as text
+}
+
+// Names with rows and no row in `people` yet, at most `limit`.
+async function namesToFill(env, limit) {
+  const found = await Promise.all(ROWS.map((rows) => env.DB.prepare(`SELECT DISTINCT login FROM (${rows}) WHERE login <> '*' AND login NOT LIKE 'anon-%' AND login NOT IN (SELECT login FROM people) LIMIT ?`).bind(limit).all()));
+  return [...new Set(found.flatMap((r) => (r.results || []).map((row) => row.login)))].slice(0, limit);
+}
 
 // GitHub's public record of a name: { user }, { gone: true } when nobody has it, or { later: true } to ask another time.
 // The OAuth app's id and secret, where set, give the higher rate limit.
@@ -72,11 +87,10 @@ export async function claimName(env, login, id, fetchImpl = fetch) {
 // so it is never asked about twice; once every name has one this only reads.
 export async function fillPeople(env, fetchImpl = fetch, limit = BATCH) {
   if (!env?.DB) return { filled: 0 };
-  const { results = [] } = await env.DB.prepare(`SELECT login, MIN(at) AS oldest FROM (${NAMES}) WHERE login <> '*' AND login NOT LIKE 'anon-%' AND login NOT IN (SELECT login FROM people) GROUP BY login LIMIT ?`).bind(limit).all();
   let filled = 0;
-  for (const { login, oldest } of results) {
+  for (const login of await namesToFill(env, limit)) {
     const { user, gone } = await lookUp(env, login, fetchImpl);
-    if (user) await record(env, login, user, oldest);
+    if (user) await record(env, login, user, (await oldestRow(env, login)) || user.created_at);
     else if (gone) await save(env, login, null);
     else break;
     filled++;
