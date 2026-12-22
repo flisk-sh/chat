@@ -13,5 +13,10 @@ export function fakeD1(schema) {
       return { meta: { changes: r.changes, last_row_id: Number(r.lastInsertRowid) } };
     },
   });
-  return { prepare: (sql) => stmt(sql), batch: async (list) => Promise.all(list.map((s) => s.run())), raw: db };
+  // Cloudflare allows five SELECTs in one UNION (SQLITE_LIMIT_COMPOUND_SELECT in workerd); plain SQLite allows 500.
+  const prepare = (sql) => {
+    if ((sql.match(/\b(UNION|INTERSECT|EXCEPT)\b/gi) || []).length > 4) throw new Error('D1_ERROR: too many terms in compound SELECT: SQLITE_ERROR');
+    return stmt(sql);
+  };
+  return { prepare, batch: async (list) => Promise.all(list.map((s) => s.run())), raw: db };
 }
