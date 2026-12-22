@@ -83,7 +83,7 @@ describe('Delete my data', () => {
     const fetchImpl = async (url, init) => (sent.push({ url: String(url), ...init }), Response.json({}));
     const res = await handle(new Request(`${ORIGIN}/account/delete`, { method: 'POST', headers: { cookie, origin: ORIGIN } }), env, { fetchImpl });
     expect(res.status).toBe(200);
-    const stops = sent.filter((r) => r.url.startsWith(FLEET));
+    const stops = sent.filter((r) => new URL(r.url).origin === FLEET);
     expect(stops.map((r) => `${r.method} ${r.url}`).sort()).toEqual([`DELETE ${FLEET}/v1/pods/p1`, `DELETE ${FLEET}/v1/pods/p2`]);
     // Chat's entry in fleet's caller list (src/service-callers.js in flisk-sh/fleet), for this action.
     const callers = { chat: { actions: ['pod_stop'], why: ['person', 'cleanup'], keys: { [KID]: pub } } };
