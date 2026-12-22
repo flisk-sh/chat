@@ -59,7 +59,8 @@
     "vite-client-types": "report",
     "endowment": "report",
     "workflow-pipe-to-shell": "report",
-    "shared-files": "report"
+    "shared-files": "report",
+    "third-party-hosts": "report"
   },
   "north_star": {
     "metric": "bounce rate of chat.flisk.si visits (last 7 days, Flisk Analytics)",
