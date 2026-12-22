@@ -15,6 +15,7 @@ import { cleanShare, KEEP_DAYS, shareApp } from './share.js';
 import { SHOP_ASK, cleanShop, shouldAskShop } from './shop.js';
 import { cleanSite, LAYOUTS, groundPortfolio, photoPrompt, renderSite } from './sites.js';
 import { starterAnswer, starterFor } from './starters.js';
+import { describeEdit, quickEdit } from './quick-edit.js';
 import { appShape, blueprint, matchBlueprint } from './app-site.js';
 import { withLook } from './kit.js';
 import { withPageLang } from './lang.js';
@@ -759,7 +760,8 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   // ("something cool"), so it is never drawn as a picture and the model is told what was picked.
   const picked = BUILD_KINDS[String(kind || '').toLowerCase()] || '';
   const siteId = loadSite ? lastSiteId(past) : '';
-  const before = siteId ? readSiteSpec(await Promise.resolve(loadSite(siteId)).catch(() => '')) : null;
+  const beforeHtml = siteId ? await Promise.resolve(loadSite(siteId)).catch(() => '') : '';
+  const before = siteId ? readSiteSpec(beforeHtml) : null;
   // A change to the CRM already on the page stays that page, unless a real system is asked for now.
   const editing = before?.layout === 'crm' && !/\b(?:rebuild|real|system|database|backend)\b/i.test(task);
   const system = taskPrompt({ app: !before && (computer?.offline || computer?.noServer) && asksToBuild(task, history) && matchBlueprint(task), offline: !!computer?.offline, editing, task, maxSteps, modelName, github, origin, note: note + modeNote(mode, maxSteps) + (picked ? `\nThe person picked "${picked}" in the chat, so what they type describes ${picked}, even if it is vague. Make it now and publish it; do not draw a picture instead and do not ask what they meant.` : ''), lang, memo, ui: genui ? uiSection({ task, current: lastProgram(past), free: !!genui.free, tools: genui.tools }) : '' });
@@ -934,6 +936,28 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       return await finish(text);
     }
     // Publishing failed: the model makes the page instead, as for any other ask.
+  }
+  // Plain facts about the page just made ("My bakery is called Luna Bakery. Sourdough is 6.50"): the page is changed here, with
+  // no model call and its photo kept, so a busy free model cannot lose the first change a visitor asks for (src/quick-edit.js).
+  const factEdit = !files.length && !picked && before && !podId ? quickEdit(before, task) : null;
+  if (factEdit) {
+    const spec = cleanSite(factEdit);
+    const kept = spec && keepSite(before, spec, task);
+    if (kept && !kept.error) {
+      stats.firstAction = 'site';
+      stats.quickEdit = true;
+      emit({ type: 'site', layout: kept.spec.layout, title: kept.spec.title });
+      const pic = /--photo:url\(([^)]+)\)/.exec(String(beforeHtml))?.[1] || '';
+      const made = await Promise.resolve(publish(withSiteSpec(renderSite(kept.spec, pic, lang), kept.spec), { limit: MAX_LAYOUT_BYTES })).catch((e) => ({ error: String(e?.message || e) }));
+      if (made?.url && !made.error) {
+        stats.copy = true;
+        links.push(made.url);
+        const text = `Done: ${describeEdit(before, kept.spec).join(', ')}.\n\nHere is your changed page: ${made.url}\n\nTell me what else to change.`;
+        emit({ type: 'output', published: made.url });
+        emit({ type: 'answer', text });
+        return await finish(text);
+      }
+    }
   }
   const publishPage = async (path, { canRetry = true } = {}) => {
     const r = await computer.read(podId, path);
