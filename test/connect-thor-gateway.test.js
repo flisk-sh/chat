@@ -1,5 +1,6 @@
 // Thor connect from chat with CONNECTORS_GATEWAY on (ADR 0106): the visitor goes to connectors' thor (admin) connect with a manage token
-// in a form body. With the flag off, the old login connect (connect=thor, state cookie, connector_grants) is unchanged.
+// in a form body. With the flag off, these routes do not exist: chat has no other way to connect Thor.
+import { Database } from 'bun:sqlite';
 import { expect, test } from 'bun:test';
 import { handle } from '../src/index.js';
 import { makeSession } from '../src/session.js';
@@ -38,22 +39,34 @@ test('flag on: a signed-out visitor is sent to sign in, and back to the connect 
   expect(r.headers.get('location')).not.toContain('login.test');
 });
 
-test('flag off: the start still goes to login with connect=thor and a state cookie', async () => {
-  const r = await handle(new Request(`${ORIGIN}/connect/thor/start`), off, {});
-  expect(r.status).toBe(302);
-  const to = new URL(r.headers.get('location'));
-  expect(to.origin + to.pathname).toBe('https://login.test/start');
-  expect(to.searchParams.get('connect')).toBe('thor');
-  expect(new URL(to.searchParams.get('return')).pathname).toBe('/connect/thor/done');
-  expect(r.headers.get('set-cookie')).toContain('__Host-chat_thor_state=');
-  expect(r.headers.get('location')).not.toContain(CONNECTORS);
+test('flag off: there is no Thor connect, and nobody is sent to login for it', async () => {
+  const cookie = await signedIn(off);
+  for (const path of ['/connect/thor/start', '/connect/thor/stores']) {
+    const r = await handle(new Request(`${ORIGIN}${path}`, { headers: { cookie } }), off, {});
+    expect(r.status).toBe(404);
+    expect(r.headers.get('location')).toBeNull();
+  }
 });
 
-test('flag off: the gateway commerce connect is never used', async () => {
-  const cookie = await signedIn(off);
-  const r = await handle(new Request(`${ORIGIN}/connect/thor/start`, { headers: { cookie } }), off, {});
-  expect(r.status).toBe(302);
-  expect(await r.text()).not.toContain('/connect/commerce/start');
+test('the old form post from login is gone', async () => {
+  for (const env of [on, off]) expect((await handle(new Request(`${ORIGIN}/connect/thor/done?s=x`, { method: 'POST', body: new FormData() }), env, {})).status).toBe(404);
+});
+
+test('the store list needs a sign-in', async () => {
+  expect((await handle(new Request(`${ORIGIN}/connect/thor/stores`), on, {})).status).toBe(401);
+});
+
+test('signing out deletes the old saved grants of this person only', async () => {
+  const sqlite = new Database(':memory:');
+  sqlite.exec('CREATE TABLE connector_grants (login TEXT, connector TEXT, grant_enc TEXT, updated TEXT)');
+  for (const who of ['octocat', 'ann']) sqlite.query('INSERT INTO connector_grants VALUES (?, ?, ?, ?)').run(who, 'thor', 'sealed', '2026-01-01');
+  // Only this one table is real; any other statement answers as if its table were empty.
+  const none = { run: async () => ({}), first: async () => null, all: async () => ({ results: [] }) };
+  const DB = { prepare: (sql) => ({ bind: (...a) => (sql.includes('connector_grants') ? { run: async () => sqlite.query(sql).run(...a) } : none) }), batch: async () => [] };
+  const env = { ...off, DB };
+  const r = await handle(new Request(`${ORIGIN}/auth/signout`, { headers: { cookie: await signedIn(env), 'sec-fetch-site': 'same-origin' } }), env, {});
+  expect(r.status).toBe(303);
+  expect(sqlite.query('SELECT login FROM connector_grants').all()).toEqual([{ login: 'ann' }]);
 });
 
 test('the connect target and the store reads name the same connector (thor, the admin connector)', async () => {

@@ -55,7 +55,7 @@ export * from './voice.js';
 import { buildOutcome, runEvents, runDetail, sampleRate, sendTrace } from './trace.js';
 import { madeNothing, SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, limitOf, overBurstLimit, overDailyLimit, overQuota, refundQuota, taskLimitBody } from './limits.js';
 import { claimName, fillPeople, ownsName } from './people.js';
-import { thorDone, thorGatewayStart, thorGatewayStores, thorStart, thorStores } from './connect-thor.js';
+import { thorGatewayStart, thorGatewayStores } from './connect-thor.js';
 import { forgetAllConnectorGrants } from './connector-grants.js';
 import { approve as gatewayApprove, connections as gatewayConnections, gatewayOn, isConnected as gatewayIsConnected, revoke as gatewayRevoke, usesGateway } from './connectors-gateway.js';
 import { connectGatewayPage } from './connect-generic.js';
@@ -728,9 +728,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     return request.method === 'HEAD' ? new Response(null, { status: notFound.status, headers: notFound.headers }) : notFound;
   }
 
-  if (request.method === 'GET' && path === '/connect/thor/start') {
-    // With CONNECTORS_GATEWAY on, connectors.flisk.si runs the connect (a form POST with a fresh manage token). Off: login, as before.
-    if (!gatewayOn(env)) return thorStart(env, origin);
+  // connectors.flisk.si runs the connect (a form POST with a fresh manage token). CONNECTORS_GATEWAY off: no such route.
+  if (request.method === 'GET' && path === '/connect/thor/start' && gatewayOn(env)) {
     const who = await readSession(env, request);
     if (!who || isAnon(who.login)) return redirect('/auth/start?next=/connect/thor/start');
     return (await thorGatewayStart(env, who.login, origin)) || redirect('/auth/start?next=/connect/thor/start');
@@ -743,11 +742,10 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (!who || isAnon(who.login)) return redirect(next);
     return (await connectGatewayPage(env, who.login, origin, generic[1], Date.now(), fetchImpl)) || redirect(next);
   }
-  if (request.method === 'POST' && path === '/connect/thor/done') return thorDone(request, env, origin);
-  if (request.method === 'GET' && path === '/connect/thor/stores') {
+  if (request.method === 'GET' && path === '/connect/thor/stores' && gatewayOn(env)) {
     const who = await readSession(env, request);
     if (!who) return new Response(JSON.stringify({ error: 'sign in first' }), { status: 401, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
-    const r = gatewayOn(env) ? await thorGatewayStores(env, who.login, new URL(request.url).searchParams.get('project') || '', fetchImpl) : await thorStores(env, who.login);
+    const r = await thorGatewayStores(env, who.login, new URL(request.url).searchParams.get('project') || '', fetchImpl);
     return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
   }
   if (request.method === 'GET' && path === '/auth/start') {
@@ -1376,15 +1374,15 @@ const GET_ROUTES = new Set([
   '/privacy', '/PRIVACY.md', '/og.png', '/apple-touch-icon.png', '/favicon.ico', '/robots.txt', '/llms.txt', '/.well-known/security.txt', '/sitemap.xml',
   '/health', '/alexa/voice', '/_kit/astryx.css',
   '/auth/start', '/auth/done', '/auth/callback', '/auth/signout',
-  '/connect/linear/start', '/connect/linear/callback', '/connect/thor/start', '/connect/thor/stores',
+  '/connect/linear/start', '/connect/linear/callback',
 ]);
-const POST_ROUTES = new Set(['/account/delete', '/alexa', '/github/run-result', '/connect/thor/done', '/reviews/save', '/reviews/delete']);
+const POST_ROUTES = new Set(['/account/delete', '/alexa', '/github/run-result', '/reviews/save', '/reviews/delete']);
 const JSON_METHOD_ROUTES = new Set(['/voice', '/settings/data', '/health', '/alexa', '/alexa/voice', '/github/run-result']);
 
 function allowedMethods(path, env) {
   if (GET_ROUTES.has(path) || path.startsWith('/logo/') || (path.startsWith('/_app/') && appAsset(path))
     || /^\/s\/[a-f0-9]{16}$/.test(path) || /^\/i\/[a-f0-9]{16}\.(jpg|png|webp|svg)$/.test(path) || /^\/v\/[a-f0-9]{16}\.mp4$/.test(path)
-    || (gatewayOn(env) && /^\/connect\/[a-z0-9-]{1,40}$/.test(path))) {
+    || (gatewayOn(env) && /^\/connect\/(?:[a-z0-9-]{1,40}|thor\/(?:start|stores))$/.test(path))) {
     return ['GET', 'HEAD'];
   }
   if (POST_ROUTES.has(path)) return ['POST'];
