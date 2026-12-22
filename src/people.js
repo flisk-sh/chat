@@ -14,9 +14,13 @@ const BATCH = 10;
 const personOf = (env, login) => env.DB.prepare('SELECT github_id, reused FROM people WHERE login = ?').bind(login).first();
 
 // False only when this name is known to belong to another account. No id (an old cookie, a guest) or no database: true.
-export async function ownsName(env, login, id) {
+// strict: a failed read throws instead of passing, for what cannot be undone.
+export async function ownsName(env, login, id, { strict = false } = {}) {
   if (!id || !env.DB) return true;
-  const person = await personOf(env, login).catch(() => null);
+  const person = await personOf(env, login).catch((e) => {
+    if (strict) throw e;
+    return null;
+  });
   return !person?.github_id || person.github_id === id;
 }
 

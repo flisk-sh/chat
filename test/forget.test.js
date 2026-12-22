@@ -47,6 +47,7 @@ describe('Delete my data', () => {
       put('INSERT INTO linear_tokens (login, token_enc, updated) VALUES (?, ?, ?)', who, 't', now);
       put('INSERT INTO connector_grants (login, connector, grant_enc, updated) VALUES (?, ?, ?, ?)', who, 'x', 'g', now);
       put('INSERT INTO user_days (login, day) VALUES (?, ?)', who, '2026-12-22');
+      put('INSERT INTO people (login, github_id) VALUES (?, 1)', who);
       put('INSERT INTO limits (day, scope, id, n) VALUES (?, ?, ?, 1)', '2026-12-22', 'chat', who);
       put('INSERT INTO review_runs (created, repo, pr, sender, auto, status) VALUES (?, ?, 1, ?, 0, ?)', now, 'o/r', who, 'posted');
     }
@@ -60,6 +61,31 @@ describe('Delete my data', () => {
       expect(DB.raw.query(`SELECT COUNT(*) AS n FROM ${table} WHERE ${col} = 'bob'`).get().n).toBe(1);
     }
     expect(DB.raw.query("SELECT n FROM site_photos WHERE login = '*'").get().n).toBe(5);
+  });
+
+  test('a deletion that fails half way keeps the name\'s row, with its reused mark', async () => {
+    const DB = fakeD1(SCHEMA);
+    DB.raw.query("INSERT INTO people (login, github_id, reused) VALUES ('ann', NULL, 1)").run();
+    DB.raw.exec('DROP TABLE review_runs');
+    await expect(forgetEverything({ DB }, 'ann')).rejects.toThrow();
+    expect(DB.raw.query("SELECT reused FROM people WHERE login = 'ann'").get()).toEqual({ reused: 1 });
+  });
+
+  test('POST /account/delete: another account under the name cannot start it, also when the first read of the name fails', async () => {
+    const DB = fakeD1(SCHEMA);
+    const env = { DB, PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's'.repeat(32) };
+    DB.raw.query("INSERT INTO people (login, github_id) VALUES ('ann', 7)").run();
+    DB.raw.query('INSERT INTO sites (id, login, html, created) VALUES (?, ?, ?, ?)').run('s1', 'ann', '<p>', new Date().toISOString());
+    const cookie = (await makeSession(env, 'ann', Date.now(), 7, 8)).split(';')[0];
+    const post = (db) => handle(new Request(`${ORIGIN}/account/delete`, { method: 'POST', headers: { cookie, origin: ORIGIN } }), { ...env, DB: db }, {});
+    expect((await post(DB)).status).toBe(401);
+    let reads = 0;
+    const flaky = { ...DB, prepare: (sql) => {
+      if (sql.includes('FROM people') && ++reads === 1) return { bind: () => ({ first: async () => { throw new Error('D1 is down'); } }) };
+      return DB.prepare(sql);
+    } };
+    expect((await post(flaky)).status).toBe(401);
+    expect(DB.raw.query('SELECT COUNT(*) AS n FROM sites').get().n).toBe(1);
   });
 
   test('POST /account/delete: needs a session and the same origin, deletes, and clears the cookies; a guest can use it', async () => {
