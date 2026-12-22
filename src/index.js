@@ -347,7 +347,7 @@ export async function cleanPods(env, fetchImpl = fetch, now = new Date().toISOSt
   const { results = [] } = await env.DB.prepare('SELECT id, login FROM pods WHERE until < ? ORDER BY until LIMIT 25').bind(now).all();
   let stopped = 0;
   for (const p of results) {
-    const s = await fleetClient(env, p.login, fetchImpl).stop(p.id).catch(() => null);
+    const s = await fleetClient(env, p.login, fetchImpl).stop(p.id, 'cleanup').catch(() => null);
     if (s && (s.status === 200 || s.status === 404 || s.status === 410)) {
       await env.DB.prepare('DELETE FROM pods WHERE id = ?').bind(p.id).run();
       stopped++;

@@ -80,7 +80,7 @@ export async function runResult(request, env, { fetchImpl = fetch, waitUntil = n
     const token = await installToken(env, Number(inst), undefined, fetchImpl);
     const fence = '```';
     if (token) await gh(token, fetchImpl)(`/repos/${repo}/issues/${pr}/comments`, { method: 'POST', body: { body: `@${login} the test run finished on your computer (a checkout of this PR, the last 6 KB of output):\n\n${fence}\n${out}\n${fence}\n<sub>The computer was stopped. Output can be cut; read it before you merge.</sub>` } });
-    await fleetClient(env, login, fetchImpl).stop(pod);
+    await fleetClient(env, login, fetchImpl).stop(pod, 'cleanup');
   })().catch(() => {});
   if (waitUntil) waitUntil(job);
   else await job;

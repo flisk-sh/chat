@@ -30,6 +30,8 @@ jobs:
         run: bun install --frozen-lockfile --ignore-scripts
       - name: Workflow pins and timeouts
         run: node scripts/check-workflow-hygiene.mjs
+      - name: The service token file matches flisk-sh/connectors
+        run: bun scripts/sync-service-jwt.mjs --check
       - name: Every corner radius is the sharp token
         run: node scripts/check-radius.mjs
       - name: Radius gate tests
