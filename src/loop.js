@@ -219,7 +219,7 @@ export async function inlineLocal(html, pagePath, read) {
     if (!data) missing.push(src);
     return data ? `data:${type};base64,${data}` : '';
   };
-  const tags = [...html.matchAll(/<link\b[^>]*>|<script\b[^>]*>\s*<\/script[^>]*>|<img\b[^>]*>/gi)];
+  const tags = [...html.matchAll(/<link\b[^>]*>|<script\b[^>]*>\s*<\/script\b[^>]*>|<img\b[^>]*>/gi)];
   let out = '';
   let at = 0;
   let pictures = 0;
