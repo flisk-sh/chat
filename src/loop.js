@@ -2,6 +2,7 @@ import { parse as parseJs } from 'acorn';
 import { talkMessages } from './voice.js';
 import { asksWeather, weatherNote } from './weather.js';
 import { asksAnalysis } from './analysis-style.js';
+import { namesComputer } from './computer-ask.js';
 import { fence } from './safety.js';
 import { sayStreamer } from './say-stream.js';
 import { joinAnswer, lastProgram, plainAnswer, splitUi, takeReplyUi, uiToText } from './openui-text.js';
@@ -1087,7 +1088,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       // No AI at all (every free model busy or out of budget): a question is still answered from the web, with sources,
       // instead of ending on "the free AI is busy". Search mode already has the results; a plain question searches now.
       if (reply.error && ['busy', 'limit', 'provider', 'empty'].includes(reply.kind) && !podId && !files.length) {
-        const askedWeb = mode === 'search' || (mode === 'chat' && !building && wantsLookup(task, { building, files: files.length }));
+        const askedWeb = mode === 'search' || (mode === 'chat' && !building && !namesComputer(task) && wantsLookup(task, { building, files: files.length }));
         let results = webResults;
         if (askedWeb && !results) {
           const q = cleanQuery(searchWords(task) || task);
