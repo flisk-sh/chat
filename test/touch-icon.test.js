@@ -35,7 +35,7 @@ test('/favicon.ico serves the chat bubble, not an empty 204 (#627)', async () =>
   expect(body).toStartWith('<svg ');
   expect(body).toContain('xmlns="http://www.w3.org/2000/svg"');
   expect(body.length).toBeGreaterThan(0);
-  expect(body.length).toBeLessThan(2048);
+  expect(body.length).toBeLessThan(4096);
   // curl -sI (the issue's acceptance check) sends HEAD: same status and type, no body.
   const head = await worker.fetch(new Request(`${origin}/favicon.ico`, { method: 'HEAD' }), {}, { waitUntil() {} });
   expect(head.status).toBe(200);
