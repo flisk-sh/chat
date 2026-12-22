@@ -8,7 +8,7 @@
 
 // Every table with rows of a person, and the column that says how old a row is.
 const DATED = [['sites', 'created'], ['videos', 'created'], ['images', 'created'], ['pods', 'created'], ['user_days', 'day'], ['ai_settings', 'updated'], ['github_tokens', 'updated'], ['linear_tokens', 'updated'], ['connector_grants', 'updated']];
-const BATCH = 10;
+const BATCH = 5; // about 20 D1 queries a run; the free plan allows 50 a call, shared with the other hourly jobs
 
 const personOf = (env, login) => env.DB.prepare('SELECT github_id, reused FROM people WHERE login = ?').bind(login).first();
 
@@ -26,21 +26,18 @@ export async function ownsName(env, login, id, { strict = false } = {}) {
 // Writes only into an empty place: a number that is there, and a reused mark, never change.
 const save = (env, login, id, reused = 0) => env.DB.prepare('INSERT INTO people (login, github_id, reused) VALUES (?, ?, ?) ON CONFLICT(login) DO UPDATE SET github_id = excluded.github_id, reused = excluded.reused WHERE people.github_id IS NULL AND people.reused = 0').bind(login, id, reused).run();
 
-// One query a table: D1 refuses a UNION of more than five.
+// D1 refuses a UNION of more than five tables, so the nine are asked in two queries.
+const ROWS = [DATED.slice(0, 5), DATED.slice(5)].map((part) => part.map(([table, col]) => `SELECT login, ${col} AS at FROM ${table}`).join(' UNION ALL '));
+
 async function oldestRow(env, login) {
-  const firsts = await Promise.all(DATED.map(([table, col]) => env.DB.prepare(`SELECT MIN(${col}) AS at FROM ${table} WHERE login = ?`).bind(login).first()));
+  const firsts = await Promise.all(ROWS.map((rows) => env.DB.prepare(`SELECT MIN(at) AS at FROM (${rows}) WHERE login = ?`).bind(login).first()));
   return firsts.map((r) => r?.at).filter(Boolean).reduce((a, b) => (a && a <= b ? a : b), null); // ISO times sort as text
 }
 
 // Names with rows and no row in `people` yet, at most `limit`.
 async function namesToFill(env, limit) {
-  const names = new Set();
-  for (const [table] of DATED) {
-    if (names.size >= limit) break;
-    const { results = [] } = await env.DB.prepare(`SELECT DISTINCT login FROM ${table} WHERE login <> '*' AND login NOT LIKE 'anon-%' AND login NOT IN (SELECT login FROM people) LIMIT ?`).bind(limit).all();
-    for (const { login } of results) names.add(login);
-  }
-  return [...names].slice(0, limit);
+  const found = await Promise.all(ROWS.map((rows) => env.DB.prepare(`SELECT DISTINCT login FROM (${rows}) WHERE login <> '*' AND login NOT LIKE 'anon-%' AND login NOT IN (SELECT login FROM people) LIMIT ?`).bind(limit).all()));
+  return [...new Set(found.flatMap((r) => (r.results || []).map((row) => row.login)))].slice(0, limit);
 }
 
 // GitHub's public record of a name: { user }, { gone: true } when nobody has it, or { later: true } to ask another time.
