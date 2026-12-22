@@ -35,7 +35,11 @@ export const ANON_DAYS = 90;
 export const isAnon = (login) => /^anon-[a-f0-9]{16}$/.test(String(login || ''));
 export const newAnonLogin = () => `anon-${[...crypto.getRandomValues(new Uint8Array(8))].map((b) => b.toString(16).padStart(2, '0')).join('')}`;
 
+// What the page is given for a guest who has no cookie yet. It is not an id and never reaches a table: isAnon() is false for it.
+export const GUEST_PENDING = 'anon-pending';
+
 export const clearSession = () => `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
+export const forgetAllSessionCookies = () => [`${OLD_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`];
 
 export async function readSession(env, request, now = Date.now()) {
   if (!secretOf(env)) return null;

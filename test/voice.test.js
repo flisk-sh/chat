@@ -112,7 +112,9 @@ test('spoken phrases (part: true) have their own daily allowance, apart from the
 
 test('/api/transcribe needs a sign-in, then answers with the text', async () => {
   const e = env({ AI: ai({ text: 'hello there' }) });
-  expect((await post(e, { audio: 'QUJD' }, '')).status).toBe(401);
+  const first = await post(e, { audio: 'QUJD' }, '');
+  expect(first.status).toBe(200); // no session: a guest's first use makes one
+  expect(first.headers.get('set-cookie')).toMatch(/^__Host-chat_sess=anon-/);
   const cookie = (await makeSession(e, 'ann')).split(';')[0];
   const res = await post(e, { audio: 'QUJD' }, cookie);
   expect(res.status).toBe(200);
@@ -156,7 +158,8 @@ test('/api/talk answers with the free model, short and plain, and needs a sign-i
   const INFERENCE = { fetch: async (u, init) => { sent.push(JSON.parse(init.body)); return Response.json({ choices: [{ message: { content: 'You will **ship** it today.' } }] }); } };
   const e = env({ INFERENCE, INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions' });
   const call = (body, cookie) => handle(new Request(`${ORIGIN}/api/talk`, { method: 'POST', headers: { cookie, origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify(body) }), e, { fetchImpl: async () => Response.json({}) });
-  expect((await call({ history: [{ role: 'user', content: 'hi' }] }, '')).status).toBe(401);
+  expect((await call({ history: [{ role: 'user', content: 'hi' }] }, '')).headers.get('set-cookie')).toMatch(/^__Host-chat_sess=anon-/); // a guest's first use makes a session
+  sent.length = 0; // that first call was answered too; the next checks look at the one after it
   const cookie = (await makeSession(e, 'ann')).split(';')[0];
   expect((await call({ history: [] }, cookie)).status).toBe(400);
   const res = await call({ history: [{ role: 'user', content: 'Will I ship?' }], ai: { ai: 'wolf' } }, cookie);

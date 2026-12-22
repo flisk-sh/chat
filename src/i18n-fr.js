@@ -4,6 +4,8 @@
 import { langScript } from './i18n-script.js';
 
 export const FR = {
+  "Privacy": "Confidentialité",
+  "You are talking to an AI, not a person. Its answers can be wrong, so check what matters.": "Vous parlez à une IA, pas à une personne. Ses réponses peuvent être fausses : vérifiez ce qui compte.",
   'Drawing a landing page': 'Création d’une page de destination',
   'Drawing a portfolio page': 'Création d’une page de portfolio',
   'Drawing a menu page': 'Création d’une page de menu',

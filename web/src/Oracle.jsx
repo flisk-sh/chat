@@ -1,5 +1,6 @@
 // Voice talk (Flisk Oracle): listen until you pause, the server writes it down and answers, the answer is read aloud, then it
 // listens again. Same endpoints as the previous page: POST /api/talk (audio in, words and answer out) and GET /voice (speech).
+import {AI_NOTICE} from './ai-notice.js';
 import {useState, useEffect, useRef} from 'react';
 import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
@@ -162,6 +163,7 @@ export function Oracle({open, onClose, aiBlock, onKeep, onBuild}) {
     <div className={'earth-talk ' + state} role="dialog" aria-modal="true" aria-label="Voice talk with the Flisk Oracle">
       <button type="button" className="earth-orb" aria-label="Interrupt or talk again" onClick={tap} />
       <Text type="emphasized">Flisk Oracle</Text>
+      <Text type="supporting" color="secondary">{AI_NOTICE}</Text>
       <Text type="supporting" color="secondary" role="status">{msg}</Text>
       {you && <Text type="supporting" color="secondary">You: {you}</Text>}
       {say && <Text>{say}</Text>}

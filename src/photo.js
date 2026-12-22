@@ -2,6 +2,7 @@
 // 10,000 daily neurons). The free neurons are shared with inference.flisk.si, so photos have a daily cap per login and
 // one for everybody, counted in D1. Anything that goes wrong (cap reached, a slow or failed model, no table yet) gives
 // no photo, and the page is drawn with its dark glow instead: a photo never stops a page from being published.
+import { markDataUrl, markImage } from './ai-mark.js';
 
 export const PHOTO_MODEL = '@cf/black-forest-labs/flux-1-schnell';
 export const PHOTOS_PER_LOGIN = 6; // a day
@@ -63,7 +64,7 @@ export async function pollinationsPhoto(prompt, { fetchImpl = fetch, ms = PHOTO_
     if (!res.ok || !/^image\/(jpeg|png|webp)$/.test(type)) { console.warn('pollinations: no picture', res.status, type); return ''; }
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (bytes.length < 1000 || bytes.length > MAX_PHOTO_BYTES) return '';
-    return dataUrl(type, bytes);
+    return dataUrl(type, type === 'image/webp' ? bytes : markImage(bytes));
   } catch (e) {
     console.warn('pollinations failed:', String(e?.message || e).slice(0, 200));
     return '';
@@ -105,7 +106,7 @@ async function fluxPhoto(env, prompt, ms) {
       new Promise((_, no) => { timer = setTimeout(() => no(new Error('photo took too long')), ms); }),
     ]).finally(() => clearTimeout(timer));
     const b64 = typeof out?.image === 'string' ? out.image : '';
-    return /^[A-Za-z0-9+/=]{1000,}$/.test(b64) ? `data:image/jpeg;base64,${b64}` : '';
+    return /^[A-Za-z0-9+/=]{1000,}$/.test(b64) ? markDataUrl(`data:image/jpeg;base64,${b64}`) : '';
   } catch (e) {
     console.warn('flux failed:', String(e?.message || e).slice(0, 200));
     return '';

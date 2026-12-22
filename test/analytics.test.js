@@ -51,14 +51,16 @@ describe('build analytics', () => {
     const env = { DISCORD_ERRORS_WEBHOOK: 'https://discord.com/api/webhooks/1/x' };
     const base = { steps: [{}], links: [], ms: 4000 };
     expect(runProblem({ ...base, stats: { big: true, system: true, shared: true } })).toBeNull();
-    await alertRun(env, { task: 'build me a CRM', ai: 'Wolf', anon: true, result: { ...base, stats: { big: true, system: true, shared: true } } }, f);
+    await alertRun(env, { ai: 'Wolf', anon: true, result: { ...base, stats: { big: true, system: true, shared: true } } }, f);
     expect(sent.length).toBe(0);
-    await alertRun(env, { task: 'build me a CRM', ai: 'Wolf', anon: true, result: { ...base, stats: { big: true, system: false } } }, f);
-    await alertRun(env, { task: 'x', ai: 'Wolf', anon: false, result: { ...base, error: 'ran out of steps', stats: {} } }, f);
+    await alertRun(env, { ai: 'Wolf', anon: true, result: { ...base, stats: { big: true, system: false } } }, f);
+    await alertRun(env, { ai: 'Wolf', anon: false, result: { ...base, error: 'ran out of steps', stats: {} } }, f);
     expect(sent.length).toBe(2);
     expect(sent[0].content).toContain('did not use the system builder');
     expect(sent[0].allowed_mentions).toEqual({ parse: [] });
-    await alertRun({}, { task: 'x', ai: 'a', anon: false, result: { ...base, error: 'e', stats: {} } }, f);
+    expect(sent[0].content).not.toContain('build me a CRM');
+    expect(sent[1].content).toContain('Chat task needs a look: failed**'); // the reason's label; the error text stays in task_runs
+    await alertRun({}, { ai: 'a', anon: false, result: { ...base, error: 'e', stats: {} } }, f);
     expect(sent.length).toBe(2);
   });
   test('one failed write is reported even when the task recovers and ends with a link', async () => {
@@ -74,9 +76,13 @@ describe('build analytics', () => {
     expect(r.stats.failed).toContain('write /var/www/coffee/styles.css');
     expect(r.stats.failed).toContain('Permission denied');
     const sent = [];
-    await alertRun({ DISCORD_ERRORS_WEBHOOK: 'https://discord.com/api/webhooks/1/x' }, { task: 'coffee website', ai: 'particle-1:free', anon: false, result: { ...r, links: ['https://chat.flisk.si/s/x'] } }, async (u, init) => (sent.push(JSON.parse(init.body)), new Response(null, { status: 204 })));
+    await alertRun({ DISCORD_ERRORS_WEBHOOK: 'https://discord.com/api/webhooks/1/x' }, { ai: 'particle-1:free', anon: false, runId: 42, result: { ...r, links: ['https://chat.flisk.si/s/x'] } }, async (u, init) => (sent.push(JSON.parse(init.body)), new Response(null, { status: 204 })));
     expect(sent.length).toBe(1);
-    expect(sent[0].content).toContain('a step failed: write /var/www/coffee/styles.css');
+    // Only the reason's label, counts and the run id leave: not the file name the model chose, the task or any answer (docs/adr/0005).
+    expect(sent[0].content).toContain('a step failed');
+    expect(sent[0].content).toContain('run 42');
+    expect(sent[0].content).not.toContain('styles.css');
+    expect(sent[0].content).not.toContain('coffee');
   });
 
   test('a command that exits non-zero alone is trial and error, not an alert', async () => {

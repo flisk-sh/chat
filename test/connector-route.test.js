@@ -21,7 +21,8 @@ test('a guest can search the web through the connector', async () => {
 test('it needs a session, the chat page as origin and a connector id', async () => {
   const e = env();
   const cookie = await guest(e);
-  expect((await call(e, '', '/api/connector', { id: 'search' })).status).toBe(401);
+  const first = await call(e, '', '/api/connector', { id: 'search' });
+  expect(first.headers.get('set-cookie')).toMatch(/^__Host-chat_sess=anon-/); // no session: a guest's first use makes one
   expect((await call(e, cookie, '/api/connector', { id: 'search' }, { origin: 'https://evil.test' })).status).toBe(403);
   expect((await call(e, cookie, '/api/connector', {})).status).toBe(400);
   expect((await call(e, cookie, '/api/connector', { id: 7 })).status).toBe(400);

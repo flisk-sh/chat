@@ -382,7 +382,8 @@ describe('ask first: create the shop, already attached or as a preview', () => {
   test('needs a session and the same origin', async () => {
     const env = mkEnv();
     const noSession = await handle(new Request(`${ORIGIN}/api/shop-create`, { method: 'POST', headers: { origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify({ spec: SPEC }) }), env, {});
-    expect(noSession.status).toBe(401);
+    expect(noSession.status).toBe(200); // no session: a guest's first use makes one
+    expect(noSession.headers.get('set-cookie')).toMatch(/^__Host-chat_sess=anon-/);
     expect((await create(env, 'ada', { spec: SPEC }, { origin: 'https://evil.test' })).status).toBe(403);
   });
   test('only attaching a store counts toward the daily limit of store attaches; previews never use it up', async () => {

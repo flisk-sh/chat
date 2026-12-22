@@ -233,7 +233,13 @@ describe('GET /api/run as a WebSocket', () => {
   test('needs a session, chat\'s own origin, and the browser computer turned on', async () => {
     const e = env();
     const cookie = await cookieFor(e);
-    expect((await upgrade(e, { origin: ORIGIN })).status).toBe(401);
+    // No session: a guest's first task opens one, and a refused request leaves no cookie behind (docs/adr/0005).
+    const off = await upgrade(env({ BROWSER_POD_URL: '' }), { origin: ORIGIN });
+    expect(off.status).toBe(404);
+    expect(off.headers.get('set-cookie')).toBeNull();
+    const first = await upgrade(e, { origin: ORIGIN }, { socketPair: () => [null, fakeSocket(tab().page)], waitUntil: () => {} });
+    expect(first.status).toBe(200);
+    expect(first.headers.get('set-cookie')).toMatch(/^__Host-chat_sess=anon-[a-f0-9]{16}\./);
     expect((await upgrade(e, { cookie, origin: 'https://evil.test' })).status).toBe(403);
     expect((await upgrade(e, { cookie })).status).toBe(403);
     expect((await upgrade(env({ BROWSER_POD_URL: '' }), { cookie, origin: ORIGIN })).status).toBe(404);

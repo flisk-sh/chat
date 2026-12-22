@@ -22,21 +22,23 @@ test('anonymous ids look like GitHub names to fleet and are recognised', () => {
   expect(isAnon('anon-notahexid')).toBe(false);
 });
 
-test('the home page gives a visitor a private session that lasts, and says GitHub is optional', async () => {
+test('the home page stores nothing; the first task gives a guest a private session that lasts', async () => {
   const e = env();
   const res = await home(e);
-  const cookie = res.headers.get('set-cookie');
-  expect(cookie).toMatch(/chat_sess=anon-[a-f0-9]{16}\./);
-  expect(cookie).toMatch(/HttpOnly/);
-  expect(Number(/Max-Age=(\d+)/.exec(cookie)[1])).toBeGreaterThan(30 * 86400);
+  expect(res.headers.get('set-cookie')).toBeNull(); // docs/adr/0005: no id before first use
   const page = await res.text();
   expect(page).toContain('window.__ANON__=true');
   expect(page).toMatch(/Optional\./);
+  // The first task: the same request that does the work sets the cookie.
+  const first = await post(e, '/api/connector', { id: 'search' }, '');
+  const cookie = first.headers.get('set-cookie');
+  expect(cookie).toMatch(/__Host-chat_sess=anon-[a-f0-9]{16}\./);
+  expect(cookie).toMatch(/HttpOnly/);
+  expect(Number(/Max-Age=(\d+)/.exec(cookie)[1])).toBeGreaterThan(30 * 86400);
   // The same cookie again: no new id, and fleet's connections are read for that anonymous id.
-  const again = await home(e, cookie.split(';')[0]);
-  // No new session (the look cookie may still be set, since this request does not send one back).
-  expect(again.headers.get('set-cookie') || '').not.toContain('chat_sess');
-  expect(await again.text()).toContain('window.__ANON__=true');
+  const again = await post(e, '/api/connector', { id: 'search' }, cookie.split(';')[0]);
+  expect(again.headers.get('set-cookie')).toBeNull();
+  expect(await (await home(e, cookie.split(';')[0])).text()).toContain('window.__ANON__=true');
 });
 
 test('GitHub sign-in is still offered with an anonymous cookie, and refuses names that start with anon-', async () => {

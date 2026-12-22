@@ -1,3 +1,4 @@
+import { markMp4 } from '../src/ai-mark.js';
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { answeredModel, handle, overDailyLimit, usageOf, usedToday, publishSite, refundDailyLimit, resetHealthCache, MAX_SITE_BYTES, withStorageShim } from '../src/index.js';
@@ -163,7 +164,11 @@ describe('safety', () => {
   test('API needs sign-in, same origin and POST', async () => {
     const e = env();
     const w = world();
-    expect((await post(e, w, '/api/run', { task: 'x' }, '')).status).toBe(401);
+    // No session yet: a guest's first task makes one (docs/adr/0005), and says so in the cookie.
+    const first = await post(e, w, '/api/run', { task: 'x' }, '');
+    expect(first.status).toBe(200);
+    expect(first.headers.get('set-cookie')).toMatch(/^__Host-chat_sess=anon-[a-f0-9]{16}\./);
+    expect((await post(e, w, '/api/shop-store', { id: 'x' }, '')).status).toBe(401); // a call a guest has no use for makes no session
     const cookie = await authed(e);
     expect((await post(e, w, '/api/run', { task: 'x' }, cookie, { origin: 'https://evil.test' })).status).toBe(403);
     expect((await handle(new Request(`${ORIGIN}/api/run`, { headers: { cookie } }), e, { fetchImpl: w.fetchImpl })).status).toBe(403);
@@ -190,7 +195,9 @@ describe('safety', () => {
   test('a forged session cookie is not a session', async () => {
     const e = env();
     const res = await post(e, world(), '/api/run', { task: 'x' }, 'chat_sess=mallory.9999999999999.bogus');
-    expect(res.status).toBe(401);
+    // It is no session, so the request is a new guest's: it runs as that guest and never as mallory.
+    expect(res.headers.get('set-cookie')).toMatch(/^__Host-chat_sess=anon-[a-f0-9]{16}\./);
+    expect(res.headers.get('set-cookie')).not.toContain('mallory');
   });
 
   test('at most 20 tasks a day each, counted per login', async () => {
@@ -639,10 +646,12 @@ describe('video', () => {
     const path = new URL(url).pathname;
     const full = await handleVideo(new Request(`${ORIGIN}${path}`), e);
     expect(full.headers.get('content-type')).toBe('video/mp4');
-    expect(new Uint8Array(await full.arrayBuffer())).toEqual(bytes);
+    // The AI-generated mark is appended as one more box (src/ai-mark.js), so the file is a little longer than what was saved.
+    const marked = markMp4(bytes);
+    expect(new Uint8Array(await full.arrayBuffer())).toEqual(marked);
     const part = await handleVideo(new Request(`${ORIGIN}${path}`, { headers: { range: 'bytes=190-209' } }), e);
     expect(part.status).toBe(206);
-    expect(part.headers.get('content-range')).toBe('bytes 190-209/300');
+    expect(part.headers.get('content-range')).toBe(`bytes 190-209/${marked.length}`);
     expect(new Uint8Array(await part.arrayBuffer())).toEqual(bytes.slice(190, 210));
     expect((await handleVideo(new Request(`${ORIGIN}/v/0000000000000000.mp4`), e)).status).toBe(404);
   });
@@ -1357,9 +1366,9 @@ describe('looks', () => {
     expect((await get('/classic?flisk_theme=ivory', 'chat_theme=glow')).look).toBe('ivory');
     const shared = await get('/classic', 'flisk_theme=graphite');
     expect(shared.look).toBe('classic');
-    expect(shared.set).toContain('chat_theme=classic');
+    expect(shared.set).not.toContain('chat_theme'); // shown, never stored: only picking a look stores it (docs/adr/0005)
     expect((await get('/classic', 'chat_theme=focus; flisk_theme=graphite')).look).toBe('focus');
-    expect((await get('/classic?flisk_theme=%3Cscript%3E')).set).toContain('chat_theme=');
+    expect((await get('/classic?flisk_theme=%3Cscript%3E')).set).not.toContain('chat_theme');
   });
   test('each new look also styles the chat screen: your messages, answers and steps', async () => {
     const html = await (await handle(new Request(`${ORIGIN}/classic`, { headers: { cookie: 'chat_theme=ivory' } }), env())).text();
@@ -1369,13 +1378,13 @@ describe('looks', () => {
     }
     expect(html).toContain("html[data-theme=voice] .u::before{content:'You'");
   });
-  test('a new visitor gets the Earth look and keeps it in a cookie', async () => {
+  test('a new visitor gets the Earth look and nothing is stored on their device', async () => {
     for (let i = 0; i < 3; i++) {
       const res = await handle(new Request(`${ORIGIN}/classic`), env());
       const html = await res.text();
       expect(look(html)).toBe('earth');
       expect(html).toContain('<canvas id="earth" class="earthc" aria-hidden="true"></canvas>');
-      expect(res.headers.get('set-cookie')).toContain('chat_theme=earth; Path=/; Max-Age=31536000');
+      expect(res.headers.get('set-cookie')).toBeNull(); // no cookie before they pick a look or do anything
     }
     expect(appPageUi({ theme: 'nope' })).toContain('data-theme="earth"');
   });
@@ -1392,7 +1401,8 @@ describe('looks', () => {
     const classic = await (await handle(new Request(`${ORIGIN}/classic`, { headers: { cookie: 'chat_theme=classic' } }), env())).text();
     expect(classic).toContain('<html lang="en" data-theme="classic">');
     const res = await handle(new Request(`${ORIGIN}/classic`, { headers: { cookie: 'chat_theme=evil"x' } }), env());
-    expect(res.headers.get('set-cookie')).toContain('chat_theme=earth;');
+    expect(look(await res.text())).toBe('earth'); // an unknown look is the default one, and is not stored
+    expect(res.headers.get('set-cookie')).toBeNull();
   });
   test('the Earth look draws the globe and the users list, and the CSP lets only three.js and its textures in', async () => {
     const res = await handle(new Request(`${ORIGIN}/classic`, { headers: { cookie: 'chat_theme=earth' } }), env());

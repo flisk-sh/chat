@@ -4,6 +4,8 @@
 import { langScript } from './i18n-script.js';
 
 export const AR = {
+  "Privacy": "الخصوصية",
+  "You are talking to an AI, not a person. Its answers can be wrong, so check what matters.": "أنت تتحدث مع ذكاء اصطناعي وليس مع شخص. قد تكون إجاباته خاطئة، لذا تحقق مما يهم.",
   'Drawing a landing page': 'جارٍ تصميم صفحة هبوط',
   'Drawing a portfolio page': 'جارٍ تصميم صفحة أعمال',
   'Drawing a menu page': 'جارٍ تصميم صفحة قائمة',
