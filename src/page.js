@@ -631,6 +631,10 @@ export const homePage = () =>
     `<main id="main" class="col" style="padding-top:14vh;overflow:auto;flex:1;min-height:0;width:100%">${LOGO}<h1 style="font:600 36px/1.15 var(--sans);letter-spacing:-.025em;margin:28px 0 10px">Ask for a website or app. It gets a computer.</h1><p style="color:var(--dim);max-width:56ch">Type what you want. Flisk plans it, runs it on a real computer, and gives you the result and a live link.</p><a class="btn go next-cta" data-next-cta href="/auth/start?utm_source=chat&amp;utm_medium=cta&amp;utm_campaign=free-key">Start free with GitHub</a><p class="nocard" style="color:var(--dim);font-size:13px;margin:8px 0 0">No card. Free to start.</p></main>`,
   );
 
+// A page of written text (the privacy page): the title, then the body as HTML that the caller has already escaped.
+export const documentPage = (title, bodyHtml) =>
+  shell(`${title} · chat`, `<main id="main" class="col" style="padding-top:8vh;overflow:auto;flex:1;min-height:0;width:100%;max-width:760px"><style>.doc h1{font:600 32px/1.2 var(--sans);letter-spacing:-.02em;margin:28px 0 8px}.doc h2{font:600 20px/1.3 var(--sans);margin:28px 0 8px}.doc p,.doc li{color:var(--ink);line-height:1.6;margin:8px 0}.doc ul{padding-left:22px}.doc code{font:13px ui-monospace,Menlo,monospace;background:rgba(127,127,127,.15);padding:1px 4px;border-radius:4px}.doc a{color:var(--green)}</style>${LOGO}<div class="doc">${bodyHtml}</div><p style="margin-top:28px"><a class="btn" href="/">Back to chat</a></p></main>`);
+
 export const messagePage = (title, text) =>
   shell(`${title} · chat`, `<main id="main" class="col" style="padding-top:14vh;overflow:auto;flex:1;min-height:0;width:100%">${LOGO}<h1 style="font:600 32px/1.2 var(--sans);letter-spacing:-.02em;margin:28px 0 8px">${esc(title)}</h1><p style="color:var(--dim)">${esc(text)}</p><a class="btn" href="/">Back to chat</a></main>`);
 

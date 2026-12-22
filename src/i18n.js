@@ -3,6 +3,10 @@
 // Chosen automatically when the browser asks for Ukrainian or the visit comes from Ukraine; the "УКР / EN" link overrides it.
 
 export const UK = {
+  'nothing is stored for you': 'для вас нічого не збережено',
+  'no such run (runs are kept 90 days)': 'такого запуску немає (запуски зберігаються 90 днів)',
+  "Privacy": "Конфіденційність",
+  "You are talking to an AI, not a person. Its answers can be wrong, so check what matters.": "Ви розмовляєте зі штучним інтелектом, а не з людиною. Відповіді можуть бути хибними, тож перевіряйте важливе.",
   'Drawing a landing page': 'Створюю посадкову сторінку',
   'Drawing a portfolio page': 'Створюю сторінку портфоліо',
   'Drawing a menu page': 'Створюю сторінку меню',

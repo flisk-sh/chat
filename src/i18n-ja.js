@@ -7,6 +7,10 @@ export { langScript };
 // hreflang links) goes to /ja/ on purpose, and the "English" link on that page goes back to /.
 
 export const JA = {
+  'nothing is stored for you': "あなたに保存されているものはありません",
+  'no such run (runs are kept 90 days)': "その実行は見つかりません（実行は90日間保存されます）",
+  "Privacy": "プライバシー",
+  "You are talking to an AI, not a person. Its answers can be wrong, so check what matters.": "あなたが話している相手はAIで、人ではありません。回答は間違っていることがあるので、大事なことは確かめてください。",
   'Drawing a landing page': 'ランディングページを作成中',
   'Drawing a portfolio page': 'ポートフォリオページを作成中',
   'Drawing a menu page': 'メニューページを作成中',

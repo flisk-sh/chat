@@ -1,52 +1,62 @@
 # Privacy
 
-<!-- gel:privacy facts=9588f61f -->
+This page says what chat.flisk.si stores, for how long, and who receives what you type. It is written by hand from what the code does, and a test fails if a table in the database is missing from it. It is not legal advice and not a claim that any law is met. Who runs Flisk, and what the privacy laws let you ask for, is on [flisk.si](https://flisk.si).
 
-This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows.
+## Talking to an AI
 
-## What is stored
+You are talking to an AI, not a person. Its answers can be wrong, so check what matters. Pictures, videos and spoken answers that chat makes are made by an AI. A picture or video carries a machine-readable mark saying so (see "Marks on what an AI made").
 
-Not found in the code.
+## What is stored on your device
 
-## Cookies
+Nothing is stored on your device when you only open the page. The first thing that is stored is made by something you do:
 
-The app sets these cookies:
+- `__Host-chat_sess`: your session. A guest gets it when they send their first task or press a button that needs it (90 days, a random id that looks like `anon-` and 16 characters, no name). Signing in with GitHub replaces it with a session for 7 days. It is kept only in this browser and is not readable by scripts.
+- `chat_sess`: the guest session's old name. It is only read, never set again.
+- `chat_theme`: the look you picked on the classic page (365 days). Set only when you pick one.
+- `__Host-chat_state`, `__Host-chat_next`, `__Host-chat_thor_state`, `__Host-chat_linear`: set while you sign in or connect a service, kept 10 minutes.
+- Browser storage, written when you use the feature: your chats (`chat_history_v1`, kept in this browser), your language and look (`chat_lang`, `chat_scheme`), the AI you chose, and in a tab the task you were typing when you went to sign in. An AI key you paste is kept in this browser, encrypted, in IndexedDB (`chat_vault`). "Delete my data" does not clear browser storage: clear this site's data in your browser for that.
 
-- `__Host-chat_linear`: kept for 600 seconds
-- `__Host-chat_next`: kept for 600 seconds
-- `__Host-chat_sess`: kept for 7 days or 90 days
-- `__Host-chat_state`: kept for 600 seconds
-- `__Host-chat_thor_state`: kept for 600 seconds
-- `chat_sess`: lifetime not found in the code
-- `chat_theme`: kept for 365 days
+## What is stored on our servers
 
-## Other services
+All of it is in one database at Cloudflare. A person's rows are deleted by the button "Delete my data" in Settings, Profile, which works for a guest too. Without the button, each table has an end date, or a reason to keep it:
 
-The code calls or loads these hosts:
+- `sites`: the pages a task made, as HTML. 7 days. A page you press "Keep" on stays: a guest's for 90 days, a signed-in person's until they stop keeping it (and 7 days after).
+- `kept_sites`: which pages are kept, and until when. Ends with the page, as above.
+- `videos`: a video a task made. 7 days, and only the newest 5 per person.
+- `images`: a picture a task drew, with the first 300 characters of the request that drew it. 30 days, newest 50 per person.
+- `site_photos`: how many photos a person had drawn per day. 90 days.
+- `pods`: the computers chat started for you. Deleted when the task ends, a shared app's computer after 7 days, and anything left over after 2 hours.
+- `run_done`: a mark that one computer's test result was taken. 14 days.
+- `task_runs`: one row per task for finding what went wrong: the first 300 characters of the task, the first 400 of the answer, which AI answered, counts and the time. It has no login: only "guest" or "signed in". 90 days. This is the only place text you typed is kept, apart from your own pages and pictures.
+- `review_runs`: one row per pull request review you asked for: the repository, the pull request number, who asked, how it ended. 90 days.
+- `user_days`: which signed-in login used chat on which day, to count people who come back. No text. 90 days.
+- `limits`: the free allowance you used today. 2 days. A guest's is counted against a hash of the network address, not the address.
+- `github_tokens`: your GitHub token from signing in (permission `public_repo`), sealed with a server secret, so a task's computer can open pull requests as you. Replaced at every sign-in, deleted at sign-out, and after 30 days at the latest.
+- `ai_settings`: the AI you picked for pull request reviews, and its key, sealed with a server secret. Until you delete it in Settings, or after a year without saving it again.
+- `linear_tokens`: your Linear key, sealed. Deleted at sign-out, and after a year without saving it again.
+- `connector_grants`: the grant that login.flisk.si gives back for a service you connected, sealed. Deleted at sign-out, and after a year without saving it again.
+- `auto_repos`: repositories where you switched on "auto" reviews, with your login. Until you switch them off, or after a year.
 
-- analytics.flisk.si
-- assets.local
-- export.arxiv.org
-- flisk.sh (a script: flisk.sh/a.js)
-- flisk.si (a script: flisk.si/assets/bar.js)
-- fonts.googleapis.com
-- geocoding-api.open-meteo.com
-- html.duckduckgo.com
-- openrouter.ai
-- traces.flisk.si
-- worker.local
+No sale of data, no advertising, no profile of you is made from any of these.
 
-## Signing in
+## Who receives what you type
 
-Sign-in goes through login.flisk.si (GitHub).
+- The AI that answers. A task goes to our gateway, inference.flisk.si, which sends it to the model it picked: Cloudflare Workers AI, OpenRouter and other model providers it lists. If you use your own key (Claude, OpenAI, OpenRouter), the task goes to that provider with your key, which chat does not write down. An AI login that you start in the page answers inside your browser and never reaches chat's server.
+- A computer, when a task needs one: fleet.flisk.si, and the computer provider it starts (for example Daytona or E2B). It sees the commands and files of that task.
+- Search and facts, when a question needs them: DuckDuckGo (search words), arXiv, Open-Meteo (a place name), and for a signed-in person connectors.flisk.si for weather, maps, search, GitHub, Linear and the rest.
+- Pictures: Cloudflare Workers AI (FLUX) and, when it cannot draw, image.pollinations.ai. The text that describes the picture goes there.
+- Voice: what you say is turned into text by Cloudflare Workers AI. What is read aloud goes to a speech service (Microsoft's, through the voice library chat uses).
+- Sign-in: login.flisk.si and GitHub.
+- Counting visits: the page loads a counter from flisk.sh and sends page views to analytics.flisk.si.
+- Fonts: today the page still loads its fonts from Google (fonts.googleapis.com), so Google sees your network address. Serving them ourselves is in progress.
+- Discord: when a task fails or comes out weak, a private channel gets a line with the reason (a short label), counts, and a run number. Never the task, the answer or any of your words. Whoever has admin access can look the run up by its number in the 90 days of `task_runs`.
+- Problems are reported to traces.flisk.si as a short label with no prompt, answer or name.
+- Cloudflare hosts the site and sees every request.
 
-## What is public
+## Marks on what an AI made
 
-- Every redirect hop is checked too, so a public page cannot send the Worker to one of these.
-- Reads a public web page or feed from the Worker.
+Pictures (JPEG and PNG) and videos (MP4) that a task makes carry the IPTC marker `trainedAlgorithmicMedia` inside the file. It is plain metadata: a screenshot or a re-save drops it, and WebP pictures do not carry it. Spoken answers are only labelled in the response header `x-ai-generated`. This is not C2PA and is not signed.
 
-## Contact
+## Your data
 
-Questions or a request to remove your data: open an issue at https://github.com/flisk-sh/chat/issues.
-
-Last generated: 2026-12-22
+Press "Delete my data" in Settings, Profile to delete everything above that is stored under your login, and to sign out. For anything else, or if the button does not work, open an issue at https://github.com/flisk-sh/chat/issues without writing private details there.

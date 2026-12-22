@@ -2,6 +2,10 @@
 // knows for the Chinese one (text, placeholder, title, aria-label). Patterns handle strings with a number or a name inside.
 
 export const ZH = {
+  'nothing is stored for you': "你没有任何已存储的数据",
+  'no such run (runs are kept 90 days)': "没有这个运行记录（运行记录保存 90 天）",
+  "Privacy": "隐私",
+  "You are talking to an AI, not a person. Its answers can be wrong, so check what matters.": "你正在与 AI 对话，而不是真人。回答可能有误，重要的内容请自行核实。",
   'Method Not Allowed': '不支持该请求方法',
   'Drawing a landing page': '正在设计落地页',
   'Drawing a portfolio page': '正在设计作品集页面',

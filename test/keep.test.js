@@ -57,7 +57,10 @@ describe('Keep this page', () => {
     const id = await make(e, 'octo');
     expect((await press(e, 'mallory', { id })).status).toBe(404);
     expect((await press(e, GUEST, { id })).status).toBe(404);
-    expect((await press(e, null, { id })).status).toBe(401);
+    // No session: a guest's first press makes one, but it owns no page, so it is refused and no cookie is set.
+    const nobody = await press(e, null, { id });
+    expect(nobody.status).toBe(404);
+    expect(nobody.headers.get('set-cookie')).toBeNull();
     expect((await press(e, 'octo', { id }, { origin: 'https://evil.test' })).status).toBe(403);
     expect((await press(e, 'octo', { id: 'shop-1' })).status).toBe(400);
     await press(e, 'octo', { id });

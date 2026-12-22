@@ -24,9 +24,11 @@ import { altTextForFiles, ocrForFiles, seeImages } from './see.js';
 import { answer as answerApi, BUILD_SYSTEM, GAME_SYSTEM, extractHtml } from './answer.js';
 import { KIT_CSS, withKit, withLook } from './kit.js';
 import { previewHost } from './share.js';
+import { PRIVACY_MD } from './app.generated.js';
+import { markdownToHtml } from './markdown-lite.js';
 import { appAsset, chatPage, appCsp, embedCsp } from './app-page.js';
 import { trustedSubmit } from './link-submit.js';
-import { appPage, cleanModels, compactMessagePage, DEFAULT_MODELS, FAVICON_SVG, messagePage, notFoundPage, PROVIDER_CARDS, PROVIDER_NAMES, settingsPanelHtml, THEME_IDS } from './page.js';
+import { appPage, cleanModels, compactMessagePage, documentPage, DEFAULT_MODELS, FAVICON_SVG, messagePage, notFoundPage, PROVIDER_CARDS, PROVIDER_NAMES, settingsPanelHtml, THEME_IDS } from './page.js';
 import { deleteSettings, loadSettings, saveSettings } from './keys.js';
 import { githubWebhook, reportLostReviews, REVIEWS_PER_DAY } from './review.js';
 import { runResult } from './run.js';
@@ -35,7 +37,9 @@ import { KEEP_DAYS, KEPT_PER_LOGIN } from './share.js';
 import { runOverSocket } from './browserpod.js';
 import { PHOTOS_PER_LOGIN, photoHistory, photosUsed, sitePhoto } from './photo.js';
 import { pageShot } from './shot.js';
-import { ANON_DAYS, clearSession, isAnon, makeSession, newAnonLogin, readSession, safeEqual, sameOrigin } from './session.js';
+import { markDataUrl, markVideoParts } from './ai-mark.js';
+import { forgetCookies, forgetEverything } from './forget.js';
+import { ANON_DAYS, clearSession, GUEST_PENDING, isAnon, makeSession, newAnonLogin, readSession, safeEqual, sameOrigin } from './session.js';
 import { speakStream, MAX_SPEAK } from './tts.js';
 import { speakViaGateway } from './connectors-studio.js';
 import { sentenceSplitter, splitReply } from './talk-stream.js';
@@ -164,7 +168,8 @@ export const DEFAULT_THEME = 'earth';
 const LIGHT_LOOKS = new Set(['paper-tool', 'editorial-ruled', 'soft-satoshi', 'clean', 'ice', 'chapters']);
 // A chat look's own id (classic, ivory, glow, focus, voice, earth) is taken as it is, so a link can ask for Voice first or Earth.
 export const lookForFliskTheme = (id) => (THEME_IDS.includes(id) ? id : id === 'ivory' ? 'ivory' : id === 'cool-glow' ? 'glow' : LIGHT_LOOKS.has(id) ? 'focus' : /^[a-z-]{2,24}$/.test(id || '') ? 'classic' : undefined);
-const setLook = (theme) => ({ theme, cookie: `chat_theme=${theme}; Path=/; Max-Age=31536000; SameSite=Lax; Secure` });
+// No cookie is set here (docs/adr/0005): the look is kept in chat_theme only when the person picks one under the box (page.js).
+const setLook = (theme) => ({ theme, cookie: '' });
 export const pickTheme = (request) => {
   const cookies = request.headers.get('cookie') || '';
   // A look sent in the link wins: the person just chose it on another Flisk site.
@@ -222,12 +227,13 @@ const hex = (n) => [...crypto.getRandomValues(new Uint8Array(n))].map((b) => b.t
 export async function recordRun(env, { task, ai, free, anon, result, login = null }) {
   if (!env.DB) return;
   const st = result.stats || {};
-  await env.DB.prepare('INSERT INTO task_runs (created, who, task, ai, free, provider, steps, errors, bad_json, empty, provider_retries, big, system, first_action, shared, copy, links, ms, error, answer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+  const row = await env.DB.prepare('INSERT INTO task_runs (created, who, task, ai, free, provider, steps, errors, bad_json, empty, provider_retries, big, system, first_action, shared, copy, links, ms, error, answer) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(new Date().toISOString(), anon ? 'anon' : 'user', String(task).slice(0, 300), String(ai || '').slice(0, 80), free ? 1 : 0, result.provider || null, result.steps.length, st.errors || 0, st.bad || 0, st.empty || 0, st.provider || 0, st.big ? 1 : 0, st.system ? 1 : 0, st.firstAction || null, st.shared ? 1 : 0, st.copy ? 1 : 0, result.links.length, result.ms || 0, result.error ? String(result.error).slice(0, 200) : null, result.answer ? String(result.answer).slice(0, 400) : null)
     .run();
   // A signed-in person's day, once: lets us count different people and returns. Its own catch, so a database where
   // user_days is not created yet still records the task.
   if (!anon && login) await env.DB.prepare('INSERT OR IGNORE INTO user_days (login, day) VALUES (?, ?)').bind(String(login), new Date().toISOString().slice(0, 10)).run().catch(() => {});
+  return row?.meta?.last_row_id ?? null; // the run id an alert carries
 }
 
 // Why a finished task is worth a look: it failed, a bigger app skipped the "system" builder, most of its steps failed,
@@ -243,13 +249,19 @@ export function runProblem(result) {
   return null;
 }
 
+// The reason an alert gives, cut before any detail: an error or a failed step can carry words of the task (a file name, a quoted
+// message), and what a person types is not copied into a chat room (docs/adr/0005). The detail is read with the run id.
+export const alertReason = (why) => String(why || '').split(':')[0].slice(0, 80);
+
 // Posts a weak or failed task to a private Discord channel (env.DISCORD_ERRORS_WEBHOOK, a webhook URL). Never throws.
-export async function alertRun(env, { task, ai, anon, result }, fetchImpl = fetch) {
+// It carries the reason, counts and the run id only: never the task, the answer or any text of theirs. Look the run up with
+// GET /api/admin/runs?id=<run id> (ADMIN_KEY).
+export async function alertRun(env, { ai, anon, result, runId = null }, fetchImpl = fetch) {
   const url = env.DISCORD_ERRORS_WEBHOOK;
   const why = runProblem(result);
   if (!url || !why) return;
   const st = result.stats || {};
-  const text = `**Chat task needs a look: ${why}**\n> ${String(task).slice(0, 300).replace(/\n/g, ' ')}\n${anon ? 'anonymous' : 'signed in'} · ${ai} · ${result.steps.length} steps · ${st.errors || 0} failed · ${st.bad || 0} bad JSON · ${st.system ? 'system builder' : 'no system builder'} · ${st.shared ? 'live link' : 'no live link'} · ${Math.round((result.ms || 0) / 1000)} s${result.answer ? `\nAnswer: ${String(result.answer).slice(0, 300)}` : ''}`;
+  const text = `**Chat task needs a look: ${alertReason(why)}**\nrun ${runId ?? 'not saved'} · ${anon ? 'anonymous' : 'signed in'} · ${ai} · ${result.steps.length} steps · ${st.errors || 0} failed · ${st.bad || 0} bad JSON · ${st.system ? 'system builder' : 'no system builder'} · ${st.shared ? 'live link' : 'no live link'} · ${Math.round((result.ms || 0) / 1000)} s`;
   await fetchImpl(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ content: text.slice(0, 1900), allowed_mentions: { parse: [] } }) }).catch(() => {});
 }
 
@@ -258,11 +270,17 @@ async function adminRuns(request, env) {
   const key = env.ADMIN_KEY || '';
   const given = (request.headers.get('authorization') || '').replace(/^Bearer /, '');
   if (!key || !safeEqual(given, key)) return json(404, { error: 'not found' });
+  // One run by its id (the number in a Discord alert), with the task and answer.
+  const one = new URL(request.url).searchParams.get('id');
+  if (one) {
+    const row = await env.DB.prepare('SELECT * FROM task_runs WHERE id = ?').bind(Number(one) || 0).first();
+    return row ? json(200, { run: row }) : json(404, { error: 'no such run (runs are kept 90 days)' });
+  }
   const days = Math.min(90, Math.max(1, Number(new URL(request.url).searchParams.get('days')) || 7));
   const since = new Date(Date.now() - days * 86400000).toISOString();
   const totals = await env.DB.prepare('SELECT COUNT(*) AS tasks, SUM(error IS NOT NULL) AS failed, SUM(shared) AS live_links, SUM(copy) AS copies, SUM(big) AS big_apps, SUM(big AND system) AS big_built_by_system, SUM(big AND NOT system) AS big_skipped_system, SUM(bad_json) AS bad_json, SUM(provider_retries) AS provider_retries, ROUND(AVG(steps), 1) AS avg_steps, ROUND(AVG(ms) / 1000.0, 1) AS avg_seconds FROM task_runs WHERE created >= ?').bind(since).first();
   const byAi = await env.DB.prepare('SELECT ai, COUNT(*) AS tasks, SUM(error IS NOT NULL) AS failed, SUM(shared) AS live_links, SUM(big AND system) AS big_built_by_system, SUM(big) AS big_apps FROM task_runs WHERE created >= ? GROUP BY ai ORDER BY tasks DESC').bind(since).all();
-  const recent = await env.DB.prepare('SELECT created, who, task, ai, provider, steps, errors, bad_json, big, system, first_action, shared, copy, ms, error, answer FROM task_runs WHERE created >= ? ORDER BY id DESC LIMIT 30').bind(since).all();
+  const recent = await env.DB.prepare('SELECT id, created, who, task, ai, provider, steps, errors, bad_json, big, system, first_action, shared, copy, ms, error, answer FROM task_runs WHERE created >= ? ORDER BY id DESC LIMIT 30').bind(since).all();
   const reviews = await env.DB.prepare("SELECT COUNT(*) AS reviews, SUM(status = 'posted') AS posted, SUM(status = 'failed') AS failed, SUM(status = 'lost') AS lost, SUM(status = 'started') AS running, SUM(status = 'limited') AS limited, ROUND(AVG(ms) / 1000.0, 1) AS avg_seconds FROM review_runs WHERE created >= ?").bind(since).first().catch(() => null);
   const recentReviews = await env.DB.prepare('SELECT created, repo, pr, auto, status, ai, verdict, error, ms FROM review_runs WHERE created >= ? ORDER BY id DESC LIMIT 30').bind(since).all().catch(() => ({ results: [] }));
   return json(200, { days, totals, byAi: byAi.results, recent: recent.results, reviews, recentReviews: recentReviews.results });
@@ -305,6 +323,7 @@ export async function publishShop(env, login, spec, origin) {
 // the oldest dropped over VIDEOS_PER_LOGIN.
 export async function saveVideo(env, login, parts, title, origin) {
   if (!Array.isArray(parts) || !parts.length) return { error: 'the video is empty' };
+  parts = markVideoParts(parts); // the AI-generated mark (docs/adr/0005)
   const id = hex(8);
   const created = new Date().toISOString();
   await env.DB.batch(parts.map((data, i) => env.DB.prepare('INSERT INTO videos (id, part, login, title, data, created) VALUES (?, ?, ?, ?, ?, ?)').bind(id, i, login, String(title || '').slice(0, 60), data, created)));
@@ -317,6 +336,7 @@ export async function saveVideo(env, login, parts, title, origin) {
 export async function saveImage(env, login, dataUrl, prompt, origin) {
   const m = /^data:image\/(jpeg|png|webp|svg\+xml);base64,([A-Za-z0-9+/=]+)$/.exec(String(dataUrl));
   if (!m) return { error: 'the picture is not an image' };
+  m[2] = markDataUrl(`data:image/${m[1]};base64,${m[2]}`).split(',')[1]; // the AI-generated mark (docs/adr/0005)
   const id = hex(8);
   await env.DB.prepare('INSERT INTO images (id, login, type, prompt, data, created) VALUES (?, ?, ?, ?, ?, ?)').bind(id, login, m[1], String(prompt || '').slice(0, 300), m[2], new Date().toISOString()).run();
   await env.DB.prepare('DELETE FROM images WHERE login = ? AND id NOT IN (SELECT id FROM images WHERE login = ? ORDER BY created DESC LIMIT ?)').bind(login, login, IMAGES_PER_LOGIN).run();
@@ -357,13 +377,16 @@ export async function cleanPods(env, fetchImpl = fetch, now = new Date().toISOSt
 }
 
 const ANALYTICS_DAYS = 90;
+export const GITHUB_TOKEN_DAYS = 30;
+export const SAVED_SETTINGS_DAYS = 365;
 
 export async function cleanExpired(env, nowMs = Date.now(), batchLimit = 200) {
-  if (!env?.DB) return { sites: 0, videos: 0, images: 0, site_photos: 0, task_runs: 0, review_runs: 0, user_days: 0 };
+  if (!env?.DB) return { sites: 0, videos: 0, images: 0, site_photos: 0, task_runs: 0, review_runs: 0, user_days: 0, limits: 0, run_done: 0, github_tokens: 0, saved_settings: 0 };
   const siteCutoff = new Date(nowMs - SITE_DAYS * 86400_000).toISOString();
   const imageCutoff = new Date(nowMs - IMAGE_DAYS * 86400_000).toISOString();
   const analyticsCutoff = new Date(nowMs - ANALYTICS_DAYS * 86400_000).toISOString();
   const dayCutoff = analyticsCutoff.slice(0, 10);
+  const savedCutoff = new Date(nowMs - SAVED_SETTINGS_DAYS * 86400_000).toISOString();
 
   const del = async (table, col, cutoff) => {
     const res = await env.DB.prepare(
@@ -385,6 +408,15 @@ export async function cleanExpired(env, nowMs = Date.now(), batchLimit = 200) {
     task_runs: await del('task_runs', 'created', analyticsCutoff),
     review_runs: await del('review_runs', 'created', analyticsCutoff),
     user_days: await del('user_days', 'day', dayCutoff),
+    // The daily counters only matter on their own day; two days are kept so a request near midnight still counts.
+    limits: await del('limits', 'day', new Date(nowMs - 2 * 86400_000).toISOString().slice(0, 10)),
+    // A test run's result is accepted once per computer, and a computer lives at most 7 days (KEEP_DAYS).
+    run_done: await del('run_done', 'created', new Date(nowMs - 14 * 86400_000).toISOString()),
+    // The GitHub token is replaced at every sign-in and the session lasts 7 days: a token older than 30 days cannot be in use.
+    github_tokens: await del('github_tokens', 'updated', new Date(nowMs - GITHUB_TOKEN_DAYS * 86400_000).toISOString()),
+    // What a person saved on purpose (the AI key for reviews, a Linear key, connector grants, auto-review repos) goes after a year
+    // without being saved again. They can delete it any time before that, or all of it with "Delete my data".
+    saved_settings: (await Promise.all(['ai_settings', 'linear_tokens', 'connector_grants', 'auto_repos'].map((t) => del(t, 'updated', savedCutoff)))).reduce((a, b) => a + b, 0),
   };
 }
 
@@ -406,7 +438,7 @@ async function videoResponse(env, id, request) {
       o += c.length;
     }
   }
-  const headers = { 'content-type': 'video/mp4', 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow' };
+  const headers = { 'content-type': 'video/mp4', 'x-ai-generated': 'true', 'accept-ranges': 'bytes', 'cache-control': 'private, max-age=3600', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow' };
   const m = /^bytes=(\d*)-(\d*)$/.exec(request.headers.get('range') || '');
   if (m && (m[1] || m[2])) {
     let start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
@@ -491,7 +523,28 @@ export async function handle(request, env = {}, opts = {}) {
     const res = await handleRequest(new Request(request.url, { method: 'GET', headers: request.headers }), env, opts);
     return new Response(null, { status: res.status, headers: res.headers });
   }
-  return handleRequest(request, env, opts);
+  return withGuestSession(request, env, opts);
+}
+
+// A guest gets the private anonymous id only when they first do something that needs it (docs/adr/0005), never on the home page.
+// These are the calls a guest makes: the task, the talk, the voice, "keep this page". Anything else a guest has no session for stays a 401.
+export const GUEST_FIRST_USE = new Set(['/api/run', '/api/keep', '/api/shop-create', '/api/connector', '/api/connect', '/api/transcribe', '/api/talk/warm', '/api/talk', '/api/memo', '/api/ui-tool', '/api/ui-fix']);
+async function withGuestSession(request, env, opts) {
+  const url = new URL(request.url);
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const socket = (request.headers.get('upgrade') || '').toLowerCase() === 'websocket';
+  const fromHere = socket ? request.headers.get('origin') === (env.PUBLIC_ORIGIN || url.origin) : request.method === 'POST' && sameOrigin(request, env.PUBLIC_ORIGIN || url.origin);
+  if (!env.SESSION_SECRET || !GUEST_FIRST_USE.has(path) || !fromHere || (!socket && request.method !== 'POST') || (await readSession(env, request))) return handleRequest(request, env, opts);
+  const cookie = await makeSession(env, newAnonLogin(), Date.now(), ANON_DAYS);
+  const headers = new Headers(request.headers);
+  // A cookie that failed to verify (forged, expired) is dropped, or readSession would read it first and refuse the new one.
+  const others = (headers.get('cookie') || '').split(';').map((c) => c.trim()).filter((c) => c && !/^(__Host-chat_sess|chat_sess)=/.test(c));
+  headers.set('cookie', [...others, cookie.split(';')[0]].join('; '));
+  const res = await handleRequest(new Request(request, { headers }), env, opts);
+  if (res.status >= 400) return res; // refused: nothing was started, so nothing is stored
+  const out = new Response(res.body, res);
+  out.headers.append('set-cookie', cookie);
+  return out;
 }
 
 const LANG_DIRS = new Set(['/ja', '/zh', '/hi', '/de', '/uk', '/nl', '/ar', '/fr', '/es', '/da', '/tr']);
@@ -535,6 +588,11 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   // Browsers and crawlers ask for /favicon.ico on their own: answer with the same chat bubble as the inline icon, not an empty 204 (#627).
   if (request.method === 'GET' && path === '/favicon.ico') return new Response(FAVICON_SVG, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
   if (request.method === 'GET' && path === '/robots.txt') return new Response('User-agent: *\nAllow: /$\nAllow: /ja/$\nAllow: /zh/$\nAllow: /hi/$\nAllow: /de/$\nAllow: /uk/$\nAllow: /nl/$\nAllow: /ar/$\nAllow: /fr/$\nAllow: /es/$\nAllow: /da/$\nAllow: /tr/$\nDisallow: /s/\nDisallow: /v/\nDisallow: /i/\nDisallow: /api/\nSitemap: https://chat.flisk.si/sitemap.xml\n', { headers: { 'content-type': 'text/plain', 'cache-control': 'public, max-age=86400' } });
+  // The privacy page is PRIVACY.md (embedded at build time), served as a page and as the file itself.
+  if (request.method === 'GET' && (path === '/privacy' || path === '/PRIVACY.md')) {
+    if (path === '/PRIVACY.md') return new Response(PRIVACY_MD, { headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
+    return html(documentPage('Privacy', markdownToHtml(PRIVACY_MD)), 200, { 'cache-control': 'public, max-age=3600' });
+  }
   if (request.method === 'GET' && path === '/llms.txt') return new Response(LLMS_TXT, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/.well-known/security.txt') return new Response(SECURITY_TXT, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/sitemap.xml') return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml"><url><loc>https://chat.flisk.si/</loc><xhtml:link rel="alternate" hreflang="en" href="https://chat.flisk.si/"/><xhtml:link rel="alternate" hreflang="ja" href="https://chat.flisk.si/ja/"/><xhtml:link rel="alternate" hreflang="zh" href="https://chat.flisk.si/zh/"/><xhtml:link rel="alternate" hreflang="hi" href="https://chat.flisk.si/hi/"/><xhtml:link rel="alternate" hreflang="de" href="https://chat.flisk.si/de/"/><xhtml:link rel="alternate" hreflang="uk" href="https://chat.flisk.si/uk/"/><xhtml:link rel="alternate" hreflang="nl" href="https://chat.flisk.si/nl/"/><xhtml:link rel="alternate" hreflang="ar" href="https://chat.flisk.si/ar/"/><xhtml:link rel="alternate" hreflang="fr" href="https://chat.flisk.si/fr/"/><xhtml:link rel="alternate" hreflang="es" href="https://chat.flisk.si/es/"/><xhtml:link rel="alternate" hreflang="da" href="https://chat.flisk.si/da/"/><xhtml:link rel="alternate" hreflang="tr" href="https://chat.flisk.si/tr/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://chat.flisk.si/"/></url><url><loc>https://chat.flisk.si/ja/</loc><xhtml:link rel="alternate" hreflang="en" href="https://chat.flisk.si/"/><xhtml:link rel="alternate" hreflang="ja" href="https://chat.flisk.si/ja/"/><xhtml:link rel="alternate" hreflang="zh" href="https://chat.flisk.si/zh/"/><xhtml:link rel="alternate" hreflang="hi" href="https://chat.flisk.si/hi/"/><xhtml:link rel="alternate" hreflang="de" href="https://chat.flisk.si/de/"/><xhtml:link rel="alternate" hreflang="uk" href="https://chat.flisk.si/uk/"/><xhtml:link rel="alternate" hreflang="nl" href="https://chat.flisk.si/nl/"/><xhtml:link rel="alternate" hreflang="ar" href="https://chat.flisk.si/ar/"/><xhtml:link rel="alternate" hreflang="fr" href="https://chat.flisk.si/fr/"/><xhtml:link rel="alternate" hreflang="es" href="https://chat.flisk.si/es/"/><xhtml:link rel="alternate" hreflang="da" href="https://chat.flisk.si/da/"/><xhtml:link rel="alternate" hreflang="tr" href="https://chat.flisk.si/tr/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://chat.flisk.si/"/></url><url><loc>https://chat.flisk.si/zh/</loc><xhtml:link rel="alternate" hreflang="en" href="https://chat.flisk.si/"/><xhtml:link rel="alternate" hreflang="ja" href="https://chat.flisk.si/ja/"/><xhtml:link rel="alternate" hreflang="zh" href="https://chat.flisk.si/zh/"/><xhtml:link rel="alternate" hreflang="hi" href="https://chat.flisk.si/hi/"/><xhtml:link rel="alternate" hreflang="de" href="https://chat.flisk.si/de/"/><xhtml:link rel="alternate" hreflang="uk" href="https://chat.flisk.si/uk/"/><xhtml:link rel="alternate" hreflang="nl" href="https://chat.flisk.si/nl/"/><xhtml:link rel="alternate" hreflang="ar" href="https://chat.flisk.si/ar/"/><xhtml:link rel="alternate" hreflang="fr" href="https://chat.flisk.si/fr/"/><xhtml:link rel="alternate" hreflang="es" href="https://chat.flisk.si/es/"/><xhtml:link rel="alternate" hreflang="da" href="https://chat.flisk.si/da/"/><xhtml:link rel="alternate" hreflang="tr" href="https://chat.flisk.si/tr/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://chat.flisk.si/"/></url><url><loc>https://chat.flisk.si/hi/</loc><xhtml:link rel="alternate" hreflang="en" href="https://chat.flisk.si/"/><xhtml:link rel="alternate" hreflang="ja" href="https://chat.flisk.si/ja/"/><xhtml:link rel="alternate" hreflang="zh" href="https://chat.flisk.si/zh/"/><xhtml:link rel="alternate" hreflang="hi" href="https://chat.flisk.si/hi/"/><xhtml:link rel="alternate" hreflang="de" href="https://chat.flisk.si/de/"/><xhtml:link rel="alternate" hreflang="uk" href="https://chat.flisk.si/uk/"/><xhtml:link rel="alternate" hreflang="nl" href="https://chat.flisk.si/nl/"/><xhtml:link rel="alternate" hreflang="ar" href="https://chat.flisk.si/ar/"/><xhtml:link rel="alternate" hreflang="fr" href="https://chat.flisk.si/fr/"/><xhtml:link rel="alternate" hreflang="es" href="https://chat.flisk.si/es/"/><xhtml:link rel="alternate" hreflang="da" href="https://chat.flisk.si/da/"/><xhtml:link rel="alternate" hreflang="tr" href="https://chat.flisk.si/tr/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://chat.flisk.si/"/></url><url><loc>https://chat.flisk.si/de/</loc><xhtml:link rel="alternate" hreflang="en" href="https://chat.flisk.si/"/><xhtml:link rel="alternate" hreflang="ja" href="https://chat.flisk.si/ja/"/><xhtml:link rel="alternate" hreflang="zh" href="https://chat.flisk.si/zh/"/><xhtml:link rel="alternate" hreflang="hi" href="https://chat.flisk.si/hi/"/><xhtml:link rel="alternate" hreflang="de" href="https://chat.flisk.si/de/"/><xhtml:link rel="alternate" hreflang="uk" href="https://chat.flisk.si/uk/"/><xhtml:link rel="alternate" hreflang="nl" href="https://chat.flisk.si/nl/"/><xhtml:link rel="alternate" hreflang="ar" href="https://chat.flisk.si/ar/"/><xhtml:link rel="alternate" hreflang="fr" href="https://chat.flisk.si/fr/"/><xhtml:link rel="alternate" hreflang="es" href="https://chat.flisk.si/es/"/><xhtml:link rel="alternate" hreflang="da" href="https://chat.flisk.si/da/"/><xhtml:link rel="alternate" hreflang="tr" href="https://chat.flisk.si/tr/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://chat.flisk.si/"/></url><url><loc>https://chat.flisk.si/uk/</loc><xhtml:link rel="alternate" hreflang="en" href="https://chat.flisk.si/"/><xhtml:link rel="alternate" hreflang="ja" href="https://chat.flisk.si/ja/"/><xhtml:link rel="alternate" hreflang="zh" href="https://chat.flisk.si/zh/"/><xhtml:link rel="alternate" hreflang="hi" href="https://chat.flisk.si/hi/"/><xhtml:link rel="alternate" hreflang="de" href="https://chat.flisk.si/de/"/><xhtml:link rel="alternate" hreflang="uk" href="https://chat.flisk.si/uk/"/><xhtml:link rel="alternate" hreflang="nl" href="https://chat.flisk.si/nl/"/><xhtml:link rel="alternate" hreflang="ar" href="https://chat.flisk.si/ar/"/><xhtml:link rel="alternate" hreflang="fr" href="https://chat.flisk.si/fr/"/><xhtml:link rel="alternate" hreflang="es" href="https://chat.flisk.si/es/"/><xhtml:link rel="alternate" hreflang="da" href="https://chat.flisk.si/da/"/><xhtml:link rel="alternate" hreflang="tr" href="https://chat.flisk.si/tr/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://chat.flisk.si/"/></url><url><loc>https://chat.flisk.si/nl/</loc><xhtml:link rel="alternate" hreflang="en" href="https://chat.flisk.si/"/><xhtml:link rel="alternate" hreflang="ja" href="https://chat.flisk.si/ja/"/><xhtml:link rel="alternate" hreflang="zh" href="https://chat.flisk.si/zh/"/><xhtml:link rel="alternate" hreflang="hi" href="https://chat.flisk.si/hi/"/><xhtml:link rel="alternate" hreflang="de" href="https://chat.flisk.si/de/"/><xhtml:link rel="alternate" hreflang="uk" href="https://chat.flisk.si/uk/"/><xhtml:link rel="alternate" hreflang="nl" href="https://chat.flisk.si/nl/"/><xhtml:link rel="alternate" hreflang="ar" href="https://chat.flisk.si/ar/"/><xhtml:link rel="alternate" hreflang="fr" href="https://chat.flisk.si/fr/"/><xhtml:link rel="alternate" hreflang="es" href="https://chat.flisk.si/es/"/><xhtml:link rel="alternate" hreflang="da" href="https://chat.flisk.si/da/"/><xhtml:link rel="alternate" hreflang="tr" href="https://chat.flisk.si/tr/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://chat.flisk.si/"/></url><url><loc>https://chat.flisk.si/ar/</loc><xhtml:link rel="alternate" hreflang="en" href="https://chat.flisk.si/"/><xhtml:link rel="alternate" hreflang="ja" href="https://chat.flisk.si/ja/"/><xhtml:link rel="alternate" hreflang="zh" href="https://chat.flisk.si/zh/"/><xhtml:link rel="alternate" hreflang="hi" href="https://chat.flisk.si/hi/"/><xhtml:link rel="alternate" hreflang="de" href="https://chat.flisk.si/de/"/><xhtml:link rel="alternate" hreflang="uk" href="https://chat.flisk.si/uk/"/><xhtml:link rel="alternate" hreflang="nl" href="https://chat.flisk.si/nl/"/><xhtml:link rel="alternate" hreflang="ar" href="https://chat.flisk.si/ar/"/><xhtml:link rel="alternate" hreflang="fr" href="https://chat.flisk.si/fr/"/><xhtml:link rel="alternate" hreflang="es" href="https://chat.flisk.si/es/"/><xhtml:link rel="alternate" hreflang="da" href="https://chat.flisk.si/da/"/><xhtml:link rel="alternate" hreflang="tr" href="https://chat.flisk.si/tr/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://chat.flisk.si/"/></url><url><loc>https://chat.flisk.si/fr/</loc><xhtml:link rel="alternate" hreflang="en" href="https://chat.flisk.si/"/><xhtml:link rel="alternate" hreflang="ja" href="https://chat.flisk.si/ja/"/><xhtml:link rel="alternate" hreflang="zh" href="https://chat.flisk.si/zh/"/><xhtml:link rel="alternate" hreflang="hi" href="https://chat.flisk.si/hi/"/><xhtml:link rel="alternate" hreflang="de" href="https://chat.flisk.si/de/"/><xhtml:link rel="alternate" hreflang="uk" href="https://chat.flisk.si/uk/"/><xhtml:link rel="alternate" hreflang="nl" href="https://chat.flisk.si/nl/"/><xhtml:link rel="alternate" hreflang="ar" href="https://chat.flisk.si/ar/"/><xhtml:link rel="alternate" hreflang="fr" href="https://chat.flisk.si/fr/"/><xhtml:link rel="alternate" hreflang="es" href="https://chat.flisk.si/es/"/><xhtml:link rel="alternate" hreflang="da" href="https://chat.flisk.si/da/"/><xhtml:link rel="alternate" hreflang="tr" href="https://chat.flisk.si/tr/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://chat.flisk.si/"/></url><url><loc>https://chat.flisk.si/es/</loc><xhtml:link rel="alternate" hreflang="en" href="https://chat.flisk.si/"/><xhtml:link rel="alternate" hreflang="ja" href="https://chat.flisk.si/ja/"/><xhtml:link rel="alternate" hreflang="zh" href="https://chat.flisk.si/zh/"/><xhtml:link rel="alternate" hreflang="hi" href="https://chat.flisk.si/hi/"/><xhtml:link rel="alternate" hreflang="de" href="https://chat.flisk.si/de/"/><xhtml:link rel="alternate" hreflang="uk" href="https://chat.flisk.si/uk/"/><xhtml:link rel="alternate" hreflang="nl" href="https://chat.flisk.si/nl/"/><xhtml:link rel="alternate" hreflang="ar" href="https://chat.flisk.si/ar/"/><xhtml:link rel="alternate" hreflang="fr" href="https://chat.flisk.si/fr/"/><xhtml:link rel="alternate" hreflang="es" href="https://chat.flisk.si/es/"/><xhtml:link rel="alternate" hreflang="da" href="https://chat.flisk.si/da/"/><xhtml:link rel="alternate" hreflang="tr" href="https://chat.flisk.si/tr/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://chat.flisk.si/"/></url><url><loc>https://chat.flisk.si/da/</loc><xhtml:link rel="alternate" hreflang="en" href="https://chat.flisk.si/"/><xhtml:link rel="alternate" hreflang="ja" href="https://chat.flisk.si/ja/"/><xhtml:link rel="alternate" hreflang="zh" href="https://chat.flisk.si/zh/"/><xhtml:link rel="alternate" hreflang="hi" href="https://chat.flisk.si/hi/"/><xhtml:link rel="alternate" hreflang="de" href="https://chat.flisk.si/de/"/><xhtml:link rel="alternate" hreflang="uk" href="https://chat.flisk.si/uk/"/><xhtml:link rel="alternate" hreflang="nl" href="https://chat.flisk.si/nl/"/><xhtml:link rel="alternate" hreflang="ar" href="https://chat.flisk.si/ar/"/><xhtml:link rel="alternate" hreflang="fr" href="https://chat.flisk.si/fr/"/><xhtml:link rel="alternate" hreflang="es" href="https://chat.flisk.si/es/"/><xhtml:link rel="alternate" hreflang="da" href="https://chat.flisk.si/da/"/><xhtml:link rel="alternate" hreflang="tr" href="https://chat.flisk.si/tr/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://chat.flisk.si/"/></url><url><loc>https://chat.flisk.si/tr/</loc><xhtml:link rel="alternate" hreflang="en" href="https://chat.flisk.si/"/><xhtml:link rel="alternate" hreflang="ja" href="https://chat.flisk.si/ja/"/><xhtml:link rel="alternate" hreflang="zh" href="https://chat.flisk.si/zh/"/><xhtml:link rel="alternate" hreflang="hi" href="https://chat.flisk.si/hi/"/><xhtml:link rel="alternate" hreflang="de" href="https://chat.flisk.si/de/"/><xhtml:link rel="alternate" hreflang="uk" href="https://chat.flisk.si/uk/"/><xhtml:link rel="alternate" hreflang="nl" href="https://chat.flisk.si/nl/"/><xhtml:link rel="alternate" hreflang="ar" href="https://chat.flisk.si/ar/"/><xhtml:link rel="alternate" hreflang="fr" href="https://chat.flisk.si/fr/"/><xhtml:link rel="alternate" hreflang="es" href="https://chat.flisk.si/es/"/><xhtml:link rel="alternate" hreflang="da" href="https://chat.flisk.si/da/"/><xhtml:link rel="alternate" hreflang="tr" href="https://chat.flisk.si/tr/"/><xhtml:link rel="alternate" hreflang="x-default" href="https://chat.flisk.si/"/></url></urlset>', { headers: { 'content-type': 'application/xml', 'cache-control': 'public, max-age=86400' } });
@@ -651,7 +709,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   if (im && (request.method === 'GET' || request.method === 'HEAD')) {
     const row = await env.DB.prepare('SELECT type, data, created FROM images WHERE id = ?').bind(im[1]).first().catch(() => null);
     if (!row || Date.now() - Date.parse(row.created) > IMAGE_DAYS * 86400_000) return html(notFoundPage('Picture not found', 'This picture expired or never existed.'), 404);
-    return new Response(request.method === 'HEAD' ? null : unb64(row.data), { headers: { 'content-type': `image/${row.type}`, ...(row.type === 'svg+xml' ? { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" } : {}), 'cache-control': 'public, max-age=604800, immutable', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow' } });
+    return new Response(request.method === 'HEAD' ? null : unb64(row.data), { headers: { 'content-type': `image/${row.type}`, 'x-ai-generated': 'true', ...(row.type === 'svg+xml' ? { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox" } : {}), 'cache-control': 'public, max-age=604800, immutable', 'x-content-type-options': 'nosniff', 'x-robots-tag': 'noindex, nofollow' } });
   }
 
   const vm = /^\/v\/([a-f0-9]{16})\.mp4$/.exec(path);
@@ -842,10 +900,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     };
     if (!session) {
       if (!env.SESSION_SECRET) return withLook(page({ login: null, connected: [] }));
-      const login = newAnonLogin();
-      const res = page({ login, anon: true, connected: [] });
-      res.headers.append('set-cookie', await makeSession(env, login, Date.now(), ANON_DAYS));
-      return withLook(res);
+      // No cookie yet: the page treats this visitor as a guest, and the id is made on the first task (withGuestSession).
+      return withLook(page({ login: GUEST_PENDING, anon: true, connected: [] }));
     }
     const connections = await fleetClient(env, session.login, fetchImpl).connections().catch(() => ({}));
     return withLook(page({ login: session.login, anon, connected: Object.keys(connections) }));
@@ -869,13 +925,23 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       ]);
       return rows;
     };
+  // "Delete everything stored under my login": a signed-in person or a guest, from the settings dialog. Same-origin POST only.
+  if (request.method === 'POST' && path === '/account/delete') {
+    if (!session) return json(401, { error: 'nothing is stored for you' });
+    if (!sameOrigin(request, origin)) return json(403, { error: 'this only works from chat itself' });
+    if (!anon && gatewayOn(env)) await gatewayRevokeAll(env, session.login, fetchImpl).catch(() => {});
+    const deleted = await forgetEverything(env, session.login, fetchImpl);
+    const res = json(200, { ok: true, deleted });
+    for (const c of forgetCookies()) res.headers.append('set-cookie', c);
+    return res;
+  }
   if (request.method === 'GET' && path === '/settings/data') {
 
     const site = request.headers.get('sec-fetch-site');
     if (site && site !== 'same-origin') return json(403, { error: 'this only works from chat itself' });
     const named = session && !anon;
     return json(200, {
-      login: named ? session.login : '', named: !!named, stored: !!env.KEY_SECRET, limit: REVIEWS_PER_DAY,
+      login: named ? session.login : '', named: !!named, canDelete: !!session, stored: !!env.KEY_SECRET, limit: REVIEWS_PER_DAY,
       saved: named ? await loadSettings(env, session.login).catch(() => null) : null,
       github: named ? !!(await loadGithubToken(env, session.login).catch(() => null)) : false,
       linearOauth: linearOauthOn(env) || gatewayOn(env),
@@ -931,10 +997,10 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const lang = String(url.searchParams.get('l') || '').slice(0, 8);
       // Through connectors.flisk.si when it is on for a signed-in visitor; the chat voice answers otherwise.
       const viaConnectors = await speakViaGateway(env, session.login, text, lang);
-      if (viaConnectors) return new Response(viaConnectors.bytes, { headers: { 'content-type': viaConnectors.mime, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'server-timing': `voice;dur=${Date.now() - t0};desc="connectors"` } });
+      if (viaConnectors) return new Response(viaConnectors.bytes, { headers: { 'x-ai-generated': 'true', 'content-type': viaConnectors.mime, 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'server-timing': `voice;dur=${Date.now() - t0};desc="connectors"` } });
       const stream = await (env.SPEAK || speakStream)(text, lang, { info, hedgeMs: AVA_RETRY_MS });
       // Time to the first audio and how many asks it took, so a slow voice can be told apart in the browser.
-      return new Response(stream, { headers: { 'content-type': info.type || 'audio/mpeg', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'server-timing': `voice;dur=${Date.now() - t0};desc="${voiceDesc(info)}"` } });
+      return new Response(stream, { headers: { 'x-ai-generated': 'true', 'content-type': info.type || 'audio/mpeg', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'server-timing': `voice;dur=${Date.now() - t0};desc="${voiceDesc(info)}"` } });
     } catch (e) {
       console.log('upstream failed', String(e?.message || e));
       const res = json(502, { error: 'upstream request failed' });
@@ -1270,8 +1336,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
         .then(async (r) => {
           if (needPod) return;
           for (const e of buffered) send(e);
-          await recordRun(env, { task, ai: modelLabel(chosen), free: !!chosen.free, anon, result: r, login }).catch(() => {});
-          await alertRun(env, { task, ai: modelLabel(chosen), anon, result: r }, fetchImpl).catch(() => {});
+          const runId = await recordRun(env, { task, ai: modelLabel(chosen), free: !!chosen.free, anon, result: r, login }).catch(() => null);
+          await alertRun(env, { ai: modelLabel(chosen), anon, result: r, runId }, fetchImpl).catch(() => {});
           for (const t of [...runEvents(r, runProblem(r), '/api/run', turnLang), buildOutcome(r, noPod ? 'none' : 'fleet')]) if (t) await traceRun(t);
           await sampleRun(r);
           if (!needPod) send({ type: 'done', ms: r.ms, error: r.error });
@@ -1294,12 +1360,12 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
 const GET_ROUTES = new Set([
   '/', '/ja', '/zh', '/hi', '/de', '/uk', '/nl', '/ar', '/fr', '/es',
   '/next', '/classic', '/embed', '/settings', '/settings/data', '/settings/panel', '/reviews', '/voice',
-  '/og.png', '/apple-touch-icon.png', '/favicon.ico', '/robots.txt', '/llms.txt', '/.well-known/security.txt', '/sitemap.xml',
+  '/privacy', '/PRIVACY.md', '/og.png', '/apple-touch-icon.png', '/favicon.ico', '/robots.txt', '/llms.txt', '/.well-known/security.txt', '/sitemap.xml',
   '/health', '/alexa/voice', '/_kit/astryx.css',
   '/auth/start', '/auth/done', '/auth/callback', '/auth/signout',
   '/connect/linear/start', '/connect/linear/callback', '/connect/thor/start', '/connect/thor/stores',
 ]);
-const POST_ROUTES = new Set(['/alexa', '/github/run-result', '/connect/thor/done', '/reviews/save', '/reviews/delete']);
+const POST_ROUTES = new Set(['/account/delete', '/alexa', '/github/run-result', '/connect/thor/done', '/reviews/save', '/reviews/delete']);
 const JSON_METHOD_ROUTES = new Set(['/voice', '/settings/data', '/health', '/alexa', '/alexa/voice', '/github/run-result']);
 
 function allowedMethods(path, env) {
