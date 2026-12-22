@@ -110,7 +110,7 @@ function refusal(spec, r) {
 
 // One read for the interface. { result } or { error }. A private one needs a signed-in person who pressed Allow in the page;
 // the gateway then refuses a connector they have not connected.
-export async function runConnectorTool(name, given, { env, login, anon = true, allow = false, fetchImpl = fetch } = {}) {
+export async function runConnectorTool(name, given, { env, login, githubId, anon = true, allow = false, fetchImpl = fetch } = {}) {
   const spec = connectorTool(name);
   if (!spec) return { error: 'Unknown tool.' };
   if (spec.private) {
@@ -128,7 +128,7 @@ export async function runConnectorTool(name, given, { env, login, anon = true, a
     }
     if (!gatewayOn(env)) return { error: 'Connectors are not set up here.' };
     // Fleet runs on Flisk's key for the person: it is theirs only once they connected a computer provider.
-    if (spec.kind === 'platform' && spec.action !== 'providers' && !Object.keys(await fleetClient(env, login, fetchImpl).connections()).length) {
+    if (spec.kind === 'platform' && spec.action !== 'providers' && !Object.keys(await fleetClient(env, login, fetchImpl, { githubId }).connections()).length) {
       return { error: 'No computer is connected yet.' };
     }
     const r = await readAction(env, login, spec.connector, spec.action, args, fetchImpl);

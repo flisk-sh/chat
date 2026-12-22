@@ -365,10 +365,10 @@ export function podTracker(env, login, fleet) {
 }
 
 export async function cleanPods(env, fetchImpl = fetch, now = new Date().toISOString()) {
-  const { results = [] } = await env.DB.prepare('SELECT id, login FROM pods WHERE until < ? ORDER BY until LIMIT 25').bind(now).all();
+  const { results = [] } = await env.DB.prepare('SELECT id, login, (SELECT github_id FROM people WHERE people.login = pods.login) AS github_id FROM pods WHERE until < ? ORDER BY until LIMIT 25').bind(now).all();
   let stopped = 0;
   for (const p of results) {
-    const s = await fleetClient(env, p.login, fetchImpl).stop(p.id, 'cleanup').catch(() => null);
+    const s = await fleetClient(env, p.login, fetchImpl, { githubId: p.github_id }).stop(p.id, 'cleanup').catch(() => null);
     if (s && (s.status === 200 || s.status === 404 || s.status === 410)) {
       await env.DB.prepare('DELETE FROM pods WHERE id = ?').bind(p.id).run();
       stopped++;
@@ -914,7 +914,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       // No cookie yet: the page treats this visitor as a guest, and the id is made on the first task (withGuestSession).
       return withLook(page({ login: GUEST_PENDING, anon: true, connected: [] }));
     }
-    const connections = await fleetClient(env, session.login, fetchImpl).connections().catch(() => ({}));
+    const connections = await fleetClient(env, session.login, fetchImpl, { githubId: session.id }).connections().catch(() => ({}));
     return withLook(page({ login: session.login, anon, connected: Object.keys(connections) }));
   }
 
@@ -943,7 +943,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     // readSession lets a failed read pass; a delete must not.
     if (!(await ownsName(env, session.login, session.id, { strict: true }))) return json(401, { error: 'nothing is stored for you' });
     if (!anon && gatewayOn(env)) await gatewayRevokeAll(env, session.login, fetchImpl).catch(() => {});
-    const deleted = await forgetEverything(env, session.login, fetchImpl);
+    const deleted = await forgetEverything(env, session.login, fetchImpl, session.id);
     const res = json(200, { ok: true, deleted });
     for (const c of forgetCookies()) res.headers.append('set-cookie', c);
     return res;
@@ -1042,7 +1042,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       return { model: m.ask, free: !!chosen.free, settle: (result) => refund(false, result), maxSteps: chosen.free ? MAX_STEPS : BYO_STEPS, vision: !chosen.free && body.ai?.vision !== false, modelName: modelLabel(chosen) };
     };
     const uiTools = async (task, history, free) => {
-      const connected = await fleetClient(env, login, fetchImpl).connections().catch(() => null);
+      const connected = await fleetClient(env, login, fetchImpl, { githubId: session.id }).connections().catch(() => null);
       return toolsForUi(env, { login, anon, free, task, history, fleetOn: !!Object.keys(connected || {}).length, fetchImpl });
     };
     const job = runOverSocket(server, { ...webCalls(env, login, fetchImpl), uiTools, gate, origin, fetchImpl, publish: (content, o) => publishSite(env, login, content, origin, o?.limit), publishShop: (spec) => publishShop(env, login, spec, origin), loadSite: (id) => ownSite(env, login, id), photo: (p, o) => sitePhoto(env, login, p, o), saveImage: (pic, p) => saveImage(env, login, pic, p, origin), saveVideo: async () => ({ error: 'a video needs a cloud computer' }), onResult: (r) => { const t = buildOutcome(r, 'browser'); return t && sendTrace(env, t, fetchImpl); } });
@@ -1062,7 +1062,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (!session) return json(401, { error: 'sign in first' });
     if (request.method !== 'POST' || !sameOrigin(request, origin)) return json(403, { error: 'this only works from chat itself' });
     const { login } = session;
-    const fleet = fleetClient(env, login, fetchImpl);
+    const fleet = fleetClient(env, login, fetchImpl, { githubId: session.id });
 
     // Approve a write or spend the gateway held for the person (ADR 0005). Only the page's Approve button calls this: signed-in, same-origin POST.
     const pendingApprove = path.match(/^\/api\/connectors\/pending\/([A-Za-z0-9_-]{1,64})\/approve$/);
@@ -1262,7 +1262,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const connector = connectorTool(body.name);
       if (!connector && !UI_TOOLS.includes(body.name)) return json(400, { error: 'not found' });
       if (await overQuota(env, 'connector', { anon, id: await who(login) })) return json(429, { error: 'connector limit for today' });
-      if (connector) return json(200, await runConnectorTool(body.name, body.args, { env, login, anon, allow: body.allow === true, fetchImpl }));
+      if (connector) return json(200, await runConnectorTool(body.name, body.args, { env, login, githubId: session.id, anon, allow: body.allow === true, fetchImpl }));
       return json(200, await runUiTool(body.name, body.args, { fetch: fetchImpl, maps: env.MAPS ? (u, init) => env.MAPS.fetch(u, init) : null, gateway: usesGateway(env, login) ? { env, login } : null, search: webCalls(env, login, fetchImpl).search }));
     }
 

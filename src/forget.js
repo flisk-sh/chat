@@ -25,13 +25,13 @@ export const PERSONAL_TABLES = [
 ];
 
 // Stops the computers first (they run on the person's own fleet account), then deletes every row. Returns the rows deleted per table.
-export async function forgetEverything(env, login, fetchImpl = fetch) {
+export async function forgetEverything(env, login, fetchImpl = fetch, githubId = null) {
   const who = String(login || '');
   const counts = {};
   if (!env?.DB || !who) return counts;
   const { results = [] } = await env.DB.prepare('SELECT id FROM pods WHERE login = ?').bind(who).all().catch(() => ({ results: [] }));
   // A computer that cannot be stopped now ends by itself within hours (its own time limit at fleet); the row goes either way.
-  await Promise.all(results.map((p) => fleetClient(env, who, fetchImpl).stop(p.id, 'forget').catch(() => null)));
+  await Promise.all(results.map((p) => fleetClient(env, who, fetchImpl, { githubId }).stop(p.id, 'forget').catch(() => null)));
   for (const [table, col] of PERSONAL_TABLES) {
     const r = await env.DB.prepare(`DELETE FROM ${table} WHERE ${col} = ?`).bind(who).run();
     counts[table] = r?.meta?.changes ?? 0;

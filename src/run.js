@@ -36,8 +36,8 @@ sed -e 's#x-access-token:[^@]*@#x-access-token:***@#g' /tmp/out.txt | tail -c 60
 `;
 }
 
-export async function startRun(env, { repo, pr, installationId, sender, isPrivate, fetchImpl, say }) {
-  const fleet = fleetClient(env, sender, fetchImpl);
+export async function startRun(env, { repo, pr, installationId, sender, senderId, isPrivate, fetchImpl, say }) {
+  const fleet = fleetClient(env, sender, fetchImpl, { githubId: senderId });
   const pod = await fleet.start([]);
   if (pod.error || !pod.data?.id) {
     await say(`@${sender} I could not start a computer for the test run: ${pod.error || 'no answer'}. Connect one in chat (${env.PUBLIC_ORIGIN}) and comment \`@flisk-chat review run\` again.`);
@@ -49,8 +49,8 @@ export async function startRun(env, { repo, pr, installationId, sender, isPrivat
     await fleet.stop(id);
     return { error: 'no clone token' };
   }
-  const sig = await runSig(env.GITHUB_WEBHOOK_SECRET, [installationId, repo, pr, id, sender]);
-  const q = new URLSearchParams({ inst: String(installationId), repo, pr: String(pr), pod: id, login: sender, sig });
+  const sig = await runSig(env.GITHUB_WEBHOOK_SECRET, [installationId, repo, pr, id, sender, ...(senderId ? [senderId] : [])]);
+  const q = new URLSearchParams({ inst: String(installationId), repo, pr: String(pr), pod: id, login: sender, ...(senderId ? { uid: String(senderId) } : {}), sig });
   const cloneUrl = scoped ? `https://x-access-token:${scoped}@github.com/${repo}.git` : `https://github.com/${repo}.git`;
   const script = runScript({ pr, cloneUrl, publicUrl: `https://github.com/${repo}.git`, callback: `${env.PUBLIC_ORIGIN}/github/run-result?${q}` });
   const w = await fleet.write(id, '~/.flisk-run.sh', script);
@@ -66,9 +66,9 @@ export async function startRun(env, { repo, pr, installationId, sender, isPrivat
 // The computer calls this when it is done. The signature proves chat started that run; stopping the pod makes it one-shot.
 export async function runResult(request, env, { fetchImpl = fetch, waitUntil = null } = {}) {
   const u = new URL(request.url);
-  const [inst, repo, pr, pod, login, sig] = ['inst', 'repo', 'pr', 'pod', 'login', 'sig'].map((k) => u.searchParams.get(k) || '');
-  if (!/^\d+$/.test(inst) || !/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^\d+$/.test(pr) || !pod || !login) return new Response('bad request', { status: 400 });
-  const want = await runSig(env.GITHUB_WEBHOOK_SECRET, [inst, repo, pr, pod, login]);
+  const [inst, repo, pr, pod, login, uid, sig] = ['inst', 'repo', 'pr', 'pod', 'login', 'uid', 'sig'].map((k) => u.searchParams.get(k) || '');
+  if (!/^\d+$/.test(inst) || !/^[\w.-]+\/[\w.-]+$/.test(repo) || !/^\d+$/.test(pr) || !pod || !login || !/^\d*$/.test(uid)) return new Response('bad request', { status: 400 });
+  const want = await runSig(env.GITHUB_WEBHOOK_SECRET, [inst, repo, pr, pod, login, ...(uid ? [uid] : [])]);
   let diff = want.length ^ sig.length;
   for (let i = 0; i < want.length; i++) diff |= want.charCodeAt(i) ^ (sig.charCodeAt(i) || 0);
   if (diff !== 0) return new Response('bad signature', { status: 401 });
@@ -80,7 +80,7 @@ export async function runResult(request, env, { fetchImpl = fetch, waitUntil = n
     const token = await installToken(env, Number(inst), undefined, fetchImpl);
     const fence = '```';
     if (token) await gh(token, fetchImpl)(`/repos/${repo}/issues/${pr}/comments`, { method: 'POST', body: { body: `@${login} the test run finished on your computer (a checkout of this PR, the last 6 KB of output):\n\n${fence}\n${out}\n${fence}\n<sub>The computer was stopped. Output can be cut; read it before you merge.</sub>` } });
-    await fleetClient(env, login, fetchImpl).stop(pod, 'cleanup');
+    await fleetClient(env, login, fetchImpl, { githubId: uid ? Number(uid) : null }).stop(pod, 'cleanup');
   })().catch(() => {});
   if (waitUntil) waitUntil(job);
   else await job;

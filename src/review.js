@@ -167,7 +167,7 @@ export async function reviewPullRequest(env, event, { fetchImpl = fetch, overLim
   if (!res.ok && event_ !== 'COMMENT') res = await post('COMMENT', []);
   if (!res.ok) await say(`@${sender} ${review.summary}${foot}`);
   let run = null;
-  if (!event.auto && commandOf(comment.body) === 'review run') run = await startRun(env, { repo, pr: issue.number, installationId: installation.id, sender, isPrivate: !!repository.private, fetchImpl, say });
+  if (!event.auto && commandOf(comment.body) === 'review run') run = await startRun(env, { repo, pr: issue.number, installationId: installation.id, sender, senderId: comment.user.id, isPrivate: !!repository.private, fetchImpl, say });
   return { posted: true, ai: who, verdict, comments: comments.length, run };
 }
 
