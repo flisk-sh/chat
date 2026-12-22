@@ -1,6 +1,6 @@
 # Privacy
 
-<!-- gel:privacy facts=59cf48ac -->
+<!-- gel:privacy facts=9588f61f -->
 
 This page says what this app stores and who it talks to. GEL wrote it from what the code does, so it only lists what the code shows.
 
@@ -10,9 +10,15 @@ Not found in the code.
 
 ## Cookies
 
-The app sets these cookies: `__Host-chat_linear`, `__Host-chat_next`, `__Host-chat_sess`, `__Host-chat_state`, `__Host-chat_thor_state`, `chat_sess`, `chat_theme`, `max-age`.
+The app sets these cookies:
 
-Lifetime found in the code: 365 days, 600 seconds.
+- `__Host-chat_linear`: kept for 600 seconds
+- `__Host-chat_next`: kept for 600 seconds
+- `__Host-chat_sess`: kept for 7 days or 90 days
+- `__Host-chat_state`: kept for 600 seconds
+- `__Host-chat_thor_state`: kept for 600 seconds
+- `chat_sess`: lifetime not found in the code
+- `chat_theme`: kept for 365 days
 
 ## Other services
 
@@ -43,4 +49,4 @@ Sign-in goes through login.flisk.si (GitHub).
 
 Questions or a request to remove your data: open an issue at https://github.com/flisk-sh/chat/issues.
 
-Last generated: 2026-12-21
+Last generated: 2026-12-22
