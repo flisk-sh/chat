@@ -11,6 +11,8 @@ let keys, other, env, rows;
 function fakeDb() {
   return {
     prepare(sql) {
+      // The people table (src/people.js) is not part of this stand-in: it answers as if empty.
+      if (!sql.includes('connector_grants')) return { bind: () => ({ run: async () => ({}), first: async () => null }) };
       return {
         bind(...args) {
           return {

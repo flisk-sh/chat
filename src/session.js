@@ -1,4 +1,6 @@
-// Signed session cookie: "<login>.<expiry ms>.<hmac>".
+// Signed session cookie: "<login>.<GitHub id>.<expiry ms>.<hmac>". Guests, and cookies made before the id was kept, have no id.
+import { ownsName } from './people.js';
+
 const enc = new TextEncoder();
 // __Host-: only this host can set it, so another flisk.si site cannot put its own session in a visitor's browser.
 const COOKIE = '__Host-chat_sess';
@@ -22,8 +24,8 @@ export function safeEqual(a, b) {
   return d === 0;
 }
 
-export async function makeSession(env, login, now = Date.now(), days = DAYS) {
-  const body = `${login}.${now + days * 86400_000}`;
+export async function makeSession(env, login, now = Date.now(), days = DAYS, id = null) {
+  const body = [login, id, now + days * 86400_000].filter(Boolean).join('.');
   const value = `${body}.${await hmac(secretOf(env), body)}`;
   return `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${days * 86400}`;
 }
@@ -42,7 +44,11 @@ export async function readSession(env, request, now = Date.now()) {
   const cookies = request.headers.get('cookie') || '';
   const valueOf = (name) => new RegExp(`(?:^|;\\s*)${name}=([^;]+)`).exec(cookies)?.[1];
   const current = valueOf(COOKIE);
-  if (current) return verified(env, current, now);
+  if (current) {
+    const who = await verified(env, current, now);
+    // The name belongs to another account (src/people.js): this is no session, so nothing kept under the name is reachable.
+    return who && (await ownsName(env, who.login, who.id)) ? who : null;
+  }
   const old = valueOf(OLD_COOKIE);
   const guest = old ? await verified(env, old, now) : null;
   return guest && isAnon(guest.login) ? guest : null;
@@ -52,10 +58,11 @@ async function verified(env, raw, now) {
   const at = raw.lastIndexOf('.');
   const body = raw.slice(0, at);
   const sig = raw.slice(at + 1);
-  const [login, exp] = [body.slice(0, body.lastIndexOf('.')), Number(body.slice(body.lastIndexOf('.') + 1))];
-  if (!login || !(exp > now)) return null;
+  // A GitHub login has no dot.
+  const [, login, id, exp] = /^(.+?)(?:\.(\d+))?\.(\d+)$/.exec(body) || [];
+  if (!login || !(Number(exp) > now)) return null;
   if (!safeEqual(await hmac(secretOf(env), body), sig)) return null;
-  return { login };
+  return id ? { login, id: Number(id) } : { login };
 }
 
 // Forms post only from our own pages.

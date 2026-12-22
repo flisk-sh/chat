@@ -2,6 +2,7 @@
 // Compact on purpose (Workers Free: 10 ms CPU, 50 subrequests): about 8 calls per review, the diff is cut to a size cap.
 import { stripUi } from './openui-text.js';
 import { loadSettings } from './keys.js';
+import { ownsName } from './people.js';
 import { fence } from './safety.js';
 import { startRun } from './run.js';
 import { gh, installToken, verifySignature } from './github-app.js';
@@ -97,12 +98,18 @@ export async function reviewPullRequest(env, event, { fetchImpl = fetch, overLim
   const api = gh(token, fetchImpl);
   const say = (text) => api(`/repos/${repo}/issues/${issue.number}/comments`, { method: 'POST', body: { body: text } });
 
+  // A name that passed to another account: its saved AI is not theirs, and reviews may not be switched on under it.
+  const owns = event.auto || (await ownsName(env, sender, comment.user.id));
   // Only people who can push may spend the budget. An automatic review (event.auto) runs for whoever switched it on.
   if (!event.auto) {
     const perm = await api(`/repos/${repo}/collaborators/${encodeURIComponent(sender)}/permission`);
     if (!perm.ok || !WRITE.has(JSON.parse(perm.text || '{}').permission)) return { ignored: 'no write access' };
     await api(`/repos/${repo}/issues/comments/${comment.id}/reactions`, { method: 'POST', body: { content: 'eyes' } });
     const cmd = commandOf(comment.body);
+    if (cmd === 'auto on' && !owns) {
+      await say(`@${sender} automatic reviews were not switched on: this GitHub name belonged to another account in chat.`);
+      return { ignored: 'name belongs to another account' };
+    }
     if (cmd === 'auto on' || cmd === 'auto off') {
       if (cmd === 'auto on') await env.DB.prepare('INSERT OR REPLACE INTO auto_repos (repo, login, updated) VALUES (?, ?, ?)').bind(repo, sender, new Date().toISOString()).run();
       else await env.DB.prepare('DELETE FROM auto_repos WHERE repo = ?').bind(repo).run();
@@ -112,7 +119,7 @@ export async function reviewPullRequest(env, event, { fetchImpl = fetch, overLim
   }
 
   // Their own AI from chat.flisk.si, or the free one.
-  const saved = await loadSettings(env, sender, { withKey: true }).catch(() => null);
+  const saved = owns ? await loadSettings(env, sender, { withKey: true }).catch(() => null) : null;
   const chosen = saved ? resolveModel(saved) : { ai: 'wolf', free: true };
   // The AI label goes into every result, so analytics and alerts show which model a failed review used.
   const who = chosen.free ? 'The free AI' : String(chosen.model || saved?.model || saved?.ai || 'own key');
