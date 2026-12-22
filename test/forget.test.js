@@ -1,7 +1,8 @@
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { handle } from '../src/index.js';
 import { forgetEverything, PERSONAL_TABLES } from '../src/forget.js';
+import { verifyServiceJwt } from '../src/service-jwt.js';
 import { makeSession } from '../src/session.js';
 import { fakeD1 } from './d1.js';
 
@@ -13,6 +14,16 @@ const tables = () => {
   for (const m of SCHEMA.matchAll(/CREATE TABLE IF NOT EXISTS (\w+) \(([\s\S]*?)\n\);/g)) out[m[1]] = [...m[2].matchAll(/^\s{2}(\w+) /gm)].map((c) => c[1]).filter((c) => !['PRIMARY'].includes(c));
   return out;
 };
+
+const FLEET = 'https://fleet.test';
+const KID = '202612210923';
+// A real key: without one no call reaches fleet, and a test that only looks at the rows does not notice.
+const signing = async () => {
+  const p = await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify']);
+  const text = async (format, key) => Buffer.from(await crypto.subtle.exportKey(format, key)).toString('base64url');
+  return { env: { FLEET_URL: FLEET, [`FS1_KEY_${KID}`]: await text('pkcs8', p.privateKey) }, pub: await text('raw', p.publicKey) };
+};
+const addPod = (DB, id, login) => DB.raw.query("INSERT INTO pods (id, login, created, until) VALUES (?, ?, '2026-12-22', '2026-12-23')").run(id, login);
 
 describe('Delete my data', () => {
   test('every table with a login column is in the deletion list, and the others are named here on purpose', () => {
@@ -52,15 +63,54 @@ describe('Delete my data', () => {
       put('INSERT INTO review_runs (created, repo, pr, sender, auto, status) VALUES (?, ?, 1, ?, 0, ?)', now, 'o/r', who, 'posted');
     }
     put('INSERT INTO site_photos (day, login, n) VALUES (?, ?, 5)', '2026-12-22', '*'); // the row for everybody
-    const stopped = [];
-    const env = { DB, FLEET_URL: 'https://fleet.test' };
-    const counts = await forgetEverything(env, 'ann', async (u, init) => (stopped.push(String(u)), new Response('{}', { status: 200 })));
+    const counts = await forgetEverything({ DB, ...(await signing()).env }, 'ann', async () => new Response('{}'));
     expect(Object.keys(counts).sort()).toEqual(PERSONAL_TABLES.map(([t]) => t).sort());
     for (const [table, col] of PERSONAL_TABLES) {
       expect(DB.raw.query(`SELECT COUNT(*) AS n FROM ${table} WHERE ${col} = 'ann'`).get().n).toBe(0);
       expect(DB.raw.query(`SELECT COUNT(*) AS n FROM ${table} WHERE ${col} = 'bob'`).get().n).toBe(1);
     }
     expect(DB.raw.query("SELECT n FROM site_photos WHERE login = '*'").get().n).toBe(5);
+  });
+
+  test('POST /account/delete sends fleet a stop it accepts for each computer of the person, and none for anybody else', async () => {
+    const { env: keys, pub } = await signing();
+    const DB = fakeD1(SCHEMA);
+    const env = { ...keys, DB, PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's'.repeat(32) };
+    DB.raw.query("INSERT INTO people (login, github_id) VALUES ('ann', 7)").run();
+    for (const [id, login] of [['p1', 'ann'], ['p2', 'ann'], ['p3', 'bob']]) addPod(DB, id, login);
+    const cookie = (await makeSession(env, 'ann', Date.now(), 7, 7)).split(';')[0];
+    const sent = [];
+    const fetchImpl = async (url, init) => (sent.push({ url: String(url), ...init }), Response.json({}));
+    const res = await handle(new Request(`${ORIGIN}/account/delete`, { method: 'POST', headers: { cookie, origin: ORIGIN } }), env, { fetchImpl });
+    expect(res.status).toBe(200);
+    const stops = sent.filter((r) => new URL(r.url).origin === FLEET);
+    expect(stops.map((r) => `${r.method} ${r.url}`).sort()).toEqual([`DELETE ${FLEET}/v1/pods/p1`, `DELETE ${FLEET}/v1/pods/p2`]);
+    // Chat's entry in fleet's caller list (src/service-callers.js in flisk-sh/fleet), for this action.
+    const callers = { chat: { actions: ['pod_stop'], why: ['person', 'cleanup'], keys: { [KID]: pub } } };
+    for (const r of stops) {
+      const got = await verifyServiceJwt(r.headers.authorization.replace('Bearer ', ''), { callers, aud: FLEET, action: 'pod_stop', now: Date.now() / 1000 });
+      expect(got).toMatchObject({ iss: 'chat', login: 'ann', githubId: 7, why: 'person' });
+    }
+    expect(DB.raw.query('SELECT id FROM pods').all()).toEqual([{ id: 'p3' }]);
+  });
+
+  test('a computer that was not stopped is logged without the person or the computer, and the rows still go', async () => {
+    const { env: keys } = await signing();
+    const answers = { p1: 200, p2: 404, p3: 410, p4: 503 };
+    const run = async (env) => {
+      const DB = fakeD1(SCHEMA);
+      for (const id of Object.keys(answers)) addPod(DB, id, 'ann');
+      const log = spyOn(console, 'error').mockImplementation(() => {});
+      try {
+        await forgetEverything({ ...env, DB }, 'ann', async (url) => Response.json({ error: 'ann p4' }, { status: answers[String(url).split('/').pop()] }));
+        expect(DB.raw.query('SELECT COUNT(*) AS n FROM pods').get().n).toBe(0);
+        return log.mock.calls.map((c) => c.join(' '));
+      } finally {
+        log.mockRestore();
+      }
+    };
+    expect(await run(keys)).toEqual(['forget: a computer was not stopped, status 503']);
+    expect(await run({ FLEET_URL: FLEET })).toEqual(Array(4).fill('forget: a computer was not stopped, status 500')); // no signing key
   });
 
   test('a deletion that fails half way keeps the name\'s row, with its reused mark', async () => {
