@@ -31,7 +31,7 @@ All of it is in one database at Cloudflare. A person's rows are deleted by the b
 - `task_runs`: one row per task for finding what went wrong: the first 300 characters of the task, the first 400 of the answer, which AI answered, counts and the time. It has no login: only "guest" or "signed in". 90 days. This is the only place text you typed is kept, apart from your own pages and pictures.
 - `review_runs`: one row per pull request review you asked for: the repository, the pull request number, who asked, how it ended. 90 days.
 - `user_days`: which signed-in login used chat on which day, to count people who come back. No text. 90 days.
-- `limits`: the free allowance you used today. 2 days. A guest's is counted against a hash of the network address, not the address.
+- `limits`: the free allowance you used today. 2 days. A guest's is counted against a hash of the network address, not the address. After you delete your data on account.flisk.si, the number of your GitHub account stays here for up to 2 days, because chat allows only a few deletions an hour.
 - `github_tokens`: your GitHub token from signing in (permission `public_repo`), sealed with a server secret, so a task's computer can open pull requests as you. Replaced at every sign-in, deleted at sign-out, and after 30 days at the latest.
 - `ai_settings`: the AI you picked for pull request reviews, and its key, sealed with a server secret. Until you delete it in Settings, or after a year without saving it again.
 - `linear_tokens`: your Linear key, sealed. Deleted at sign-out, and after a year without saving it again.
@@ -60,5 +60,7 @@ No sale of data, no advertising, no profile of you is made from any of these.
 Pictures (JPEG and PNG) and videos (MP4) that a task makes carry the IPTC marker `trainedAlgorithmicMedia` inside the file. It is plain metadata: a screenshot or a re-save drops it, and WebP pictures do not carry it. Spoken answers are only labelled in the response header `x-ai-generated`. This is not C2PA and is not signed.
 
 ## Your data
+
+On [account.flisk.si](https://account.flisk.si/your-data) you can download what chat stores under your login, or delete it. That deletion first stops your computers, and ends chat's access at GitHub and Linear.
 
 Press "Delete my data" in Settings, Profile to delete everything above that is stored under your login, and to sign out. For anything else, or if the button does not work, open an issue at https://github.com/flisk-sh/chat/issues without writing private details there.
