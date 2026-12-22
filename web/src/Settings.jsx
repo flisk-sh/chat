@@ -13,7 +13,7 @@ import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Text, Heading} from '@astryxdesign/core/Text';
 import {
   UserIcon, ChartBarIcon, SparklesIcon, CodeBracketSquareIcon, ComputerDesktopIcon, XMarkIcon, SunIcon, QuestionMarkCircleIcon,
-  ClockIcon, KeyIcon, ArrowTopRightOnSquareIcon, ClipboardDocumentIcon, LinkIcon, MagnifyingGlassIcon, MapPinIcon, CloudIcon,
+  ClockIcon, KeyIcon, ArrowTopRightOnSquareIcon, ClipboardDocumentIcon, LinkIcon, MagnifyingGlassIcon, MapPinIcon, CloudIcon, TrashIcon,
 } from '@heroicons/react/24/outline';
 import {BOOT} from './api.js';
 import {SETUP_FREE_CONNECTORS, SOON_CONNECTORS} from './connector-commands.js';
@@ -60,6 +60,14 @@ const SignIn = () => <Button label="Sign in with GitHub" variant="primary" href=
 
 function Profile({scheme, setScheme, explain, onExplain, onModel, onClose, data}) {
   const named = !!data?.named;
+  const deleteMine = async () => {
+    if (!window.confirm('Delete everything chat stored under your login? This cannot be undone.')) return;
+    try {
+      const r = await fetch('/account/delete', {method: 'POST'});
+      if (!r.ok) throw new Error(String(r.status));
+      window.location.href = '/';
+    } catch (e) { window.alert('Could not delete your data. Try again, or open an issue at github.com/flisk-sh/chat/issues.'); }
+  };
   return (
     <VStack gap={5}>
       <Group title="Identity">
@@ -69,6 +77,10 @@ function Profile({scheme, setScheme, explain, onExplain, onModel, onClose, data}
           ? <Row icon={CodeBracketSquareIcon} label="GitHub account" description={<>Signed in as <b>@{data.login}</b></>} control={<Button label="Sign out" variant="secondary" href="/auth/signout" />} />
           : <Row icon={CodeBracketSquareIcon} label="Not signed in" description="Signing in with GitHub is optional. It keeps your chats and unlocks reviews of your pull requests." control={<SignIn />} />}
       </Group>
+      {data?.canDelete && <Group title="Your data">
+        <Row icon={TrashIcon} label="Delete my data" description={<>Deletes everything chat stored under your login (pages, pictures, videos, saved keys and settings) and signs you out. Chats kept in this browser are cleared with this site's data in your browser. <a href="/privacy">What is stored</a></>}
+          control={<Button label="Delete my data" variant="secondary" onClick={deleteMine} />} />
+      </Group>}
       <Group title="Appearance">
         <Row icon={SunIcon} label="Look of the page" description="Earth, light, dark, or the same as your phone."
           control={<Selector label="Look of the page" isLabelHidden options={LOOKS} value={scheme} onChange={setScheme} width={200} hasClear={false} />} />

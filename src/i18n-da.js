@@ -4,6 +4,8 @@
 import { langScript } from './i18n-script.js';
 
 export const DA = {
+  "Privacy": "Privatliv",
+  "You are talking to an AI, not a person. Its answers can be wrong, so check what matters.": "Du taler med en AI, ikke et menneske. Svarene kan være forkerte, så tjek det, der er vigtigt.",
   'Drawing a landing page': 'Designer en landingsside',
   'Drawing a portfolio page': 'Designer en porteføljeside',
   'Drawing a menu page': 'Designer en menuside',

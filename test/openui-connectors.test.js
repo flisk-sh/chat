@@ -134,7 +134,7 @@ describe('POST /api/ui-tool', () => {
     const e = env();
     const c = await cookie(e, newAnonLogin());
     const { fetchImpl, calls } = upstream();
-    expect((await post(e, '', { name: 'maps_find_place' }, { fetchImpl })).status).toBe(401);
+    expect((await post(e, '', { name: 'maps_find_place' }, { fetchImpl })).headers.get('set-cookie')).toMatch(/^__Host-chat_sess=anon-/); // a guest's first use makes a session
     expect((await post(e, c, { name: 'maps_find_place' }, { fetchImpl, origin: 'https://evil.test' })).status).toBe(403);
     const limit = limitOf('connector', true);
     expect(limit).toBeLessThanOrEqual(CONNECTOR_PER_DAY);

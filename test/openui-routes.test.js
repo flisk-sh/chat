@@ -57,7 +57,7 @@ describe('POST /api/ui-tool', () => {
   test('needs a session and the chat page, answers 200, refuses other names', async () => {
     const e = env();
     const cookie = await guest(e);
-    expect((await post(e, '', '/api/ui-tool', { name: 'weather' })).status).toBe(401);
+    expect((await post(e, '', '/api/ui-tool', { name: 'weather' })).headers.get('set-cookie')).toMatch(/^__Host-chat_sess=anon-/); // a guest's first use makes a session
     expect((await post(e, cookie, '/api/ui-tool', { name: 'weather' }, { origin: 'https://evil.test' })).status).toBe(403);
     expect((await post(e, cookie, '/api/ui-tool', { name: 'run' })).status).toBe(400);
     const ok = await post(e, cookie, '/api/ui-tool', { name: 'weather', args: { place: 'Bled' } }, { fetchImpl: meteo });

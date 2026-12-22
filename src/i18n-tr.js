@@ -4,6 +4,8 @@
 import { langScript } from './i18n-script.js';
 
 export const TR = {
+  "Privacy": "Gizlilik",
+  "You are talking to an AI, not a person. Its answers can be wrong, so check what matters.": "Bir yapay zekâyla konuşuyorsun, bir insanla değil. Yanıtlar yanlış olabilir, önemli olanları kontrol et.",
   "Flisk Chat": "Flisk Chat",
   "The free AI has used its free share for now, so a free backup model answers. To skip the wait, use your own key (Claude, OpenAI or OpenRouter): Choose the AI, then Add my API key.": "Ücretsiz yapay zekâ şimdilik ücretsiz payını kullandı, bu yüzden ücretsiz bir yedek model yanıt veriyor. Beklememek için kendi anahtarını kullan (Claude, OpenAI veya OpenRouter): Yapay zekâyı seç, ardından API anahtarımı ekle.",
   "The free AI is resting after a limit, using a free backup model": "Ücretsiz yapay zekâ bir sınırdan sonra dinleniyor, ücretsiz bir yedek model kullanılıyor",

@@ -4,6 +4,8 @@
 import { langScript } from './i18n-ja.js';
 
 export const HI = {
+  "Privacy": "गोपनीयता",
+  "You are talking to an AI, not a person. Its answers can be wrong, so check what matters.": "आप एक AI से बात कर रहे हैं, किसी इंसान से नहीं। उसके जवाब गलत हो सकते हैं, इसलिए जो ज़रूरी है उसे जाँच लें।",
   'Drawing a landing page': 'लैंडिंग पेज बना रहे हैं',
   'Drawing a portfolio page': 'पोर्टफ़ोलियो पेज बना रहे हैं',
   'Drawing a menu page': 'मेनू पेज बना रहे हैं',

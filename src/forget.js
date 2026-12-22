@@ -1,0 +1,41 @@
+// "Delete everything stored under my login" (docs/adr/0005). One list, so a new table cannot be forgotten: test/forget.test.js
+// reads schema.sql and fails when a table with a `login` column is not named here.
+import { fleetClient } from './fleet.js';
+import { clearSession, forgetAllSessionCookies } from './session.js';
+
+// [table, the column that holds the person's login]. Everything a login owns, one entry per table.
+export const PERSONAL_TABLES = [
+  ['sites', 'login'],
+  ['kept_sites', 'login'],
+  ['site_photos', 'login'], // the row for everybody (login '*') is not theirs and stays
+  ['videos', 'login'],
+  ['images', 'login'],
+  ['ai_settings', 'login'],
+  ['auto_repos', 'login'],
+  ['pods', 'login'],
+  ['github_tokens', 'login'],
+  ['linear_tokens', 'login'],
+  ['connector_grants', 'login'],
+  ['user_days', 'login'],
+  // Not named login, but it is theirs: the daily counters are keyed by the login (a guest's by a hash of the address, which is not).
+  ['limits', 'id'],
+  ['review_runs', 'sender'],
+];
+
+// Stops the computers first (they run on the person's own fleet account), then deletes every row. Returns the rows deleted per table.
+export async function forgetEverything(env, login, fetchImpl = fetch) {
+  const who = String(login || '');
+  const counts = {};
+  if (!env?.DB || !who) return counts;
+  const { results = [] } = await env.DB.prepare('SELECT id FROM pods WHERE login = ?').bind(who).all().catch(() => ({ results: [] }));
+  // A computer that cannot be stopped now ends by itself within hours (its own time limit at fleet); the row goes either way.
+  await Promise.all(results.map((p) => fleetClient(env, who, fetchImpl).stop(p.id, 'forget').catch(() => null)));
+  for (const [table, col] of PERSONAL_TABLES) {
+    const r = await env.DB.prepare(`DELETE FROM ${table} WHERE ${col} = ?`).bind(who).run();
+    counts[table] = r?.meta?.changes ?? 0;
+  }
+  return counts;
+}
+
+// The cookies to clear with it: the session, and the guest cookie it replaced.
+export const forgetCookies = () => [clearSession(), ...forgetAllSessionCookies()];

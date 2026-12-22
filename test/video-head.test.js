@@ -1,3 +1,4 @@
+import { markMp4 } from '../src/ai-mark.js';
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { handle, saveVideo } from '../src/index.js';
@@ -15,7 +16,7 @@ const b64 = (u) => {
 async function seedVideo(env, size = 2000) {
   const bytes = new Uint8Array(size).map((_, i) => (i * 31) % 256);
   const { url } = await saveVideo(env, 'ann', [b64(bytes.slice(0, 1000)), b64(bytes.slice(1000))], 'Clip', ORIGIN);
-  return { url, bytes };
+  return { url, bytes: markMp4(bytes) }; // the stored file carries the AI-generated mark (src/ai-mark.js)
 }
 
 describe('HEAD /v/<id>.mp4', () => {
@@ -45,7 +46,7 @@ describe('HEAD /v/<id>.mp4', () => {
 
     const head = await handle(new Request(url, { method: 'HEAD', headers: { range: 'bytes=0-999' } }), env);
     expect(head.status).toBe(206);
-    expect(head.headers.get('content-range')).toBe('bytes 0-999/2000');
+    expect(head.headers.get('content-range')).toBe(`bytes 0-999/${bytes.length}`);
     expect(head.headers.get('content-length')).toBe('1000');
     expect((await head.arrayBuffer()).byteLength).toBe(0);
 
@@ -55,7 +56,7 @@ describe('HEAD /v/<id>.mp4', () => {
 
     const bad = await handle(new Request(url, { method: 'HEAD', headers: { range: 'bytes=5000-6000' } }), env);
     expect(bad.status).toBe(416);
-    expect(bad.headers.get('content-range')).toBe('bytes */2000');
+    expect(bad.headers.get('content-range')).toBe(`bytes */${bytes.length}`);
     expect((await bad.arrayBuffer()).byteLength).toBe(0);
   });
 

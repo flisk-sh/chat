@@ -57,8 +57,25 @@ describe('cleanExpired', () => {
     sqlite.query('INSERT INTO user_days (login, day) VALUES (?, ?)').run('u1', daysAgo(91).slice(0, 10));
     sqlite.query('INSERT INTO user_days (login, day) VALUES (?, ?)').run('u1', daysAgo(10).slice(0, 10));
 
+    // counters, test-run marks, the GitHub token and saved settings
+    sqlite.query('INSERT INTO limits (day, scope, id, n) VALUES (?, ?, ?, ?)').run(daysAgo(3).slice(0, 10), 'chat', 'u1', 1);
+    sqlite.query('INSERT INTO limits (day, scope, id, n) VALUES (?, ?, ?, ?)').run(daysAgo(0).slice(0, 10), 'chat', 'u1', 1);
+    sqlite.query('INSERT INTO run_done (pod, created) VALUES (?, ?)').run('old-pod', daysAgo(15));
+    sqlite.query('INSERT INTO run_done (pod, created) VALUES (?, ?)').run('new-pod', daysAgo(1));
+    sqlite.query('INSERT INTO github_tokens (login, token_enc, scope, updated) VALUES (?, ?, ?, ?)').run('u1', 'x', 'public_repo', daysAgo(31));
+    sqlite.query('INSERT INTO github_tokens (login, token_enc, scope, updated) VALUES (?, ?, ?, ?)').run('u2', 'x', 'public_repo', daysAgo(5));
+    sqlite.query('INSERT INTO ai_settings (login, ai, model, key_enc, updated) VALUES (?, ?, ?, ?, ?)').run('u1', 'openai', 'm', 'k', daysAgo(366));
+    sqlite.query('INSERT INTO ai_settings (login, ai, model, key_enc, updated) VALUES (?, ?, ?, ?, ?)').run('u2', 'openai', 'm', 'k', daysAgo(20));
+    sqlite.query('INSERT INTO linear_tokens (login, token_enc, updated) VALUES (?, ?, ?)').run('u1', 'k', daysAgo(400));
+    sqlite.query('INSERT INTO connector_grants (login, connector, grant_enc, updated) VALUES (?, ?, ?, ?)').run('u1', 'x', 'g', daysAgo(400));
+    sqlite.query('INSERT INTO auto_repos (repo, login, updated) VALUES (?, ?, ?)').run('a/b', 'u1', daysAgo(400));
+
     const res = await cleanExpired(env, nowMs, 200);
     expect(res).toEqual({
+      limits: 1,
+      run_done: 1,
+      github_tokens: 1,
+      saved_settings: 4,
       sites: 1,
       videos: 1,
       images: 1,

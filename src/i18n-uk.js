@@ -4,6 +4,8 @@
 import { langScript } from './i18n-script.js';
 
 export const UK = {
+  "Privacy": "Конфіденційність",
+  "You are talking to an AI, not a person. Its answers can be wrong, so check what matters.": "Ти розмовляєш зі штучним інтелектом, а не з людиною. Відповіді можуть бути хибними, тож перевіряй важливе.",
   'Drawing a landing page': 'Створюю посадкову сторінку',
   'Drawing a portfolio page': 'Створюю сторінку портфоліо',
   'Drawing a menu page': 'Створюю сторінку меню',
