@@ -105,14 +105,14 @@ test('revoke-all uses a manage-scope token', async () => {
   expect(payload.scopes).toEqual(['manage']);
 });
 
-test('sign-out calls revoke-all when the gateway is on', async () => {
+test('sign-out does not revoke the gateway connections, so an outside agent keeps working (ADR 0128)', async () => {
   const env = on({ DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', KEY_SECRET: 'k' });
   const { seen, fetchImpl } = recorder({ revoked: 1 });
   const cookie = (await makeSession(env, 'ann')).split(';')[0];
   const r = await handle(new Request(`${ORIGIN}/auth/signout`, { headers: { cookie, 'sec-fetch-site': 'same-origin' } }), env, { fetchImpl });
   expect(r.status).toBe(303);
   await flush();
-  expect(seen.map((s) => s.url)).toEqual(['https://connectors.test/api/revoke-all']);
+  expect(seen).toHaveLength(0);
 });
 
 test('sign-out does not call the gateway when it is off', async () => {
@@ -124,7 +124,7 @@ test('sign-out does not call the gateway when it is off', async () => {
   expect(seen).toHaveLength(0);
 });
 
-test('a failing revoke-all does not break sign-out', async () => {
+test('sign-out works when the gateway is down', async () => {
   const env = on({ DB: fakeD1(SCHEMA), PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', KEY_SECRET: 'k' });
   const cookie = (await makeSession(env, 'ann')).split(';')[0];
   const r = await handle(new Request(`${ORIGIN}/auth/signout`, { headers: { cookie, 'sec-fetch-site': 'same-origin' } }), env, { fetchImpl: async () => { throw new Error('down'); } });
