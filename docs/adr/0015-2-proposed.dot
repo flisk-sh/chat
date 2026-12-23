@@ -1,0 +1,30 @@
+// Drawn for 0015. Redraw: dot -Tsvg docs/adr/0015-2-proposed.dot -o docs/adr/0015-2-proposed.svg
+digraph proposed {
+  rankdir=LR; nodesep=0.36; ranksep=0.95; bgcolor="white"; pad=0.25; fontname="Helvetica"; fontsize=20; labelloc=t;
+  label=<<b>2. Пропозиція: що потрібно чату для такої лабораторної</b><br/><font point-size="14">нічого не побудовано. Зелена рамка: нове. Сіра: вже є. Червоне: лишається за людиною</font><br/> >;
+  node [fontname="Helvetica", fontsize=14, shape=box, style="rounded,filled", fillcolor="white", color="#6b7280", margin="0.15,0.09"];
+  edge [fontname="Helvetica", fontsize=12, color="#6b7280", fontcolor="#374151"];
+  task [label=<<b>Завдання</b><br/><font point-size="12">документ із планом і вимогами</font>>, fillcolor="#f3f4f6"];
+  subgraph cluster_chat { label="chat + bot: довга робота"; style="rounded,filled"; fillcolor="#eef3fb"; color="#4a74c9"; fontsize=15;
+    job [label=<<b>Робота на години</b><br/><font point-size="12">план за пунктами завдання,<br/>зупиняється на питанні</font>>, color="#2e8b57", penwidth=2];
+    check [label=<<b>Перевірка за пунктами</b><br/><font point-size="12">зроблено, ні, вирішив сам</font>>, color="#2e8b57", penwidth=2];
+  }
+  subgraph cluster_conn { label="connectors"; style="rounded,filled"; fillcolor="#ecf8f0"; color="#2e8b57"; fontsize=15;
+    mail [label=<<b>Поштова адреса завдання</b><br/><font point-size="12">лише приймає; листи бачить<br/>і людина, і чат</font>>, color="#2e8b57", penwidth=2];
+    ask [label=<<b>Питання до людини</b><br/><font point-size="12">реєстрація, умови, ліцензія:<br/>чекає на «так»</font>>];
+  }
+  subgraph cluster_fleet { label="fleet: три види комп'ютера"; style="rounded,filled"; fillcolor="#fdeef0"; color="#c2455a"; fontsize=15;
+    lin [label=<<b>Linux без екрана</b><br/><font point-size="12">модель кодом: IFC, рендери</font>>];
+    desk [label=<<b>Linux з екраном</b><br/><font point-size="12">програми з вікнами для Linux</font>>, color="#2e8b57", penwidth=2];
+    own [label=<<b>Комп'ютер людини</b><br/><font point-size="12">Mac чи Windows, де програма<br/>вже стоїть і має ліцензію</font>>, color="#2e8b57", penwidth=2];
+  }
+  subgraph cluster_ctl { label="control: руки чату"; style="rounded,filled"; fillcolor="#fff7e6"; color="#c98a1b"; fontsize=15;
+    ctl [label=<<b>Flisk Control приймає завдання</b><br/><font point-size="12">1. API програми<br/>2. меню й кнопки<br/>3. знімки екрана</font>>, color="#2e8b57", penwidth=2];
+  }
+  human [label=<<b>Людина</b><br/><font point-size="12">вхід, «я не робот», умови,<br/>пароль адміністратора, ліцензія</font>>, color="#c2455a", penwidth=2, fillcolor="#fdeef0"];
+  res [label=<<b>Файли посиланням</b><br/><font point-size="12">і список: що зроблено</font>>, fillcolor="#f3f4f6"];
+  task -> job; job -> lin [label="усе, що можна кодом"]; job -> own [label="програма лише\nдля Mac чи Windows"]; job -> desk [style=dashed];
+  own -> ctl; desk -> ctl [style=dashed];
+  job -> mail [label="лист із кодом"]; job -> ask; ask -> human [color="#c2455a", penwidth=2]; human -> ask [color="#c2455a", label="так або ні"];
+  lin -> check; ctl -> check; check -> res;
+}
