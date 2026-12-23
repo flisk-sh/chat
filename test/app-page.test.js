@@ -38,7 +38,8 @@ test('the app files are served at hashed names, kept for a year (#351)', async (
   const { default: worker } = await import('../src/index.js');
   const env = { SESSION_SECRET: 'x'.repeat(32) };
   const get = (p, method = 'GET') => worker.fetch(new Request('https://chat.test' + p, { method }), env);
-  expect(Object.keys(APP_FONTS).length).toBeGreaterThan(0);
+  // The bundle carries no font of its own: Flisk Sans comes from the shared stylesheet (flisk-themes ADR 0001).
+  expect(Object.keys(APP_FONTS)).toEqual([]);
   for (const [p, type, body] of [[APP_JS_PATH, 'text/javascript', APP_JS], [APP_CSS_PATH, 'text/css', APP_CSS]]) {
     expect(p).toMatch(/^\/_app\/app\.[0-9a-f]{12}\.(js|css)$/);
     const r = await get(p);

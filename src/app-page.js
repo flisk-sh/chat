@@ -76,7 +76,7 @@ export function chatPage({ login = null, anon = false, connected = [], models = 
 ${ICON_HEAD}
 <script defer data-domain="chat.flisk.si" src="https://flisk.sh/a.js"></script>
 ${embed ? '' : `<script src="https://flisk.si/assets/bar.js" data-product="Chat" data-icon="chat" data-accent="#2F7D4A" data-free-key data-siblings="Cilytics,Ranker" data-text="Type a task and a computer does it." defer></script>`}
-<link rel="modulepreload" href="${APP_JS_PATH}"><link rel="stylesheet" href="${APP_CSS_PATH}">
+<link rel="modulepreload" href="${APP_JS_PATH}"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1"><link rel="stylesheet" href="${APP_CSS_PATH}">
 <style>${embed ? '' : BAR_CSS}</style></head><body>${embed ? '' : '<canvas id="earth" class="earthc" aria-hidden="true"></canvas>'}<div id="root">${staticHome({ login, embed })}</div>${embed ? '' : '<noscript><p>Flisk Chat needs JavaScript to run. Turn it on and reload this page.</p></noscript>'}${loginHook(login, anon)}
 <script>window.__BOOT__=${json(boot)}</script>
 <script type="module" src="${APP_JS_PATH}"></script>

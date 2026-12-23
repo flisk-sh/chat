@@ -1431,10 +1431,10 @@ describe('looks', () => {
     expect(html).toContain('html[data-theme=earth]:not(.ex-users) .expanel{display:none}');
     expect(html).toContain(EARTH_JS.trim());
     expect(html).toContain('three.module.min.js');
-    // Every look uses the system font stack: no Inter or Geist download for text.
-    expect(html).toContain("--sans:-apple-system-body,ui-sans-serif,-apple-system,system-ui,'Segoe UI',Helvetica,'Apple Color Emoji',Arial,sans-serif,'Segoe UI Emoji','Segoe UI Symbol'");
+    // Every look draws text in Flisk Sans (shared stylesheet, flisk-themes ADR 0001), then the system stack: no Inter or Geist download for text.
+    expect(html).toContain("--sans:'Flisk Sans',-apple-system-body,ui-sans-serif,-apple-system,system-ui,'Segoe UI',Helvetica,'Apple Color Emoji',Arial,sans-serif,'Segoe UI Emoji','Segoe UI Symbol'");
     expect(html).not.toContain('family=Inter');
-    // Google Fonts stylesheet requests at most 3 font families (Instrument Serif and Geist Mono) (#195)
+    // Google Fonts stylesheet requests at most 3 font families (only Geist Mono now) (#195)
     const fontLink = html.match(/https:\/\/fonts\.googleapis\.com\/css2\?[^"']+/)?.[0] ?? '';
     const families = [...fontLink.matchAll(/family=([^&]+)/g)].map((m) => decodeURIComponent(m[1].split(':')[0].replace(/\+/g, ' ')));
     expect(families.length).toBeGreaterThan(0);
