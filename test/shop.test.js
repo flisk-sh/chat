@@ -22,7 +22,7 @@ describe('cleanShop', () => {
     expect(cleanShop({ name: 'S', collections: [{ name: 'A b' }, { name: 'a-b' }, { name: '' }, {}, null] }).collections.map((c) => c.slug)).toEqual(['a-b']);
   });
   test('falls back on an unknown look and accent', () => {
-    expect(cleanShop({ name: 'S', look: 'neon', accent: 'pink' })).toMatchObject({ look: 'cinematic', accent: 'midnight' });
+    expect(cleanShop({ name: 'S', look: 'neon', accent: 'neon' })).toMatchObject({ look: 'cinematic', accent: 'midnight' });
   });
   test('strips emails and phone numbers', () => {
     const s = cleanShop({ name: 'S', tagline: 'write ada@example.com or call +386 40 123 456 now', collections: [{ name: 'A', blurb: 'mail me@x.si' }] });

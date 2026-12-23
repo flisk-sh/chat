@@ -15,7 +15,7 @@ export function cleanQuestions(raw, cleanText) {
   return questions;
 }
 
-export function renderQuiz(site, lang, esc) {
+export function renderQuiz(site, lang, esc, colour = '') {
   const questions = esc(JSON.stringify(site.questions));
   return `<!doctype html>
 <html ${pageLangAttr(lang)}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -28,6 +28,7 @@ main{max-width:40rem;margin:auto}
 button{font:inherit;padding:.75rem;text-align:start;cursor:pointer}
 button:disabled{cursor:default}
 #quiz-feedback{min-height:1.5em}
+${colour ? `h1{border-bottom:6px solid ${colour}}button{border:2px solid ${colour}}` : ''}
 </style></head><body>
 <main id="quiz" data-questions="${questions}">
 <h1>${esc(site.title)}</h1>${site.tagline ? `<p>${esc(site.tagline)}</p>` : ''}

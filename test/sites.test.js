@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test';
 import { MAX_LAYOUT_BYTES, parseAction, runTask } from '../src/loop.js';
 import { SYSTEM } from '../src/prompt.js';
 import { BROWSER_NOTE } from '../src/browserpod.js';
-import { ACCENTS, SITE_HELP, cleanSite, groundPortfolio, LAYOUTS, money, noContacts, photoPrompt, renderSite } from '../src/sites.js';
+import { contrast } from '../src/colour.js';
+import { ACCENTS, accentColours, SITE_HELP, cleanSite, groundPortfolio, LAYOUTS, money, noContacts, photoPrompt, renderSite } from '../src/sites.js';
 import { withPageLang } from '../src/lang.js';
 import { PHOTOS_PER_DAY, PHOTOS_PER_LOGIN, pollinationsPhoto, sitePhoto } from '../src/photo.js';
 
@@ -708,4 +709,41 @@ test.each(['+386 1 234 5678', '+44 20 7946 0958', '(555) 123-4567', '555-123-456
 
 test('keeping a date does not keep a phone number beside it', () => {
   expect(noContacts('2027-06-12 · Call +44 20 7946 0958 or hi@example.com')).toBe('2027-06-12 · Call  or ');
+});
+
+test('a page asked for in red is red, not the green default', () => {
+  const site = cleanSite({ layout: 'menu', title: 'Golden Crust Bakery', accent: 'red' });
+  expect(site.accent).toBe('red');
+  expect(renderSite(site)).toContain('--acc:#EF4444');
+  expect(SITE_HELP).toContain('|red|');
+  expect(SITE_HELP).toContain('asks for a colour');
+});
+
+test('a plain colour word picks the accent of that colour', () => {
+  const accent = (a) => cleanSite({ layout: 'menu', title: 'Bakery', accent: a }).accent;
+  expect(['Green', 'blue', 'gold', 'yellow', 'grey', 'gray', 'violet'].map(accent)).toEqual(['flisk', 'midnight', 'forest', 'forest', 'graphite', 'graphite', 'purple']);
+});
+
+test('any colour is taken, and its text colours stay readable', () => {
+  for (const hex of ['#008080', '#000000', '#ffffff', '#ffff00', '#7a0019']) {
+    const site = cleanSite({ layout: 'menu', title: 'Bakery', accent: hex.toUpperCase() });
+    expect(site.accent).toBe(hex);
+    expect(renderSite(site)).toContain(`--acc:${hex}`);
+    const [acc, onDark, onPaper, onAccent, dark] = accentColours(hex);
+    for (const [a, b] of [[onDark, dark], [onPaper, '#EEECE5'], [onAccent, acc]]) expect(contrast(a, b)).toBeGreaterThanOrEqual(4.5);
+  }
+  expect(cleanSite({ layout: 'menu', title: 'Bakery', accent: '#0f0' }).accent).toBe('#00ff00');
+  expect(cleanSite({ layout: 'menu', title: 'Bakery', accent: '#zzz;}body{' }).accent).toBe('forest');
+});
+
+test('a quiz and an app take the colour asked for', () => {
+  const quiz = cleanSite({ layout: 'quiz', title: 'Q', colour: 'red', questions: [{ prompt: 'a?', choices: ['a', 'b'], correctIndex: 0 }] });
+  expect(renderSite(quiz)).toContain('#EF4444');
+  const app = { layout: 'app', title: 'A', blueprint: 'nope' };
+  expect(cleanSite(app).colour).toBeUndefined();
+  const asked = cleanSite({ ...app, accent: 'red' });
+  expect(cleanSite(asked)).toEqual(asked);
+  const red = renderSite(cleanSite({ ...app, blueprint: 'inventory', accent: '#ff0000' }));
+  expect(red).toContain('--accent:#');
+  expect(red).not.toBe(renderSite(cleanSite({ ...app, blueprint: 'inventory' })));
 });
