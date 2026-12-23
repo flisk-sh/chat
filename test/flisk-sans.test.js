@@ -5,7 +5,7 @@ import worker from '../src/index.js';
 import { compactMessagePage, documentPage } from '../src/page.js';
 
 // Flisk Sans is the one typeface of every Flisk site (flisk-sh/flisk-themes, docs/adr/0001): one shared stylesheet, no font file in this repo.
-const SHEET = 'https://flisk.si/assets/fonts/flisk-sans.css?v=1';
+const SHEET = 'https://flisk.si/assets/fonts/flisk-sans.css?v=2';
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 
 test('every page kind links the shared stylesheet and no old text font', () => {
