@@ -19,7 +19,7 @@ test('every page kind links the shared stylesheet and no old text font', () => {
 });
 
 test('the policy lets the stylesheet and the font files in', async () => {
-  const res = await worker.fetch(new Request('https://chat.flisk.si/privacy'), { PUBLIC_ORIGIN: 'https://chat.flisk.si', ASSETS: { fetch: async () => new Response('', { status: 404 }) } }, { waitUntil() {} });
+  const res = await worker.fetch(new Request('https://chat.flisk.si/'), { PUBLIC_ORIGIN: 'https://chat.flisk.si', ASSETS: { fetch: async () => new Response('', { status: 404 }) } }, { waitUntil() {} });
   const csp = res.headers.get('content-security-policy');
   expect(csp).toMatch(/style-src [^;]*https:\/\/flisk\.si/);
   expect(csp).toMatch(/font-src [^;]*https:\/\/raw\.githubusercontent\.com/);
