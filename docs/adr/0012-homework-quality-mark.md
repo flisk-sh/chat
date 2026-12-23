@@ -31,4 +31,6 @@ Every model reply in the first tests was written by hand in the test. They show 
 
 - The pages are typeset and then photographed by code (perspective, shadow, noise). They are not camera photos of a real workbook with handwriting. Real pages of a person are tested by hand when they give them, and never put in this public repository.
 - `trial: true` is not a secret. Someone who sends it gets the unfinished mode within the usual daily limit.
+- The set checks the answers of the tasks, not the text that was read. It cannot judge a reader by itself: that needs real photos with the text typed out by hand, kept private (connectors ADR 0146, G0).
+- The first run is the baseline. Every later way to read a page is compared with it ([0014](0014-chat-reads-a-photo-through-the-shared-reader.md)).
 - 85 % means a mistake is still possible. The page says that answers can be wrong.

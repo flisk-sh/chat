@@ -1,0 +1,30 @@
+// What draft PR flisk-sh/chat#1144 adds. Drawn for 0014. Redraw: dot -Tsvg docs/adr/0014-2-now.dot -o docs/adr/0014-2-now.svg
+digraph now {
+  rankdir=LR; compound=true; nodesep=0.32; ranksep=0.95; bgcolor="white"; pad=0.25; fontname="Helvetica"; fontsize=20; labelloc=t;
+  label=<<b>2. Зараз: що я зробив у чернетці PR 1144</b><br/><font point-size="14">усе в одному chat. Зелене: нове. Пунктир: репозиторії, які я обійшов</font><br/> >;
+  node [fontname="Helvetica", fontsize=14, shape=box, style="rounded,filled", fillcolor="white", margin="0.15,0.09"];
+  edge [fontname="Helvetica", fontsize=12, color="#6b7280", fontcolor="#374151"];
+  photo [label=<<b>Фото сторінок</b><br/><font point-size="12">до 10 файлів</font>>, fillcolor="#f3f4f6"];
+  subgraph cluster_chat { label="chat"; style="rounded,filled"; fillcolor="#eef3fb"; color="#4a74c9"; fontsize=15;
+    node [color="#2e8b57", penwidth=2]; edge [color="#2e8b57", penwidth=1.6];
+    shrink [label=<<b>Сторінка зменшує фото</b><br/><font point-size="12">до 3 МБ разом</font>>];
+    sw [label=<<b>HOMEWORK</b><br/><font point-size="12">вимкнено для людей</font>>, shape=diamond, margin="0.02,0.02"];
+    hw [label=<<b>homework.js</b><br/><font point-size="12">мова, таблиці, «—» для вимірів</font>>];
+    pm [label=<<b>photo-model.js</b>: ще один порядок<br/><font point-size="12">1. Gemma 4 31B (OpenRouter)<br/>2. Gemma 4 26B (OpenRouter)<br/>3. Nemotron 3.5 VL (OpenRouter)<br/>4. Gemma 4 26B (Workers AI, 15 на день)</font>>];
+    ev [label=<<b>10 сторінок із відповідями</b><br/><font point-size="12">поріг 85 %, ще не запускали</font>>];
+  }
+  out [label=<<b>Розв'язок</b><br/><font point-size="12">модель читає і розв'язує<br/>за один крок</font>>, fillcolor="#f3f4f6"];
+  old [label=<<b>Старий шлях</b><br/><font point-size="12">як на схемі 1</font>>, fillcolor="#f3f4f6"];
+  photo -> shrink; shrink -> sw;
+  sw -> hw [label="так"]; sw -> old [label="ні"];
+  hw -> pm; pm -> out; ev -> hw [style=dashed, label="перевіряє"];
+  subgraph cluster_skipped { label="Обійшов, хоча там це вже є або вже вирішено"; style="rounded,dashed"; color="#9ca3af"; fontsize=15;
+    node [style="rounded,filled,dashed", color="#9ca3af"];
+    s1 [label=<<b>connectors</b><br/><font point-size="12">ADR 0111: OCR живе тут,<br/>для всіх застосунків</font>>, fillcolor="#ecf8f0"];
+    s2 [label=<<b>studio</b><br/><font point-size="12">підготовка фото</font>>, fillcolor="#f5effc"];
+    s3 [label=<<b>inference</b><br/><font point-size="12">модель із зором</font>>, fillcolor="#eef7fa"];
+    s4 [label=<<b>linux2wasm</b><br/><font point-size="12">Linux у вкладці</font>>, fillcolor="#fff7e6"];
+    s5 [label=<<b>fleet</b><br/><font point-size="12">комп'ютери</font>>, fillcolor="#fdeef0"];
+  }
+  out -> s3 [style=invis]; old -> s1 [style=invis];
+}
