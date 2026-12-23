@@ -1,3 +1,4 @@
+// gel:no-site-chrome a redirect page that submits itself
 // Generic connect links (GET /connect/<name>), with CONNECTORS_GATEWAY on. Chat renders a page that POSTs a form to
 // connectors.flisk.si/connect/<name>/start with a fresh manage token (field t) and return = chat's home. The connectors service runs the
 // provider's connect and stores the grant in its vault. Chat never sees the provider's token or secrets here.

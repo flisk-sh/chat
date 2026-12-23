@@ -707,7 +707,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
 
   if (path.startsWith('/shop/')) {
     const shop = await handleShop(request, env, { fetchImpl, commerceConn, now });
-    return shop || html(notFoundPage('Shop not found', 'This shop expired or never existed.'), 404, { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline' https://flisk.si; font-src https://raw.githubusercontent.com; img-src data:; frame-ancestors 'none'", 'x-robots-tag': 'noindex' });
+    return shop || html(notFoundPage('Shop not found', 'This shop expired or never existed.'), 404, { 'content-security-policy': "default-src 'none'; style-src 'unsafe-inline' https://flisk.si; font-src https://raw.githubusercontent.com; img-src data: https://flisk.si; frame-ancestors 'none'; script-src https://flisk.si https://flisk.sh; connect-src https://analytics.flisk.si", 'x-robots-tag': 'noindex' });
   }
 
   const sm = /^\/s\/([a-f0-9]{16})$/.exec(path);

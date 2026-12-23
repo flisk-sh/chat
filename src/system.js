@@ -1,3 +1,4 @@
+// gel:no-site-chrome draws a visitor's own site
 // A bigger app: the user asks for more than one small app (a CRM, a back office with orders, stock, billing,
 // customers...). The model names the parts; chat makes ONE Flisk project in ~/app on the computer, the same project the
 // app recipe makes, with one `flisk resource --type backend` per part plus the website in front:

@@ -1,3 +1,4 @@
+// gel:no-site-chrome a redirect page that submits itself
 // Connect a Thor store from chat, through connectors.flisk.si: it runs Thor's consent page and keeps the grant in its vault. Chat only
 // sends the visitor there and reads through the gateway. login.flisk.si takes no part (flisk-sh/connectors ADR 0142, step 3).
 import { connectorsOrigin, mintAppToken, readAction } from './connectors-gateway.js';

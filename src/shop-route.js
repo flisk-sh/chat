@@ -1,3 +1,4 @@
+// gel:no-site-chrome draws a visitor's own site
 // The /shop/<id> routes (src/shop.js draws the pages, src/shop-source.js reads the products). Returns a Response, or null when there is
 // no such shop or page, so the caller answers with its own 404 page.
 //   GET  /shop/<id>  /collections/<slug>  /products/<handle>  /cart
