@@ -60,7 +60,8 @@
     "endowment": "report",
     "workflow-pipe-to-shell": "report",
     "shared-files": "report",
-    "third-party-hosts": "report"
+    "third-party-hosts": "report",
+    "shared-legal-pages": "report"
   },
   "north_star": {
     "metric": "bounce rate of chat.flisk.si visits (last 7 days, Flisk Analytics)",
