@@ -30,6 +30,8 @@ LOGIN_PUBLIC_KEY = "g_3cGlqaMDf4mM4Bgfv8EO6js7yW_bcSW7cOUpSwLc0"
 FLEET_URL = "https://fleet.flisk.si"
 INFERENCE_URL = "https://inference.flisk.si/v1/chat/completions"
 INFERENCE_MODEL = "flisk-wolf-chat"
+# Homework from photos (docs/adr/0007). "1" shows it to people. Only after evals/homework passes on the real models (docs/adr/0012).
+HOMEWORK = "0"
 # Connectors (connectors.flisk.si, flisk-sh/connectors) for signed-in visitors: weather, maps, web search, GitHub, Linear, Thor and the
 # rest. Needs the secret CONNECTORS_APP_SECRET (the "chat" entry of the connectors APP_SECRETS). Set to "0" to go back to the old paths.
 CONNECTORS_GATEWAY = "1"

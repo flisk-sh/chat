@@ -132,6 +132,8 @@ export const DA = {
   "More options": "Flere valg",
   "Attach files (up to 10, 5 MB in all)": "Vedhæft filer (op til 10, 5 MB i alt)",
   "Attach files": "Vedhæft filer",
+  "Quick": "Hurtig",
+  "Take time": "Tag dig tid",
   "Homework in the photos?": "Er der lektier på billederne?",
   "Solve it for me": "Løs det for mig",
   "Show two ways": "Vis to måder",

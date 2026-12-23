@@ -598,7 +598,7 @@ export function createChatRunner(deps) {
       listed = true;
       setChats(fitChats(withSaved(loadChats(), {id: runChatId, at: Date.now(), title: chatTitle(msgs), msgs: msgs.slice(-40), memo: memo.current.text, memoN: memo.current.n})).slice(0, 30));
     }
-    const payload = {genui: true, ...(fromUi ? {fromUi: true} : {}), mode: opts.fast && m === 'chat' ? 'fast' : m, pod: !!opts.pod, cat, task: opts.send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: allFiles, ai: aiBlock(), ...(homework ? {homework: {way: homework.way, again: !!homework.again}} : {}), ...(opts.plugin ? {plugin: opts.plugin} : {})};
+    const payload = {genui: true, ...(fromUi ? {fromUi: true} : {}), mode: opts.fast && m === 'chat' ? 'fast' : m, pod: !!opts.pod, cat, task: opts.send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: allFiles, ai: aiBlock(), ...(homework ? {homework: {way: homework.way, again: !!homework.again, ui: window.__LANG || ''}} : {}), ...(opts.plugin ? {plugin: opts.plugin} : {})};
     const rid = opts.long && !opts.reuse && !sel.runner ? crypto.randomUUID() : '';
     if (rid) startLong(idx, payload, rid);
     let res;
@@ -1177,7 +1177,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       if (vc && vc.cmd !== 'task') { runVoiceCommand(vc); setValue(''); return; }
       if (vc && vc.cmd === 'task') task = vc.task;
     }
-    if (files.some(isPage)) {
+    if (BOOT.homework && files.some(isPage)) {
       if (!task) { setNotice('Write what to do with the photos, or press a choice above the box.'); return; }
       if (asksHomework(task) && !readSlash(task)) { startHomework('solve', task); return; }
     }
@@ -1438,7 +1438,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
             {id: 'settings', label: 'Settings and usage', run: () => openSettings('usage')},
           ]} /></ChatComposerDrawer>
               : held ? <ChatComposerDrawer label="Shortcuts"><ShortcutHints /></ChatComposerDrawer>
-              : files.some(isPage) ? <ChatComposerDrawer label="Homework"><HomeworkBar tokens={fileTokens} isBusy={busy} onPick={(way) => startHomework(way, value.trim())} /></ChatComposerDrawer>
+              : BOOT.homework && files.some(isPage) ? <ChatComposerDrawer label="Homework"><HomeworkBar tokens={fileTokens} isBusy={busy} onPick={(way) => startHomework(way, value.trim())} /></ChatComposerDrawer>
               : keptPhotos && !files.length ? <ChatComposerDrawer label="Homework"><Token label={KEPT_LABEL} onRemove={() => { setDroppedPhotos(lastTurn.uid); setTimeout(focusComposer, 0); }} /></ChatComposerDrawer> : undefined} value={value} onChange={setValue} onSubmit={submit} onStop={() => ctl.current && ctl.current.abort()} isStopShown={busy} isDisabled={false}
             placeholder={PLACEHOLDER[answer] || 'Ask or build…'} {...(BOOT.embed && hints.length ? {placeholder: hints[hintAt % hints.length]} : {})}
             input={<ChatComposerInput handleRef={composerInput} triggers={SLASH} enterKeyHint={touch ? 'enter' : 'send'} onKeyDown={(e) => {
@@ -1462,7 +1462,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                     {label: 'Plugins', description: <span>{`Edit photos and PDFs, and more: ${PLUGINS.length} plugins, ${pluginReady} ready`}</span>, icon: PhotoIcon, endContent: kd(KEYS.plugins), onClick: () => { setPlugTab('all'); setPlugOpen(true); }},
                     {label: 'Connectors', description: <span>GitHub, Linear, web search, maps and more</span>, icon: LinkIcon, onClick: () => { setPlugTab('connect'); setPlugOpen(true); }},
                   ]} /></span></Tip>
-                {!files.some(isPage) && fileTokens}
+                {!(BOOT.homework && files.some(isPage)) && fileTokens}
                 {dictating && <Tip title="Listening" scene="dictate" text="Stops listening and writes what you said into the box."><span><Button label="Stop and write what I said" variant="primary" size="sm" icon={<Icon icon={MicrophoneIcon} size="sm" />} onClick={dictate} /></span></Tip>}
               </HStack>
             }

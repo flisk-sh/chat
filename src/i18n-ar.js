@@ -132,6 +132,8 @@ export const AR = {
   "More options": "خيارات إضافية",
   "Attach files (up to 10, 5 MB in all)": "إرفاق ملفات (حتى 10 ملفات، بحجم 5 ميغابايت إجمالاً)",
   "Attach files": "إرفاق ملفات",
+  "Quick": "سريع",
+  "Take time": "خذ وقتك",
   "Homework in the photos?": "هل في الصور واجب مدرسي؟",
   "Solve it for me": "حلّه لي",
   "Show two ways": "أرني طريقتين",

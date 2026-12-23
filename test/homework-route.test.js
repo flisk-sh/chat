@@ -9,7 +9,7 @@ import { makeSession } from './sessions.js';
 const ORIGIN = 'https://chat.test';
 const cache = () => { const m = new Map(); return { m, match: async (k) => m.get(String(k.url || k))?.clone(), put: async (k, r) => { m.set(String(k.url || k), r); } }; };
 const setup = async () => {
-  const e = { PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', ...FLEET_KEY, LIMIT_CACHE: cache(), OPENROUTER_KEY: 'k'.repeat(20), INFERENCE_KEY: 'ik', INFERENCE: { fetch: async () => { throw new Error('the word model was asked'); } } };
+  const e = { HOMEWORK: '1', PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', ...FLEET_KEY, LIMIT_CACHE: cache(), OPENROUTER_KEY: 'k'.repeat(20), INFERENCE_KEY: 'ik', INFERENCE: { fetch: async () => { throw new Error('the word model was asked'); } } };
   return { e, cookie: (await makeSession(e, newAnonLogin())).split(';')[0] };
 };
 const files = [1, 2].map((n) => ({ name: `p${n}.jpg`, type: 'image/jpeg', b64: true, content: 'AAAA' }));
@@ -42,4 +42,12 @@ test('when no model that sees answers, the guest is told and the free answer is 
   expect(events.at(-2)).toMatchObject({ type: 'error', kind: 'busy' });
   expect(events.at(-1).type).toBe('done');
   expect(await counted(s.e)).toBe(0);
+});
+
+test('switched off, the page does not offer it and photos work as before (docs/adr/0012)', async () => {
+  const { e, cookie } = await setup();
+  const html = async () => (await handle(new Request(`${ORIGIN}/uk/`, { headers: { cookie } }), e, { fetchImpl: async () => Response.json({}) })).text();
+  expect(await html()).toContain('"homework":true');
+  e.HOMEWORK = '0';
+  expect(await html()).toContain('"homework":false');
 });

@@ -1,11 +1,12 @@
 // Homework from photos (docs/adr/0007).
 import { afterEach, describe, expect, test } from 'bun:test';
 import { asksHomework } from '../src/homework-ask.js';
-import { NO_EYES, TOO_BIG, homeworkOf, homeworkPrompt, plainMaths, runHomework } from '../src/homework.js';
+import { NO_EYES, TOO_BIG, homeworkLang, homeworkOf as homeworkOfAll, homeworkPrompt, plainMaths, runHomework } from '../src/homework.js';
 import { cleanFiles } from '../src/loop.js';
 import { FREE_BUSY } from '../src/model.js';
 import { PHOTO_MODELS, PHOTO_WORKERS_AI, photoModel } from '../src/photo-model.js';
 
+const homeworkOf = (o) => homeworkOfAll({ on: true, ...o });
 const page = (name = 'a.jpg') => ({ name, type: 'image/jpeg', b64: true, content: 'AAAA' });
 const files = cleanFiles([page('a.jpg'), page('b.jpg')]);
 
@@ -22,6 +23,10 @@ describe('what is a homework question', () => {
     expect(homeworkOf({ task: 'solve these', files: [] })).toBe(null);
     expect(homeworkOf({ task: 'solve these', files, plugin: 'studio.ocr' })).toBe(null);
   });
+  test('switched off, only the task set reaches it (docs/adr/0012)', () => {
+    expect(homeworkOf({ on: false, asked: { way: 'solve' }, task: 'solve these', files })).toBe(null);
+    expect(homeworkOf({ on: false, asked: { way: 'solve', trial: true }, task: 'solve these', files })).toEqual({ way: 'solve', again: false });
+  });
   test('the next question keeps the photos, unless it asks for something else', () => {
     const asked = { way: 'solve', again: true };
     expect(homeworkOf({ asked, task: 'заповни таблицю 1', files })).toEqual({ way: 'solve', again: true });
@@ -34,10 +39,41 @@ test('every way tells the model to fill tables, never to invent a measurement, a
   for (const way of ['solve', 'two', 'together']) {
     const p = homeworkPrompt(way);
     expect(p).toContain('Never make up a measurement');
-    expect(p).toContain('put — in its place');
+    expect(p).toContain('everything that depends on it: put —');
+    expect(p).toContain('write the whole table again');
     expect(p).toContain('No LaTeX');
   }
   expect(homeworkPrompt('together')).toContain('Stop there and wait');
+});
+
+describe('the language of the answer (docs/adr/0010)', () => {
+  const past = [{ role: 'user', content: "розв'яжи ці задачі" }, { role: 'assistant', content: 'Ответ' }];
+  test('the words now, then earlier words, then the page language', () => {
+    expect(homeworkLang({ task: 'Дай мені рішення', ui: 'de' })).toBe('uk');
+    expect(homeworkLang({ task: 'solve these', ui: 'uk' })).toBe('uk');
+    expect(homeworkLang({ task: 'solve these', history: past })).toBe('uk');
+    expect(homeworkLang({ task: 'löse die Aufgaben für mich und zeig den Weg' })).toBe('de');
+  });
+  test('short Cyrillic is not guessed to be Russian', () => {
+    expect(homeworkLang({ task: 'заповни таблицю 1', ui: 'uk' })).toBe('uk');
+    expect(homeworkLang({ task: 'заповни таблицю 1', history: past })).toBe('uk');
+    expect(homeworkLang({ task: 'заповни таблицю 1' })).not.toBe('ru');
+  });
+  test('English says nothing about the wish: the pages decide', () => {
+    expect(homeworkLang({ task: 'solve these', ui: 'en' })).toBe('');
+    expect(homeworkPrompt('solve')).toContain('Write in the language of the pages');
+  });
+  test('the model is told the language, and the exception for a language lesson', async () => {
+    let system = '';
+    await runHomework({ homework: { way: 'solve' }, task: 'Розв’яжи за мене', files, free: true, see: async (m) => { system = m[0].content; return { text: 'x' }; } });
+    expect(system).toContain('Write everything in Ukrainian');
+    expect(system).toContain('stay in the language that is learned, and every explanation is in Ukrainian');
+  });
+  test('what chat adds itself is in Ukrainian too', async () => {
+    const big = { path: 'b', image: 'image/jpeg', content: 'A'.repeat(1_400_001) };
+    const r = await runHomework({ homework: { way: 'solve' }, task: 'Розв’яжи', files: [...files, big], free: true, see: async () => ({ text: 'x' }) });
+    expect(r.answer).toContain('не ввійшли у відповідь: 1 із 3');
+  });
 });
 
 describe('formulas a hand can copy', () => {

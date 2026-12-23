@@ -132,6 +132,8 @@ export const DE = {
   "More options": "Weitere Optionen",
   "Attach files (up to 10, 5 MB in all)": "Dateien anhängen (bis zu 10, insgesamt 5 MB)",
   "Attach files": "Dateien anhängen",
+  "Quick": "Schnell",
+  "Take time": "Gründlich",
   "Homework in the photos?": "Hausaufgaben auf den Fotos?",
   "Solve it for me": "Löse es für mich",
   "Show two ways": "Zeig zwei Lösungswege",

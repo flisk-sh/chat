@@ -19,7 +19,7 @@ A person photographed six A4 pages of school tasks, and wanted the solutions wri
    - **Solve it for me** (also what the words start): each task, the steps with the formulas, then the answer.
    - **Show two ways**: the same, solved by two different methods.
    - **Solve it with me**: one task and one step at a time, waiting for the person.
-4. **A table in a task is filled in the first answer.** A value that must be measured, or cannot be read, gets a dash and is named under the table. A measurement is never invented.
+4. **Tables and measurements** have their own rules: [0011](0011-lab-work-and-tables.md). The **language** of the answer: [0010](0010-homework-language.md).
 5. **Plain text that can be copied by hand**: `v = s / t`, not LaTeX.
 6. **The photos stay for the next question** ("now fill table 1"). The page keeps them in memory, shows that it does, and has a button to drop them. They are not stored on the server and are gone after a reload.
 7. **The free AI reads photos with free vision models**: OpenRouter's first, then Gemma on our Workers AI, with a small daily cap of its own because the account's free allowance is shared. A person's own key uses their own model.
@@ -34,6 +34,7 @@ A person photographed six A4 pages of school tasks, and wanted the solutions wri
 
 ## Consequences
 
+- **It is off for people** (`HOMEWORK = "0"`) until it passes the mark in [0012](0012-homework-quality-mark.md).
 - One homework question uses one of the day's free answers, and is given back when no model answered.
 - Photos of a free question go to OpenRouter's free models, as the words of a free question already do.
 - A small free model makes mistakes in maths. The prompt asks it to check each result, and the page says answers can be wrong.

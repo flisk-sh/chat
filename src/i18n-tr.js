@@ -126,6 +126,8 @@ export const TR = {
   "More options": "Diğer seçenekler",
   "Attach files (up to 10, 5 MB in all)": "Dosya ekle (en fazla 10, toplam 5 MB)",
   "Attach files": "Dosya ekle",
+  "Quick": "Hızlı",
+  "Take time": "Acele etme",
   "Homework in the photos?": "Fotoğraflarda ödev mi var?",
   "Solve it for me": "Benim için çöz",
   "Show two ways": "İki yol göster",

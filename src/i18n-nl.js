@@ -132,6 +132,8 @@ export const NL = {
   "More options": "Meer opties",
   "Attach files (up to 10, 5 MB in all)": "Bestanden bijvoegen (maximaal 10, 5 MB in totaal)",
   "Attach files": "Bestanden bijvoegen",
+  "Quick": "Snel",
+  "Take time": "Neem de tijd",
   "Homework in the photos?": "Huiswerk op de foto’s?",
   "Solve it for me": "Los het voor me op",
   "Show two ways": "Laat twee manieren zien",

@@ -132,6 +132,8 @@ export const UK = {
   "More options": "Інші параметри",
   "Attach files (up to 10, 5 MB in all)": "Прикріпити файли (до 10, загалом 5 МБ)",
   "Attach files": "Прикріпити файли",
+  "Quick": "Швидко",
+  "Take time": "Не поспішай",
   "Homework in the photos?": "На фото домашнє завдання?",
   "Solve it for me": "Розв'яжи за мене",
   "Show two ways": "Покажи два способи",
