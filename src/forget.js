@@ -26,8 +26,7 @@ export const PERSONAL_TABLES = [
 // Stops the computers first (they run on the person's own fleet account), then deletes every row. Returns the rows deleted per table.
 export async function forgetEverything(env, login, fetchImpl = fetch, githubId = null) {
   const who = String(login || '');
-  const counts = {};
-  if (!env?.DB || !who) return counts;
+  if (!env?.DB || !who) return {};
   const { results = [] } = await env.DB.prepare('SELECT id FROM pods WHERE login = ?').bind(who).all().catch(() => ({ results: [] }));
   // A computer that cannot be stopped now ends by itself within hours (its own time limit at fleet); the row goes either way.
   const fleet = fleetClient(env, who, fetchImpl, { githubId });
@@ -36,8 +35,14 @@ export async function forgetEverything(env, login, fetchImpl = fetch, githubId =
     // 404 and 410: it is gone already. Only the status is logged: fleet's own words could name the person or the computer.
     if (!s || (s.error && s.status !== 404 && s.status !== 410)) console.error('forget: a computer was not stopped, status', s?.status ?? 'none');
   }));
+  return deleteRows(env, who);
+}
+
+// Every row of one login. Returns the rows deleted per table.
+export async function deleteRows(env, login) {
+  const counts = {};
   for (const [table, col] of PERSONAL_TABLES) {
-    const r = await env.DB.prepare(`DELETE FROM ${table} WHERE ${col} = ?`).bind(who).run();
+    const r = await env.DB.prepare(`DELETE FROM ${table} WHERE ${col} = ?`).bind(login).run();
     counts[table] = r?.meta?.changes ?? 0;
   }
   return counts;

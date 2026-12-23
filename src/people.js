@@ -83,6 +83,20 @@ export async function claimName(env, login, id, fetchImpl = fetch) {
   return ownsName(env, login, id);
 }
 
+// Before account.flisk.si downloads or deletes a person's data (person.js): their name gets its number when it has rows and none yet.
+// When GitHub does not say the rows are theirs, it throws: "that is all" would not be true.
+export async function claimRows(env, { login, githubId }, fetchImpl) {
+  const extra = await env.DB.prepare('SELECT MIN(at) AS at FROM (SELECT updated AS at FROM auto_repos WHERE login = ?1 UNION ALL SELECT created AS at FROM review_runs WHERE sender = ?1)').bind(login).first();
+  const oldest = [await oldestRow(env, login), extra?.at].filter(Boolean).sort((a, b) => a.localeCompare(b))[0];
+  const person = await personOf(env, login);
+  if (person?.github_id || !oldest) return;
+  if (!person?.reused) {
+    const { user } = await lookUp(env, login, fetchImpl);
+    if (user?.id === githubId) await record(env, login, user, oldest);
+  }
+  if ((await personOf(env, login))?.github_id !== githubId) throw new Error('some rows have no GitHub id yet');
+}
+
 // Hourly cron: fills the number for rows made before chat kept it, a few names a run. A name that was looked at has a row,
 // so it is never asked about twice; once every name has one this only reads.
 export async function fillPeople(env, fetchImpl = fetch, limit = BATCH) {
