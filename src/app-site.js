@@ -1,5 +1,6 @@
 // The "app" layout: a working one-page app drawn from a blueprint of the service-definitions registry. Visitors add, change and
 // delete records; they stay in the visitor's browser (siteResponse's storage shim keeps them over a reload). No server runs.
+import { readableOn } from './colour.js';
 import { BLUEPRINTS } from './blueprints.generated.js';
 import { FRAUNCES } from './fonts.js';
 import { pageLangAttr } from './lang.js';
@@ -149,11 +150,11 @@ const client = () => {
   draw();
 };
 
-export function renderApp(site, lang, esc) {
+export function renderApp(site, lang, esc, colour = '') {
   const bp = blueprint(site.blueprint);
   const payload = JSON.stringify({ bp: { id: bp.id, parts: bp.parts.map(({ rows, ...p }) => p), services: bp.services }, data: site.data, currency: site.currency || '$', key: `app:${bp.id}` }).replace(/</g, '\\u003c');
   const tabs = [...bp.parts.map((p) => [p.id, p.name]), ['_defs', 'service.json']].map(([id, name]) => `<button type="button" data-tab="${id}">${esc(name)}</button>`).join('');
-  return `<!doctype html><html ${pageLangAttr(lang)}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${bp.theme.paper}"><title>${esc(site.title)}</title><style>${css(bp.theme)}</style></head><body><main>
+  return `<!doctype html><html ${pageLangAttr(lang)}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${bp.theme.paper}"><title>${esc(site.title)}</title><style>${css(colour ? { ...bp.theme, accent: readableOn(colour, bp.theme.paper) } : bp.theme)}</style></head><body><main>
 <header><h1>${esc(site.title)}</h1>${(site.tagline || bp.title) === site.title ? '' : `<p>${esc(site.tagline || bp.title)}</p>`}</header><nav>${tabs}</nav><div id="view"></div>
 <footer>Sample data. What you change stays in this browser tab; nothing is sent to a server. Made with <a href="https://chat.flisk.si">Flisk Chat</a></footer></main>
 <script type="application/json" id="app-data">${payload}</script>

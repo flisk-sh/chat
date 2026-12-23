@@ -11,6 +11,7 @@
 
 import { FRAUNCES, INTER, MONO } from './fonts.js';
 import { blueprint, cleanData, renderApp } from './app-site.js';
+import { coloursFrom, hexColour } from './colour.js';
 import { cleanTeams, CRM_CSS, crmFacts, crmParts, crmScript } from './crm-site.js';
 import { detectLang, pageLangAttr } from './lang.js';
 import { cleanQuestions, renderQuiz } from './quiz-site.js';
@@ -34,9 +35,10 @@ const COLOUR_WORDS = { green: 'flisk', blue: 'midnight', gold: 'forest', yellow:
 export const pickAccent = (v, fallback) => {
   const k = String(v || '').toLowerCase().trim();
   const name = COLOUR_WORDS[k] ?? k;
-  return Object.hasOwn(ACCENTS, name) ? name : fallback;
+  return Object.hasOwn(ACCENTS, name) ? name : hexColour(k) || fallback;
 };
-export const ACCENT_HELP = '<flisk (green)|midnight (blue)|graphite (steel)|forest (gold)|red|orange|pink|purple>';
+export const accentColours = (accent) => ACCENTS[accent] ?? coloursFrom(accent);
+export const ACCENT_HELP = '<flisk (green)|midnight (blue)|graphite (steel)|forest (gold)|red|orange|pink|purple, or #rrggbb for any other colour or shade>';
 const DEFAULTS = {
   landing: ['cinematic', 'midnight'],
   portfolio: ['editorial', 'graphite'],
@@ -52,6 +54,7 @@ const DEFAULTS = {
 export const SITE_HELP = `{"site": {"layout": "landing", "look": "<cinematic|editorial>", "accent": "${ACCENT_HELP}", "photo": "<what the hero photo shows, one sentence, a real scene, no text in it>", "title": "<name>", "tagline": "<one line>", "about": "<2-3 sentences>", ...}}
 "cinematic" is a black page with a full-screen photo (food, venues, products, launches); "editorial" is a ruled paper page (portfolios, studios, services, price lists).
 When the user asks for a colour ("more red", "make it blue"), set "accent" to that colour.
+A change these fields cannot express (the background, the font, moving a block): "write" your own index.html and "publish" it instead. Say in the reply only what really changed; if you cannot make a change, say that.
 Extra fields per layout (all optional, short words, only what the user gave or plain sensible text; never invent a phone number, email or street address, chat adds "Add your ... here" lines itself):
 - landing: "button": "<call to action>", "features": [{"title": "", "text": ""}] (3 to 6)
 - portfolio: "skills": ["..."], "projects": [{"title": "", "text": "", "tag": ""}]. About a named person: no city, years, client counts or other numbers the user did not give; leave "about" empty instead. Use only supplied facts for package details. In the final reply identify any added copy or say none was added.
@@ -183,6 +186,13 @@ export function cleanSite(raw) {
     button: str(raw.button, 40),
     currency: str(raw.currency, 4),
   };
+  // A quiz and an app have looks of their own, so they take a colour only when one was asked for.
+  // Only the asked colour is kept, under one key, so cleaning the spec again gives the same page.
+  if (layout === 'quiz' || layout === 'app') {
+    delete s.accent;
+    const colour = pickAccent(raw.accent ?? raw.colour ?? raw.color, '');
+    if (colour) s.colour = colour;
+  }
   if (layout === 'landing') s.features = list(raw.features, 6, card);
   if (layout === 'quiz') {
     s.questions = cleanQuestions(raw.questions, str);
@@ -366,7 +376,7 @@ const MONOS = '"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace';
 const GRAIN = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)' opacity='.55'/%3E%3C/svg%3E")`;
 
 export function cinematicCss(s, hasPhoto) {
-  const [acc, accInk, , onAcc, bg] = ACCENTS[s.accent];
+  const [acc, accInk, , onAcc, bg] = accentColours(s.accent);
   const glow = `radial-gradient(60% 70% at 78% 38%,${rgba(acc, 0.32)},transparent 70%),radial-gradient(40% 50% at 95% 90%,${rgba(acc, 0.18)},transparent 70%),radial-gradient(50% 60% at 60% 0%,rgba(255,255,255,.06),transparent 70%)`;
   return `${FONTS('cinematic')}
 :root{--bg:${bg};--ink:#EDEDEE;--dim:#8D8D92;--line:rgba(255,255,255,.1);--acc:${acc};--acci:${accInk}}
@@ -411,7 +421,7 @@ footer{border-top:1px solid var(--line);padding:36px 0 56px;font-size:14px;color
 }
 
 export function editorialCss(s) {
-  const [acc, , accPaper, onAcc] = ACCENTS[s.accent];
+  const [acc, , accPaper, onAcc] = accentColours(s.accent);
   return `${FONTS('editorial')}
 :root{--bg:#EEECE5;--sf:#F6F4EE;--ink:#121212;--dim:#6B6A5F;--line:rgba(18,18,18,.82);--soft:rgba(18,18,18,.14);--acc:${acc};--accp:${accPaper};--on:${onAcc}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.6 ${SANS};overflow-wrap:anywhere;-webkit-font-smoothing:antialiased}
@@ -463,8 +473,8 @@ export function renderSite(s, photo = '', lang = '') {
   const hasPhoto = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo);
   let pageLang = String(lang || '').trim().slice(0, 2).toLowerCase();
   if (!pageLang || pageLang === 'en') pageLang = detectLang([s.title, s.tagline, s.about].filter(Boolean).join(' ')) || pageLang || 'en';
-  if (s.layout === 'quiz') return renderQuiz(s, pageLang, esc);
-  if (s.layout === 'app') return renderApp(s, pageLang, esc);
+  if (s.layout === 'quiz') return renderQuiz(s, pageLang, esc, s.colour && accentColours(s.colour)[0]);
+  if (s.layout === 'app') return renderApp(s, pageLang, esc, s.colour && accentColours(s.colour)[0]);
   const label = (text) => (pageLang === 'ja' ? JAPANESE_SITE_LABELS[text] : undefined) ?? text;
   const desc = s.tagline || s.about.slice(0, 150) || s.title;
   const meta = s.layout === 'event' ? [s.when, s.where].filter(Boolean).join(' · ') : label(KIND[s.layout]);
@@ -476,7 +486,7 @@ export function renderSite(s, photo = '', lang = '') {
   const contactRows = `<div class="rows">${contact.map((r) => `<div class="r"><span class="n">${r.n}</span><b>${esc(r.t)}</b></div>`).join('')}</div>`;
   const vars = hasPhoto ? `:root{--photo:url(${photo})}` : '';
   const head = (css) =>
-    `<!doctype html><html ${pageLangAttr(pageLang)}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${s.look === 'editorial' ? '#EEECE5' : ACCENTS[s.accent][4]}"><title>${esc(s.title)}</title><meta name="description" content="${esc(desc)}"><style>${vars}${css}${crm ? CRM_CSS : ''}</style></head><body>`;
+    `<!doctype html><html ${pageLangAttr(pageLang)}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${s.look === 'editorial' ? '#EEECE5' : accentColours(s.accent)[4]}"><title>${esc(s.title)}</title><meta name="description" content="${esc(desc)}"><style>${vars}${css}${crm ? CRM_CSS : ''}</style></head><body>`;
   const foot = `<footer>${s.look === 'editorial' ? '' : '<div class="w">'}<span>© ${esc(s.title)}</span><span>${label('Made with')} <a href="https://chat.flisk.si">Flisk Chat</a></span>${s.look === 'editorial' ? '' : '</div>'}</footer>`;
 
   if (s.look === 'editorial') {

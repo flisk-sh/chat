@@ -6,7 +6,7 @@
 //
 // The pages share the two Flisk looks of src/sites.js (cinematic, editorial) and their inlined fonts. Unlike a /s/ page, a shop page
 // has one script (the cart), allowed by a nonce in its own CSP; see docs/shop.md.
-import { ACCENTS, ACCENT_HELP, LOOKS, pickAccent, cinematicCss, editorialCss, str } from './sites.js';
+import { accentColours, ACCENT_HELP, LOOKS, pickAccent, cinematicCss, editorialCss, str } from './sites.js';
 import { cursorOk, idOk } from './shop-source.js';
 
 // Proposals, not agreed numbers: the spec is capped at 32 KB, and a shop has at most 12 collections.
@@ -254,7 +254,7 @@ ${cols.length ? `<h2 class="sh2">Collections</h2><div class="cols">${cols.map((c
   }
 
   const css = spec.look === 'editorial' ? editorialCss(spec).replace('background:PIC;', 'background:var(--sf);') : cinematicCss(spec, false);
-  const theme = spec.look === 'editorial' ? '#EEECE5' : ACCENTS[spec.accent][4];
+  const theme = spec.look === 'editorial' ? '#EEECE5' : accentColours(spec.accent)[4];
   const nav = `<nav><div class="w"><a class="mark" href="${base}">${esc(spec.name)}</a><span class="navr"><a class="nl" href="${base}/cart">${NAV_LABEL.cart} <span id="cart-count"></span></a></span></div></nav>`;
   const foot = `<footer><div class="w"><span>© ${esc(spec.name)}</span><span>Made with <a href="https://chat.flisk.si">Flisk Chat</a></span></div></footer>`;
   const script = data.nonce ? `<script nonce="${esc(data.nonce)}">${cartScript()}</script>` : '';
