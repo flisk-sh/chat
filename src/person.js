@@ -121,9 +121,10 @@ async function firstUse(db, { jti, exp }) {
   const r = await db.prepare("INSERT OR IGNORE INTO limits (day, scope, id, n) VALUES (?, 'person-token', ?, 1)").bind(dayOf(exp), jti).run();
   return r.meta.changes === 1;
 }
+const recent = async (db, seconds) => (await db.prepare("SELECT COUNT(DISTINCT id) AS n FROM limits WHERE scope = 'person-delete' AND n > ? AND day >= ?").bind(seconds - 3600, dayOf(seconds - 3600)).first()).n;
 async function countDelete(db, { githubId }, seconds) {
   await db.prepare("INSERT INTO limits (day, scope, id, n) VALUES (?, 'person-delete', ?, ?) ON CONFLICT(day, scope, id) DO UPDATE SET n = excluded.n").bind(dayOf(seconds), String(githubId), seconds).run();
-  return (await db.prepare("SELECT COUNT(DISTINCT id) AS n FROM limits WHERE scope = 'person-delete' AND n > ? AND day >= ?").bind(seconds - 3600, dayOf(seconds - 3600)).first()).n;
+  return recent(db, seconds);
 }
 
 // GET /fs1/check, where flisk-sh/secrets tests a new key of account before account gets it.
@@ -147,5 +148,6 @@ export function personRoutes(request, env, { origin, fetchImpl, now }) {
     remove: (person) => remove(ctx, person, seconds),
     firstUse: (used) => firstUse(env.DB, used),
     countDelete: (person) => countDelete(env.DB, person, seconds),
+    recent: () => recent(env.DB, seconds),
   });
 }

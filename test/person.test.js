@@ -178,6 +178,8 @@ test('only account gets in, with the right action, for one use, and at most 20 p
   await fill(env, 'alice', 42);
   const before = dump(env);
   expect((await handle(new Request(`${ORIGIN}/person-data`), env)).status).toBe(401);
+  const many = async () => (await handle(new Request(`${ORIGIN}/person-data?check=limit`), env)).json();
+  expect(await many()).toEqual({ service: 'chat', many: false });
   for (const bad of [{ key: (await pair()).priv }, { iss: 'ship' }, { action: 'person_read' }, { why: 'cleanup' }]) expect((await ask('DELETE', bad)).status).toBe(401);
   expect((await ask('DELETE', { who: { login: 'alice' } })).status).toBe(403);
   const token = await signServiceJwt({ iss: 'account', kid: KID, aud: ORIGIN, login: 'zed', githubId: 99, action: 'person_delete', why: 'person' }, account.priv, Date.now() / 1000);
@@ -185,6 +187,7 @@ test('only account gets in, with the right action, for one use, and at most 20 p
   expect((await ask('DELETE', { token })).status).toBe(401);
   for (let i = 1; i < 20; i++) expect((await ask('DELETE', { who: { login: `u${i}`, githubId: 1000 + i } })).status).toBe(200);
   expect((await ask('DELETE')).status).toBe(429);
+  expect(await many()).toEqual({ service: 'chat', many: true }); // what GEL asks, to tell the owner
   expect(dump(env)).toEqual(before);
 });
 
