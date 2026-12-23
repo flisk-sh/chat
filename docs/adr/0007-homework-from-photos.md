@@ -22,13 +22,13 @@ A person photographed six A4 pages of school tasks, and wanted the solutions wri
 4. **Tables and measurements** have their own rules: [0011](0011-lab-work-and-tables.md). The **language** of the answer: [0010](0010-homework-language.md).
 5. **Plain text that can be copied by hand**: `v = s / t`, not LaTeX.
 6. **The photos stay for the next question** ("now fill table 1"). The page keeps them in memory, shows that it does, and has a button to drop them. They are not stored on the server and are gone after a reload.
-7. **The free AI reads photos with free vision models**: OpenRouter's first, then Gemma on our Workers AI, with a small daily cap of its own because the account's free allowance is shared. A person's own key uses their own model.
+7. **The free AI reads photos with free vision models**, listed with every other order in [the register](0013-fallback-register.md): OpenRouter's first, then Gemma on our Workers AI, with a small daily cap of its own because the account's free allowance is shared. A person's own key uses their own model.
 
 ## Considered options
 
 - **A fourth answer mode next to Quick answer, Ask me first and Take your time ([0002](0002-answer-modes-visible.md)).** Rejected: those say how much the person wants to be involved, for any task. These three mean something only when there are photos, so they show only then.
 - **Put a ready sentence in the box.** Rejected: the person still has to press Send, and the sentence is ours, not theirs.
-- **Read the text from each photo first (OCR), then ask the text model.** Rejected: it loses drawings, tables and formulas, and costs one call per page.
+- **Read the text from each photo first (OCR), then ask the text model.** Rejected for now: it loses drawings, tables and formulas, and costs one call per page. It is measured against this path before it is tried again ([0014](0014-chat-reads-a-photo-through-the-shared-reader.md), connectors ADR 0146).
 - **`flisk-wolf-vision` on inference.** Not now: it takes one picture per request and allows 10 a day per key, and chat has one key for everybody.
 - **A PDF of the solution.** Rejected by the person who asked: they copy it by hand.
 

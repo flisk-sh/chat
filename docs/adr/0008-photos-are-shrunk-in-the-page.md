@@ -25,3 +25,4 @@ The server cannot simply take more. The Worker runs on the free plan with about 
 
 - A photo sent to a computer or a plugin is the smaller one too. Someone who needs the original pixels attaches a PNG with transparency, or a file under 900 KB.
 - `/classic` takes 10 files but does not shrink them.
+- The smaller copy is for a model. A reader on the device, when there is one, gets the photo as it was taken: 2600 px is too few for small print, and far too few for four sheets on one photo ([0014](0014-chat-reads-a-photo-through-the-shared-reader.md)).
