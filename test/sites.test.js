@@ -709,3 +709,16 @@ test.each(['+386 1 234 5678', '+44 20 7946 0958', '(555) 123-4567', '555-123-456
 test('keeping a date does not keep a phone number beside it', () => {
   expect(noContacts('2027-06-12 · Call +44 20 7946 0958 or hi@example.com')).toBe('2027-06-12 · Call  or ');
 });
+
+test('a page asked for in red is red, not the green default', () => {
+  const site = cleanSite({ layout: 'menu', title: 'Golden Crust Bakery', accent: 'red' });
+  expect(site.accent).toBe('red');
+  expect(renderSite(site)).toContain('--acc:#EF4444');
+  expect(SITE_HELP).toContain('|red|');
+  expect(SITE_HELP).toContain('asks for a colour');
+});
+
+test('a plain colour word picks the accent of that colour', () => {
+  const accent = (a) => cleanSite({ layout: 'menu', title: 'Bakery', accent: a }).accent;
+  expect(['Green', 'blue', 'gold', 'yellow', 'grey', 'gray', 'violet'].map(accent)).toEqual(['flisk', 'midnight', 'forest', 'forest', 'graphite', 'graphite', 'purple']);
+});

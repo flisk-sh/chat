@@ -6,7 +6,7 @@
 //
 // The pages share the two Flisk looks of src/sites.js (cinematic, editorial) and their inlined fonts. Unlike a /s/ page, a shop page
 // has one script (the cart), allowed by a nonce in its own CSP; see docs/shop.md.
-import { ACCENTS, LOOKS, cinematicCss, editorialCss, str } from './sites.js';
+import { ACCENTS, ACCENT_HELP, LOOKS, pickAccent, cinematicCss, editorialCss, str } from './sites.js';
 import { cursorOk, idOk } from './shop-source.js';
 
 // Proposals, not agreed numbers: the spec is capped at 32 KB, and a shop has at most 12 collections.
@@ -15,7 +15,7 @@ export const MAX_COLLECTIONS = 12;
 export const PREVIEW_NOTICE = 'Preview: not connected to a Thor store. Prices and checkout appear once your store is connected.';
 
 // What the model is told, added to its instructions after SITE_HELP.
-export const SHOP_HELP = `- To make a shop or an online store (a catalog with collections, product pages, a cart and checkout: the user says shop, store, e-commerce or "sell things"), send ONE "shop" action. It is not a "site": a "site" is a one-page website that only shows things. Send words only: {"shop": {"name": "<shop name>", "tagline": "<one line>", "look": "<cinematic|editorial>", "accent": "<flisk|graphite|midnight|forest>", "collections": [{"name": "<collection name>", "blurb": "<one sentence>"}]}} with 2 to 8 collections. Never send products, prices, stock, images, links or contact details: chat draws the pages and the prices come from the user's own Thor store. Before the shop is built, chat itself asks the person whether they have a public Thor store to connect, or want a preview; you only send the action, never ask that yourself and never ask for a token. A shop with no store connected is a preview with placeholder tiles, no prices and checkout switched off; say that plainly after you send the link, and never promise a price or an order.`;
+export const SHOP_HELP = `- To make a shop or an online store (a catalog with collections, product pages, a cart and checkout: the user says shop, store, e-commerce or "sell things"), send ONE "shop" action. It is not a "site": a "site" is a one-page website that only shows things. Send words only: {"shop": {"name": "<shop name>", "tagline": "<one line>", "look": "<cinematic|editorial>", "accent": "${ACCENT_HELP}", "collections": [{"name": "<collection name>", "blurb": "<one sentence>"}]}} with 2 to 8 collections. Never send products, prices, stock, images, links or contact details: chat draws the pages and the prices come from the user's own Thor store. Before the shop is built, chat itself asks the person whether they have a public Thor store to connect, or want a preview; you only send the action, never ask that yourself and never ask for a token. A shop with no store connected is a preview with placeholder tiles, no prices and checkout switched off; say that plainly after you send the link, and never promise a price or an order.`;
 
 // What chat asks, in plain words, before it builds a shop (the loop shows it with two buttons: connect now, or make a preview).
 export const SHOP_ASK = 'No store yet? Make a preview first: it shows sample products, no prices, and checkout is off. Or connect a Thor store: Thor is the shop service that holds products, prices and checkout, and the store has to be public, because protected stores are not supported. Never paste a token anywhere: only the public store ids are needed.';
@@ -78,7 +78,7 @@ export function cleanShop(raw, maxBytes = MAX_SHOP_BYTES, { trusted = false } = 
     name,
     tagline: str(raw.tagline, 160),
     look: pick(raw.look, LOOKS, 'cinematic'),
-    accent: pick(raw.accent ?? raw.colour ?? raw.color, Object.keys(ACCENTS), 'midnight'),
+    accent: pickAccent(raw.accent ?? raw.colour ?? raw.color, 'midnight'),
     collections,
     source: 'preview',
   };

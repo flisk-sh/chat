@@ -18,13 +18,25 @@ import { cleanQuestions, renderQuiz } from './quiz-site.js';
 export const LAYOUTS = ['landing', 'portfolio', 'menu', 'event', 'prices', 'quiz', 'crm', 'app'];
 export const LOOKS = ['cinematic', 'editorial'];
 
-// Accents from flisk-themes: [accent, accent text on dark, accent text on paper, text on the accent, dark page background].
+// Accents: the four from flisk-themes, then the plain colours people ask for. [accent, accent text on dark, accent text on paper, text on the accent, dark page background].
 export const ACCENTS = {
   flisk: ['#22C55E', '#6EE7A0', '#16A34A', '#04120A', '#0A0A0E'],
   graphite: ['#4e7bbc', '#97b2d8', '#3b5f94', '#090a0b', '#090a0b'],
   midnight: ['#1d96ed', '#7bc2f4', '#0b6fb8', '#06090e', '#06090e'],
   forest: ['#e0a929', '#edcd82', '#8a6100', '#1a1203', '#070d0a'],
+  red: ['#EF4444', '#FCA5A5', '#B91C1C', '#140404', '#0E0909'],
+  orange: ['#F97316', '#FDBA74', '#9A3412', '#140800', '#0E0B09'],
+  pink: ['#EC4899', '#F9A8D4', '#BE185D', '#16040C', '#0E090C'],
+  purple: ['#A855F7', '#D8B4FE', '#7E22CE', '#0D0416', '#0C0910'],
 };
+// The other words for a colour we have: without this "red" or "blue" falls back to the layout's default (green, gold).
+const COLOUR_WORDS = { green: 'flisk', blue: 'midnight', gold: 'forest', yellow: 'forest', grey: 'graphite', gray: 'graphite', violet: 'purple' };
+export const pickAccent = (v, fallback) => {
+  const k = String(v || '').toLowerCase().trim();
+  const name = COLOUR_WORDS[k] ?? k;
+  return Object.hasOwn(ACCENTS, name) ? name : fallback;
+};
+export const ACCENT_HELP = '<flisk (green)|midnight (blue)|graphite (steel)|forest (gold)|red|orange|pink|purple>';
 const DEFAULTS = {
   landing: ['cinematic', 'midnight'],
   portfolio: ['editorial', 'graphite'],
@@ -37,8 +49,9 @@ const DEFAULTS = {
 };
 
 // What the model is told, added to its instructions.
-export const SITE_HELP = `{"site": {"layout": "landing", "look": "<cinematic|editorial>", "accent": "<flisk|graphite|midnight|forest>", "photo": "<what the hero photo shows, one sentence, a real scene, no text in it>", "title": "<name>", "tagline": "<one line>", "about": "<2-3 sentences>", ...}}
+export const SITE_HELP = `{"site": {"layout": "landing", "look": "<cinematic|editorial>", "accent": "${ACCENT_HELP}", "photo": "<what the hero photo shows, one sentence, a real scene, no text in it>", "title": "<name>", "tagline": "<one line>", "about": "<2-3 sentences>", ...}}
 "cinematic" is a black page with a full-screen photo (food, venues, products, launches); "editorial" is a ruled paper page (portfolios, studios, services, price lists).
+When the user asks for a colour ("more red", "make it blue"), set "accent" to that colour.
 Extra fields per layout (all optional, short words, only what the user gave or plain sensible text; never invent a phone number, email or street address, chat adds "Add your ... here" lines itself):
 - landing: "button": "<call to action>", "features": [{"title": "", "text": ""}] (3 to 6)
 - portfolio: "skills": ["..."], "projects": [{"title": "", "text": "", "tag": ""}]. About a named person: no city, years, client counts or other numbers the user did not give; leave "about" empty instead. Use only supplied facts for package details. In the final reply identify any added copy or say none was added.
@@ -160,7 +173,7 @@ export function cleanSite(raw) {
   const s = {
     layout,
     look: pick(raw.look, LOOKS, look),
-    accent: pick(raw.accent ?? raw.colour ?? raw.color, Object.keys(ACCENTS), accent),
+    accent: pickAccent(raw.accent ?? raw.colour ?? raw.color, accent),
     photo: str(raw.photo, 300),
     title,
     tagline: str(raw.tagline, 160),
