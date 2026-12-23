@@ -75,9 +75,9 @@ export function cleanModels(list) {
 }
 
 const CSS = `
-:root{--bg:#F7F6F2;--panel:#fff;--side:#F0EEE7;--line:#E3E0D6;--line2:#D3D0C5;--ink:#1B1B18;--dim:#6B6960;--soft:#9A988E;--green:#2F7D4A;--green-d:#246139;--tint:#EAF3DE;--warn:#B54708;--red:#B42318;
+:root{--bg:#F7F6F2;--panel:#fff;--side:#F0EEE7;--line:#E3E0D6;--line2:#D3D0C5;--ink:#1B1B18;--dim:#6B6960;--soft:#6C6A61;--green:#2F7D4A;--green-d:#246139;--tint:#EAF3DE;--warn:#B54708;--red:#B42318;
 --t0:#F6D2C2;--t0i:#712B13;--t1:#F7E3B0;--t1i:#633806;--t2:#C9EDE4;--t2i:#085041;--t3:#F4D3E1;--t3i:#72243E;
---sans:-apple-system-body,ui-sans-serif,-apple-system,system-ui,'Segoe UI',Helvetica,'Apple Color Emoji',Arial,sans-serif,'Segoe UI Emoji','Segoe UI Symbol';--mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;--radius:4px}
+--sans:'Flisk Sans',-apple-system-body,ui-sans-serif,-apple-system,system-ui,'Segoe UI',Helvetica,'Apple Color Emoji',Arial,sans-serif,'Segoe UI Emoji','Segoe UI Symbol';--mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;--radius:4px}
 *{box-sizing:border-box}html,body{height:100%}body{display:flex;flex-direction:column}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);overflow:hidden}
 .skip-link{position:absolute;left:-9999px;top:0;z-index:100;padding:10px 14px;background:var(--panel);color:var(--ink);border:1px solid var(--line2);font:600 13px var(--sans)}.skip-link:focus{left:12px;top:12px;outline:2px solid var(--green);outline-offset:2px}
@@ -115,9 +115,9 @@ a{color:var(--green)}button{font:inherit;color:inherit}
 .scroll{flex:1;min-height:0;overflow:auto}
 .col{max-width:780px;margin:0 auto;padding:0 24px}
 .welcome{padding:12vh 0 24px}.welcome.gone{display:none}
-.welcome h1{font:600 clamp(28px,4vw,36px)/1.15 var(--sans);letter-spacing:-.025em;margin:0 0 8px}
+.welcome h1{font:450 clamp(28px,4vw,36px)/1.15 var(--sans);letter-spacing:-.016em;margin:0 0 8px}
 .welcome .sub{color:var(--dim);margin:0 0 22px;max-width:60ch}
-.pitch{margin:0 0 18px;max-width:46ch}.pitch .pl{font:600 clamp(18px,4.6vw,22px)/1.25 var(--sans);margin:0 0 6px;letter-spacing:-.01em}.pitch .ps{margin:0 0 12px;color:var(--dim);font-size:15px;line-height:1.4}.egs{display:flex;flex-wrap:wrap;gap:8px}.eg{border:1px solid var(--line);background:rgba(8,8,10,.55);color:var(--ink);padding:10px 14px;min-height:44px;font:500 14px/1.2 var(--sans);cursor:pointer;border-radius:var(--radius)}.eg:hover{border-color:var(--green)}html.nt .pitch{margin-left:auto;margin-right:auto}html.nt .egs{justify-content:center}html[data-theme=voice] .pitch,html[data-theme=focus] .pitch{margin-left:auto;margin-right:auto;text-align:center}html[data-theme=voice] .egs,html[data-theme=focus] .egs{justify-content:center}
+.pitch{margin:0 0 18px;max-width:46ch}.pitch .pl{font:450 clamp(18px,4.6vw,22px)/1.25 var(--sans);margin:0 0 6px;letter-spacing:-.016em}.pitch .ps{margin:0 0 12px;color:var(--dim);font-size:15px;line-height:1.4}.egs{display:flex;flex-wrap:wrap;gap:8px}.eg{border:1px solid var(--line);background:rgba(8,8,10,.55);color:var(--ink);padding:10px 14px;min-height:44px;font:500 14px/1.2 var(--sans);cursor:pointer;border-radius:var(--radius)}.eg:hover{border-color:var(--green)}html.nt .pitch{margin-left:auto;margin-right:auto}html.nt .egs{justify-content:center}html[data-theme=voice] .pitch,html[data-theme=focus] .pitch{margin-left:auto;margin-right:auto;text-align:center}html[data-theme=voice] .egs,html[data-theme=focus] .egs{justify-content:center}
 .cats{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
 .cat{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line2);background:var(--panel);border-radius:var(--radius);padding:6px 14px 6px 6px;cursor:pointer;font-size:14px;transition:border-color .15s,transform .15s}
 .cat svg{border-radius:var(--radius)}.cat:hover{border-color:var(--ink);transform:translateY(-1px)}.cat[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
@@ -321,7 +321,7 @@ details.pick .menu{position:absolute;left:0;bottom:calc(100% + 10px);z-index:20;
 /* When the buttons wrap, the mic keeps its place beside send instead of starting the second row alone. */
 .composer .bar #mic{margin-left:auto}.composer .bar #mic:not([hidden])+.send{margin-left:6px}.pop{max-height:calc(100vh - 140px);overflow:auto}}
 @media (prefers-color-scheme:dark){
-:root{color-scheme:dark;--bg:#161614;--panel:#1F1F1C;--side:#1B1B18;--line:#2E2D28;--line2:#3D3C35;--ink:#F1EFE8;--dim:#A8A598;--soft:#7C7A70;--green:#3E9A5E;--green-d:#4BB06E;--tint:#1F3326;--warn:#E0924A;--red:#F2746B;
+:root{color-scheme:dark;--bg:#161614;--panel:#1F1F1C;--side:#1B1B18;--line:#2E2D28;--line2:#3D3C35;--ink:#F1EFE8;--dim:#A8A598;--soft:#9A988E;--green:#3E9A5E;--green-d:#4BB06E;--tint:#1F3326;--warn:#E0924A;--red:#F2746B;
 --t0:#4A2A1D;--t0i:#F6D2C2;--t1:#4A3A18;--t1i:#F7E3B0;--t2:#1D3F37;--t2i:#C9EDE4;--t3:#47263A;--t3i:#F4D3E1}
 #hist li:hover,#hist li.cur{background:rgba(255,255,255,.07)}
 .st .si,.st .t code{background:rgba(255,255,255,.07)}.st.live .si{background:#4A3A18;color:#F7C873}.st.bad .si{background:#3A1F1C}
@@ -356,10 +356,10 @@ html.nt .rail button[aria-pressed=true]{color:var(--ink)}
 /* Ivory and Soft glow: a big centred title, the box under it, round icon tiles. */
 /* New looks set only the shared Flisk theme tokens (flisk-sh/flisk-themes); the chat's own names read them. */
 html.nt{--bg:var(--flisk-bg);--panel:var(--flisk-surface);--side:var(--flisk-raised);--ink:var(--flisk-ink);--dim:var(--flisk-muted);--line:var(--flisk-line);--green:var(--flisk-accent);--green-d:var(--flisk-accent-ink);--radius:var(--flisk-radius)}
-html[data-theme=ivory]{--flisk-bg:#FAF9F6;--flisk-surface:#fff;--flisk-raised:#F3F2EE;--flisk-ink:#1F1E1B;--flisk-muted:#6B6A65;--flisk-line:#E8E6E1;--flisk-accent:#1F1E1B;--flisk-accent-ink:#000;--flisk-on-accent:#fff;--flisk-hero-bg:#FAF9F6;--flisk-hero-ink:#1F1E1B;--flisk-font-heading:var(--sans);--flisk-font-body:var(--sans);--flisk-font-mono:var(--mono);--flisk-heading-weight:700;--flisk-radius:10px;--flisk-radius-control:10px;--flisk-radius-button:10px;--flisk-shadow:0 14px 40px -22px rgba(20,20,40,.35);--line2:#DCD9D2;--soft:#9A9890;--tint:#E7F3EA}
-html[data-theme=glow]{--flisk-bg:#fff;--flisk-surface:#fff;--flisk-raised:#F7F7FB;--flisk-ink:#16163A;--flisk-muted:#5E5D78;--flisk-line:#ECEBF3;--flisk-accent:#1E1B4B;--flisk-accent-ink:#100E33;--flisk-on-accent:#fff;--flisk-hero-bg:#fff;--flisk-hero-ink:#16163A;--flisk-font-heading:var(--sans);--flisk-font-body:var(--sans);--flisk-font-mono:var(--mono);--flisk-heading-weight:700;--flisk-radius:14px;--flisk-radius-control:14px;--flisk-radius-button:14px;--flisk-shadow:0 18px 40px -26px rgba(30,27,75,.45);--line2:#DDDCEA;--soft:#9897AE;--tint:#EEEBFF}
+html[data-theme=ivory]{--flisk-bg:#FAF9F6;--flisk-surface:#fff;--flisk-raised:#F3F2EE;--flisk-ink:#1F1E1B;--flisk-muted:#6B6A65;--flisk-line:#E8E6E1;--flisk-accent:#1F1E1B;--flisk-accent-ink:#000;--flisk-on-accent:#fff;--flisk-hero-bg:#FAF9F6;--flisk-hero-ink:#1F1E1B;--flisk-font-heading:var(--sans);--flisk-font-body:var(--sans);--flisk-font-mono:var(--mono);--flisk-heading-weight:450;--flisk-radius:10px;--flisk-radius-control:10px;--flisk-radius-button:10px;--flisk-shadow:0 14px 40px -22px rgba(20,20,40,.35);--line2:#DCD9D2;--soft:#6D6B65;--tint:#E7F3EA}
+html[data-theme=glow]{--flisk-bg:#fff;--flisk-surface:#fff;--flisk-raised:#F7F7FB;--flisk-ink:#16163A;--flisk-muted:#5E5D78;--flisk-line:#ECEBF3;--flisk-accent:#1E1B4B;--flisk-accent-ink:#100E33;--flisk-on-accent:#fff;--flisk-hero-bg:#fff;--flisk-hero-ink:#16163A;--flisk-font-heading:var(--sans);--flisk-font-body:var(--sans);--flisk-font-mono:var(--mono);--flisk-heading-weight:450;--flisk-radius:14px;--flisk-radius-control:14px;--flisk-radius-button:14px;--flisk-shadow:0 18px 40px -26px rgba(30,27,75,.45);--line2:#DDDCEA;--soft:#6B6A86;--tint:#EEEBFF}
 html[data-theme=ivory] .tpill,html[data-theme=glow] .tpill{display:inline-flex}
-html[data-theme=ivory] .welcome h1,html[data-theme=glow] .welcome h1{font-size:clamp(34px,5vw,52px);letter-spacing:-.035em;font-weight:700}
+html[data-theme=ivory] .welcome h1,html[data-theme=glow] .welcome h1{font-size:clamp(34px,5vw,52px);letter-spacing:-.016em;font-weight:450}
 html[data-theme=ivory] .cat,html[data-theme=glow] .cat{flex-direction:column;border:0;background:none;padding:0;width:84px;gap:8px;font-size:12px;color:var(--dim)}
 html[data-theme=ivory] .cat svg,html[data-theme=glow] .cat svg{width:46px;height:46px;padding:9px;background:var(--panel);border:1px solid var(--line2);border-radius:var(--radius);box-sizing:border-box}
 html[data-theme=ivory] .cat:hover,html[data-theme=glow] .cat:hover{transform:translateY(-2px)}
@@ -367,9 +367,9 @@ html[data-theme=ivory] .cat[aria-pressed=true],html[data-theme=glow] .cat[aria-p
 html[data-theme=ivory] .cat[aria-pressed=true] svg,html[data-theme=glow] .cat[aria-pressed=true] svg{border-color:var(--ink)}
 html[data-theme=glow] .welcome{background:radial-gradient(38% 30% at 30% 55%,#FFE6D8 0,rgba(255,255,255,0) 70%),radial-gradient(38% 30% at 70% 50%,#E8E2FF 0,rgba(255,255,255,0) 70%),radial-gradient(30% 22% at 50% 80%,#DDF0FF 0,rgba(255,255,255,0) 70%)}
 /* Focus: an icon rail, a greeting, the box, then cards for examples, recent chats and computers. */
-html[data-theme=focus]{--flisk-bg:#F6F4EE;--flisk-surface:#fff;--flisk-raised:#F0EDE5;--flisk-ink:#1F1E1B;--flisk-muted:#6B6960;--flisk-line:#E6E2D8;--flisk-accent:#1F1E1B;--flisk-accent-ink:#000;--flisk-on-accent:#fff;--flisk-hero-bg:#F6F4EE;--flisk-hero-ink:#1F1E1B;--flisk-font-heading:'Instrument Serif',Georgia,serif;--flisk-font-body:var(--sans);--flisk-font-mono:var(--mono);--flisk-heading-weight:400;--flisk-radius:10px;--flisk-radius-control:10px;--flisk-radius-button:10px;--flisk-shadow:0 14px 40px -22px rgba(20,20,40,.3);--line2:#D9D4C8;--soft:#9A978C;--tint:#E7F3EA}
+html[data-theme=focus]{--flisk-bg:#F6F4EE;--flisk-surface:#fff;--flisk-raised:#F0EDE5;--flisk-ink:#1F1E1B;--flisk-muted:#6B6960;--flisk-line:#E6E2D8;--flisk-accent:#1F1E1B;--flisk-accent-ink:#000;--flisk-on-accent:#fff;--flisk-hero-bg:#F6F4EE;--flisk-hero-ink:#1F1E1B;--flisk-font-heading:var(--sans);--flisk-font-body:var(--sans);--flisk-font-mono:var(--mono);--flisk-heading-weight:450;--flisk-radius:10px;--flisk-radius-control:10px;--flisk-radius-button:10px;--flisk-shadow:0 14px 40px -22px rgba(20,20,40,.3);--line2:#D9D4C8;--soft:#6D6A5E;--tint:#E7F3EA}
 html[data-theme=focus] .h-def{display:none}html[data-theme=focus] .h-focus{display:inline-flex;align-items:center;gap:14px}
-html[data-theme=focus] .welcome h1{font:var(--flisk-heading-weight) clamp(36px,5vw,50px)/1.1 var(--flisk-font-heading);letter-spacing:-.01em}
+html[data-theme=focus] .welcome h1{font:var(--flisk-heading-weight) clamp(36px,5vw,50px)/1.1 var(--flisk-font-heading);letter-spacing:-.016em}
 html[data-theme=focus] .welcome .sub{display:none}
 html[data-theme=focus] .cat{padding:5px 12px 5px 6px;font-size:13px}
 html[data-theme=focus] .fcards{display:grid;grid-template-columns:1.25fr 1fr;gap:14px;text-align:left;margin-top:8px}
@@ -377,8 +377,8 @@ html[data-theme=focus] .fcards{display:grid;grid-template-columns:1.25fr 1fr;gap
 .fc .sidesec{border-top:0;padding:0}.fc .histwrap{max-height:220px;margin:0}.fc .sugg{margin:0}.fc .sugg button{font-size:14px;padding:9px 2px}
 .frail{flex-direction:column;align-items:center;gap:4px;padding:12px 0;border-right:1px solid var(--line);background:var(--side)}
 .frail a,.frail button{width:58px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:7px 0;border:0;background:none;border-radius:var(--radius);font-size:10.5px;color:var(--dim);text-decoration:none;cursor:pointer}.frail a:hover,.frail button:hover{background:rgba(0,0,0,.05);color:var(--ink)}.frail .fl{margin-bottom:8px}.frail .end{margin-top:auto}
-/* Earth: black, a photoreal globe with a light on each country people use Flisk Chat from, thin rules, light Inter. */
-html[data-theme=earth]{color-scheme:dark;--flisk-bg:#000;--flisk-surface:#0B0B0D;--flisk-raised:#050506;--flisk-ink:#EDEDEE;--flisk-muted:#8D8D92;--flisk-line:#26262B;--flisk-accent:#EDEDEE;--flisk-accent-ink:#fff;--flisk-on-accent:#000;--flisk-hero-bg:#000;--flisk-hero-ink:#EDEDEE;--flisk-font-heading:var(--sans);--flisk-font-body:var(--sans);--flisk-font-mono:var(--mono);--flisk-heading-weight:200;--flisk-radius:0;--line2:#34343A;--soft:#6B6B70;--tint:#10161F;--t0:#2E1D17;--t0i:#F6C9B4;--t1:#2C2615;--t1i:#F2DC9E;--t2:#142B26;--t2i:#A9E3D3;--t3:#2E1A26;--t3i:#F0C2D6;--sans:-apple-system-body,ui-sans-serif,-apple-system,system-ui,'Segoe UI',Helvetica,'Apple Color Emoji',Arial,sans-serif,'Segoe UI Emoji','Segoe UI Symbol'}
+/* Earth: black, a photoreal globe with a light on each country people use Flisk Chat from, thin rules, light Flisk Sans. */
+html[data-theme=earth]{color-scheme:dark;--flisk-bg:#000;--flisk-surface:#0B0B0D;--flisk-raised:#050506;--flisk-ink:#EDEDEE;--flisk-muted:#8D8D92;--flisk-line:#26262B;--flisk-accent:#EDEDEE;--flisk-accent-ink:#fff;--flisk-on-accent:#000;--flisk-hero-bg:#000;--flisk-hero-ink:#EDEDEE;--flisk-font-heading:var(--sans);--flisk-font-body:var(--sans);--flisk-font-mono:var(--mono);--flisk-heading-weight:450;--flisk-radius:0;--line2:#34343A;--soft:#8F8F95;--tint:#10161F;--t0:#2E1D17;--t0i:#F6C9B4;--t1:#2C2615;--t1i:#F2DC9E;--t2:#142B26;--t2i:#A9E3D3;--t3:#2E1A26;--t3i:#F0C2D6;--sans:'Flisk Sans',-apple-system-body,ui-sans-serif,-apple-system,system-ui,'Segoe UI',Helvetica,'Apple Color Emoji',Arial,sans-serif,'Segoe UI Emoji','Segoe UI Symbol'}
 .earthc{display:none}.ex{display:none}
 html[data-theme=earth].home .earthc{display:block;position:fixed;inset:0;width:100vw;height:100vh;z-index:0;pointer-events:none;opacity:0;transition:opacity 1.2s}
 html[data-theme=earth].home.earthon .earthc{opacity:1}
@@ -393,7 +393,7 @@ html[data-theme=earth].home .main,html[data-theme=earth].home .scroll,html[data-
 html[data-theme=earth] .dock{background:linear-gradient(to bottom,rgba(0,0,0,0),var(--bg) 18px)}
 html[data-theme=earth].home .dock{background:transparent}
 html[data-theme=earth] .welcome{text-align:left}
-html[data-theme=earth] .welcome h1{font:var(--flisk-heading-weight) clamp(38px,5.4vw,64px)/1.04 var(--flisk-font-heading);letter-spacing:-.035em;max-width:13ch}
+html[data-theme=earth] .welcome h1{font:var(--flisk-heading-weight) clamp(38px,5.4vw,64px)/1.04 var(--flisk-font-heading);letter-spacing:-.016em;max-width:13ch}
 html[data-theme=earth] .welcome .sub{color:var(--dim);max-width:46ch;margin-left:0}
 html[data-theme=earth] .newchat,html[data-theme=earth] .send,html[data-theme=earth] .btn.go,html[data-theme=earth] .zskip.ready{color:var(--flisk-on-accent)}
 @media (min-width:861px){html[data-theme=earth].home .col{margin-left:max(24px,5vw);max-width:660px}}
@@ -456,11 +456,11 @@ html.plus .plusmenu #mppop:not([hidden]){position:fixed!important;inset:41px 0 0
 #mppop .mi .d{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;font-size:13px}
 #mppop #byo{flex:none;max-height:46%;overflow-y:auto}
 }
-/* Earth type: terafab-thin. Everything is Inter 300, big headings 200, nothing above 400, so no bold anywhere. */
-html[data-theme=earth] body,html[data-theme=earth] body *{font-weight:300}
+/* Earth type: terafab-thin. Flisk Sans at 400 draws Akt Light, so text stays thin; headlines are 450; nothing above 450, so no bold anywhere. */
+html[data-theme=earth] body,html[data-theme=earth] body *{font-weight:400}
 html[data-theme=earth] b,html[data-theme=earth] strong,html[data-theme=earth] th,html[data-theme=earth] h4,html[data-theme=earth] h5,html[data-theme=earth] .newchat,html[data-theme=earth] .excta button,html[data-theme=earth] .send,html[data-theme=earth] .btn{font-weight:400}
-html[data-theme=earth] .welcome h1{font-weight:200;letter-spacing:-.04em}
-html[data-theme=earth] .welcome h1 *{font-weight:200}
+html[data-theme=earth] .welcome h1{font-weight:450;letter-spacing:-.016em}
+html[data-theme=earth] .welcome h1 *{font-weight:450}
 /* History: quiet. Small thin rows, a tiny spaced day label instead of a date on every row. */
 #hist .day{padding:14px 8px 4px;font:400 10px/1.4 var(--sans);letter-spacing:.24em;text-transform:uppercase;color:var(--soft);list-style:none}
 #hist .day:first-child{padding-top:4px}
@@ -486,9 +486,9 @@ html[data-theme=earth] .excta button:not(:first-child):not([aria-expanded=true])
 @media (max-width:860px){html[data-theme=earth] .welcome h1{font-size:40px}html[data-theme=earth] .welcome .ex{max-width:none}html[data-theme=earth].home .scroll{padding-bottom:42vh}html[data-theme=earth].home .col{text-shadow:0 1px 3px #000,0 0 14px #000}html[data-theme=earth].home .fine,html[data-theme=earth].home .sugg button{background:rgba(0,0,0,.6)}}
 @media (prefers-reduced-motion:reduce){html[data-theme=earth].home .earthc,html[data-theme=earth].home .earthstill{transition:none}}
 /* Voice first: a big talk circle in the middle, computers and things to say on the right. */
-html[data-theme=voice]{--flisk-bg:#F3F6FB;--flisk-surface:#fff;--flisk-raised:#F3F6FB;--flisk-ink:#1E2A4A;--flisk-muted:#5A6785;--flisk-line:#E3E8F2;--flisk-accent:#1E2A4A;--flisk-accent-ink:#111A33;--flisk-on-accent:#fff;--flisk-hero-bg:#F3F6FB;--flisk-hero-ink:#1E2A4A;--flisk-font-heading:var(--sans);--flisk-font-body:var(--sans);--flisk-font-mono:var(--mono);--flisk-heading-weight:700;--flisk-radius:14px;--flisk-radius-control:14px;--flisk-radius-button:14px;--flisk-shadow:0 14px 40px -22px rgba(20,30,60,.35);--line2:#DCE3F0;--soft:#8A95AE;--tint:#E4ECFF}
+html[data-theme=voice]{--flisk-bg:#F3F6FB;--flisk-surface:#fff;--flisk-raised:#F3F6FB;--flisk-ink:#1E2A4A;--flisk-muted:#5A6785;--flisk-line:#E3E8F2;--flisk-accent:#1E2A4A;--flisk-accent-ink:#111A33;--flisk-on-accent:#fff;--flisk-hero-bg:#F3F6FB;--flisk-hero-ink:#1E2A4A;--flisk-font-heading:var(--sans);--flisk-font-body:var(--sans);--flisk-font-mono:var(--mono);--flisk-heading-weight:450;--flisk-radius:14px;--flisk-radius-control:14px;--flisk-radius-button:14px;--flisk-shadow:0 14px 40px -22px rgba(20,30,60,.35);--line2:#DCE3F0;--soft:#5F6B86;--tint:#E4ECFF}
 html[data-theme=voice] .h-def{display:none}html[data-theme=voice] .h-voice{display:inline}
-html[data-theme=voice] .welcome h1{font-size:clamp(30px,4vw,40px);letter-spacing:-.03em;font-weight:700}
+html[data-theme=voice] .welcome h1{font-size:clamp(30px,4vw,40px);letter-spacing:-.016em;font-weight:450}
 html[data-theme=voice] .welcome{padding-top:6vh}
 .vorb{display:none;width:210px;height:210px;border-radius:50%;border:0;margin:0 auto 22px;cursor:pointer;color:#fff;place-items:center;background:radial-gradient(circle at 35% 30%,#fff 0,#cfe0ff 25%,#8fb0ff 55%,#7a7cf7 80%,#5b5bd6);box-shadow:0 30px 80px -20px rgba(91,91,214,.55),inset 0 -20px 40px rgba(60,40,160,.25);transition:transform .2s}.vorb:hover{transform:scale(1.03)}
 html[data-theme=voice] .vorb{display:grid}
@@ -541,7 +541,7 @@ html[data-theme=voice] .composer .bar #orbbtn{background:var(--flisk-accent);col
 
 /* Side nav, after Astryx shell-side-nav: one flat left rail, plain icon rows, grouped history, no filled buttons, collapsible. */
 @media (min-width:861px){
-html .side,html .side *{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif!important}
+html .side,html .side *{font-family:'Flisk Sans',ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif!important}
 .side{padding:12px 8px 8px;gap:2px;font-size:14px;position:relative}
 .side .brand{padding:4px 8px 12px}
 .side .logo{font-size:15px;font-weight:600}
@@ -573,7 +573,7 @@ html .side .newchat,html .side .search{display:flex;align-items:center;justify-c
 @media (max-width:860px){.sidecollapse,.sideexpand{display:none!important}}
 `;
 
-const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=Geist+Mono:wght@400;500;600&display=swap">';
+const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&display=swap">';
 // The product's own mark is the delivered file src/icon.js (flisk-sh/flisk-emoji). Inline use is sized and hidden from screen readers.
 const brand = (n) => ICON_SVG.replace(' role="img" aria-label="Flisk Chat"', '').replace('<svg ', `<svg width="${n}" height="${n}" aria-hidden="true" focusable="false" `);
 // The chat bubble, inline on every page and served on its own at /favicon.ico (#627).
@@ -631,28 +631,28 @@ const LOGO = `<a class="logo" href="/">${brand(26)}<b style="font-weight:inherit
 export const homePage = () =>
   shell(
     'Flisk Chat',
-    `<main id="main" class="col" style="padding-top:14vh;overflow:auto;flex:1;min-height:0;width:100%">${LOGO}<h1 style="font:600 36px/1.15 var(--sans);letter-spacing:-.025em;margin:28px 0 10px">Ask for a website or app. It gets a computer.</h1><p style="color:var(--dim);max-width:56ch">Type what you want. Flisk plans it, runs it on a real computer, and gives you the result and a live link.</p><a class="btn go next-cta" data-next-cta href="/auth/start?utm_source=chat&amp;utm_medium=cta&amp;utm_campaign=free-key">Start free with GitHub</a><p class="nocard" style="color:var(--dim);font-size:13px;margin:8px 0 0">No card. Free to start.</p></main>`,
+    `<main id="main" class="col" style="padding-top:14vh;overflow:auto;flex:1;min-height:0;width:100%">${LOGO}<h1 style="font:450 36px/1.15 var(--sans);letter-spacing:-.016em;margin:28px 0 10px">Ask for a website or app. It gets a computer.</h1><p style="color:var(--dim);max-width:56ch">Type what you want. Flisk plans it, runs it on a real computer, and gives you the result and a live link.</p><a class="btn go next-cta" data-next-cta href="/auth/start?utm_source=chat&amp;utm_medium=cta&amp;utm_campaign=free-key">Start free with GitHub</a><p class="nocard" style="color:var(--dim);font-size:13px;margin:8px 0 0">No card. Free to start.</p></main>`,
   );
 
 // A page of written text (the privacy page): the title, then the body as HTML that the caller has already escaped.
 export const documentPage = (title, bodyHtml) =>
-  shell(`${title} · chat`, `<main id="main" class="col" style="padding-top:8vh;overflow:auto;flex:1;min-height:0;width:100%;max-width:760px"><style>.doc h1{font:600 32px/1.2 var(--sans);letter-spacing:-.02em;margin:28px 0 8px}.doc h2{font:600 20px/1.3 var(--sans);margin:28px 0 8px}.doc p,.doc li{color:var(--ink);line-height:1.6;margin:8px 0}.doc ul{padding-left:22px}.doc code{font:13px ui-monospace,Menlo,monospace;background:rgba(127,127,127,.15);padding:1px 4px;border-radius:var(--radius)}.doc a{color:var(--green)}</style>${LOGO}<div class="doc">${bodyHtml}</div><p style="margin-top:28px"><a class="btn" href="/">Back to chat</a></p></main>`);
+  shell(`${title} · chat`, `<main id="main" class="col" style="padding-top:8vh;overflow:auto;flex:1;min-height:0;width:100%;max-width:760px"><style>.doc h1{font:450 32px/1.2 var(--sans);letter-spacing:-.016em;margin:28px 0 8px}.doc h2{font:450 20px/1.3 var(--sans);letter-spacing:-.016em;margin:28px 0 8px}.doc p,.doc li{color:var(--ink);line-height:1.6;margin:8px 0}.doc ul{padding-left:22px}.doc code{font:13px ui-monospace,Menlo,monospace;background:rgba(127,127,127,.15);padding:1px 4px;border-radius:var(--radius)}.doc a{color:var(--green)}</style>${LOGO}<div class="doc">${bodyHtml}</div><p style="margin-top:28px"><a class="btn" href="/">Back to chat</a></p></main>`);
 
 export const messagePage = (title, text) =>
-  shell(`${title} · chat`, `<main id="main" class="col" style="padding-top:14vh;overflow:auto;flex:1;min-height:0;width:100%">${LOGO}<h1 style="font:600 32px/1.2 var(--sans);letter-spacing:-.02em;margin:28px 0 8px">${esc(title)}</h1><p style="color:var(--dim)">${esc(text)}</p><a class="btn" href="/">Back to chat</a></main>`);
+  shell(`${title} · chat`, `<main id="main" class="col" style="padding-top:14vh;overflow:auto;flex:1;min-height:0;width:100%">${LOGO}<h1 style="font:450 32px/1.2 var(--sans);letter-spacing:-.016em;margin:28px 0 8px">${esc(title)}</h1><p style="color:var(--dim)">${esc(text)}</p><a class="btn" href="/">Back to chat</a></main>`);
 
 const NOT_FOUND_CSS = `
-:root{--bg:#F7F6F2;--ink:#1B1B18;--dim:#6B6960;--line2:#D3D0C5;--green:#2F7D4A;--sans:-apple-system-body,ui-sans-serif,-apple-system,system-ui,'Segoe UI',Helvetica,Arial,sans-serif}
+:root{--bg:#F7F6F2;--ink:#1B1B18;--dim:#6B6960;--line2:#D3D0C5;--green:#2F7D4A;--sans:'Flisk Sans',-apple-system-body,ui-sans-serif,-apple-system,system-ui,'Segoe UI',Helvetica,Arial,sans-serif}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);min-height:100vh;display:flex;flex-direction:column}
 .col{max-width:780px;margin:0 auto;padding:14vh 24px 24px;width:100%}
-h1{font:600 32px/1.2 var(--sans);letter-spacing:-.02em;margin:28px 0 8px}p{color:var(--dim);margin:8px 0 20px}
+h1{font:450 32px/1.2 var(--sans);letter-spacing:-.016em;margin:28px 0 8px}p{color:var(--dim);margin:8px 0 20px}
 .logo{display:inline-flex;align-items:center;gap:9px;font:600 17px/1 ui-monospace,Menlo,monospace;color:var(--ink);text-decoration:none}
 .logo span{color:var(--green)}
 .btn{display:inline-block;padding:8px 16px;background:var(--green);color:#fff;text-decoration:none;border-radius:var(--radius);font-weight:500}
 `;
 
 export const compactMessagePage = (title, text) =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(title)} · chat</title><meta name="robots" content="noindex"><link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><style>${NOT_FOUND_CSS}</style></head><body><main id="main" class="col"><a class="logo" href="/"><b>chat<span>.</span>flisk</b></a><h1>${esc(title)}</h1><p>${esc(text)}</p><a class="btn" href="/">Back to chat</a></main></body></html>`;
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(title)} · chat</title><meta name="robots" content="noindex"><link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1"><style>${NOT_FOUND_CSS}</style></head><body><main id="main" class="col"><a class="logo" href="/"><b>chat<span>.</span>flisk</b></a><h1>${esc(title)}</h1><p>${esc(text)}</p><a class="btn" href="/">Back to chat</a></main></body></html>`;
 
 export const notFoundPage = (title = 'Page not found', text = 'Nothing lives at this address.') =>
   compactMessagePage(title, text);

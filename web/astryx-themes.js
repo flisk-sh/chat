@@ -5,7 +5,8 @@
 
 import {neutralTheme as _astryxTheme0} from "@astryxdesign/theme-neutral/built";
 import "@astryxdesign/theme-neutral/theme.css";
-import "@astryxdesign/theme-neutral/fonts.css";
+// The theme's own typeface (Figtree, fonts.css) is not loaded: every Flisk site uses Flisk Sans, from the shared stylesheet the
+// page links (flisk-themes ADR 0001). Keep this line out when the file is generated again; test/flisk-sans.test.js checks it.
 
 export const themes = {
   "neutral": _astryxTheme0,
