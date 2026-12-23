@@ -78,7 +78,7 @@ function Profile({scheme, setScheme, explain, onExplain, onModel, onClose, data}
           : <Row icon={CodeBracketSquareIcon} label="Not signed in" description="Signing in with GitHub is optional. It keeps your chats and unlocks reviews of your pull requests." control={<SignIn />} />}
       </Group>
       {data?.canDelete && <Group title="Your data">
-        <Row icon={TrashIcon} label="Delete my data" description={<>Deletes everything chat stored under your login (pages, pictures, videos, saved keys and settings) and signs you out. Chats kept in this browser are cleared with this site's data in your browser. <a href="/privacy">What is stored</a></>}
+        <Row icon={TrashIcon} label="Delete my data" description={<>Deletes everything chat stored under your login (pages, pictures, videos, saved keys and settings) and signs you out. Chats kept in this browser are cleared with this site's data in your browser. <a href="https://flisk.si/privacy/">What is stored</a></>}
           control={<Button label="Delete my data" variant="secondary" onClick={deleteMine} />} />
       </Group>}
       <Group title="Appearance">

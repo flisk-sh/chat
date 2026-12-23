@@ -1451,7 +1451,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                 <Heading level={1} className="greet">{BOOT.embed ? 'Ask about what you see here' : !BOOT.login ? 'Make real websites and apps from a sentence' : guestHome ? 'Describe a website or app. Get a live link.' : 'What shall we make today?'}</Heading>
                 <Text color="secondary" className="sub">{BOOT.embed ? (hints.length ? 'Pick a question or type your own.' : 'Type a question.') : BOOT.login ? (guestHome ? 'Free, no sign-up. Pick an example or type your own.' : 'Ask a question, or describe a website or app.') : 'Flisk Chat makes them on a computer that is yours. You can look around first.'}</Text>
               </VStack></ChatMessageBubble>
-              <ChatMessageBubble variant="ghost"><Text type="supporting" color="secondary" className="ai-notice">{AI_NOTICE} <a href="/privacy">Privacy</a></Text></ChatMessageBubble>
+              <ChatMessageBubble variant="ghost"><Text type="supporting" color="secondary" className="ai-notice">{AI_NOTICE} <a href="https://flisk.si/privacy/">Privacy</a></Text></ChatMessageBubble>
               {!BOOT.login && <ChatMessageBubble variant="ghost"><VStack gap={1}><Button label="Start free with GitHub" variant="primary" className="next-cta" data-next-cta="" href={HERO_SIGNIN} /><Text type="supporting">No card. Free to start.</Text></VStack></ChatMessageBubble>}
               {/* An embed shows what the host page suggests, never the general starters (Website, Small app, Video...). */}
               {(BOOT.embed ? hints.length > 0 : true) && <ChatMessageBubble variant="ghost"><HStack className="chips" gap={2} wrap="wrap">
