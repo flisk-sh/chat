@@ -1,5 +1,5 @@
 // Turns the pages of tasks.mjs into photos: paper on a desk, at an angle, with a shadow and grain, the size a phone takes.
-//   bun evals/homework/render.mjs [folder]      default: evals/homework/pages, small JPEGs that are kept in the repository
+//   bun evals/homework/render.mjs      writes evals/homework/pages, small JPEGs that are kept in the repository
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { PAGES } from './tasks.mjs';
 
@@ -39,9 +39,9 @@ export async function renderPages(browser, { scale = 1, quality = 72, pages = PA
 
 if (import.meta.main) {
   const { chromium } = await import('playwright');
-  const dir = process.argv[2] || new URL('./pages/', import.meta.url).pathname;
+  const dir = new URL('./pages/', import.meta.url);
   mkdirSync(dir, { recursive: true });
   const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--disable-features=MacAppCodeSignClone'] });
-  try { for (const f of await renderPages(browser, { scale: 1.3, quality: 62 })) { writeFileSync(`${dir}/${f.name}`, f.buffer); console.log(f.name, Math.round(f.buffer.length / 1024), 'KB'); } }
+  try { for (const f of await renderPages(browser, { scale: 1.3, quality: 62 })) { writeFileSync(new URL(f.name, dir), f.buffer); console.log(f.name, Math.round(f.buffer.length / 1024), 'KB'); } }
   finally { await browser.close(); }
 }
