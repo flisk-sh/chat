@@ -1,3 +1,4 @@
+// gel:no-site-chrome draws a visitor's own site
 // The "app" layout: a working one-page app drawn from a blueprint of the service-definitions registry. Visitors add, change and
 // delete records; they stay in the visitor's browser (siteResponse's storage shim keeps them over a reload). No server runs.
 import { readableOn } from './colour.js';

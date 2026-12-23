@@ -1,3 +1,4 @@
+// gel:no-site-chrome draws a visitor's own site
 import { pageLangAttr } from './lang.js';
 
 export function cleanQuestions(raw, cleanText) {

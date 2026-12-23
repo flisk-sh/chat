@@ -1,3 +1,4 @@
+// gel:no-site-chrome draws a visitor's own site
 // A real shop, not a one-page site: a home page, collection pages, product pages and a cart, drawn on the Worker from a small spec.
 // The model sends words only ({"shop": {...}}: name, tagline, look, accent, collections). It never sends a product, a price, a
 // stock level or a link. The pages are drawn on every request from that spec plus whatever the source (src/shop-source.js) reads:

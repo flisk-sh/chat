@@ -1,3 +1,4 @@
+// gel:no-site-chrome draws a visitor's own site
 // Ready page layouts for show-only websites. The model sends only the words ({"site": {...}}) and chat draws the page, so a
 // small free model still gets a page that looks finished, works at phone width, and costs far fewer tokens than writing
 // a whole HTML file. Nothing here needs a computer: the page is made on the Worker and published like any other page.
