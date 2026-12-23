@@ -715,7 +715,8 @@ describe('model errors a person can act on', () => {
 describe('attached files', () => {
   test('cleanFiles flattens names, drops junk and caps the count', () => {
     const f = cleanFiles([{ name: '../../etc/passwd', content: 'x' }, { name: 'a b.csv', content: '1,2' }, { name: 'bad.bin', content: '***', b64: true }, { name: '', content: 'y' }, { name: 'c', content: 'c' }, { name: 'd', content: 'd' }]);
-    expect(f.map((x) => x.path)).toEqual(['passwd', 'a_b.csv']);
+    expect(f.map((x) => x.path)).toEqual(['passwd', 'a_b.csv', 'c', 'd']);
+    expect(cleanFiles(Array.from({ length: 12 }, (_, i) => ({ name: `${i}.txt`, content: 'x' })))).toHaveLength(10);
   });
   test('a file up to 5 MB is kept, the total of all files is 5 MB, and bigger ones are dropped', () => {
     const mb = (n) => 'A'.repeat(Math.ceil((n * 1024 * 1024 * 4) / 3 / 4) * 4);

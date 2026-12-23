@@ -65,3 +65,16 @@ something. `answers/made.json` holds the labelled cases; each bad one is a real 
 selfie of 2026-11-15, published with a broken image). CI runs them with the other answer checks.
 
 To check a published page by hand: `node evals/answers/made.mjs https://chat.flisk.si/s/<id>` (exit 1 when a picture is broken).
+
+## Homework from photos
+
+Ten pages of school tasks in Ukrainian with known answers (`homework/`, [ADR 0012](../docs/adr/0012-homework-quality-mark.md)). They go through the real `POST /api/run`, with the free models a person gets, and code checks the results. The mode is shown to people (`HOMEWORK` in `wrangler.toml`) only with a kept `result.json` that passes.
+
+```bash
+node evals/homework/run.mjs --answers=/tmp/answers     # everything: 7 of a guest's 10 free answers a day
+node evals/homework/run.mjs --only=pendulum,dark       # some pages
+node evals/homework/run.mjs --save                     # write result.json
+bun evals/homework/render.mjs                          # draw the photos again after a change in tasks.mjs
+```
+
+The photos are typeset pages photographed by code. Never put photos of a real person's workbook here: this repository is public.

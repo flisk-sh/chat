@@ -168,14 +168,15 @@ export function taskLimitBody(anon, now = new Date()) {
 // A task (a website, code, a video) thinks harder than a chat reply: the free AI is asked at medium reasoning effort, chat at low.
 export function answeredModel(model, defaults = { effort: 'medium' }) {
   let answered = false, tokens = 0, cost = 0;
-  const ask = async (messages, o = {}) => {
-    const r = await model(messages, { ...defaults, ...o });
+  // count(other): the same bookkeeping around another model that answers for this one (the free models that see photos).
+  const count = (other) => async (messages, o = {}) => {
+    const r = await other(messages, { ...defaults, ...o });
     if (!r?.error) answered = true;
     // What the calls so far used, for the trace of this task: counts only. Only a reply that reports it adds to it.
     if (r?.usage) { tokens += r.usage.tokens || 0; cost += r.usage.cost_micro || 0; }
     return r;
   };
-  return { ask, answered: () => answered, used: () => ({ ...(tokens ? { tokens } : {}), ...(cost ? { cost_micro: cost } : {}) }) };
+  return { ask: count(model), count, answered: () => answered, used: () => ({ ...(tokens ? { tokens } : {}), ...(cost ? { cost_micro: cost } : {}) }) };
 }
 
 // A run that ended in an error with no step that worked (no file written, nothing published, no computer started) built nothing: its free task is given back.

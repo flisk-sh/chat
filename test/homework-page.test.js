@@ -1,0 +1,120 @@
+// Homework from photos in the real page, in Ukrainian (docs/adr/0007 to 0012): ten heavy photos of readable pages are made smaller, one
+// press sends them, the next question has them again, and a line that breaks off ends in an error with a button to try again.
+import {expect, test} from 'bun:test';
+import {existsSync} from 'node:fs';
+import {chromium} from 'playwright';
+import {renderPages} from '../evals/homework/render.mjs';
+import {UK} from '../src/i18n-uk.js';
+import {handle} from '../src/index.js';
+import {newAnonLogin} from '../src/session.js';
+import {makeSession} from './sessions.js';
+import {PHOTO_BUDGET, PHOTO_KEEP, PHOTO_MAX_BYTES, photoShare} from '../web/src/shrink-photo.js';
+
+const executablePath = process.env.CHROMIUM_PATH || chromium.executablePath();
+const ORIGIN = 'https://chat.test';
+
+test('one photo may be big, ten together stay in the budget, however they are picked', () => {
+  expect(photoShare({used: 0, picking: 1, free: 9})).toBe(750_000);
+  expect(photoShare({used: 0, picking: 1, free: 0})).toBe(PHOTO_MAX_BYTES);
+  expect(photoShare({used: 0, picking: 10, free: 0})).toBe(PHOTO_BUDGET / 10);
+  let used = 0;
+  for (let i = 0; i < 10; i++) used += photoShare({used, picking: 1, free: 9 - i});
+  expect(used).toBeLessThanOrEqual(PHOTO_BUDGET);
+  expect(photoShare({used: 9e9, picking: 1, free: 0})).toBe(PHOTO_KEEP);
+});
+
+// The page as the server gives it, with only /api/ answered here.
+async function open(browser, path, lang, reply, homework = '1') {
+  const env = {PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', HOMEWORK: homework};
+  const cookie = (await makeSession(env, newAnonLogin())).split(';')[0];
+  const page = await browser.newPage({viewport: {width: 390, height: 844}, locale: lang});
+  page.setDefaultTimeout(8000);
+  const sent = [];
+  await page.route('**/*', async (route) => {
+    const url = new URL(route.request().url());
+    if (url.origin !== ORIGIN) return route.abort();
+    if (url.pathname === '/api/run') { sent.push(route.request().postDataJSON()); return route.fulfill({contentType: 'application/x-ndjson', body: reply.now}); }
+    if (url.pathname.startsWith('/api/')) return route.fulfill({json: {}});
+    const res = await handle(new Request(url, {headers: {cookie}}), env, {fetchImpl: async () => Response.json({})});
+    return route.fulfill({status: res.status, headers: Object.fromEntries([...res.headers].filter(([k]) => k !== 'content-security-policy')), body: Buffer.from(await res.arrayBuffer())});
+  });
+  await page.goto(ORIGIN + path);
+  await page.locator('input[type=file][multiple]').first().waitFor({state: 'attached'});
+  return {page, sent};
+}
+const LAUNCH = {executablePath, args: ['--disable-features=MacAppCodeSignClone']};
+const skip = !existsSync(executablePath);
+const line = (...events) => events.map((e) => JSON.stringify(e) + '\n').join('');
+
+test.skipIf(skip)('ten pages on a phone in Ukrainian: attach, press, give the measurements, a broken line, drop the photos', async () => {
+  const browser = await chromium.launch(LAUNCH);
+  try {
+    const reply = {now: line({type: 'answer', text: '| l, м | t, с |\n|---|---|\n| 0,25 | — |\n\nВиміряй час t.'}, {type: 'done'})};
+    const [{page, sent}, photos] = await Promise.all([open(browser, '/uk/', 'uk-UA', reply), renderPages(browser, {scale: 2.4, quality: 96})]);
+    // As heavy as a phone photo: ten of them are far over the 5 MB of a message.
+    expect(photos).toHaveLength(10);
+    expect(photos.reduce((n, p) => n + p.buffer.length, 0)).toBeGreaterThan(12_000_000);
+    const button = (name) => page.getByRole('button', {name, exact: true});
+    const ways = ['Solve it for me', 'Show two ways', 'Solve it with me'].map((k) => UK[k]);
+    await page.locator('input[type=file][multiple]').first().setInputFiles(photos);
+    await button(ways[0]).waitFor({timeout: 60000});
+    for (const name of ways) {
+      const box = await button(name).boundingBox();
+      expect(box.x >= 0 && box.x + box.width <= 390).toBe(true);
+    }
+    await page.getByText(UK['Homework in the photos?']).waitFor();
+    // The attached pages do not push the answer modes out of their row.
+    expect((await page.getByRole('radiogroup').first().boundingBox()).height).toBeLessThan(60);
+    if (process.env.HOMEWORK_SHOT) await page.screenshot({path: process.env.HOMEWORK_SHOT + '-1.png'});
+    await button(ways[0]).click();
+    await page.getByText('Виміряй час t.').first().waitFor();
+    expect(sent[0].homework).toEqual({way: 'solve', again: false, ui: 'uk'});
+    expect(sent[0].task).toBe(ways[0]);
+    expect(sent[0].files.map((f) => f.name)).toEqual(photos.map((p) => p.name));
+    const sizes = sent[0].files.map((f) => f.content.length * 0.75);
+    expect(sizes.reduce((a, b) => a + b, 0)).toBeLessThan(PHOTO_BUDGET * 1.1);
+    // Still readable: a page is at least 1500 pixels high.
+    const high = await page.evaluate((all) => Promise.all(all.map(async (c) => (await createImageBitmap(await (await fetch('data:image/jpeg;base64,' + c)).blob())).height)), sent[0].files.map((f) => f.content));
+    expect(Math.min(...high)).toBeGreaterThan(1500);
+    if (process.env.HOMEWORK_SHOT) for (const f of sent[0].files) await Bun.write(process.env.HOMEWORK_SHOT + '-small-' + f.name, Buffer.from(f.content, 'base64'));
+
+    // The person gives the measurements. The photos go along, and the page says that it keeps them.
+    const kept = page.getByText(UK['Photos kept for your next question']);
+    await kept.waitFor();
+    const box = page.locator('.astryx-chat-composer-input [contenteditable], .astryx-chat-composer-input textarea').first();
+    reply.now = line({type: 'thinking', step: 1, of: 1}, {type: 'delta', text: 'половина відповіді'});
+    await box.fill('10,1 с, 14,3 с і 18,2 с, заповни таблицю 1');
+    await box.press('Enter');
+    // The line broke off: the words stay, an error is shown in Ukrainian, and the retry sends the same photos.
+    await page.getByText(UK['The answer stopped before it was finished. Press Try again.']).first().waitFor();
+    if (process.env.HOMEWORK_SHOT) await page.screenshot({path: process.env.HOMEWORK_SHOT + '-2.png'});
+    expect(await page.getByText('половина відповіді').first().isVisible()).toBe(true);
+    expect([sent[1].homework, sent[1].files.length]).toEqual([{way: 'solve', again: true, ui: 'uk'}, 10]);
+    expect(sent[1].history.some((m) => m.content.includes('0,25'))).toBe(true);
+    reply.now = line({type: 'answer', text: 'таблиця готова'}, {type: 'done'});
+    await button(UK['Try again']).first().click();
+    await page.getByText('таблиця готова').first().waitFor();
+    expect([sent[2].homework, sent[2].files.length]).toEqual([{way: 'solve', again: true, ui: 'uk'}, 10]);
+
+    // Dropped photos do not go along any more.
+    await page.locator('.astryx-chat-composer').getByRole('button').filter({has: page.locator('svg')}).first().waitFor();
+    await kept.locator('xpath=ancestor-or-self::*[.//button][1]').locator('button').last().click();
+    await kept.waitFor({state: 'hidden'});
+    await box.fill('дякую');
+    await box.press('Enter');
+    for (let i = 0; i < 100 && sent.length < 4; i++) await Bun.sleep(50);
+    expect([sent[3].homework, sent[3].files]).toEqual([undefined, []]);
+  } finally { await browser.close(); }
+}, 120000);
+
+test.skipIf(skip)('in English the same choices are in English; switched off, a photo brings none (docs/adr/0012)', async () => {
+  const browser = await chromium.launch(LAUNCH);
+  try {
+    const [en, off] = await Promise.all([open(browser, '/', 'en-US', {now: ''}), open(browser, '/', 'en-US', {now: ''}, '0')]);
+    const photo = {name: 'p.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('/9j/4AAQSkZJRg==', 'base64')};
+    for (const {page} of [en, off]) await page.locator('input[type=file][multiple]').first().setInputFiles([photo]);
+    await en.page.getByRole('button', {name: 'Solve it for me', exact: true}).waitFor();
+    await off.page.getByText('p.jpg').first().waitFor();
+    expect(await off.page.getByRole('button', {name: 'Solve it for me', exact: true}).count()).toBe(0);
+  } finally { await browser.close(); }
+}, 40000);

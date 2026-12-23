@@ -1,0 +1,148 @@
+// Homework from photos (docs/adr/0007).
+import { afterEach, describe, expect, test } from 'bun:test';
+import { asksHomework } from '../src/homework-ask.js';
+import { NO_EYES, TOO_BIG, homeworkLang, homeworkOf as homeworkOfAll, homeworkPrompt, plainMaths, runHomework } from '../src/homework.js';
+import { cleanFiles } from '../src/loop.js';
+import { FREE_BUSY } from '../src/model.js';
+import { PHOTO_MODELS, PHOTO_WORKERS_AI, photoModel } from '../src/photo-model.js';
+
+const homeworkOf = (o) => homeworkOfAll({ on: true, ...o });
+const page = (name = 'a.jpg') => ({ name, type: 'image/jpeg', b64: true, content: 'AAAA' });
+const files = cleanFiles([page('a.jpg'), page('b.jpg')]);
+
+describe('what is a homework question', () => {
+  test('the words people send with photos of tasks', () => {
+    for (const t of ['Дай мені рішення лабораторної роботи', "розв'яжи ці задачі", 'Розв’яжи', 'домашнє завдання', 'зроби дз', 'виріши мені', 'реши задачи', 'сделай домашку', 'solve these', 'my homework', 'answer the questions']) expect([t, asksHomework(t)]).toEqual([t, true]);
+  });
+  test('other words with a photo are not homework', () => {
+    for (const t of ['make icons from this', 'що це за ліки?', 'describe this photo', 'дзвони мамі', 'what is this', 'resolve the merge conflict']) expect([t, asksHomework(t)]).toEqual([t, false]);
+  });
+  test('a press picks the way; words start "solve"; without a photo it is an ordinary message', () => {
+    expect(homeworkOf({ asked: { way: 'two' }, task: 'x', files })).toEqual({ way: 'two', again: false });
+    expect(homeworkOf({ asked: { way: 'nonsense' }, task: 'solve these', files })).toEqual({ way: 'solve', again: false });
+    expect(homeworkOf({ task: 'solve these', files: [] })).toBe(null);
+    expect(homeworkOf({ task: 'solve these', files, plugin: 'studio.ocr' })).toBe(null);
+  });
+  test('switched off, only the task set reaches it (docs/adr/0012)', () => {
+    expect(homeworkOf({ on: false, asked: { way: 'solve' }, task: 'solve these', files })).toBe(null);
+    expect(homeworkOf({ on: false, asked: { way: 'solve', trial: true }, task: 'solve these', files })).toEqual({ way: 'solve', again: false });
+  });
+  test('the next question keeps the photos, unless it asks for something else', () => {
+    const asked = { way: 'solve', again: true };
+    expect(homeworkOf({ asked, task: 'заповни таблицю 1', files })).toEqual({ way: 'solve', again: true });
+    expect(homeworkOf({ asked, task: 'build me a website for a bakery', files })).toBe(null);
+    expect(homeworkOf({ asked, task: 'weather in London', files })).toBe(null);
+  });
+});
+
+test('every way tells the model to fill tables, never to invent a measurement, and to write plain formulas', () => {
+  for (const way of ['solve', 'two', 'together']) {
+    const p = homeworkPrompt(way);
+    expect(p).toContain('Never make up a measurement');
+    expect(p).toContain('everything that depends on it: put —');
+    expect(p).toContain('write the whole table again');
+    expect(p).toContain('No LaTeX');
+  }
+  expect(homeworkPrompt('together')).toContain('Stop there and wait');
+});
+
+describe('the language of the answer (docs/adr/0010)', () => {
+  const past = [{ role: 'user', content: "розв'яжи ці задачі" }, { role: 'assistant', content: 'Ответ' }];
+  test('the words now, then earlier words, then the page language', () => {
+    expect(homeworkLang({ task: 'Дай мені рішення', ui: 'de' })).toBe('uk');
+    expect(homeworkLang({ task: 'solve these', ui: 'uk' })).toBe('uk');
+    expect(homeworkLang({ task: 'solve these', history: past })).toBe('uk');
+    expect(homeworkLang({ task: 'löse die Aufgaben für mich und zeig den Weg' })).toBe('de');
+  });
+  test('short Cyrillic is not guessed to be Russian', () => {
+    expect(homeworkLang({ task: 'заповни таблицю 1', ui: 'uk' })).toBe('uk');
+    expect(homeworkLang({ task: 'заповни таблицю 1', history: past })).toBe('uk');
+    expect(homeworkLang({ task: 'заповни таблицю 1' })).not.toBe('ru');
+  });
+  test('English says nothing about the wish: the pages decide', () => {
+    expect(homeworkLang({ task: 'solve these', ui: 'en' })).toBe('');
+    expect(homeworkPrompt('solve')).toContain('Write in the language of the pages');
+  });
+  test('the model is told the language, and the exception for a language lesson', async () => {
+    let system = '';
+    await runHomework({ homework: { way: 'solve' }, task: 'Розв’яжи за мене', files, free: true, see: async (m) => { system = m[0].content; return { text: 'x' }; } });
+    expect(system).toContain('Write everything in Ukrainian');
+    expect(system).toContain('stay in the language that is learned, and every explanation is in Ukrainian');
+  });
+  test('what chat adds itself is in Ukrainian too', async () => {
+    const big = { path: 'b', image: 'image/jpeg', content: 'A'.repeat(1_400_001) };
+    const r = await runHomework({ homework: { way: 'solve' }, task: 'Розв’яжи', files: [...files, big], free: true, see: async () => ({ text: 'x' }) });
+    expect(r.answer).toContain('не ввійшли у відповідь: 1 із 3');
+  });
+});
+
+describe('formulas a hand can copy', () => {
+  test('LaTeX becomes plain signs', () => {
+    expect(plainMaths('\\( v = \\frac{s}{t} \\)')).toBe('v = s / t');
+    expect(plainMaths('$$T = 2\\pi\\sqrt{\\frac{l}{g}}$$')).toBe('T = 2π√(l / g)');
+    expect(plainMaths('$x^2 + 3 \\cdot 10^{-8}$')).toBe('x² + 3 · 10⁻⁸');
+    expect(plainMaths('\\[ \\frac{a+b}{2} \\leq 5\\text{ м} \\]')).toBe('(a+b) / 2 ≤ 5 м');
+  });
+  test('money, code and unknown commands stay', () => {
+    expect(plainMaths('It costs $5 and $10.')).toBe('It costs $5 and $10.');
+    expect(plainMaths('C:\\temp')).toBe('C:\\temp');
+    expect(plainMaths('\\(\\unknown{x}\\)')).toBe('\\unknown{x}');
+  });
+});
+
+describe('runHomework', () => {
+  const go = async (see, o = {}) => {
+    const events = [];
+    const r = await runHomework({ homework: { way: 'solve' }, task: 'solve', files, free: true, see, emit: (e) => events.push(e), ...o });
+    return { r, events };
+  };
+  test('all pages go in one request, in order, with the chat before them', async () => {
+    let asked;
+    const { r, events } = await go(async (m) => { asked = m; return { text: 'done', by: PHOTO_MODELS[0] }; }, { history: [{ role: 'user', content: 'first' }, { role: 'assistant', content: 'table 1 is —' }, { role: 'user', content: 'solve' }] });
+    expect(asked.map((m) => m.role)).toEqual(['system', 'user', 'assistant', 'user']);
+    expect(asked[3].content.map((c) => c.text?.slice(0, 11) || c.type)).toEqual(['Page 1 of 2', 'image_url', 'Page 2 of 2', 'image_url', '<task>\nsolv']);
+    expect(r.answer).toBe('done');
+    expect(r.error).toBe(null);
+    expect(events.at(-1)).toEqual({ type: 'answer', text: 'done' });
+  });
+  test('an answer cut at the length limit goes on with the same model', async () => {
+    const seen = [];
+    const { r } = await go(async (m, o) => { seen.push(o.only); return seen.length === 1 ? { text: 'Task 1. ', cut: true, by: 'm1' } : { text: 'Task 2.', by: 'm1' }; });
+    expect(seen).toEqual([undefined, 'm1']);
+    expect(r.answer).toBe('Task 1. Task 2.');
+  });
+  test('an answer that never ends is kept and marked as not finished', async () => {
+    const { r, events } = await go(async () => ({ text: 'x', cut: true, by: 'm1' }));
+    expect(r.answer).toBe('xxx');
+    expect(events.at(-1).type).toBe('error');
+  });
+  test('a second model starts clean: the half answer of the first goes away', async () => {
+    const { events } = await go(async (m, o) => { o.onDelta('half'); o.onReroute('a is busy, switching to b'); o.onDelta('whole'); return { text: 'whole', by: 'b' }; });
+    expect(events.map((e) => e.type)).toEqual(['thinking', 'delta', 'retry', 'reroute', 'delta', 'model', 'answer']);
+  });
+  test('it says so when the AI cannot see, or the photos are too big', async () => {
+    const never = async () => { throw new Error('asked'); };
+    expect((await go(never, { free: false, vision: false })).r.error).toBe(NO_EYES);
+    expect((await go(never, { files: [{ path: 'a', image: 'image/jpeg', content: 'A'.repeat(1_400_001) }] })).r.error).toBe(TOO_BIG);
+  });
+});
+
+describe('the free models that see', () => {
+  const ok = (text) => Response.json({ choices: [{ message: { content: text }, finish_reason: 'stop' }] });
+  const messages = [{ role: 'user', content: [{ type: 'text', text: 'x' }] }];
+  test('a busy one is skipped, and the page hears about it', async () => {
+    const asked = [], notes = [];
+    const see = photoModel({ OPENROUTER_KEY: 'k'.repeat(20) }, async (_u, init) => { const b = JSON.parse(init.body); asked.push([b.model, b.max_tokens]); return asked.length === 1 ? Response.json({ error: { message: 'rate limit', code: 429 } }, { status: 429 }) : ok('hi'); });
+    const r = await see(messages, { onReroute: (t) => notes.push(t) });
+    expect(r).toMatchObject({ text: 'hi', by: PHOTO_MODELS[1] });
+    expect(asked).toEqual([[PHOTO_MODELS[0], 8000], [PHOTO_MODELS[1], 8000]]);
+    expect(notes).toEqual(['gemma-4-31b-it is busy, switching to gemma-4-26b-a4b-it']);
+  });
+  test('Workers AI is the last one, and all of them failing is "busy"', async () => {
+    const run = [];
+    const env = { AI: { run: async (m) => { run.push(m); return { response: 'from cloudflare' }; } } };
+    expect(await photoModel(env)(messages)).toMatchObject({ text: 'from cloudflare', by: PHOTO_WORKERS_AI });
+    expect(run).toEqual([PHOTO_WORKERS_AI]);
+    expect(await photoModel({})(messages)).toEqual({ error: FREE_BUSY, kind: 'busy' });
+  });
+});

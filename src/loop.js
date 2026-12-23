@@ -641,7 +641,7 @@ const clip = (s, n = OUT_CHARS) => {
 
 
 
-export const MAX_FILES = 3;
+export const MAX_FILES = 10; // docs/adr/0008
 export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 // All attached files together. Fleet moves at most 256 KB per call, so a file goes to the computer in parts, one call each,
 // and Workers Free stops a run at 50 subrequests: 5 MB is about 28 parts, which leaves room for the task's own steps.
@@ -1050,7 +1050,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       // Words go out as the model writes them (Workers AI streams); the finished answer then replaces them on the page.
       const say = stream ? sayStreamer(emit) : null;
       if (say) say.proseOnly = !genui;
-      const reply = await model(messages, { ...(lang ? { lang } : {}), ...(say ? { onDelta: say } : {}), onReroute: reroute });
+      const reply = await model(messages, { ...(lang ? { lang } : {}), ...(say ? { onDelta: say } : {}), onReroute: (text) => { if (say?.sent()) { say.reset(); emit({ type: 'retry' }); } reroute(text); } });
       // A backup model answered: the page names it once, so the person knows who wrote the answer.
       const byName = reply.error ? '' : modelShown(reply.by);
       if (byName && byName !== shownModel) { shownModel = byName; emit({ type: 'model', name: byName }); }
@@ -1066,7 +1066,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       }
       // A provider hiccup (HTTP 5xx, overloaded, a dropped connection) is nearly always gone a few seconds later. Without a
       // retry one bad answer ended a build halfway and stopped its computer, so wait and ask again, twice per task at most.
-      if (reply.kind === 'provider' && providerRetries < 2) {
+      if (reply.kind === 'provider' && !reply.timedOut && providerRetries < 2) {
         providerRetries++;
         stats.provider++;
         emit({ type: 'retry' });

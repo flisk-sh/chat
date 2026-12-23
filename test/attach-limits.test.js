@@ -7,8 +7,8 @@ const f = (name, size) => ({name, size});
 
 test('the limit is 5,000,000 bytes, so the "5 MB" in the menu is true (#648)', () => {
   expect(MAX_TOTAL_BYTES).toBe(5_000_000);
-  expect(MAX_FILES).toBe(3);
-  expect(page).toContain('Attach files (up to 3, 5 MB in all)');
+  expect(MAX_FILES).toBe(10);
+  expect(page).toContain('Attach files (up to 10, 5 MB in all)');
   expect(page).toContain('5e6');
 });
 
@@ -35,21 +35,24 @@ test('a file that takes the total over the limit says what the total would be', 
   expect(r.rejected).toEqual(['b.bin would make 5.5 MB in all. Files can total up to 5 MB.']);
 });
 
-test('the file past the third is named as left out, and the kept ones are listed (#648)', () => {
+// Seven files are attached already, so three more fit.
+const seven = Array.from({length: 7}, (_, i) => f('h' + i, 1));
+
+test('the file past the tenth is named as left out, and the kept ones are listed (#648)', () => {
   const picked = [f('s1.bin', 1000), f('s2.bin', 1000), f('s3.bin', 1000), f('s4.bin', 1000)];
-  const r = planAttach([], picked);
+  const r = planAttach(seven, picked);
   expect(r.take.map((x) => x.name)).toEqual(['s1.bin', 's2.bin', 's3.bin']);
   expect(r.left).toEqual(['s4.bin']);
   expect(attachNotice({kept: ['s1.bin', 's2.bin', 's3.bin'], left: r.left, rejected: r.rejected}))
-    .toBe('Attached s1.bin, s2.bin, s3.bin. Left out s4.bin (3 files at most).');
+    .toBe('Attached s1.bin, s2.bin, s3.bin. Left out s4.bin (10 files at most).');
 });
 
-test('with all three slots taken, nothing is attached and every picked file is left out', () => {
-  const have = [f('a', 1), f('b', 1), f('c', 1)];
+test('with all ten slots taken, nothing is attached and every picked file is left out', () => {
+  const have = [...seven, f('a', 1), f('b', 1), f('c', 1)];
   const r = planAttach(have, [f('d.bin', 1000), f('e.bin', 1000)]);
   expect(r.take).toEqual([]);
   expect(r.left).toEqual(['d.bin', 'e.bin']);
-  expect(attachNotice({kept: [], left: r.left, rejected: r.rejected})).toBe('Left out d.bin, e.bin (3 files at most).');
+  expect(attachNotice({kept: [], left: r.left, rejected: r.rejected})).toBe('Left out d.bin, e.bin (10 files at most).');
 });
 
 test('no notice when everything fits', () => {
@@ -60,9 +63,9 @@ test('no notice when everything fits', () => {
 
 test('a refused file and a left-out file are both reported together', () => {
   const picked = [f('big.bin', 6_000_000), f('ok.bin', 10), f('x.bin', 10), f('y.bin', 10)];
-  const r = planAttach([], picked);
+  const r = planAttach(seven, picked);
   expect(attachNotice({kept: ['ok.bin', 'x.bin'], left: r.left, rejected: r.rejected}))
-    .toBe('big.bin is 6 MB. Files can total up to 5 MB. Attached ok.bin, x.bin. Left out y.bin (3 files at most).');
+    .toBe('big.bin is 6 MB. Files can total up to 5 MB. Attached ok.bin, x.bin. Left out y.bin (10 files at most).');
 });
 
 test('the classic page says the same things as the app', () => {
@@ -115,11 +118,11 @@ function chipBox() {
 
 test('the left-out notice is still there after every accepted file has finished reading (#648)', () => {
   const b = chipBox();
-  b.fileNote('Attached s1.txt, s2.txt, s3.txt. Left out s4.txt (3 files at most).');
+  b.fileNote('Attached s1.txt, s2.txt, s3.txt. Left out s4.txt (10 files at most).');
   b.load('s1.txt');
   b.load('s2.txt');
   b.load('s3.txt');
-  expect(b.names()).toEqual(['s1.txt', 's2.txt', 's3.txt', 'NOTE Attached s1.txt, s2.txt, s3.txt. Left out s4.txt (3 files at most).']);
+  expect(b.names()).toEqual(['s1.txt', 's2.txt', 's3.txt', 'NOTE Attached s1.txt, s2.txt, s3.txt. Left out s4.txt (10 files at most).']);
 });
 
 test('removing a chip keeps the notice, and the notice goes after its five seconds', () => {

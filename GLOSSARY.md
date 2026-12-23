@@ -5,3 +5,7 @@
 - **Run id**: the number of a row in `task_runs`. A Discord alert carries it instead of the task's words; the admin route turns it into the row.
 - **Delete my data**: `POST /account/delete`; removes every row stored under a login (`PERSONAL_TABLES` in `src/forget.js`).
 - **AI mark**: the XMP `trainedAlgorithmicMedia` metadata written into pictures and videos the AI made (`src/ai-mark.js`).
+- **Homework question**: photos of school tasks sent to be solved. Its own path, with no computer and no tools (`src/homework.js`, [ADR 0007](docs/adr/0007-homework-from-photos.md)).
+- **Way**: how a homework question is solved: `solve`, `two` or `together`.
+- **Kept photos**: the photos of the last homework question, held in the page's memory so the next question can use them.
+- **Task set**: the ten pages with known answers that homework must pass before people see it (`evals/homework`, [ADR 0012](docs/adr/0012-homework-quality-mark.md)).

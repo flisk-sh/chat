@@ -312,6 +312,9 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 .astryx-chat-composer.one-row > .astryx-chat-composer-drawer { display: block !important; padding: 12px 16px 40px !important; /* Astryx's own: the bottom 40px sit under the row */ }
 .astryx-chat-composer.one-row > .astryx-chat-composer-drawer > div, .astryx-chat-composer.one-row > .astryx-chat-composer-drawer > div > div { display: block !important; min-height: 0 !important; grid-column: auto !important; grid-row: auto !important; align-self: auto !important; justify-self: stretch !important; margin-inline: 0 !important; }
 /* Held ⌘: the shortcut list is a row inside the composer's own drawer; items wrap, nothing is clipped (docs/adr/0002). */
+/* The pages of a homework question: one row that scrolls sideways. */
+.homework-files { display: flex; gap: var(--spacing-1); max-width: 100%; min-width: 0; overflow-x: auto; }
+.homework-files > * { flex: none; }
 .cmd-hints { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-1) var(--spacing-3); min-width: 0; max-width: 100%; }
 .cmd-hint { display: inline-flex; align-items: center; gap: var(--spacing-1); min-width: 0; }
 /* ⌘K: the composer's drawer holds a filter and the grouped choices. */
