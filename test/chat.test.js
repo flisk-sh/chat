@@ -1434,16 +1434,11 @@ describe('looks', () => {
     // Every look draws text in Flisk Sans (shared stylesheet, flisk-themes ADR 0001), then the system stack: no Inter or Geist download for text.
     expect(html).toContain("--sans:'Flisk Sans',-apple-system-body,ui-sans-serif,-apple-system,system-ui,'Segoe UI',Helvetica,'Apple Color Emoji',Arial,sans-serif,'Segoe UI Emoji','Segoe UI Symbol'");
     expect(html).not.toContain('family=Inter');
-    // Google Fonts stylesheet requests at most 3 font families (only Geist Mono now) (#195)
-    const fontLink = html.match(/https:\/\/fonts\.googleapis\.com\/css2\?[^"']+/)?.[0] ?? '';
-    const families = [...fontLink.matchAll(/family=([^&]+)/g)].map((m) => decodeURIComponent(m[1].split(':')[0].replace(/\+/g, ' ')));
-    expect(families.length).toBeGreaterThan(0);
-    expect(families.length).toBeLessThanOrEqual(3);
-    expect(families).not.toContain('Inter');
-    expect(families).not.toContain('Inter Tight');
-    expect(families).not.toContain('Geist');
+    // Code is JetBrains Mono from the same stylesheet, so no page asks Google Fonts for anything (flisk-themes ADR 0003).
+    expect(html).not.toContain('fonts.googleapis.com');
+    expect(html).toContain("--mono:'JetBrains Mono',");
     // The left sidebar (chats) is monospace.
-    expect(html).toContain('.side{--sans:ui-monospace,"SFMono-Regular","SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-family:var(--sans)}');
+    expect(html).toContain('.side{--sans:\'JetBrains Mono\',ui-monospace,"SFMono-Regular","SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-family:var(--sans)}');
     const csp = res.headers.get('content-security-policy');
     expect(csp).toMatch(/script-src [^;]*https:\/\/cdn\.jsdelivr\.net\/npm\/three@0\.181\.0\/build\/(;| )/);
     expect(csp).toMatch(/img-src [^;]*https:\/\/cdn\.jsdelivr\.net\/gh\/mrdoob\/three\.js@r181\/examples\/textures\/planets\//);

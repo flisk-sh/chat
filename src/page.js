@@ -77,14 +77,14 @@ export function cleanModels(list) {
 const CSS = `
 :root{--bg:#F7F6F2;--panel:#fff;--side:#F0EEE7;--line:#E3E0D6;--line2:#D3D0C5;--ink:#1B1B18;--dim:#6B6960;--soft:#6C6A61;--green:#2F7D4A;--green-d:#246139;--tint:#EAF3DE;--warn:#B54708;--red:#B42318;
 --t0:#F6D2C2;--t0i:#712B13;--t1:#F7E3B0;--t1i:#633806;--t2:#C9EDE4;--t2i:#085041;--t3:#F4D3E1;--t3i:#72243E;
---sans:'Flisk Sans',-apple-system-body,ui-sans-serif,-apple-system,system-ui,'Segoe UI',Helvetica,'Apple Color Emoji',Arial,sans-serif,'Segoe UI Emoji','Segoe UI Symbol';--mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,monospace;--radius:4px}
+--sans:'Flisk Sans',-apple-system-body,ui-sans-serif,-apple-system,system-ui,'Segoe UI',Helvetica,'Apple Color Emoji',Arial,sans-serif,'Segoe UI Emoji','Segoe UI Symbol';--mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,monospace;--radius:4px}
 *{box-sizing:border-box}html,body{height:100%}body{display:flex;flex-direction:column}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);overflow:hidden}
 .skip-link{position:absolute;left:-9999px;top:0;z-index:100;padding:10px 14px;background:var(--panel);color:var(--ink);border:1px solid var(--line2);font:600 13px var(--sans)}.skip-link:focus{left:12px;top:12px;outline:2px solid var(--green);outline-offset:2px}
 a{color:var(--green)}button{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--green);outline-offset:2px}
 .app{display:grid;grid-template-columns:264px minmax(0,1fr);flex:1;min-height:0}
-.side{--sans:ui-monospace,"SFMono-Regular","SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-family:var(--sans)}.side button,.side input,.side textarea,.side select{font-family:inherit}.side{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding:14px 12px;gap:10px}
+.side{--sans:'JetBrains Mono',ui-monospace,"SFMono-Regular","SF Mono",Menlo,Consolas,"Liberation Mono",monospace;font-family:var(--sans)}.side button,.side input,.side textarea,.side select{font-family:inherit}.side{background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0;padding:14px 12px;gap:10px}
 .brand{display:flex;align-items:center;justify-content:space-between;padding:2px 4px}
 .logo{display:inline-flex;align-items:center;gap:9px;font:600 17px/1 var(--mono);color:var(--ink);text-decoration:none;letter-spacing:-.01em}.logo span{color:var(--green)}
 .newchat{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;border:0;border-radius:var(--radius);background:var(--green);color:#fff;font-weight:500;padding:10px;cursor:pointer}
@@ -573,7 +573,7 @@ html .side .newchat,html .side .search{display:flex;align-items:center;justify-c
 @media (max-width:860px){.sidecollapse,.sideexpand{display:none!important}}
 `;
 
-const FONTS = '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1"><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500;600&display=swap">';
+const FONTS = '<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2">';
 // The product's own mark is the delivered file src/icon.js (flisk-sh/flisk-emoji). Inline use is sized and hidden from screen readers.
 const brand = (n) => ICON_SVG.replace(' role="img" aria-label="Flisk Chat"', '').replace('<svg ', `<svg width="${n}" height="${n}" aria-hidden="true" focusable="false" `);
 // The chat bubble, inline on every page and served on its own at /favicon.ico (#627).
@@ -636,7 +636,7 @@ export const homePage = () =>
 
 // A page of written text (the privacy page): the title, then the body as HTML that the caller has already escaped.
 export const documentPage = (title, bodyHtml) =>
-  shell(`${title} · chat`, `<main id="main" class="col" style="padding-top:8vh;overflow:auto;flex:1;min-height:0;width:100%;max-width:760px"><style>.doc h1{font:450 32px/1.2 var(--sans);letter-spacing:-.016em;margin:28px 0 8px}.doc h2{font:450 20px/1.3 var(--sans);letter-spacing:-.016em;margin:28px 0 8px}.doc p,.doc li{color:var(--ink);line-height:1.6;margin:8px 0}.doc ul{padding-left:22px}.doc code{font:13px ui-monospace,Menlo,monospace;background:rgba(127,127,127,.15);padding:1px 4px;border-radius:var(--radius)}.doc a{color:var(--green)}</style>${LOGO}<div class="doc">${bodyHtml}</div><p style="margin-top:28px"><a class="btn" href="/">Back to chat</a></p></main>`);
+  shell(`${title} · chat`, `<main id="main" class="col" style="padding-top:8vh;overflow:auto;flex:1;min-height:0;width:100%;max-width:760px"><style>.doc h1{font:450 32px/1.2 var(--sans);letter-spacing:-.016em;margin:28px 0 8px}.doc h2{font:450 20px/1.3 var(--sans);letter-spacing:-.016em;margin:28px 0 8px}.doc p,.doc li{color:var(--ink);line-height:1.6;margin:8px 0}.doc ul{padding-left:22px}.doc code{font:13px 'JetBrains Mono',ui-monospace,Menlo,monospace;background:rgba(127,127,127,.15);padding:1px 4px;border-radius:var(--radius)}.doc a{color:var(--green)}</style>${LOGO}<div class="doc">${bodyHtml}</div><p style="margin-top:28px"><a class="btn" href="/">Back to chat</a></p></main>`);
 
 export const messagePage = (title, text) =>
   shell(`${title} · chat`, `<main id="main" class="col" style="padding-top:14vh;overflow:auto;flex:1;min-height:0;width:100%">${LOGO}<h1 style="font:450 32px/1.2 var(--sans);letter-spacing:-.016em;margin:28px 0 8px">${esc(title)}</h1><p style="color:var(--dim)">${esc(text)}</p><a class="btn" href="/">Back to chat</a></main>`);
@@ -646,13 +646,13 @@ const NOT_FOUND_CSS = `
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);min-height:100vh;display:flex;flex-direction:column}
 .col{max-width:780px;margin:0 auto;padding:14vh 24px 24px;width:100%}
 h1{font:450 32px/1.2 var(--sans);letter-spacing:-.016em;margin:28px 0 8px}p{color:var(--dim);margin:8px 0 20px}
-.logo{display:inline-flex;align-items:center;gap:9px;font:600 17px/1 ui-monospace,Menlo,monospace;color:var(--ink);text-decoration:none}
+.logo{display:inline-flex;align-items:center;gap:9px;font:600 17px/1 'JetBrains Mono',ui-monospace,Menlo,monospace;color:var(--ink);text-decoration:none}
 .logo span{color:var(--green)}
 .btn{display:inline-block;padding:8px 16px;background:var(--green);color:#fff;text-decoration:none;border-radius:var(--radius);font-weight:500}
 `;
 
 export const compactMessagePage = (title, text) =>
-  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(title)} · chat</title><meta name="robots" content="noindex"><link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=1"><style>${NOT_FOUND_CSS}</style></head><body><main id="main" class="col"><a class="logo" href="/"><b>chat<span>.</span>flisk</b></a><h1>${esc(title)}</h1><p>${esc(text)}</p><a class="btn" href="/">Back to chat</a></main></body></html>`;
+  `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${esc(title)} · chat</title><meta name="robots" content="noindex"><link rel="icon" href="/favicon.ico"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2"><style>${NOT_FOUND_CSS}</style></head><body><main id="main" class="col"><a class="logo" href="/"><b>chat<span>.</span>flisk</b></a><h1>${esc(title)}</h1><p>${esc(text)}</p><a class="btn" href="/">Back to chat</a></main></body></html>`;
 
 export const notFoundPage = (title = 'Page not found', text = 'Nothing lives at this address.') =>
   compactMessagePage(title, text);

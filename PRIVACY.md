@@ -50,7 +50,7 @@ No sale of data, no advertising, no profile of you is made from any of these.
 - Voice: what you say is turned into text by Cloudflare Workers AI. What is read aloud goes to a speech service (Microsoft's, through the voice library chat uses).
 - Sign-in: login.flisk.si and GitHub. Chat also asks GitHub's public API for the account number and age behind a login name it already stores.
 - Counting visits: the page loads a counter from flisk.sh and sends page views to analytics.flisk.si.
-- Fonts: the typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com, with its stylesheet from flisk.si), so GitHub receives your IP address. The classic page at /classic and the written pages (this one) also load their code font, Geist Mono, from Google (fonts.googleapis.com), so Google sees your network address there. The Flisk bar loads its fonts from flisk.si.
+- Fonts: the typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com, with its stylesheet from flisk.si), so GitHub receives your IP address. The code font, JetBrains Mono, loads the same way. The Flisk bar loads its fonts from flisk.si.
 - Discord: when a task fails or comes out weak, a private channel gets a line with the reason (a short label), counts, and a run number. Never the task, the answer or any of your words. Whoever has admin access can look the run up by its number in the 90 days of `task_runs`.
 - Problems are reported to traces.flisk.si as a short label with no prompt, answer or name.
 - Cloudflare hosts the site and sees every request.
