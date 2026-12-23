@@ -1,6 +1,6 @@
 // What can be attached to a task, and what to say when something is left out. The classic page (src/page.js) repeats
 // these numbers and strings inline because it cannot import this file; test/attach-limits.test.js keeps the two in step.
-export const MAX_FILES = 3;
+export const MAX_FILES = 10; // docs/adr/0008
 // Decimal, so the "5 MB" shown in the menu and the limit agree: 5 MiB would let 5,242,880 B through under a "5 MB" label.
 export const MAX_TOTAL_BYTES = 5_000_000;
 

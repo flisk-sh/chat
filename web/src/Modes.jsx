@@ -68,7 +68,7 @@ export function AnswerBar({value, onChange}) {
   const narrow = useNarrow();
   return (
     <HStack gap={3} vAlign="center" wrap="wrap">
-      <SegmentedControl size="sm" value={value} onChange={(v) => onChange(v)} aria-label="How to answer">
+      <SegmentedControl size="sm" value={value} onChange={(v) => onChange(v)} label="How to answer">
         {ANSWER_MODES.map((m) => <SegmentedControlItem key={m.id} value={m.id} label={narrow ? SHORT[m.id] : m.name} isLabelHidden={narrow && value !== m.id} aria-label={m.name} icon={<Icon icon={m.icon} size="sm" />} />)}
       </SegmentedControl>
     </HStack>

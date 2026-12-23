@@ -91,17 +91,42 @@ export const modelFor = (prov) => lsGet('chat_model_' + prov);
 const COGITO = 'application/vnd.flisk.cogito+ndjson';
 export const cogitoOn = () => { try { return new URLSearchParams(location.search).get('cogito') !== '0'; } catch (e) { return true; } };
 const fromFrame = (f) => ('x' in f ? f.x : 't' in f ? { type: 'delta', text: f.t } : 'd' in f ? { type: 'done', ms: f.ms, error: f.err } : null);
-export async function runTask(payload, onEv, signal) {
-  const res = await fetch('/api/run', { signal, method: 'POST', headers: { 'content-type': 'application/json', accept: cogitoOn() ? COGITO : 'application/x-ndjson' }, body: JSON.stringify(payload) });
+// The server sends a ping every 10 s while it works, so this long with nothing means the line is dead (docs/adr/0009).
+export const QUIET_MS = 45_000;
+// Calls onDead after `ms` without a beat(). A phone stops timers while the page is in the background, so a timer that rings much too
+// late first gives the line a short second chance.
+export function watchLine(onDead, ms = QUIET_MS) {
+  let t, due = 0;
+  const arm = (wait) => { clearTimeout(t); due = Date.now() + wait; t = setTimeout(ring, wait); };
+  const ring = () => { if (Date.now() - due > 5000) arm(Math.min(ms, 15_000)); else onDead(); };
+  arm(ms);
+  return { beat: (wait = ms) => arm(wait), stop: () => clearTimeout(t) };
+}
+// `cut` in the result: the stream ended with no `done`, so the answer is not whole.
+export async function runTask(payload, onEv, signal, { quietMs = QUIET_MS } = {}) {
+  const body = JSON.stringify(payload);
+  const line = new AbortController();
+  const stop = () => line.abort(signal.reason);
+  if (signal?.aborted) stop(); else signal?.addEventListener('abort', stop, { once: true });
+  // The first wait also covers the upload of the photos, at 25 KB a second.
+  const watch = watchLine(() => line.abort(new Error('the line went quiet')), quietMs);
+  watch.beat(quietMs + body.length / 25);
+  try { return await readRun(body, onEv, line.signal, watch); }
+  finally { watch.stop(); signal?.removeEventListener('abort', stop); }
+}
+async function readRun(sendBody, onEv, signal, watch) {
+  const res = await fetch('/api/run', { signal, method: 'POST', headers: { 'content-type': 'application/json', accept: cogitoOn() ? COGITO : 'application/x-ndjson' }, body: sendBody });
+  watch.beat();
   if (!res.ok || !res.body) return { status: res.status, body: await res.json().catch(() => ({})) };
   // Decode by what came back, not by what was asked for: an older server or a proxy may answer in chat's own events.
   const co = (res.headers.get('content-type') || '').includes(COGITO);
   const rd = res.body.getReader();
   const dec = new TextDecoder();
-  let buf = '';
+  let buf = '', whole = false;
   for (;;) {
     const { value, done } = await rd.read();
     if (done) break;
+    watch.beat();
     buf += dec.decode(value, { stream: true });
     let i;
     while ((i = buf.indexOf('\n')) >= 0) {
@@ -111,10 +136,12 @@ export async function runTask(payload, onEv, signal) {
       let ev;
       try { ev = JSON.parse(line); } catch (e) { continue; }
       if (co) { ev = fromFrame(ev); if (!ev) continue; }
+      if (ev.type === 'ping') continue;
+      if (ev.type === 'done' || ev.type === 'error' || ev.type === 'needcomputer') whole = true;
       onEv(ev);
     }
   }
-  return { status: 200 };
+  return whole ? { status: 200 } : { status: 200, cut: true };
 }
 
 // One model call that corrects an interface program (docs/adr/0004). Gives the patch, or '' when there is none.
@@ -150,9 +177,12 @@ export function runInBrowser(payload, onEv, signal) {
   return new Promise((resolve, reject) => {
     let over = false;
     const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/run');
+    const watch = watchLine(() => fin(null, new Error('The line to chat went quiet. Try again.')));
+    watch.beat(QUIET_MS + JSON.stringify(payload).length / 25);
     const fin = (v, e) => {
       if (over) return;
       over = true;
+      watch.stop();
       signal.removeEventListener('abort', abort);
       try { ws.close(); } catch (x) { /* already closed */ }
       if (e) reject(e); else resolve(v);
@@ -167,7 +197,9 @@ export function runInBrowser(payload, onEv, signal) {
     };
     ws.onmessage = async (m) => {
       let ev;
+      watch.beat();
       try { ev = JSON.parse(m.data); } catch (e) { return; }
+      if (ev.type === 'ping') return;
       if (ev.type === 'pod_call') {
         let out;
         try { out = { data: await podCall(ev) }; } catch (e) { out = { error: String((e && e.message) || e) }; }

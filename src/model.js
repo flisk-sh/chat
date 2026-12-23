@@ -1,5 +1,6 @@
 import { readAiStream } from './say-stream.js';
 import { fence } from './safety.js';
+import { BACKUP_LIMITS, DeadlineError, FREE_LIMITS, HELPER_MS, OWN_KEY_LIMITS, WORKERS_AI_MS, withDeadline } from './deadline.js';
 import { backupUiSystem, dropUiSection } from './openui-prompt.js';
 // Calling a model: which provider a choice means (the free AI, or the visitor's own key), the free fallback
 // chain behind Wolf (OpenRouter, Workers AI, Pollinations), and how a failed call is explained. loop.js only asks.
@@ -74,12 +75,15 @@ export function usageFrom(u) {
   return tokens || cost_micro ? { tokens, cost_micro } : null;
 }
 
-async function readStream(res, onDelta) {
+// limits: { first, idle } in ms (src/deadline.js). alive(line): does this line show that the model is at work?
+async function readStream(res, onDelta, { first, idle, alive }) {
   const rd = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '', text = '', finish = '', error = null, usage = null;
+  let until = Date.now() + first;
   const line = (raw) => {
     const l = raw.trim();
+    if (l && alive(l)) until = Date.now() + idle;
     if (!l.startsWith('data:')) return;
     const data = l.slice(5).trim();
     if (!data || data === '[DONE]') return;
@@ -93,7 +97,7 @@ async function readStream(res, onDelta) {
     usage = usageFrom(j?.usage) || usage;
   };
   for (;;) {
-    const { value, done } = await rd.read();
+    const { value, done } = await withDeadline(rd.read(), Math.max(1, until - Date.now()), 'the model', () => { rd.cancel().catch(() => {}); });
     if (done) break;
     buf += dec.decode(value, { stream: true });
     let i;
@@ -104,12 +108,17 @@ async function readStream(res, onDelta) {
 }
 
 // Calls one model (OpenAI-compatible). Errors come back as { error }. A second argument { onDelta } streams the answer.
-function oneModel(env = {}, fetchImpl = fetch, chosen = { ai: 'wolf', free: true }) {
+export function oneModel(env = {}, fetchImpl = fetch, chosen = { ai: 'wolf', free: true }) {
   const url = chosen.free ? env.INFERENCE_URL || 'https://inference.flisk.si/v1/chat/completions' : chosen.url;
   const model = chosen.free ? env.INFERENCE_MODEL || 'flisk-wolf-chat' : chosen.model;
   const key = chosen.free ? env.INFERENCE_KEY : chosen.key;
   // Claude 5 thinks before it answers and thinking counts against max_tokens, so a Claude key gets room for both.
-  const maxTokens = chosen.free ? 2048 : chosen.referer ? 1024 /* 2048 for an interface */ : chosen.ai === 'anthropic' ? 16000 : 4096;
+  const maxTokens = chosen.maxTokens || (chosen.free ? 2048 : chosen.referer ? 1024 /* 2048 for an interface */ : chosen.ai === 'anthropic' ? 16000 : 4096);
+  // A model that goes quiet is given up, so the next one can answer (docs/adr/0009). OpenRouter sends ": OPENROUTER PROCESSING"
+  // comments while it only queues the request, so for a backup a comment is no sign of life.
+  const limits = chosen.free ? FREE_LIMITS : chosen.referer || chosen.ms ? BACKUP_LIMITS : OWN_KEY_LIMITS;
+  const alive = chosen.referer ? (l) => l.startsWith('data:') : () => true;
+  const timedOut = (e) => (e instanceof DeadlineError ? { timedOut: true } : {});
   // The free model is another Worker on our own domain: Cloudflare refuses a Worker calling it by its public address
   // (error 1033), so the call goes through a service binding when there is one.
   const call = chosen.free && env.INFERENCE ? (u, init) => env.INFERENCE.fetch(u, init) : fetchImpl;
@@ -133,14 +142,18 @@ function oneModel(env = {}, fetchImpl = fetch, chosen = { ai: 'wolf', free: true
     // with that setting fixed. (Anthropic's docs: platform.claude.com/docs/en/api/openai-sdk, "Request fields".)
     const opts = { temperature: chosen.free || chosen.referer || chosen.ai === 'openrouter', completion: chosen.ai === 'openai' };
     const send = async () => {
-      const r = await call(url, {
+      const ac = new AbortController();
+      const ms = chosen.ms || (stream ? limits.first : limits.whole);
+      const until = Date.now() + ms;
+      const quit = (e) => ac.abort(e);
+      const r = await withDeadline(call(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}`, 'user-agent': 'flisk-chat', ...(chosen.referer ? { 'http-referer': 'https://chat.flisk.si', 'x-title': 'Flisk Chat' } : {}) },
         body: JSON.stringify({ model, messages, [opts.completion ? 'max_completion_tokens' : 'max_tokens']: chosen.referer && wantsUi ? 2048 : maxTokens, ...(opts.temperature ? { temperature: 0 } : {}), ...(chosen.free ? { reasoning_effort: o.effort === 'medium' ? 'medium' : 'low' } : {}), ...(stream ? { stream: true } : {}) }),
-        ...(chosen.ms ? { signal: AbortSignal.timeout(chosen.ms) } : {}),
-      });
+        signal: ac.signal,
+      }), ms, 'the model', quit);
       const isSse = stream && r.ok && (r.headers?.get('content-type') || '').includes('text/event-stream');
-      return { res: r, body: isSse ? null : await r.json().catch(() => null) };
+      return { res: r, body: isSse ? null : await withDeadline(r.json().catch(() => null), Math.max(1, until - Date.now()), 'the model', quit) };
     };
     let res, body;
     try {
@@ -153,12 +166,12 @@ function oneModel(env = {}, fetchImpl = fetch, chosen = { ai: 'wolf', free: true
         ({ res, body } = await send());
       }
     } catch (e) {
-      return { error: `the model did not answer: ${String(e?.message || e).slice(0, 150)}`, kind: 'provider' };
+      return { error: `the model did not answer: ${String(e?.message || e).slice(0, 150)}`, kind: 'provider', ...timedOut(e) };
     }
     if (!res.ok || (body?.error && !body?.choices)) return explainModelError(body, res.status, chosen);
     if (stream && (res.headers?.get('content-type') || '').includes('text/event-stream')) {
       let got;
-      try { got = await readStream(res, o.onDelta); } catch (e) { return { error: `the model stopped answering: ${String(e?.message || e).slice(0, 150)}`, kind: 'provider' }; }
+      try { got = await readStream(res, o.onDelta, { ...limits, alive }); } catch (e) { return { error: `the model stopped answering: ${String(e?.message || e).slice(0, 150)}`, kind: 'provider', ...timedOut(e) }; }
       if (got.error) return explainModelError({ error: got.error }, 0, chosen);
       if (got.text.trim()) return { text: got.text, ...(got.finish === 'length' ? { cut: true } : {}), ...(got.usage ? { usage: got.usage } : {}) };
       return { error: 'the model sent an empty answer' + (got.finish ? ` (finish reason: ${String(got.finish).slice(0, 30)})` : ''), kind: 'empty' };
@@ -198,6 +211,7 @@ export const VERCEL_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 export const VERCEL_MODEL = 'alibaba/qwen3.8-27b';
 export const vercelCap = (env) => (env.VERCEL_AI_KEY ? Math.max(0, Math.floor(Number(env.VERCEL_DAILY_REQUESTS) || 0)) : 0);
 const WOLF_REST_MS = 10 * 60 * 1000;
+const WOLF_QUIET_REST_MS = 2 * 60 * 1000; // after a time-out: the next steps of the same task do not wait for it again
 // Wolf's free beta has one shared daily budget. Once it says the budget is used up, asking again every 10 minutes only
 // adds a failed call (and a "rerouted" row) to every request until midnight, so rest until it resets at 00:00 UTC.
 export function wolfRestUntil(error, nowMs) {
@@ -295,7 +309,7 @@ export function decide(env) {
   if (!env?.AI) return null;
   return async (task, { needLang = true } = {}) => {
     try {
-      const j = await env.AI.run(JEV_MODEL, { state: String(task).slice(0, 300), questions: needLang ? DECIDE_QUESTIONS : TYPE_Q });
+      const j = await withDeadline(env.AI.run(JEV_MODEL, { state: String(task).slice(0, 300), questions: needLang ? DECIDE_QUESTIONS : TYPE_Q }), HELPER_MS, 'Jev');
       const pick = (k) => { const a = j?.answers?.[k]; return a?.type === 'choice' && typeof a.choice === 'string' ? { choice: a.choice, confidence: Number(a.confidence) || 0 } : null; };
       const l = pick('lang'), t = pick('type');
       const out = {
@@ -315,7 +329,7 @@ export function gradeReply(env) {
   if (!env?.AI) return null;
   return async (task, answer) => {
     try {
-      const j = await env.AI.run(JEV_MODEL, { state: `ASK: ${String(task).slice(0, 300)}\nREPLY: ${String(answer).slice(0, 600)}`, questions: GRADE_QUESTIONS });
+      const j = await withDeadline(env.AI.run(JEV_MODEL, { state: `ASK: ${String(task).slice(0, 300)}\nREPLY: ${String(answer).slice(0, 600)}`, questions: GRADE_QUESTIONS }), HELPER_MS, 'Jev');
       const a = j?.answers?.verdict;
       if (a?.type !== 'choice' || !(a.choice === 'good' || a.choice in BAD_REPLIES)) return null;
       return { verdict: a.choice, confidence: Number(a.confidence) || 0, bad: a.choice !== 'good' && Number(a.confidence) >= 0.8 };
@@ -342,14 +356,14 @@ function workersAiModel(env, overLimit) {
     try {
       // Workers AI streams natively: with onDelta every token goes out as it is written.
       if (typeof o.onDelta === 'function') {
-        const s = await env.AI.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0, stream: true });
+        const s = await withDeadline(env.AI.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0, stream: true }), WORKERS_AI_MS, 'Workers AI');
         if (s && typeof s.getReader === 'function') {
-          const text = await readAiStream(s, o.onDelta, { stopOnAction: true });
+          const text = await withDeadline(readAiStream(s, o.onDelta, { stopOnAction: true }), WORKERS_AI_MS, 'Workers AI');
           // null: the answer is an action (a page, a command), which the stream breaks. Fall through and take it whole.
           if (text !== null) return text.trim() ? { text } : { error: 'the model sent an empty answer', kind: 'empty' };
         }
       }
-      const r = await env.AI.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0 });
+      const r = await withDeadline(env.AI.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0 }), WORKERS_AI_MS, 'Workers AI');
       // Older models answer { response }; newer ones (llama-3.1-8b-fast-v2 behind the same name) answer OpenAI-style choices.
       const raw = r?.response ?? r?.choices?.[0]?.message?.content ?? '';
       const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
@@ -445,6 +459,7 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = { ai: 'wolf', fr
       tried.push(`wolf: ${r.error}`);
       if (outOfCalls(r)) return noCalls();
       if (r.kind === 'limit') wolfOutUntil = wolfRestUntil(r.error, now());
+      else if (r.timedOut) wolfOutUntil = now() + WOLF_QUIET_REST_MS;
     }
     if (env.OPENROUTER_KEY && now() >= orOutUntil) {
       const ids = (await freeOpenRouterModels(fetchImpl)).slice(0, OPENROUTER_TRIES).filter((id) => !(now() < (orRestUntil.get(id) || 0)));

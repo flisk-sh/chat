@@ -2,6 +2,7 @@
 // The task loop runs here on the Worker as always; each computer call is sent down the task's WebSocket to the page,
 // which runs it in its pod and sends the result back. Nothing is stored, and a call to the tab is not a subrequest.
 import { cleanMode, searchWeb } from './search.js';
+import { PING_MS, heartbeat } from './deadline.js';
 import { MAX_TASK, cleanFiles, runTask } from './loop.js';
 
 export const POD_ID = 'browser';
@@ -94,8 +95,9 @@ export function runOverSocket(socket, { gate, origin, publish, loadSite, publish
   const pod = browserComputer(send, { callMs, wait });
   let started = false;
   let reported;
+  let stopPing = () => {};
   let finish;
-  const done = new Promise((r) => (finish = r));
+  const done = new Promise((r) => (finish = () => { stopPing(); r(); }));
   const end = () => {
     pod.close();
     try {
@@ -121,6 +123,7 @@ export function runOverSocket(socket, { gate, origin, publish, loadSite, publish
     if (msg?.type === 'pod_reply') return pod.reply(msg);
     if (msg?.type !== 'task' || started) return;
     started = true;
+    stopPing = heartbeat(() => { if (!pod.closed) send({ type: 'ping' }); }, PING_MS);
     let ok;
     let result = null;
     try {

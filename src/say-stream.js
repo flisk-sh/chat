@@ -44,6 +44,8 @@ export function sayStreamer(emit) {
     if (out.length > sent) { emit({ type: 'delta', text: out.slice(sent) }); sent = out.length; }
   };
   feed.sent = () => sent > 0;
+  // Another model starts the answer again: what the one before wrote is forgotten.
+  feed.reset = () => { raw = ''; sent = 0; };
   // Set for a client that cannot draw an interface: nothing after the JSON is sent, as before.
   feed.proseOnly = false;
   return feed;

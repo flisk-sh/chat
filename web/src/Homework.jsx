@@ -1,0 +1,26 @@
+import {Text} from '@astryxdesign/core/Text';
+import {Button} from '@astryxdesign/core/Button';
+import {HStack, VStack} from '@astryxdesign/core/Layout';
+import {PHOTO_TYPE, WAYS} from '../../src/homework-ask.js';
+
+// The three ways to solve homework from photos (docs/adr/0007). They show above the box only while a photo is attached.
+export const WAY_NAMES = {solve: 'Solve it for me', two: 'Show two ways', together: 'Solve it with me'};
+export const KEPT_LABEL = 'Photos kept for your next question';
+
+export const isPage = (f) => !!(f && f.b64 && PHOTO_TYPE.test(f.type || ''));
+
+// The words a press sends when the box is empty, in the language of the page.
+export const wayWords = (way) => { const t = globalThis.window?.__t; return (t && t(WAY_NAMES[way])) || WAY_NAMES[way]; };
+
+// `tokens` are the attached files: beside the message box ten of them would push the answer modes out of their row on a phone.
+export function HomeworkBar({tokens, isBusy, onPick}) {
+  return (
+    <VStack gap={2}>
+    <div className="homework-files">{tokens}</div>
+    <HStack gap={2} wrap="wrap" vAlign="center">
+      <Text type="caption" color="secondary">Homework in the photos?</Text>
+      {WAYS.map((w) => <Button key={w} label={WAY_NAMES[w]} size="sm" isDisabled={isBusy} variant={w === 'solve' ? 'primary' : 'secondary'} onClick={() => onPick(w)} />)}
+    </HStack>
+    </VStack>
+  );
+}

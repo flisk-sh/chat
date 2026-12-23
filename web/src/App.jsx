@@ -10,7 +10,10 @@ import {AnswerActions} from './AnswerActions.jsx';
 import {PendingCard} from './PendingCard.jsx';
 import {TurnOutputs} from './TurnOutputs.jsx';
 import {KEYS} from './keymap.js';
-import {MAX_TOTAL_BYTES, mb, planAttach, attachNotice} from './attach.js';
+import {MAX_FILES, MAX_TOTAL_BYTES, mb, planAttach, attachNotice} from './attach.js';
+import {shrinkPicked} from './shrink-photo.js';
+import {HomeworkBar, KEPT_LABEL, isPage, wayWords} from './Homework.jsx';
+import {asksHomework} from '../../src/homework-ask.js';
 import {useHotkeys} from '@astryxdesign/core/hooks';
 import {Kbd} from '@astryxdesign/core/Kbd';
 import {createStaticSource} from '@astryxdesign/core/Typeahead';
@@ -404,6 +407,7 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
   );
 }
 
+const CUT_OFF = 'The answer stopped before it was finished. Press Try again.';
 const RUNNER_DEPS = {loadChats, saveChats, vaultReady, runTask, runWithLogin, podOk, getPod, runInBrowser, markEngaged, markOwned, loadOpenUI, fixUi};
 
 const newId = () => {
@@ -537,7 +541,11 @@ export function createChatRunner(deps) {
     const runChatId = chatIdRef.current;
     readerRef.current?.stop();
     const [m, cat] = MODES[opts.mode || mode] || MODES.build;
-    const sendFiles = opts.files || [];
+    const askedAt = opts.reuse ? turns[Number.isInteger(opts.at) ? opts.at : turns.length - 1] : null;
+    // Homework from photos (docs/adr/0007): {way, files, again}. The turn keeps the photos, so Try again and the next question have them.
+    const homework = opts.homework || askedAt?.homework || null;
+    const sendFiles = opts.files || (homework && !homework.again ? homework.files : []);
+    const allFiles = homework ? homework.files : sendFiles;
     // Try again / Send again names the turn it was clicked on (opts.at); without one it means the newest turn.
     const idx = opts.reuse ? (Number.isInteger(opts.at) ? opts.at : turns.length - 1) : turns.length;
     const older = opts.reuse && idx < turns.length - 1;
@@ -560,7 +568,7 @@ export function createChatRunner(deps) {
     const before = opts.reuse ? historyBefore(hist.current, turns, idx) : hist.current;
     const seen = serverMsgs(before);
     const previous = previousProgram(sel.runner ? before.filter((m) => !m.connector).slice(-20) : seen.slice(-6));
-    const meta = {uid, previous, live: true, ...(fromUi ? {ctx, fromUi} : {})};
+    const meta = {uid, previous, live: true, homework: homework || undefined, ...(fromUi ? {ctx, fromUi} : {})};
     const ac = new AbortController();
     // #587: while the task runs, the chat is already in the sidebar. Only the list on screen shows it; nothing is saved until the answer
     // is there, so a stopped or refused task leaves no entry. When the wait ends, the list is read back from storage.
@@ -590,7 +598,7 @@ export function createChatRunner(deps) {
       listed = true;
       setChats(fitChats(withSaved(loadChats(), {id: runChatId, at: Date.now(), title: chatTitle(msgs), msgs: msgs.slice(-40), memo: memo.current.text, memoN: memo.current.n})).slice(0, 30));
     }
-    const payload = {genui: true, ...(fromUi ? {fromUi: true} : {}), mode: opts.fast && m === 'chat' ? 'fast' : m, pod: !!opts.pod, cat, task: opts.send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: sendFiles, ai: aiBlock(), ...(opts.plugin ? {plugin: opts.plugin} : {})};
+    const payload = {genui: true, ...(fromUi ? {fromUi: true} : {}), mode: opts.fast && m === 'chat' ? 'fast' : m, pod: !!opts.pod, cat, task: opts.send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: allFiles, ai: aiBlock(), ...(homework ? {homework: {way: homework.way, again: !!homework.again}} : {}), ...(opts.plugin ? {plugin: opts.plugin} : {})};
     const rid = opts.long && !opts.reuse && !sel.runner ? crypto.randomUUID() : '';
     if (rid) startLong(idx, payload, rid);
     let res;
@@ -599,7 +607,7 @@ export function createChatRunner(deps) {
     const ask = async () => {
       if (!sel.runner) return runTask(rid ? {...payload, rid} : payload, onEv, ac.signal);
       if (sel.gone) { onEv({type: 'error', error: sel.gone, kind: 'other'}); return {status: 200}; }
-      if (sendFiles.length) { onEv({type: 'error', error: sel.name + ' cannot read files here yet. Remove the file, or choose another AI.', kind: 'other'}); return {status: 200}; }
+      if (allFiles.length) { onEv({type: 'error', error: sel.name + ' cannot read files here yet. Remove the file, or choose another AI.', kind: 'other'}); return {status: 200}; }
       const mod = await openui();
       let how = '';
       try { how = mod?.loginInstructions({task: payload.task, current: previous}) || ''; } catch (e) { /* the login answers in plain words */ }
@@ -637,6 +645,8 @@ export function createChatRunner(deps) {
     }
     if (res.status === 409) { put({...t, needPod: true}); return; }
     if (res.status && res.status !== 200) { put({...t, error: {message: (res.body && res.body.error) || 'Something went wrong.', kind: 'other'}}); return; }
+    // The stream broke off before the answer was whole: never leave the person with half an answer or none, and no word (docs/adr/0009).
+    if (res.cut && t.answer === null && !t.needPod && !t.error) { halt(); put({...t, error: {message: CUT_OFF, kind: 'busy'}}); }
     if (sel.runner && t.error) return; // refused or failed: not part of the conversation
     if (previous && hasUi(shownText(t))) {
       setBusy(true); ctl.current = ac;
@@ -898,7 +908,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       .then(async (res) => {
         const answer = await runnerRef.current.settle(shownText(lt), previousProgram(payload.history));
         if (answer !== shownText(lt)) lt = {...lt, answer};
-        if (!ac.signal.aborted) putL(lt, res.status && res.status !== 200 ? 'error' : 'done', res.status === 429 ? limitInfo(res.body, payload.task) : undefined);
+        if (!ac.signal.aborted) putL(lt, (res.status && res.status !== 200) || (res.cut && lt.answer === null) ? 'error' : 'done', res.status === 429 ? limitInfo(res.body, payload.task) : undefined);
       })
       .catch(() => { if (!ac.signal.aborted) putL(lt, 'error'); });
   }, []);
@@ -1137,6 +1147,18 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     r.start(); setDictating(true);
   };
 
+  // Homework from photos (docs/adr/0007). The photos of the last question stay for the next one until the person drops them.
+  const lastTurn = turns[turns.length - 1];
+  const [droppedPhotos, setDroppedPhotos] = useState('');
+  const keptPhotos = lastTurn?.homework && lastTurn.uid !== droppedPhotos ? lastTurn.homework : null;
+  const startHomework = (way, words) => {
+    if (busy) return;
+    const fs = files; setValue(''); setFiles([]);
+    run(words || wayWords(way), {files: fs, homework: {way, files: fs}}).catch(() => {});
+  };
+
+  const fileTokens = files.map((f, i) => <Tip key={f.name + i} title="Attached file" scene="attach" text={'Sent with your message: ' + f.name + '.'}><span><Token label={f.name} onRemove={() => { setFiles(currentFiles.current.filter((_, j) => j !== i)); setTimeout(focusComposer, 0); }} /></span></Tip>);
+
   const submit = async (text) => {
     let task = (text || '').trim();
     if (!task && !files.length) return;
@@ -1155,6 +1177,11 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       if (vc && vc.cmd !== 'task') { runVoiceCommand(vc); setValue(''); return; }
       if (vc && vc.cmd === 'task') task = vc.task;
     }
+    if (files.some(isPage)) {
+      if (!task) { setNotice('Write what to do with the photos, or press a choice above the box.'); return; }
+      if (asksHomework(task) && !readSlash(task)) { startHomework('solve', task); return; }
+    }
+    if (!files.length && keptPhotos && !readSlash(task)) { setValue(''); run(task, {homework: {...keptPhotos, again: true}, fast: answer === 'fast'}).catch(() => {}); return; }
     const slash = readSlash(task);
     const picked1 = slash ? slash.answer : answer;
     const words = slash ? slash.rest.trim() : task;
@@ -1228,16 +1255,18 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       sessionStorage.removeItem('chat_pending'); sessionStorage.removeItem('chat_pending_files');
     } catch (e) { /* storage blocked */ }
     // Signed in now: run the task that was stopped by the sign-in, once. Signed out: put it back in the box.
-    if (p && BOOT.login) run(p, {files: Array.isArray(pf) ? pf.slice(0, 3) : []}).catch(() => {});
+    if (p && BOOT.login) run(p, {files: Array.isArray(pf) ? pf.slice(0, MAX_FILES) : []}).catch(() => {});
     else if (p) setValue(p);
   }, []);
   useEffect(() => { if (talk && sel.runner) { setTalk(false); setNotice(LOGIN_NO.voice); } }, [talk, sel]);
   useEffect(() => { try { sessionStorage.setItem('chat_model', sel.id); } catch (e) { /* storage blocked */ } }, [sel]);
 
   const attach = (list) => {
-    const picked = Array.from(list);
+    const chosen = Array.from(list);
     const at = chatIdRef.current;
     attachmentQueue.current = attachmentQueue.current.then(async () => {
+      if (at !== chatIdRef.current) return;
+      const picked = await shrinkPicked(currentFiles.current, chosen, MAX_FILES); // big photos are made smaller first (docs/adr/0008)
       if (at !== chatIdRef.current) return;
       // What fits is attached; each file turned away or left out is named with the reason, not dropped silently (#365).
       const {take, left, rejected} = planAttach(currentFiles.current, picked);
@@ -1408,7 +1437,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
             {id: 'talk', label: 'Voice talk', run: () => setTalk(true)},
             {id: 'settings', label: 'Settings and usage', run: () => openSettings('usage')},
           ]} /></ChatComposerDrawer>
-              : held ? <ChatComposerDrawer label="Shortcuts"><ShortcutHints /></ChatComposerDrawer> : undefined} value={value} onChange={setValue} onSubmit={submit} onStop={() => ctl.current && ctl.current.abort()} isStopShown={busy} isDisabled={false}
+              : held ? <ChatComposerDrawer label="Shortcuts"><ShortcutHints /></ChatComposerDrawer>
+              : files.some(isPage) ? <ChatComposerDrawer label="Homework"><HomeworkBar tokens={fileTokens} isBusy={busy} onPick={(way) => startHomework(way, value.trim())} /></ChatComposerDrawer>
+              : keptPhotos && !files.length ? <ChatComposerDrawer label="Homework"><Token label={KEPT_LABEL} onRemove={() => { setDroppedPhotos(lastTurn.uid); setTimeout(focusComposer, 0); }} /></ChatComposerDrawer> : undefined} value={value} onChange={setValue} onSubmit={submit} onStop={() => ctl.current && ctl.current.abort()} isStopShown={busy} isDisabled={false}
             placeholder={PLACEHOLDER[answer] || 'Ask or build…'} {...(BOOT.embed && hints.length ? {placeholder: hints[hintAt % hints.length]} : {})}
             input={<ChatComposerInput handleRef={composerInput} triggers={SLASH} enterKeyHint={touch ? 'enter' : 'send'} onKeyDown={(e) => {
               if (touch && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.execCommand('insertLineBreak'); }
@@ -1419,7 +1450,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                 <Tip title="The + menu" text="Everything extra lives here. The AI works out whether you want an answer, a website, a video or a picture, so there is no mode to pick." scenes={[
                   {kind: 'dictate', label: 'Dictate', text: 'Speak your task, it turns into text.'},
                   {kind: 'talk', label: 'Voice talk', text: 'Talk out loud with the Flisk Oracle.'},
-                  {kind: 'attach', label: 'Attach files', text: 'Drop up to 3 files, 5 MB in all.'},
+                  {kind: 'attach', label: 'Attach files', text: 'Drop up to 10 files, 5 MB in all.'},
                   {kind: 'computers', label: 'Choose computers', text: 'Pick which of your computers may run it.'},
                   {kind: 'model', label: 'Choose AI model', text: 'Use the free AI, or use your own key.'}]}><span><DropdownMenu
                   button={{label: 'More: model, computers, voice, attach', variant: 'ghost', size: 'sm', isIconOnly: true, icon: <Icon icon={PlusIcon} size="sm" />}}
@@ -1427,11 +1458,11 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                   header={<PlusHeader usage={plusUsage} named={!!BOOT.login && !BOOT.anon} onAsk={(t) => { setPlusOpen(false); setValue(t); focusComposerEnd(); }} onPick={(t) => { setPlusOpen(false); if (t.id === 'talk') setTalk(true); else if (t.id === 'computer') setPcOpen(true); else { setValue(t.ask); setTimeout(focusComposer, 0); } }} />}
                   footer={<PlusFooter free={brandOf(sel.provider) === 'wolf'} onDictate={() => { setPlusOpen(false); dictate().catch(() => {}); }} onComputers={() => { setPlusOpen(false); setPcOpen(true); }} onModel={() => { setPlusOpen(false); setMdlOpen(true); }} />}
                   items={[
-                    {label: 'Attach files', description: <span>Up to 3 files, 5 MB in all</span>, icon: PaperClipIcon, endContent: kd(KEYS.attach, <Demo kind="attach" />), onClick: () => fileIn.current && fileIn.current.click()},
+                    {label: 'Attach files', description: <span>Up to 10 files, 5 MB in all</span>, icon: PaperClipIcon, endContent: kd(KEYS.attach, <Demo kind="attach" />), onClick: () => fileIn.current && fileIn.current.click()},
                     {label: 'Plugins', description: <span>{`Edit photos and PDFs, and more: ${PLUGINS.length} plugins, ${pluginReady} ready`}</span>, icon: PhotoIcon, endContent: kd(KEYS.plugins), onClick: () => { setPlugTab('all'); setPlugOpen(true); }},
                     {label: 'Connectors', description: <span>GitHub, Linear, web search, maps and more</span>, icon: LinkIcon, onClick: () => { setPlugTab('connect'); setPlugOpen(true); }},
                   ]} /></span></Tip>
-                {files.map((f, i) => <Tip key={f.name + i} title="Attached file" scene="attach" text={'Sent with your message: ' + f.name + '.'}><span><Token label={f.name} onRemove={() => { setFiles(currentFiles.current.filter((_, j) => j !== i)); setTimeout(focusComposer, 0); }} /></span></Tip>)}
+                {!files.some(isPage) && fileTokens}
                 {dictating && <Tip title="Listening" scene="dictate" text="Stops listening and writes what you said into the box."><span><Button label="Stop and write what I said" variant="primary" size="sm" icon={<Icon icon={MicrophoneIcon} size="sm" />} onClick={dictate} /></span></Tip>}
               </HStack>
             }

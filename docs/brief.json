@@ -18,7 +18,7 @@
     "measuredAt": "2026-11-29"
   },
   "how": {
-    "value": 221,
+    "value": 225,
     "unit": "test files",
     "source": "docs/bench/brief.mjs",
     "measuredAt": "2026-12-22"

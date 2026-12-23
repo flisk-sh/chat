@@ -65,5 +65,5 @@ test('Start free with GitHub on the limit card keeps the refused task, so it run
   const src = readFileSync(new URL('../web/src/App.jsx', import.meta.url), 'utf8');
   expect(src).toContain('href={HERO_SIGNIN} onClick={() => keepPending(task, info.files)}');
   // Back home signed in, the kept task runs once; signed out, it goes back in the box.
-  expect(src).toContain("if (p && BOOT.login) run(p, {files: Array.isArray(pf) ? pf.slice(0, 3) : []})");
+  expect(src).toContain("if (p && BOOT.login) run(p, {files: Array.isArray(pf) ? pf.slice(0, MAX_FILES) : []})");
 });
