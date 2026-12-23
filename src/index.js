@@ -596,10 +596,10 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   // Browsers and crawlers ask for /favicon.ico on their own: answer with the same chat bubble as the inline icon, not an empty 204 (#627).
   if (request.method === 'GET' && path === '/favicon.ico') return new Response(FAVICON_SVG, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
   if (request.method === 'GET' && path === '/robots.txt') return new Response('User-agent: *\nAllow: /$\nAllow: /ja/$\nAllow: /zh/$\nAllow: /hi/$\nAllow: /de/$\nAllow: /uk/$\nAllow: /nl/$\nAllow: /ar/$\nAllow: /fr/$\nAllow: /es/$\nAllow: /da/$\nAllow: /tr/$\nDisallow: /s/\nDisallow: /v/\nDisallow: /i/\nDisallow: /api/\nSitemap: https://chat.flisk.si/sitemap.xml\n', { headers: { 'content-type': 'text/plain', 'cache-control': 'public, max-age=86400' } });
-  // The privacy page is PRIVACY.md (embedded at build time), served as a page and as the file itself.
+  // /privacy goes to the shared notice; PRIVACY.md (embedded at build time) stays readable as a file.
   if (request.method === 'GET' && (path === '/privacy' || path === '/PRIVACY.md')) {
     if (path === '/PRIVACY.md') return new Response(PRIVACY_MD, { headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
-    return html(documentPage('Privacy', markdownToHtml(PRIVACY_MD)), 200, { 'cache-control': 'public, max-age=3600' });
+    return Response.redirect('https://flisk.si/privacy/', 301); // one notice for every Flisk site (flisk-sh/gel ADR 0023)
   }
   if (request.method === 'GET' && path === '/llms.txt') return new Response(LLMS_TXT, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/.well-known/security.txt') return new Response(SECURITY_TXT, { headers: { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'public, max-age=86400' } });

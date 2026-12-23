@@ -41,14 +41,11 @@ describe('the privacy page', () => {
     for (const name of new Set([...code.matchAll(/['`](__Host-chat_\w+|chat_theme|chat_sess)[=']/g)].map((m) => m[1]).concat('__Host-flisk_chat', '__Host-flisk_chat_state'))) expect(PRIVACY, `${name} is not in PRIVACY.md`).toContain(`\`${name}\``);
   });
 
-  test('GET /privacy serves it, the file is served as it is, and a tag in the text cannot get through', async () => {
+  test('GET /privacy goes to the shared notice, and the file is served as it is', async () => {
     const env = { PUBLIC_ORIGIN: 'https://chat.test' };
     const page = await handle(new Request('https://chat.test/privacy'), env);
-    expect(page.status).toBe(200);
-    expect(page.headers.get('set-cookie')).toBeNull();
-    const html = await page.text();
-    expect(html).toContain('<h1>Privacy</h1>');
-    expect(html).toContain('<code>sites</code>');
+    expect(page.status).toBe(301);
+    expect(page.headers.get('location')).toBe('https://flisk.si/privacy/');
     const raw = await handle(new Request('https://chat.test/PRIVACY.md'), env);
     expect(await raw.text()).toBe(PRIVACY);
     expect(markdownToHtml('- <script>alert(1)</script> [x](javascript:alert(1))')).not.toContain('<script>');
@@ -56,7 +53,7 @@ describe('the privacy page', () => {
   });
 
   test('the chat page links to it', () => {
-    expect(read('web/src/App.jsx')).toContain('href="/privacy"');
+    expect(read('web/src/App.jsx')).toContain('href="https://flisk.si/privacy/"');
   });
 });
 
