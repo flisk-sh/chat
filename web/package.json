@@ -1,5 +1,6 @@
 {
   "name": "flisk-chat-web",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
