@@ -167,13 +167,13 @@ describe('the free models that see', () => {
     expect(waits).toEqual([5000]);
     expect(notes.at(-1)).toBe('Every free model is busy, trying again in 5 s');
   });
-  test('Workers AI is asked after the second round, and the free models once more after it', async () => {
+  test('Workers AI is asked after the second round, and the free models three times more after it', async () => {
     const order = [], waits = [];
     const see = photoModel({ ...env, AI: { run: async () => { order.push('workers'); throw new Error('down'); } } }, async () => { order.push('or'); return busy(); }, { wait: async (ms) => { waits.push(ms); } });
     const n = PHOTO_MODELS.length, or = Array(n).fill('or');
     expect(await see(messages)).toMatchObject({ error: FREE_BUSY, kind: 'busy' });
-    expect(order).toEqual([...or, ...or, 'workers', ...or]);
-    expect(waits).toEqual([5000, 15000]);
+    expect(order).toEqual([...or, ...or, 'workers', ...or, ...or, ...or]);
+    expect(waits).toEqual([5000, 15000, 30000, 30000]);
   });
   test('a refused key and a used-up day are not asked again, and a refused key is reported once', async () => {
     for (const [message, code, traces] of [['API key expired', 401, 2], ['Rate limit exceeded: free-models-per-day', 429, 1]]) {
