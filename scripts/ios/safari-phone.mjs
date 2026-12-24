@@ -40,7 +40,10 @@ const call = async (method, path, body) => {
 const problems = [];
 let session;
 try {
-  for (let i = 0; i < 50 && !(await fetch(`http://localhost:${DRIVER}/status`).then((r) => r.ok, () => false)); i++) await Bun.sleep(200);
+  // The first start on a CI Mac took longer than 10 seconds.
+  let ready = false;
+  for (let i = 0; i < 240 && !ready && driver.exitCode === null; i++) { ready = await fetch(`http://localhost:${DRIVER}/status`).then((r) => r.ok, () => false); if (!ready) await Bun.sleep(500); }
+  if (!ready) throw new Error(`safaridriver did not answer in two minutes (exit code ${driver.exitCode})`);
   const made = await call('POST', '/session', {capabilities: {alwaysMatch: {browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.UDID}}});
   session = '/session/' + made.sessionId;
   const js = (fn) => call('POST', session + '/execute/sync', {script: `return (${fn})()`, args: []});
