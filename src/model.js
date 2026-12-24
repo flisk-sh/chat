@@ -234,6 +234,7 @@ export function modelShown(by) {
   if (!by || by === 'wolf') return '';
   if (by === WORKERS_AI_FALLBACK) return BACKUP_NAMES['workers-ai'];
   if (BACKUP_NAMES[by]) return BACKUP_NAMES[by];
+  if (String(by).startsWith('@cf/')) return `${shortModel(by)} on Cloudflare`;
   return `${shortModel(by)} (OpenRouter, free)`;
 }
 let wolfOutUntil = 0; // after a budget or rate-limit answer, skip Wolf for a while instead of asking it every step

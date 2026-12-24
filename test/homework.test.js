@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { asksHomework } from '../src/homework-ask.js';
 import { NO_EYES, TOO_BIG, homeworkLang, homeworkOf as homeworkOfAll, homeworkPrompt, plainMaths, runHomework } from '../src/homework.js';
 import { cleanFiles } from '../src/loop.js';
-import { FREE_BUSY } from '../src/model.js';
+import { FREE_BUSY, modelShown } from '../src/model.js';
 import { PHOTO_MODELS, PHOTO_WORKERS_AI, photoModel } from '../src/photo-model.js';
 
 const homeworkOf = (o) => homeworkOfAll({ on: true, ...o });
@@ -127,6 +127,25 @@ describe('runHomework', () => {
   });
 });
 
+test('Workers AI writes as it goes, and its model is not called an OpenRouter one', async () => {
+  const sse = ['Задача ', '1.'].map((t) => `data: ${JSON.stringify({ response: t })}\n\n`).join('') + 'data: [DONE]\n\n';
+  const asked = [];
+  const env = { AI: { run: async (m, o) => { asked.push(!!o.stream); return new Response(sse).body; } } };
+  const got = [];
+  const r = await photoModel(env)([{ role: 'user', content: 'x' }], { onDelta: (d) => got.push(d) });
+  expect(r).toMatchObject({ text: 'Задача 1.', by: PHOTO_WORKERS_AI });
+  expect(got).toEqual(['Задача ', '1.']);
+  expect(asked).toEqual([true]);
+  expect(modelShown(PHOTO_WORKERS_AI)).toBe('gemma-4-26b-a4b-it on Cloudflare');
+});
+
+test('why every model said no reaches the task set, and never a person', async () => {
+  const see = async () => ({ error: FREE_BUSY, kind: 'busy', detail: 'gemma: HTTP 429' });
+  const run = async (trial) => { const ev = []; await runHomework({ trial, homework: { way: 'solve' }, task: 'solve', files, free: true, see, emit: (e) => ev.push(e) }); return ev.at(-1); };
+  expect(await run(true)).toEqual({ type: 'error', error: FREE_BUSY, kind: 'busy', detail: 'gemma: HTTP 429' });
+  expect(await run(false)).toEqual({ type: 'error', error: FREE_BUSY, kind: 'busy' });
+});
+
 describe('the free models that see', () => {
   const ok = (text) => Response.json({ choices: [{ message: { content: text }, finish_reason: 'stop' }] });
   const messages = [{ role: 'user', content: [{ type: 'text', text: 'x' }] }];
@@ -143,6 +162,6 @@ describe('the free models that see', () => {
     const env = { AI: { run: async (m) => { run.push(m); return { response: 'from cloudflare' }; } } };
     expect(await photoModel(env)(messages)).toMatchObject({ text: 'from cloudflare', by: PHOTO_WORKERS_AI });
     expect(run).toEqual([PHOTO_WORKERS_AI]);
-    expect(await photoModel({})(messages)).toEqual({ error: FREE_BUSY, kind: 'busy' });
+    expect(await photoModel({})(messages)).toMatchObject({ error: FREE_BUSY, kind: 'busy', detail: 'gemma-4-26b-a4b-it: no Workers AI binding' });
   });
 });
