@@ -3,7 +3,7 @@ status: proposed
 ---
 # A lab that needs a desktop program is a long job with the person's steps named first
 
-Proposed. Nothing here is built. The parts that touch accounts, mail and a person's computer are decided in connectors ADR 0147 and 0148.
+Proposed. What is built so far is under "Where it stands". The parts that touch accounts, mail and a person's computer are decided in connectors ADR 0147 and 0148.
 
 ## Context
 
@@ -64,6 +64,26 @@ The critics put the person's own Mac first, because Archicad has no Linux versio
    3. The mailbox of connectors ADR 0147.
    4. Programs with windows on that Linux computer: first a design program made for Linux (FreeCAD) that opens the model and saves a plan and views; then Archicad through a Windows layer, tried once and written down.
    5. A person's own computer, only for a program that has no way to run on Linux.
+
+## Where it stands (2026-12-24)
+
+| Step | State |
+| --- | --- |
+| 1. Flisk Control for Linux | Works (flisk-sh/control#36) |
+| 2. The long job, its questions and its check | Written and tested with a stand-in worker (flisk-sh/bot#100). Closed until chat has a key to call it; it does not collect files yet |
+| 3. The mailbox | Written behind a switch that is off (flisk-sh/connectors#426). It waits for the owner: an address for each task needs a domain of its own, or one mail rule for each mailbox |
+| 4a. A design program on Linux | Works (flisk-sh/control, `scripts/linux/design`) |
+| 4b. Archicad through a Windows layer | Not tried |
+
+The house of task 14 went through 4a on a Linux computer with no monitor, in about a minute. The model was the one made with code on 2026-12-22, so this shows the drawing part and not the design part:
+
+| The task asks for | From Linux |
+| --- | --- |
+| The Archicad project (`.pln`) | no: a FreeCAD project instead |
+| A floor plan with rooms, areas, axes and overall sizes | yes: 14 rooms, 121.0 m² in the model against 121.64 m² in the task, 18000 mm long |
+| A 3D model with walls, openings and materials | yes: 118 elements |
+| At least two views from outside | yes: four |
+| An exploded view, if there is time | yes |
 
 ## Considered options
 
