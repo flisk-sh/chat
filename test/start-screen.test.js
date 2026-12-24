@@ -14,7 +14,7 @@ test('the greeting and the examples are one centred column, only while the chat 
 });
 
 test('a short screen drops the picture above the greeting', () => {
-  expect(css).toMatch(/@media \(max-height:640px\)\{\.earth-content\.empty \.start>div:first-child:not\(:only-child\)\{display:none\}/);
+  expect(css).toMatch(/@media \(max-height:700px\)\{\.earth-content\.empty \.start>div:first-child:not\(:only-child\)\{display:none\}/);
 });
 
 test('the header buttons sit at the end of the bar, in either writing direction', () => {

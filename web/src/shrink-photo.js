@@ -1,10 +1,14 @@
 // A phone photo is 3 to 6 MB, so a few pages of homework did not fit. Big photos are made smaller here, before they are attached
 // (docs/adr/0008).
+import {isHeicFile} from './heic.js';
+
 export const PHOTO_MAX_BYTES = 900_000; // one photo; the server shows a model nothing above about 1 MB
 export const PHOTO_BUDGET = 3_000_000; // all photos of one message
 export const PHOTO_KEEP = 250_000; // what every slot that is still free keeps for a page to come
 const LONG_SIDE = 2600;
 const SHRINKABLE = /^image\/(jpeg|png|webp)$/;
+// An iPhone may hand over a HEIC photo. No model reads it, but Safari can open it, so it always becomes a JPEG there.
+const canShrink = (f) => SHRINKABLE.test(f.type || '') || isHeicFile(f);
 
 // How many bytes each of the `picking` photos may use, when `used` bytes are attached and `free` slots are left after this pick.
 export function photoShare({used, picking, free}) {
@@ -17,7 +21,7 @@ const toJpeg = (canvas, quality) => new Promise((res) => canvas.toBlob(res, 'ima
 // A JPEG of at most `max` bytes (or the smallest one it can make), as a File. The same file when it is small enough already, has
 // transparent parts, or cannot be opened by this browser.
 export async function shrinkPhoto(file, max) {
-  if (!SHRINKABLE.test(file.type || '') || file.size <= max) return file;
+  if (!canShrink(file) || (file.size <= max && !isHeicFile(file))) return file;
   let bmp;
   try { bmp = await createImageBitmap(file); } catch (e) { return file; }
   try {
@@ -41,14 +45,14 @@ export async function shrinkPhoto(file, max) {
       }
       side = Math.round(side * 0.8);
     }
-    return best && best.size < file.size ? new File([best], file.name.replace(/\.\w+$/, '') + '.jpg', {type: 'image/jpeg'}) : file;
+    return best && (best.size < file.size || isHeicFile(file)) ? new File([best], file.name.replace(/\.\w+$/, '') + '.jpg', {type: 'image/jpeg'}) : file;
   } finally { bmp.close?.(); }
 }
 
 // Every photo of a pick made to fit. `have` is what is attached, `slots` how many files a message takes. Other files stay as they are.
 export async function shrinkPicked(have, picked, slots) {
   const taken = picked.slice(0, Math.max(0, slots - have.length));
-  const photos = taken.filter((f) => SHRINKABLE.test(f.type || ''));
+  const photos = taken.filter(canShrink);
   const used = have.reduce((n, f) => n + (/^image\//.test(f.type || '') ? f.size || 0 : 0), 0);
   const max = photoShare({used, picking: photos.length, free: slots - have.length - taken.length});
   const out = [];
