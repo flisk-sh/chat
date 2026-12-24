@@ -5,12 +5,13 @@
   "description": "A phone shell that opens chat.flisk.si, so the agent testers can use chat like a user on a phone.",
   "license": "MIT",
   "scripts": {
-    "build": "[ -d android ] || npx cap add android"
+    "build": "[ -d android ] || npx cap add android; [ \"$(uname)\" != Darwin ] || [ -d ios ] || npx cap add ios"
   },
   "dependencies": {
-    "@capacitor/android": "^6.2.1",
-    "@capacitor/cli": "^9.2.0",
-    "@capacitor/core": "^6.2.1"
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/ios": "^9.2.1"
   },
   "overrides": {
     "plist": "^5.0.1"

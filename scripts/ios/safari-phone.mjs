@@ -1,0 +1,82 @@
+// The real Safari of an iPhone in the iOS Simulator opens the page, presses + and looks at what a person sees (docs/adr/0018).
+//   UDID=<booted simulator> bun scripts/ios/safari-phone.mjs [address]      (screenshots go to iphone-shots/)
+// Without an address it serves this checkout itself, with no keys and no network, so a pull request is tested before it is live.
+// safaridriver drives it: `sudo safaridriver --enable` once on the Mac.
+import {mkdirSync, writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {handle} from '../../src/index.js';
+import {newAnonLogin} from '../../src/session.js';
+import {makeSession} from '../../test/sessions.js';
+import {overlaps} from '../phone-overlaps.mjs';
+
+const PORT = 8787, DRIVER = 4723;
+const address = process.argv[2] || '', out = 'iphone-shots', shotName = (process.env.SHOT || 'iphone').replace(/[^\w-]/g, '');
+mkdirSync(out, {recursive: true});
+const USAGE = {usage: [{key: 'pictures', used: 0, limit: 6}, {key: 'tasks', used: 10, limit: 10}, {key: 'talk', used: 0, limit: 30}, {key: 'computer', used: 0, limit: 10}]};
+
+let server;
+if (!address) {
+  const env = {PUBLIC_ORIGIN: `http://localhost:${PORT}`, SESSION_SECRET: 'test-only', HOMEWORK: '0'};
+  const cookie = (await makeSession(env, newAnonLogin())).split(';')[0];
+  server = Bun.serve({port: PORT, async fetch(req) {
+    const path = new URL(req.url).pathname;
+    if (path === '/settings/data') return Response.json(USAGE);
+    if (path.startsWith('/api/')) return Response.json({});
+    const res = await handle(new Request(req.url, {headers: {cookie}}), env, {fetchImpl: async () => Response.json({})});
+    const headers = new Headers(res.headers);
+    headers.delete('content-security-policy'); headers.delete('strict-transport-security');
+    return new Response(res.body, {status: res.status, headers});
+  }});
+}
+const page = address || `http://localhost:${PORT}/uk/?homework=try`;
+
+const driver = Bun.spawn(['safaridriver', '-p', String(DRIVER)], {stdout: 'inherit', stderr: 'inherit'});
+const call = async (method, path, body) => {
+  const res = await fetch(`http://localhost:${DRIVER}${path}`, {method, body: body && JSON.stringify(body), headers: {'content-type': 'application/json'}, signal: AbortSignal.timeout(180_000)});
+  const {value} = await res.json();
+  if (value?.error) throw new Error(`${method} ${path}: ${value.error}: ${value.message}`);
+  return value;
+};
+const problems = [];
+let session;
+try {
+  for (let i = 0; i < 50 && !(await fetch(`http://localhost:${DRIVER}/status`).then((r) => r.ok, () => false)); i++) await Bun.sleep(200);
+  const made = await call('POST', '/session', {capabilities: {alwaysMatch: {browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.UDID}}});
+  session = '/session/' + made.sessionId;
+  const js = (fn) => call('POST', session + '/execute/sync', {script: `return (${fn})()`, args: []});
+  const until = async (what, fn) => { for (let i = 0; i < 60; i++) { if (await js(fn)) return; await Bun.sleep(500); } throw new Error('never on the screen: ' + what); };
+  const shot = async (name) => writeFileSync(join(out, `${shotName}-${name}.png`), Buffer.from(await call('GET', session + '/screenshot'), 'base64'));
+  const press = async (css) => { const el = await call('POST', session + '/element', {using: 'css selector', value: css}); await call('POST', `${session}/element/${Object.values(el)[0]}/click`, {}); };
+
+  await call('POST', session + '/url', {url: page});
+  await until('the message box', () => !!document.querySelector('.astryx-chat-composer'));
+  await Bun.sleep(2500);
+  await shot('start');
+  const start = await js(() => {
+    const box = (css) => { const r = document.querySelector(css)?.getBoundingClientRect(); return r && {top: r.top, bottom: r.bottom, height: r.height}; };
+    const send = [...document.querySelectorAll('.astryx-chat-composer button')].pop().getBoundingClientRect();
+    const over = document.elementFromPoint(send.left + send.width / 2, send.bottom - 6);
+    return {size: innerWidth + 'x' + innerHeight, screen: screen.width + 'x' + screen.height, agent: navigator.userAgent, wide: document.documentElement.scrollWidth - innerWidth,
+      bar: box('.chat-head'), title: box('.greet'), box: box('.astryx-chat-composer'), covers: over && !over.closest('.astryx-chat-composer') ? over.outerHTML.slice(0, 120) : ''};
+  });
+  console.log(JSON.stringify(start));
+  if (start.wide > 1) problems.push(`the page is ${start.wide}px wider than the screen`);
+  if (!start.title || start.title.top < start.bar.bottom - 1 || start.title.bottom > start.box.top) problems.push('the title is cut off');
+  if (start.covers) problems.push('something lies over the send button: ' + start.covers);
+
+  await press('.astryx-chat-composer button[aria-haspopup]');
+  await until('the + menu', () => document.querySelectorAll('dialog[open] .astryx-dropdown-menu button').length > 8);
+  await Bun.sleep(2500);
+  await shot('plus');
+  const menu = await js(overlaps);
+  problems.push(...menu.out);
+  if (menu.count < 8) problems.push(`only ${menu.count} buttons in the + menu`);
+  const row = await js(() => { const r = [...document.querySelectorAll('dialog[open] .astryx-dropdown-menu button')].find((b) => /Прикріпити файли|Attach files/.test(b.textContent)).getBoundingClientRect(); return {bottom: r.bottom, screen: innerHeight}; });
+  if (row.bottom > row.screen) problems.push(`"Attach files" ends ${Math.round(row.bottom - row.screen)}px below the screen`);
+} finally {
+  if (session) await call('DELETE', session).catch(() => {});
+  driver.kill(); server?.stop(true);
+}
+if (problems.length) { console.error('FAIL\n- ' + problems.join('\n- ')); process.exit(1); }
+console.log('PASS: the first screen and the + menu can be read');
+process.exit(0);
