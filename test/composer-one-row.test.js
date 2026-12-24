@@ -17,14 +17,16 @@ test('the page always sends ask: the Jev router decides, there is no mode picker
 test('every extra control lives in the + menu: rows with a live demo, and a fixed icon footer; Voice talk sits with the counters', () => {
   expect(app).toContain('<Demo kind="attach" />');
   // Dictate, Computers and AI model are the fixed footer; the Tip still explains all five with its scenes.
-  expect(app).toContain('footer={<PlusFooter');
+  expect(app).toContain('<PlusFooter');
   for (const kind of ['dictate', 'talk', 'attach', 'computers', 'model']) expect(app).toContain(`{kind: '${kind}'`);
   expect(app).toContain("label: 'Connectors'");
 });
 
 test('the + menu header shows what is left today from the same counters the gates use', () => {
   const plus = readFileSync(new URL('../web/src/PlusMenu.jsx', import.meta.url), 'utf8');
-  expect(app).toContain('header={<PlusHeader');
+  expect(app).toContain('<PlusHeader');
+  // A computer has the counters over the rows; on a phone the rows come first, so "Attach files" is on the screen (docs/adr/0018).
+  expect(plus).toContain('(compact ? {footer: <>{tools}{left}</>} : {header: left, footer: tools})');
   expect(plus).toContain("fetch('/settings/data'");
   for (const key of ['tasks', 'pictures', 'talk', 'computer']) expect(plus).toContain(`key: '${key}'`);
   expect(plus).not.toContain('Wolf');

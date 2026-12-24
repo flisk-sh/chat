@@ -22,6 +22,7 @@ if (!address) {
     const path = new URL(req.url).pathname;
     if (path === '/settings/data') return Response.json(USAGE);
     if (path.startsWith('/api/')) return Response.json({});
+    // Asked as https, as Cloudflare does: a plain http request is sent on to an https address, which this small server does not have.
     // Chat sends http to https, so it is told that the page came by https. Until 2026-12-24 every run got that redirect and no page.
     const res = await handle(new Request(req.url.replace(/^http:/, 'https:'), {headers: {cookie}}), env, {fetchImpl: async () => Response.json({})});
     const headers = new Headers(res.headers);
@@ -50,7 +51,7 @@ try {
   let ready = false;
   for (let i = 0; i < 240 && !ready && driver.exitCode === null; i++) { ready = await fetch(`http://localhost:${DRIVER}/status`).then((r) => r.ok, () => false); if (!ready) await Bun.sleep(500); }
   if (!ready) throw new Error(`safaridriver did not answer in two minutes (exit code ${driver.exitCode})`);
-  // A simulator that has just started is sometimes not ready for Safari: asked again, twice at most.
+  // A simulator that has just started is sometimes too slow for Safari: ask again, twice at most.
   let made;
   for (let i = 0; !made; i++) {
     try { made = await call('POST', '/session', {capabilities: {alwaysMatch: {browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.UDID}}}); }
@@ -58,7 +59,7 @@ try {
   }
   session = '/session/' + made.sessionId;
   const js = (fn) => call('POST', session + '/execute/sync', {script: `return (${fn})()`, args: []});
-  const until = async (what, fn) => { for (let i = 0; i < 60; i++) { if (await js(fn)) return; await Bun.sleep(500); }
+  const until = async (what, fn) => { for (let i = 0; i < 180; i++) { if (await js(fn)) return; await Bun.sleep(1000); }
     // What is there in its place: the log is often all that a person can open.
     await shot('stuck').catch(() => {});
     console.log('STUCK ' + JSON.stringify(await js(() => ({size: innerWidth + 'x' + innerHeight, focus: document.activeElement?.outerHTML.slice(0, 160), dialogs: [...document.querySelectorAll('dialog')].map((d) => [d.open, d.className.slice(0, 40), d.querySelectorAll('button').length]), popovers: [...document.querySelectorAll('[popover]')].filter((p) => p.matches(':popover-open')).map((p) => p.innerText.slice(0, 80)), openers: [...document.querySelectorAll('.astryx-chat-composer button[aria-haspopup]')].map((b) => { const r = b.getBoundingClientRect(); return [b.getAttribute('aria-label'), b.getAttribute('aria-expanded'), Math.round(r.left), Math.round(r.top)]; })}))));
@@ -82,7 +83,27 @@ try {
   if (!start.title || start.title.top < start.bar.bottom - 1 || start.title.bottom > start.box.top) problems.push('the title is cut off');
   if (start.covers) problems.push('something lies over the send button: ' + start.covers);
 
+  // On a slow CI Mac the driver's tap can last longer than the 600 ms of a touch and hold, and then + explains itself and does not open
+  // (Tip.jsx). Every event of the tap is written down: `at` is when the finger did it, `seen` is when the page heard of it.
+  await js(() => { window.tap = []; for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'touchstart', 'touchend', 'touchcancel', 'contextmenu', 'click']) addEventListener(type, (e) => window.tap.push({type, at: Math.round(e.timeStamp), seen: Math.round(performance.now())}), true); });
   await press('.astryx-chat-composer button[aria-haspopup]');
+  await Bun.sleep(1500);
+  const tap = await js(() => {
+    const at = (types) => window.tap.find((e) => types.includes(e.type))?.at;
+    const down = at(['pointerdown', 'touchstart']), up = at(['pointerup', 'touchend']);
+    return {ms: down === undefined || up === undefined ? null : up - down, explains: !!document.querySelector('.peek-card'), events: window.tap};
+  });
+  console.log('TAP ' + JSON.stringify(tap));
+  if (tap.explains) {
+    if (typeof tap.ms === 'number' && tap.ms < 600) problems.push(`a tap of ${tap.ms} ms on + opened its explanation in place of the menu`);
+    await js(() => { document.querySelector('.peek-card').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, cancelable: true})); });
+    await until('the end of the explanation', () => !document.querySelector('.peek-card'));
+    await js(() => {
+      const plus = document.querySelector('.astryx-chat-composer button[aria-haspopup]');
+      for (const type of ['pointerdown', 'pointerup']) plus.dispatchEvent(new PointerEvent(type, {bubbles: true}));   // a new press, so the click is not taken for the end of the hold
+      plus.click();
+    });
+  }
   await until('the + menu', () => document.querySelectorAll('dialog[open] .astryx-dropdown-menu button').length > 8);
   await Bun.sleep(2500);
   await shot('plus');

@@ -280,7 +280,7 @@ async function check() {
     await send(page, 'show a sales chart');
     await sees(page.locator('.openui-scope table').getByText('Q4'), `${name}: drawn`);
     // The library writes colours as oklch(lightness ...), where lightness runs from 0 to 1.
-    const light = await page.locator('.openui-scope').first().evaluate((e) => parseFloat(getComputedStyle(e).color.slice(6)));
+    const light = await page.locator('.openui-scope').first().evaluate((e) => Number.parseFloat(getComputedStyle(e).color.slice(6)));
     ok(`${name}: text colour follows the look`, opts.scheme ? light > 0.7 : light < 0.4, String(light));
     const wide = await page.locator('.openui-scope').first().evaluate((e) => e.getBoundingClientRect().width);
     ok(`${name}: the interface gets the width of the answer`, wide > (opts.width ? 230 : 500), String(wide));

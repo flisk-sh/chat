@@ -19,9 +19,9 @@ Agent testers, which walks through the live site on real phones, could not help.
 
 1. **A tester sees homework first.** The link opens a screen with one button, "Add photos". It opens the photo picker directly.
 2. **The 44px height is for the buttons of the box only.** A sheet or a dialog inside the box is as high as its words.
-3. **On a phone the + menu is short.** A card says what is left once, keyboard keys are not shown, and "Attach files" is on the screen without scrolling.
+3. **On a phone the + menu is short.** A card says what is left once, keyboard keys are not shown, and "Attach files" is on the screen without scrolling. The rows stand above the cards: under them, "Attach files" was 104px below the edge of an iPhone SE.
 4. **The language link at the bottom is not shown on a phone.** The top bar has the same choice.
-5. **A test for a phone presses what a person presses**, at three sizes: 375 × 667, 393 × 852 and 393 × 659. It fails when words spill out of a button, when two buttons overlap, or when the title is cut.
+5. **A test for a phone presses what a person presses**, at four sizes: 375 × 667, 375 × 547, 393 × 852 and 393 × 659. It fails when words spill out of a button, when two buttons overlap, or when the title is cut.
 6. **The real Safari of an iPhone does the same in CI.** `iphone.yml` starts an iPhone 15 and an iPhone SE in the iOS Simulator on a Mac runner, opens the page of the pull request and presses +. It runs only when the page changes, and needs no model and no secret. Agent testers stays a run by hand: its agent looks for new faults on the live site.
 7. **A HEIC photo becomes a JPEG in the page** where the browser can open it, as Safari can. No model reads HEIC.
 

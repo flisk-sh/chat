@@ -41,7 +41,7 @@ import {PagePanel} from './Panel.jsx';
 import {StudioPanel, sendToStudio} from './Studio.jsx';
 import {PLUGINS, PluginsDialog} from './Plugins.jsx';
 import {countPlugins} from './plugin-status.js';
-import {PlusHeader, PlusFooter, useUsage} from './PlusMenu.jsx';
+import {PlusHeader, PlusFooter, plusParts, useUsage} from './PlusMenu.jsx';
 import {FaviconsDialog} from './Favicons.jsx';
 import {parseIconCommand} from './favicons.js';
 import {HeicDialog} from './Heic.jsx';
@@ -795,6 +795,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [plugTab, setPlugTab] = useState('all');
   const [plusOpen, setPlusOpen] = useState(false);
   const plusUsage = useUsage(plusOpen);
+  const plusCompact = useCompact();
   const [iconsOpen, setIconsOpen] = useState(false);
   const [iconsFile, setIconsFile] = useState(null);
   const [heicOpen, setHeicOpen] = useState(false);
@@ -1466,8 +1467,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                   {kind: 'model', label: 'Choose AI model', text: 'Use the free AI, or use your own key.'}]}><span><DropdownMenu
                   button={{label: 'More: model, computers, voice, attach', variant: 'ghost', size: 'sm', isIconOnly: true, icon: <Icon icon={PlusIcon} size="sm" />}}
                   isMenuOpen={plusOpen} onOpenChange={setPlusOpen} menuWidth={380} menuMaxHeight={640} presentation="adaptive"
-                  header={<PlusHeader usage={plusUsage} named={!!BOOT.login && !BOOT.anon} onAsk={(t) => { setPlusOpen(false); setValue(t); focusComposerEnd(); }} onPick={(t) => { setPlusOpen(false); if (t.id === 'talk') setTalk(true); else if (t.id === 'computer') setPcOpen(true); else { setValue(t.ask); setTimeout(focusComposer, 0); } }} />}
-                  footer={<PlusFooter free={brandOf(sel.provider) === 'wolf'} onDictate={() => { setPlusOpen(false); dictate().catch(() => {}); }} onComputers={() => { setPlusOpen(false); setPcOpen(true); }} onModel={() => { setPlusOpen(false); setMdlOpen(true); }} />}
+                  {...plusParts(plusCompact,
+                    <PlusHeader usage={plusUsage} named={!!BOOT.login && !BOOT.anon} onAsk={(t) => { setPlusOpen(false); setValue(t); focusComposerEnd(); }} onPick={(t) => { setPlusOpen(false); if (t.id === 'talk') setTalk(true); else if (t.id === 'computer') setPcOpen(true); else { setValue(t.ask); setTimeout(focusComposer, 0); } }} />,
+                    <PlusFooter free={brandOf(sel.provider) === 'wolf'} onDictate={() => { setPlusOpen(false); dictate().catch(() => {}); }} onComputers={() => { setPlusOpen(false); setPcOpen(true); }} onModel={() => { setPlusOpen(false); setMdlOpen(true); }} />)}
                   items={[
                     {label: 'Attach files', description: <span>Up to 10 files, 5 MB in all</span>, icon: PaperClipIcon, endContent: kd(KEYS.attach, <Demo kind="attach" />), onClick: () => fileIn.current && fileIn.current.click()},
                     {label: 'Plugins', description: <span>{`Edit photos and PDFs, and more: ${PLUGINS.length} plugins, ${pluginReady} ready`}</span>, icon: PhotoIcon, endContent: kd(KEYS.plugins), onClick: () => { setPlugTab('all'); setPlugOpen(true); }},

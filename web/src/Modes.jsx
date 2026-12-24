@@ -158,7 +158,7 @@ export function AnswerMenu({onClose, onPick, actions = []}) {
           <div key={g} role="group" aria-label={g}>
             <div className="cmdk-group" aria-hidden="true">{g}</div>
             {list.map((it) => (
-              <div key={it.id} id={optId(it)} role="option" aria-selected={items[at] === it} className="cmdk-item" onMouseDown={(e) => e.preventDefault()} onClick={() => choose(it)} onMouseMove={() => setAt(items.indexOf(it))}>
+              <div key={it.id} id={optId(it)} role="option" tabIndex={-1} aria-selected={items[at] === it} className="cmdk-item" onMouseDown={(e) => e.preventDefault()} onClick={() => choose(it)} onMouseMove={() => setAt(items.indexOf(it))}>
                 <Text type="body">{it.label}</Text>{num[it.id] ? <Kbd keys={'mod+' + num[it.id]} /> : null}
               </div>
             ))}
