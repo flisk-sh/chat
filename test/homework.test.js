@@ -157,6 +157,34 @@ describe('the free models that see', () => {
     expect(asked).toEqual([[PHOTO_MODELS[0], 8000], [PHOTO_MODELS[1], 8000]]);
     expect(notes).toEqual(['gemma-4-31b-it is busy, switching to gemma-4-26b-a4b-it']);
   });
+  const busy = () => Response.json({ error: { message: 'temporarily rate-limited upstream', code: 429 } }, { status: 429 });
+  const env = { OPENROUTER_KEY: 'k'.repeat(20) };
+  test('when all are busy it waits, says so, and asks them again', async () => {
+    const asked = [], notes = [], waits = [];
+    const see = photoModel(env, async (_u, init) => { asked.push(JSON.parse(init.body).model); return asked.length <= PHOTO_MODELS.length ? busy() : ok('hi'); }, { wait: async (ms) => { waits.push(ms); } });
+    expect(await see(messages, { onReroute: (t) => notes.push(t) })).toMatchObject({ text: 'hi', by: PHOTO_MODELS[0] });
+    expect(asked).toEqual([...PHOTO_MODELS, PHOTO_MODELS[0]]);
+    expect(waits).toEqual([5000]);
+    expect(notes.at(-1)).toBe('Every free model is busy, trying again in 5 s');
+  });
+  test('Workers AI is asked after the second round, and the free models once more after it', async () => {
+    const order = [], waits = [];
+    const see = photoModel({ ...env, AI: { run: async () => { order.push('workers'); throw new Error('down'); } } }, async () => { order.push('or'); return busy(); }, { wait: async (ms) => { waits.push(ms); } });
+    const n = PHOTO_MODELS.length, or = Array(n).fill('or');
+    expect(await see(messages)).toMatchObject({ error: FREE_BUSY, kind: 'busy' });
+    expect(order).toEqual([...or, ...or, 'workers', ...or]);
+    expect(waits).toEqual([5000, 15000]);
+  });
+  test('a refused key and a used-up day are not asked again, and a refused key is reported once', async () => {
+    for (const [message, code, traces] of [['API key expired', 401, 2], ['Rate limit exceeded: free-models-per-day', 429, 1]]) {
+      let calls = 0; const seen = [];
+      const see = photoModel(env, async () => { calls++; return Response.json({ error: { message, code } }, { status: code }); }, { wait: async () => { throw new Error('waited'); }, trace: (t) => seen.push(t.why) });
+      expect(await see(messages)).toMatchObject({ kind: 'busy' });
+      expect(calls).toBe(PHOTO_MODELS.length);
+      expect(seen.length).toBe(traces);
+      expect(seen.includes("chat's OpenRouter key was refused")).toBe(code === 401);
+    }
+  });
   test('Workers AI is the last one, and all of them failing is "busy"', async () => {
     const run = [];
     const env = { AI: { run: async (m) => { run.push(m); return { response: 'from cloudflare' }; } } };

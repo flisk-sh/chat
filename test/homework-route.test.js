@@ -38,7 +38,7 @@ test('a guest gets the solution, streamed, with no computer, and it costs one fr
 
 test('when no model that sees answers, the guest is told and the free answer is given back', async () => {
   const s = await setup();
-  const events = await run(s, { task: 'solve these', files, homework: { way: 'two' } }, async (u) => (String(u).includes('openrouter.ai') ? Response.json({ error: { message: 'busy', code: 503 } }, { status: 503 }) : Response.json({})));
+  const events = await run(s, { task: 'solve these', files, homework: { way: 'two' } }, async (u) => (String(u).includes('openrouter.ai') ? Response.json({ error: { message: 'Rate limit exceeded: free-models-per-day', code: 429 } }, { status: 429 }) : Response.json({})));
   expect(events.at(-2)).toMatchObject({ type: 'error', kind: 'busy' });
   expect(events.at(-1).type).toBe('done');
   expect(await counted(s.e)).toBe(0);
