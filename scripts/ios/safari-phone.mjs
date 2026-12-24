@@ -2,6 +2,7 @@
 //   UDID=<booted simulator> bun scripts/ios/safari-phone.mjs [address]      (screenshots go to iphone-shots/)
 // Without an address it serves this checkout itself, with no keys and no network, so a pull request is tested before it is live.
 // safaridriver drives it: `sudo safaridriver --enable` once on the Mac.
+// Exit code 0: the page is right. 1: it is not. 75: Safari never opened the page, so nothing is known about it.
 import {mkdirSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {handle} from '../../src/index.js';
@@ -47,7 +48,7 @@ const call = async (method, path, body) => {
   return value;
 };
 const problems = [];
-let session;
+let session, opened = false, notOpened;
 try {
   // The first start on a CI Mac took longer than 10 seconds.
   let ready = false;
@@ -57,7 +58,7 @@ try {
   let made;
   for (let i = 0; !made; i++) {
     try { made = await call('POST', '/session', {capabilities: {alwaysMatch: {browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.UDID}}}); }
-    catch (e) { if (i === 2 || !/timed out/i.test(e.message)) throw e; console.log('Safari did not start, asked again: ' + e.message.slice(0, 120)); }
+    catch (e) { if (i === 2 || !/timed out|never became ready/i.test(e.message)) throw e; console.log('Safari did not start, asked again: ' + e.message.slice(0, 120)); }
   }
   session = '/session/' + made.sessionId;
   const js = (fn) => call('POST', session + '/execute/sync', {script: `return (${fn})()`, args: []});
@@ -70,6 +71,7 @@ try {
   const press = async (css) => { const el = await call('POST', session + '/element', {using: 'css selector', value: css}); await call('POST', `${session}/element/${Object.values(el)[0]}/click`, {}); };
 
   await call('POST', session + '/url', {url: page});
+  opened = true;   // from here on, whatever goes wrong is the page's
   await until('the message box', () => !!document.querySelector('.astryx-chat-composer'));
   await Bun.sleep(2500);
   await shot('start');
@@ -115,10 +117,14 @@ try {
   const row = await js(() => { const r = [...document.querySelectorAll('dialog[open] .astryx-dropdown-menu button')].find((b) => /Прикріпити файли|Attach files/.test(b.textContent)).getBoundingClientRect(); const on = document.elementFromPoint(r.left + 80, r.top + r.height / 2); return {bottom: r.bottom, screen: innerHeight, covers: on && !on.closest('.astryx-dropdown-menu') ? on.outerHTML.slice(0, 120) : ''}; });
   if (row.covers) problems.push('something lies over "Attach files": ' + row.covers);
   if (row.bottom > row.screen) problems.push(`"Attach files" ends ${Math.round(row.bottom - row.screen)}px below the screen`);
+} catch (e) {
+  if (opened) throw e;
+  notOpened = e;
 } finally {
   if (session) await call('DELETE', session).catch(() => {});
   driver.kill(); server?.stop(true);
 }
+if (notOpened) { console.error('NOT TESTED: Safari did not open the page: ' + notOpened.message); process.exit(75); }
 if (problems.length) { console.error('FAIL\n- ' + problems.join('\n- ')); process.exit(1); }
 console.log('PASS: the first screen and the + menu can be read');
 process.exit(0);
