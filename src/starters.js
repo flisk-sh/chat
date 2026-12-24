@@ -6,7 +6,7 @@
 // service refused (2 of 3 bakery pages on 2026-12-21).
 // The chips are in src/starter-chips.js, which both chat pages show; each page here takes its label and prompt from there.
 
-import { CHIPS } from './starter-chips.js';
+import { CHIPS, LAB_CHIP } from './starter-chips.js';
 
 // A menu page in the shared look. Each item is one [name, price, text] row.
 const menuPage = ({ sections, ...rest }) => ({
@@ -71,7 +71,7 @@ export const STARTERS = [
 // Other languages have no text here: their translated prompt goes to the model, which answers in that language.
 const LAB = [
   {
-    prompt: CHIPS[3].prompt,
+    prompt: LAB_CHIP.prompt,
     say: `**Lab report: finding g with a pendulum**
 
 **Goal:** find the acceleration of free fall g from the period of a pendulum.

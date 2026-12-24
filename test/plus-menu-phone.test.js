@@ -50,3 +50,34 @@ test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.
   },
   90000,
 );
+
+test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.js', import.meta.url)))(
+  'the lab report is the fourth example for a guest and for a signed-in person, and fills the box in the page language',
+  async () => {
+    const browser = await chromium.launch({ executablePath });
+    try {
+      for (const anon of [true, false]) {
+        const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+        const page = await context.newPage();
+        await page.route('**/*', async (route) => {
+          const url = new URL(route.request().url());
+          if (url.hostname === 'localhost') {
+            if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: chatPage({ login: anon ? 'anon-0123456789abcdef' : 'ada', anon, lang: 'uk' }) });
+            const asset = appAsset(url.pathname);
+            if (asset) return route.fulfill({ contentType: asset.headers.get('content-type'), body: Buffer.from(await asset.arrayBuffer()) });
+          }
+          return route.fulfill({ json: {} });
+        });
+        await page.goto('http://localhost/');
+        const chips = page.locator('.start .chips button');
+        await chips.first().waitFor();
+        expect(await chips.count()).toBe(anon ? 4 : 7);
+        expect(await chips.nth(3).innerText()).toBe('Лабораторна робота');
+        await chips.nth(3).click();
+        await page.locator('.astryx-chat-composer-input').getByText('Зроби лабораторну роботу: визнач g за допомогою маятника').waitFor({ timeout: 5000 });
+        await context.close();
+      }
+    } finally { await browser.close(); }
+  },
+  60000,
+);
