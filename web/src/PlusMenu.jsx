@@ -96,9 +96,9 @@ export function PlusHeader({usage, named, onPick, onAsk}) {
 // it opens the animated card for that tool. The badge says the free AI answers.
 function Tool({label, icon, onClick, tip, badge}) {
   // A plain div takes the press (the Astryx stack does not pass onClick to the page), so the label and the space around the icon press
-  // the tool too. The icon Button handles its own press, so a keyboard still reaches it.
+  // the tool too. The icon Button handles its own press, so a keyboard still reaches it, and the div says nothing to a screen reader.
   return (
-    <div onClick={(e) => { if (!e.target.closest('button')) onClick(); }}
+    <div role="presentation" onClick={(e) => { if (!e.target.closest('button')) onClick(); }}
       style={{flex: '1 1 0', minWidth: 0, position: 'relative', cursor: 'pointer', display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '2px 0'}}>
       <Tip title={tip.title} scene={tip.scene} keys={tip.keys} text={tip.text} placement="above">
         <Button label={label} isIconOnly variant="ghost" size="md" icon={<Icon icon={icon} size="md" />} onClick={onClick} />

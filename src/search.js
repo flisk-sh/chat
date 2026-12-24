@@ -21,7 +21,7 @@ export const cleanQuery = (q) => String(q ?? '').replace(/[\u0000-\u001f]/g, ' '
 const ENTITIES = { amp: '&', quot: '"', lt: '<', gt: '>', apos: "'" };
 const decodeEntity = (_, e) => {
   if (e[0] !== '#') return ENTITIES[e.toLowerCase()] ?? _;
-  const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+  const n = e[1] === 'x' || e[1] === 'X' ? Number.parseInt(e.slice(2), 16) : Number.parseInt(e.slice(1), 10);
   return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : _;
 };
 const text = (s, n) => {

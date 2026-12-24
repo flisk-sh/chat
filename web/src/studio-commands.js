@@ -1,6 +1,7 @@
 import {parseSignPdfCommand} from './sign-pdf.js';
 import {parseIconCommand} from './favicons.js';
 import {parseHeicCommand} from './heic.js';
+import {trimEndChars} from '../../src/trim-end.js';
 
 // What you say or type to the Studio plugin. Returns {cmd, ...} for a request Studio can do, or null for anything else (that goes to the chat as usual).
 // Commands: remove the background, crop (to a shape, when one is named), social image sizes (mapped to Studio's crop ratios + target dimensions), make a meme or caption, sign a PDF, convert HEIC to JPEG, a favicon/app icon set, and OCR ("read the text").
@@ -8,6 +9,7 @@ import {parseOcrCommand} from 'flisk-connectors/client/ocr.js';
 const WORDS = {one: 1, two: 2, three: 3, four: 4, nine: 9, sixteen: 16};
 const SHAPES = ['1:1', '16:9', '9:16', '4:3', '3:4', '3:2'];
 const MEME_SKIP = /(?:^(?:what|why|how|who|when|where|explain)\b)|\b(?:website|web ?site|site|app|application|page|generator|bot|video|subtitles?)\b/;
+const MAX_RAW = 200;
 const unquote = (s) => s.replace(/^["']|["']$/g, '').trim() || null;
 const NON_PHOTO = /(?:^(?:what|why|how|when|where|who)\b)|\b(?:write|caption|ideas?|tips?|guide|tutorial|explain|describe|build|website|clone|script)\b/;
 
@@ -46,7 +48,10 @@ function memeOf(raw, t) {
     || /\bmake (?:a )?(?:meme )?caption\b/.test(t)
     || /\bcaption (?:this|the|my|it)\b/.test(t);
   if (!isMeme) return null;
-  const s = String(raw || '').trim().replace(/[.!?]+$/, '');
+  // `t` is 80 characters at most with its spaces and marks joined; `raw` still has them all, and the patterns below try every way to share
+  // a long run of spaces. A text that long is not a caption: it goes to the chat as usual.
+  if (String(raw || '').length > MAX_RAW) return null;
+  const s = trimEndChars(String(raw || '').trim(), '.!?');
   const tb = s.match(/\btop(?:\s+text)?\s*[:=-]?\s*(.+?)\s+(?:and\s+)?bottom(?:\s+text)?\s*[:=-]?\s*(.+)$/i);
   if (tb) return {cmd: 'meme', top: unquote(tb[1]), bottom: unquote(tb[2])};
   const topOnly = s.match(/\btop(?:\s+text)?\s*[:=-]?\s*(.+)$/i);

@@ -197,7 +197,7 @@ function settingsClient() {
   var dark = function () {
     var r = document.documentElement;
     if (r.dataset.theme === 'earth') return true;
-    var seen = function (el) { while (el) { var c = getComputedStyle(el).backgroundColor, m = /rgba?\(([^)]+)\)/.exec(c); if (m) { var p = m[1].split(',').map(parseFloat); if (p.length < 4 || p[3] > 0.5) return p; } el = el.parentElement; } return null; };
+    var seen = function (el) { while (el) { var c = getComputedStyle(el).backgroundColor, m = /rgba?\(([^)]+)\)/.exec(c); if (m) { var p = m[1].split(',').map(Number.parseFloat); if (p.length < 4 || p[3] > 0.5) return p; } el = el.parentElement; } return null; };
     var p = seen(document.elementFromPoint(innerWidth / 2, innerHeight / 2)) || seen(document.body);
     if (p) return (0.299 * p[0] + 0.587 * p[1] + 0.114 * p[2]) < 140;
     return matchMedia('(prefers-color-scheme: dark)').matches;
@@ -295,7 +295,7 @@ function settingsClient() {
   };
   var copy = function (b) {
     var text = b.dataset.sdCopy, w = box.firstChild.dataset, back = function (s) { b.textContent = s; setTimeout(function () { b.textContent = w.copy; }, 1500); };
-    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { back(w.copied); }).catch(function () { back(w.copyfail); });
+    (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard'))).then(function () { back(w.copied); }).catch(function () { back(w.copyfail); });
   };
   var onClick = function (e) {
     var el = e.target.closest ? e.target.closest('[data-sd-close],[data-sd-copy],[data-sd-model],[data-sd-go],.sd-tab') : null;
