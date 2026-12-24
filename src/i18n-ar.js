@@ -19,6 +19,8 @@ export const AR = {
   "Say what you want. A computer builds it.": "قل ما تريد. يبنيه الكمبيوتر.",
   "A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.": "موقع أو تطبيق أو فيديو أو إجابة، مع رابط مباشر خلال دقائق. مجاناً، دون تسجيل.",
   "A coffee shop website": "موقع لمقهى",
+  "A lab report": "تقرير مختبر",
+  "Do a lab report: find g with a pendulum": "اكتب تقرير مختبر: إيجاد g باستخدام البندول",
   "A wedding invite page": "صفحة دعوة لحفل زفاف",
   "A bakery menu page": "صفحة قائمة مخبز",
   "Examples": "أمثلة",

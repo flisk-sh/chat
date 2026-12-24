@@ -19,6 +19,8 @@ export const DA = {
   "Say what you want. A computer builds it.": "Sig, hvad du vil have. En computer bygger det.",
   "A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.": "En hjemmeside, en app, en video eller et svar, med et live-link på få minutter. Gratis, ingen tilmelding.",
   "A coffee shop website": "Hjemmeside for en kaffebar",
+  "A lab report": "En laboratorierapport",
+  "Do a lab report: find g with a pendulum": "Lav en laboratorierapport: find g med et pendul",
   "A wedding invite page": "Invitationsside til et bryllup",
   "A bakery menu page": "Menuside for et bageri",
   "Examples": "Eksempler",

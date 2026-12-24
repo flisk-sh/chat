@@ -59,6 +59,8 @@ export const JA = {
   'Flisk does the work and shows you the result in this chat.': 'Flisk が作業を行い、結果をこのチャットに表示します。',
   'Tap to try:': 'タップして試す:',
   'A coffee shop website': 'コーヒーショップのウェブサイト',
+  'A lab report': '実験レポート',
+  'Do a lab report: find g with a pendulum': '実験レポートを書いて：振り子で g を求める',
   'A one-page website for my coffee shop': '私のコーヒーショップの 1 ページのウェブサイト',
   'A wedding invite page': '結婚式の招待ページ',
   'A wedding page with the date, the place and an RSVP form': '日付、場所、出欠フォームを載せた結婚式のページ',

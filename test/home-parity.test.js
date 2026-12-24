@@ -139,7 +139,7 @@ test('a past chat can be deleted from the list, as on /classic (#355)', async ()
   globalThis.localStorage = had;
 });
 
-test('a guest sees what they get and three concrete examples, not category names', () => {
+test('a guest sees what they get and four concrete examples, not category names', () => {
   // 74% of chat.flisk.si visits bounced on 2026-11-22, and most visitors are guests (an anonymous session).
   expect(app).toContain("const guestHome = !!BOOT.login && !!BOOT.anon;");
   expect(app).toContain("'Describe a website or app. Get a live link.'");
@@ -147,7 +147,7 @@ test('a guest sees what they get and three concrete examples, not category names
   // The chips come from src/starter-chips.js; src/starters.js holds the ready page each one makes (test/starters.test.js).
   expect(app).toContain('const GUEST_STARTERS = CHIPS;');
   const examples = read('src/starter-chips.js').match(/label: '[^']*'/g).join(' ');
-  expect(examples.match(/label: '/g).length).toBe(3);
+  expect(examples.match(/label: '/g).length).toBe(4);
   // Plain words a first-time visitor knows: no jargon in the heading, the lead or the examples.
   const copy = ["Describe a website or app. Get a live link.", 'Free, no sign-up. Pick an example or type your own.', examples].join(' ');
   expect(copy).not.toMatch(/\b(agent|MCP|LLM|API|token|orchestrat|pod|fleet)\b/i);

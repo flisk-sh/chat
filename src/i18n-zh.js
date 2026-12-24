@@ -20,6 +20,8 @@ export const ZH = {
   'Say what you want. A computer builds it.': '说出你想要的，电脑帮你做出来。',
   'A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.': '网站、应用、视频或答案，几分钟内给你一个可访问的链接。免费，无需注册。',
   'A coffee shop website': '咖啡店网站',
+  'A lab report': '一份实验报告',
+  'Do a lab report: find g with a pendulum': '写一份实验报告：用单摆测量 g',
   'A wedding invite page': '婚礼邀请页',
   'A bakery menu page': '烘焙店菜单页',
   'Examples': '示例',

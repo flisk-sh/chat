@@ -66,6 +66,76 @@ export const STARTERS = [
   },
 ];
 
+// The lab report example: a whole written answer, at once, with no model call. It keeps the rule of docs/adr/0011: what can only be
+// measured stays "—", and the line under the table asks for it. The visitor's numbers in the next message go to the model.
+// Other languages have no text here: their translated prompt goes to the model, which answers in that language.
+const LAB = [
+  {
+    prompt: CHIPS[3].prompt,
+    say: `**Lab report: finding g with a pendulum**
+
+**Goal:** find the acceleration of free fall g from the period of a pendulum.
+
+**You need:** a thread, a small weight, a ruler, a stopwatch.
+
+**Formulas**
+
+- Period: T = t / N, where t is the time of N swings
+- From T = 2π√(l / g): g = 4π²l / T²
+
+**Steps**
+
+1. Hang the weight on a thread of length l, measured from the hook to the middle of the weight.
+2. Pull it aside a little (up to 10°) and let it go.
+3. Time N = 10 full swings, there and back.
+4. Do the same for the other two lengths.
+
+| No. | l, m | N | t, s | T, s | g, m/s² |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 0.25 | 10 | — | — | — |
+| 2 | 0.50 | 10 | — | — | — |
+| 3 | 1.00 | 10 | — | — | — |
+
+**To measure:** the time t for each length. I do not make these numbers up.
+
+**Conclusion (finish it with your numbers):** the average g is … m/s². The accepted value is 9.81 m/s², so the error is |g − 9.81| / 9.81 · 100% = … %.
+
+Send me your three times and I will fill in the table, work out g and the error, and write the conclusion. For a different lab, send me its task and your measurements.`,
+  },
+  {
+    prompt: 'Зроби лабораторну роботу: визнач g за допомогою маятника',
+    say: `**Лабораторна робота: визначення g за допомогою маятника**
+
+**Мета:** визначити прискорення вільного падіння g за періодом коливань маятника.
+
+**Обладнання:** нитка, невеликий тягарець, лінійка, секундомір.
+
+**Формули**
+
+- Період: T = t / N, де t — час N коливань
+- З формули T = 2π√(l / g): g = 4π²l / T²
+
+**Хід роботи**
+
+1. Підвісь тягарець на нитці довжиною l (від точки підвісу до середини тягарця).
+2. Відхили його трохи (до 10°) і відпусти.
+3. Виміряй час N = 10 повних коливань, туди й назад.
+4. Повтори для двох інших довжин.
+
+| № | l, м | N | t, с | T, с | g, м/с² |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 0,25 | 10 | — | — | — |
+| 2 | 0,50 | 10 | — | — | — |
+| 3 | 1,00 | 10 | — | — | — |
+
+**Треба виміряти:** час t для кожної довжини. Ці числа я не вигадую.
+
+**Висновок (допиши зі своїми числами):** середнє g дорівнює … м/с². Табличне значення 9,81 м/с², тож похибка |g − 9,81| / 9,81 · 100% = … %.
+
+Надішли мені три значення часу, і я заповню таблицю, порахую g та похибку й допишу висновок. Якщо в тебе інша лабораторна, надішли її завдання і свої виміри.`,
+  },
+];
+
 // Case, spacing and a closing dot or "!" do not make another ask. Trailing marks are cut in a loop, not with /[\s.!]+$/,
 // which backtracks on a long run of spaces in the middle (SonarCloud S8786).
 const norm = (s) => {
@@ -76,11 +146,15 @@ const norm = (s) => {
 
 // The example this message is, or null. Only an example sent as it is, as the first message of a chat: anything the visitor
 // added ("... called Moon Roast") or a later turn is theirs, and goes to the model as usual.
-export function starterFor(task, history = []) {
+export const starterFor = (task, history) => exampleOf(STARTERS, task, history);
+// The written answer of the lab report example, or null, by the same rule.
+export const labFor = (task, history) => exampleOf(LAB, task, history)?.say || null;
+
+function exampleOf(list, task, history = []) {
   const earlier = (Array.isArray(history) ? history : []).filter((m) => m?.role === 'user' && norm(m.content) !== norm(task));
   if (earlier.length || (Array.isArray(history) && history.some((m) => m?.role === 'assistant'))) return null;
   const t = norm(task);
-  return STARTERS.find((s) => norm(s.prompt) === t) || null;
+  return list.find((s) => norm(s.prompt) === t) || null;
 }
 
 // The answer under the page: the link first, then what the visitor can ask next.

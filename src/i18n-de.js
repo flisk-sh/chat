@@ -19,6 +19,8 @@ export const DE = {
   "Say what you want. A computer builds it.": "Sag, was du willst. Ein Computer baut es.",
   "A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.": "Eine Website, eine App, ein Video oder eine Antwort, mit einem Live-Link in wenigen Minuten. Kostenlos, ohne Anmeldung.",
   "A coffee shop website": "Eine Website für ein Café",
+  "A lab report": "Ein Laborbericht",
+  "Do a lab report: find g with a pendulum": "Schreib einen Laborbericht: g mit einem Pendel bestimmen",
   "A wedding invite page": "Eine Hochzeitseinladung",
   "A bakery menu page": "Eine Speisekarte für eine Bäckerei",
   "Examples": "Beispiele",

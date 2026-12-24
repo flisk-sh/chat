@@ -15,7 +15,7 @@ import { cleanSystem, makeSystem } from './system.js';
 import { cleanShare, KEEP_DAYS, shareApp } from './share.js';
 import { SHOP_ASK, cleanShop, shouldAskShop } from './shop.js';
 import { cleanSite, LAYOUTS, groundPortfolio, photoPrompt, renderSite } from './sites.js';
-import { starterAnswer, starterFor } from './starters.js';
+import { labFor, starterAnswer, starterFor } from './starters.js';
 import { describeEdit, quickEdit } from './quick-edit.js';
 import { appShape, blueprint, matchBlueprint } from './app-site.js';
 import { withLook } from './kit.js';
@@ -916,6 +916,14 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     const text = r.error ? `Sorry, ${r.error}.` : imageAnswer(direct, r.url);
     emit({ type: 'answer', text });
     return await finish(text);
+  }
+  // The lab report chip sent as it is: its written answer, with no model call.
+  const lab = !files.length && !before && !picked ? labFor(task, past) : null;
+  if (lab) {
+    stats.firstAction = 'say';
+    stats.starter = true;
+    emit({ type: 'answer', text: lab });
+    return await finish(lab);
   }
   // An example chip sent as it is: its ready page, published at once, with no model call and no question (src/starters.js).
   const starter = !files.length && !before && !picked ? starterFor(task, past) : null;

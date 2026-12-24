@@ -19,6 +19,8 @@ export const NL = {
   "Say what you want. A computer builds it.": "Zeg wat je wilt. Een computer bouwt het.",
   "A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.": "Een website, een app, een video of een antwoord, met een live link binnen enkele minuten. Gratis, zonder registratie.",
   "A coffee shop website": "Een website voor een koffiezaak",
+  "A lab report": "Een labverslag",
+  "Do a lab report: find g with a pendulum": "Maak een labverslag: bepaal g met een slinger",
   "A wedding invite page": "Een trouwuitnodiging",
   "A bakery menu page": "Een menukaart voor een bakkerij",
   "Examples": "Voorbeelden",

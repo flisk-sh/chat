@@ -1521,7 +1521,7 @@ test('the first screen says what the product does and offers example tasks', () 
   const page = appPageUi({ login: null, connected: [] });
   expect(page).toContain('Say what you want. A computer builds it.');
   expect(page).toContain('Free, no sign-up.');
-  expect((page.match(/class="eg"/g) || []).length).toBe(3);
+  expect((page.match(/class="eg"/g) || []).length).toBe(4);
 });
 
 test('the pitch is shown in every theme, including voice and focus', () => {

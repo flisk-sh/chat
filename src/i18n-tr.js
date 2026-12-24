@@ -13,6 +13,8 @@ export const TR = {
   "Say what you want. A computer builds it.": "Ne istediğini söyle. Bir bilgisayar onu yapsın.",
   "A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.": "Bir web sitesi, bir uygulama, bir video ya da bir yanıt; birkaç dakikada canlı bir bağlantıyla. Ücretsiz, kayıt gerekmez.",
   "A coffee shop website": "Bir kahve dükkânı web sitesi",
+  "A lab report": "Bir laboratuvar raporu",
+  "Do a lab report: find g with a pendulum": "Bir laboratuvar raporu hazırla: sarkaçla g değerini bul",
   "A wedding invite page": "Bir düğün davetiyesi sayfası",
   "A bakery menu page": "Bir fırın menüsü sayfası",
   "Examples": "Örnekler",

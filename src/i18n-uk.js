@@ -19,6 +19,8 @@ export const UK = {
   "Say what you want. A computer builds it.": "Скажи, що хочеш. Комп’ютер це створить.",
   "A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.": "Сайт, застосунок, відео або відповідь з живим посиланням за кілька хвилин. Безкоштовно, без реєстрації.",
   "A coffee shop website": "Сайт кав’ярні",
+  "A lab report": "Лабораторна робота",
+  "Do a lab report: find g with a pendulum": "Зроби лабораторну роботу: визнач g за допомогою маятника",
   "A wedding invite page": "Сторінка весільного запрошення",
   "A bakery menu page": "Сторінка меню пекарні",
   "Examples": "Приклади",
