@@ -59,6 +59,8 @@ export const JA = {
   'Flisk does the work and shows you the result in this chat.': 'Flisk が作業を行い、結果をこのチャットに表示します。',
   'Tap to try:': 'タップして試す:',
   'A coffee shop website': 'コーヒーショップのウェブサイト',
+  'A lab report': '実験レポート',
+  'Do a lab report: find g with a pendulum': '実験レポートを書いて：振り子で g を求める',
   'A one-page website for my coffee shop': '私のコーヒーショップの 1 ページのウェブサイト',
   'A wedding invite page': '結婚式の招待ページ',
   'A wedding page with the date, the place and an RSVP form': '日付、場所、出欠フォームを載せた結婚式のページ',
@@ -379,6 +381,7 @@ export const JA = {
 
 // Messages the app builds from a number or a name: the Japanese is rebuilt from the English shape.
 export const JA_PATTERNS = [
+  [/^Edit photos and PDFs, and more: (\d+) plugins, (\d+) ready$/, (m) => `写真やPDFの編集など:${m[1]}個のプラグイン、${m[2]}個が利用可能`],
   [/^Feels like (.+)$/, (m) => `体感 ${m[1]}`],
   [/^Humidity (\d+)%$/, (m) => `湿度 ${m[1]}%`],
   [/^Wind (.+)$/, (m) => `風 ${m[1]}`],
@@ -736,7 +739,6 @@ Object.assign(JA, {
   [`Attach files`]: `ファイルを添付`,
   [`Up to 10 files, 5 MB in all`]: `最大10ファイル、合計5 MB`,
   [`Plugins`]: `プラグイン`,
-  [`Edit photos and PDFs, and more: 54 plugins, 36 ready`]: `写真やPDFの編集など:54個のプラグイン、36個が利用可能`,
   [`Connectors`]: `コネクター`,
   [`GitHub, Linear, web search, maps and more`]: `GitHub、Linear、ウェブ検索、地図など`,
   [`Settings and usage`]: `設定と使用状況`,

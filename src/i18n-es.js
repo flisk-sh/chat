@@ -19,6 +19,8 @@ export const ES = {
   "Say what you want. A computer builds it.": "Di lo que quieras. Un ordenador lo construye.",
   "A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.": "Una web, una app, un vídeo o una respuesta, con un enlace en directo en minutos. Gratis, sin registro.",
   "A coffee shop website": "Web de una cafetería",
+  "A lab report": "Un informe de laboratorio",
+  "Do a lab report: find g with a pendulum": "Haz un informe de laboratorio: halla g con un péndulo",
   "A wedding invite page": "Página de invitación de boda",
   "A bakery menu page": "Página de carta de una panadería",
   "Examples": "Ejemplos",
@@ -683,7 +685,6 @@ export const ES = {
   "Type a word. Esc closes.": "Escribe una palabra. Esc cierra.",
   "Questions": "Preguntas",
   "Plugins": "Plugins",
-  "Edit photos and PDFs, and more: 54 plugins, 36 ready": "Edita fotos y PDFs, y más: 54 plugins, 36 listos",
   "Connectors": "Conectores",
   "GitHub, Linear, web search, maps and more": "GitHub, Linear, búsqueda web, mapas y más",
   "Sent with your message:": "Enviado con tu mensaje:",
@@ -863,6 +864,9 @@ export const ES = {
 };
 
 export const ES_PATTERNS = [
+  [/^(\d+) of (\d+) (pictures|tasks|chats) left$/, (m) => `quedan ${m[1]} de ${m[2]} ${{ pictures: 'imágenes', tasks: 'tareas', chats: 'conversaciones' }[m[3]]}`],
+  [/^(\d+) left$/, (m) => `quedan ${m[1]}`],
+  [/^Edit photos and PDFs, and more: (\d+) plugins, (\d+) ready$/, (m) => `Edita fotos y PDFs, y más: ${m[1]} plugins, ${m[2]} listos`],
   [/^Look of the page: (.+)$/, (m) => `Aspecto de la página: ${{ earth: 'Tierra', light: 'Claro', dark: 'Oscuro', system: 'Sistema' }[String(m[1]).toLowerCase()] || m[1]}`],
   [/^Good (morning|afternoon|evening), (.+)$/, (m) => `${{ morning: "Buenos días", afternoon: "Buenas tardes", evening: "Buenas noches" }[m[1]]}, ${m[2]}`],
   [/^Good (morning|afternoon|evening)$/, (m) => ({ morning: "Buenos días", afternoon: "Buenas tardes", evening: "Buenas noches" })[m[1]]],

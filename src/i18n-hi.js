@@ -45,6 +45,8 @@ export const HI = {
   'Flisk does the work and shows you the result in this chat.': 'Flisk काम करता है और नतीजा इसी चैट में दिखाता है।',
   'Tap to try:': 'आज़माने के लिए टैप करें:',
   'A coffee shop website': 'कॉफ़ी शॉप की वेबसाइट',
+  'A lab report': 'एक लैब रिपोर्ट',
+  'Do a lab report: find g with a pendulum': 'एक लैब रिपोर्ट बनाओ: पेंडुलम से g का मान निकालो',
   'A one-page website for my coffee shop': 'मेरी कॉफ़ी शॉप के लिए एक पेज की वेबसाइट',
   'A wedding invite page': 'शादी के निमंत्रण का पेज',
   'A wedding page with the date, the place and an RSVP form': 'तारीख़, जगह और RSVP फ़ॉर्म वाला शादी का पेज',

@@ -20,6 +20,8 @@ export const UK = {
   'Say what you want. A computer builds it.': 'Скажіть, що хочете. Комп’ютер це створить.',
   'A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.': 'Сайт, застосунок, відео чи відповідь, з живим посиланням за кілька хвилин. Безкоштовно, без реєстрації.',
   'A coffee shop website': 'Сайт для кав’ярні',
+  'A lab report': 'Лабораторна робота',
+  'Do a lab report: find g with a pendulum': 'Зроби лабораторну роботу: визнач g за допомогою маятника',
   'A wedding invite page': 'Сторінка весільного запрошення',
   'A bakery menu page': 'Сторінка меню пекарні',
   'Examples': 'Приклади',
@@ -338,6 +340,7 @@ export const UK = {
 
 // Strings with a number or a name in them.
 export const UK_PATTERNS = [
+  [/^Edit photos and PDFs, and more: (\d+) plugins, (\d+) ready$/, (m) => `Редагуйте фото й PDF та більше: плагінів ${m[1]}, готових ${m[2]}`],
   [/^(.+) is busy, switching to (.+)$/, (m) => `${m[1]} зайнятий, перемикаюся на ${m[2].replace('(OpenRouter, free)', '(OpenRouter, безкоштовно)')}`],
   [/^Every free model is busy, trying again in (\d+) s$/, (m) => `Усі безкоштовні моделі зайняті, пробую знову за ${m[1]} с`],
   [/^Answered by (.+)$/, (m) => `Відповідає ${m[1].replace('(OpenRouter, free)', '(OpenRouter, безкоштовно)')}`],
@@ -781,7 +784,6 @@ Object.assign(UK, {
   'Type a word. Esc closes.': 'Введіть слово. Esc закриває.',
   'Questions': 'Запитання',
   'Plugins': 'Плагіни',
-  'Edit photos and PDFs, and more: 54 plugins, 36 ready': 'Редагуйте фото й PDF та більше: 54 плагіни, 36 готових',
   'Connectors': 'Конектори',
   'GitHub, Linear, web search, maps and more': 'GitHub, Linear, вебпошук, карти та більше',
   'Which AI answers. The free AI costs nothing; your own key is sent per request and never stored.': 'Який ШІ відповідає. Безкоштовний ШІ нічого не коштує; ваш ключ надсилається з кожним запитом і ніколи не зберігається.',

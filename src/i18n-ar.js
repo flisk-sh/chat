@@ -19,6 +19,8 @@ export const AR = {
   "Say what you want. A computer builds it.": "قل ما تريد. يبنيه الكمبيوتر.",
   "A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.": "موقع أو تطبيق أو فيديو أو إجابة، مع رابط مباشر خلال دقائق. مجاناً، دون تسجيل.",
   "A coffee shop website": "موقع لمقهى",
+  "A lab report": "تقرير مختبر",
+  "Do a lab report: find g with a pendulum": "اكتب تقرير مختبر: إيجاد g باستخدام البندول",
   "A wedding invite page": "صفحة دعوة لحفل زفاف",
   "A bakery menu page": "صفحة قائمة مخبز",
   "Examples": "أمثلة",
@@ -683,7 +685,6 @@ export const AR = {
   "Type a word. Esc closes.": "اكتب كلمة. Esc للإغلاق.",
   "Questions": "الأسئلة",
   "Plugins": "الإضافات",
-  "Edit photos and PDFs, and more: 54 plugins, 36 ready": "حرّر الصور وملفات PDF والمزيد: 54 إضافة، 36 جاهزة للاستخدام",
   "Connectors": "الموصلات",
   "GitHub, Linear, web search, maps and more": "GitHub وLinear وبحث الويب والخرائط والمزيد",
   "Sent with your message:": "أُرسل مع رسالتك:",
@@ -863,6 +864,9 @@ export const AR = {
 };
 
 export const AR_PATTERNS = [
+  [/^(\d+) of (\d+) (pictures|tasks|chats) left$/, (m) => `متبقٍ ${m[1]} من ${m[2]} ${{ pictures: 'صور', tasks: 'مهام', chats: 'محادثات' }[m[3]]}`],
+  [/^(\d+) left$/, (m) => `متبقٍ ${m[1]}`],
+  [/^Edit photos and PDFs, and more: (\d+) plugins, (\d+) ready$/, (m) => `حرّر الصور وملفات PDF والمزيد: ${m[1]} إضافة، ${m[2]} جاهزة للاستخدام`],
   [/^Look of the page: (.+)$/, (m) => `مظهر الصفحة: ${{ earth: 'الأرض', light: 'فاتح', dark: 'داكن', system: 'حسب النظام' }[String(m[1]).toLowerCase()] || m[1]}`],
   [/^Good (morning|afternoon|evening), (.+)$/, (m) => `${{ morning: "صباح الخير", afternoon: "طاب نهارك", evening: "طاب مساؤك" }[m[1]]}، ${m[2]}`],
   [/^Good (morning|afternoon|evening)$/, (m) => ({ morning: "صباح الخير", afternoon: "طاب نهارك", evening: "طاب مساؤك" })[m[1]]],

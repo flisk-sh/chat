@@ -177,7 +177,7 @@ for (const [name, viewport] of [['iPhone SE', {width: 375, height: 667}], ['iPho
       await page.locator('.astryx-chat-composer button[aria-haspopup]').first().click();
       const menu = page.locator('dialog .astryx-dropdown-menu').first();
       await menu.getByText(UK['Attach files']).first().waitFor();
-      await page.getByText('0 left', {exact: true}).first().waitFor();
+      await page.getByText('вичерпано', {exact: true}).first().waitFor();
       await page.waitForTimeout(600);
       await shot('plus');
       // Attach files is on the screen at once, without scrolling the menu.

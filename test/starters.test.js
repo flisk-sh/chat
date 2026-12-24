@@ -5,7 +5,10 @@ import { readFileSync } from 'node:fs';
 import { runTask } from '../src/loop.js';
 import { sitePhoto } from '../src/photo.js';
 import { asksShowSite, SHOW_SITE_NOTE, taskPrompt } from '../src/prompt.js';
-import { STARTERS, starterFor } from '../src/starters.js';
+import { CHIPS } from '../src/starter-chips.js';
+import { UK } from '../src/i18n-uk.js';
+import { UK as UK_CLASSIC } from '../src/i18n.js';
+import { STARTERS, labFor, starterFor } from '../src/starters.js';
 import { cleanSite, photoPrompt, renderSite } from '../src/sites.js';
 
 const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -27,9 +30,9 @@ async function send(task, { model = noModel, history = [], publish } = {}) {
 }
 
 describe('the example chips', () => {
-  test('both chat pages show exactly these three examples, and the app carries none of their ready pages', () => {
-    expect(STARTERS.map((s) => s.label)).toEqual(['A coffee shop website', 'A wedding invite page', 'A bakery menu page']);
-    expect(read('src/page.js')).toContain('${STARTERS.map((x) => `<button type="button" class="eg" data-t="${esc(x.prompt)}">${esc(x.label)}</button>`)');
+  test('both chat pages show exactly these four examples, and the app carries none of their ready pages', () => {
+    expect(CHIPS.map((s) => s.label)).toEqual(['A coffee shop website', 'A wedding invite page', 'A bakery menu page', 'A lab report']);
+    expect(read('src/page.js')).toContain('${CHIPS.map((x) => `<button type="button" class="eg" data-t="${esc(x.prompt)}">${esc(x.label)}</button>`)');
     expect(read('web/src/App.jsx')).toContain('const GUEST_STARTERS = CHIPS;');
     const built = read('src/app.generated.js'); // what / really serves
     for (const s of STARTERS) expect(built).toContain(s.prompt);
@@ -53,6 +56,23 @@ describe('the example chips', () => {
       expect(events.some((e) => e.type === 'reroute' || e.type === 'retry')).toBe(false);
     });
   }
+
+  test('"A lab report" is answered at once in English and Ukrainian, with no page and no invented measurement', async () => {
+    const lab = CHIPS.find((c) => c.label === 'A lab report');
+    expect(UK_CLASSIC[lab.prompt]).toBe(UK[lab.prompt]);
+    for (const task of [lab.prompt, UK[lab.prompt]]) {
+      const { r, published, events } = await send(task);
+      expect(r.error).toBeNull();
+      expect(published).toEqual([]);
+      expect(events.filter((e) => e.type === 'answer').map((e) => e.text)).toEqual([r.answer]);
+      expect(r.answer).toContain('g = 4π²l / T²');
+      expect(r.answer.match(/\| 10 \| — \| — \| — \|/g)).toHaveLength(3); // docs/adr/0011
+    }
+    expect((await send(UK[lab.prompt])).r.answer).toContain('Мета');
+    // The visitor's own lab, and the numbers they send next, go to the model.
+    expect(labFor('Do a lab report: find the density of water')).toBeNull();
+    expect(labFor('10.1, 14.3, 20.1', [{ role: 'user', content: lab.prompt }, { role: 'assistant', content: 'x' }])).toBeNull();
+  });
 
   test('each page carries the photo that ships with chat, with no drawing service asked', async () => {
     const ASSETS = { fetch: async (u) => new Response(readFileSync(new URL('../public' + new URL(u).pathname, import.meta.url)), { headers: { 'content-type': 'image/jpeg' } }) };

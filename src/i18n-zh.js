@@ -20,6 +20,8 @@ export const ZH = {
   'Say what you want. A computer builds it.': '说出你想要的，电脑帮你做出来。',
   'A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.': '网站、应用、视频或答案，几分钟内给你一个可访问的链接。免费，无需注册。',
   'A coffee shop website': '咖啡店网站',
+  'A lab report': '一份实验报告',
+  'Do a lab report: find g with a pendulum': '写一份实验报告：用单摆测量 g',
   'A wedding invite page': '婚礼邀请页',
   'A bakery menu page': '烘焙店菜单页',
   'Examples': '示例',
@@ -684,7 +686,6 @@ export const ZH = {
   'Type a word. Esc closes.': '输入一个词。按 Esc 关闭。',
   'Questions': '问题',
   'Plugins': '插件',
-  'Edit photos and PDFs, and more: 54 plugins, 36 ready': '编辑照片和 PDF 等：54 个插件，36 个可用',
   'Connectors': '连接器',
   'GitHub, Linear, web search, maps and more': 'GitHub、Linear、网络搜索、地图等',
   'Sent with your message:': '随你的消息一起发送：',
@@ -908,6 +909,7 @@ const part = (s) => (typeof window !== 'undefined' && window.__t ? window.__t(s)
 
 export const ZH_HELPERS = { dur, part };
 export const ZH_PATTERNS = [
+  [/^Edit photos and PDFs, and more: (\d+) plugins, (\d+) ready$/, (m) => `编辑照片和 PDF 等：${m[1]} 个插件，${m[2]} 个可用`],
   [/^Feels like (.+)$/, (m) => `体感 ${m[1]}`],
   [/^Humidity (\d+)%$/, (m) => `湿度 ${m[1]}%`],
   [/^Wind (.+)$/, (m) => `风速 ${m[1]}`],

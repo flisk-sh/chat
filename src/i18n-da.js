@@ -19,6 +19,8 @@ export const DA = {
   "Say what you want. A computer builds it.": "Sig, hvad du vil have. En computer bygger det.",
   "A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.": "En hjemmeside, en app, en video eller et svar, med et live-link på få minutter. Gratis, ingen tilmelding.",
   "A coffee shop website": "Hjemmeside for en kaffebar",
+  "A lab report": "En laboratorierapport",
+  "Do a lab report: find g with a pendulum": "Lav en laboratorierapport: find g med et pendul",
   "A wedding invite page": "Invitationsside til et bryllup",
   "A bakery menu page": "Menuside for et bageri",
   "Examples": "Eksempler",
@@ -683,7 +685,6 @@ export const DA = {
   "Type a word. Esc closes.": "Skriv et ord. Esc lukker.",
   "Questions": "Spørgsmål",
   "Plugins": "Plugins",
-  "Edit photos and PDFs, and more: 54 plugins, 36 ready": "Rediger fotos og PDF'er, og mere: 54 plugins, 36 klar",
   "Connectors": "Connectorer",
   "GitHub, Linear, web search, maps and more": "GitHub, Linear, websøgning, kort og mere",
   "Sent with your message:": "Sendt med din besked:",
@@ -863,6 +864,9 @@ export const DA = {
 };
 
 export const DA_PATTERNS = [
+  [/^(\d+) of (\d+) (pictures|tasks|chats) left$/, (m) => `${m[1]} af ${m[2]} ${{ pictures: 'billeder', tasks: 'opgaver', chats: 'samtaler' }[m[3]]} tilbage`],
+  [/^(\d+) left$/, (m) => `${m[1]} tilbage`],
+  [/^Edit photos and PDFs, and more: (\d+) plugins, (\d+) ready$/, (m) => `Rediger fotos og PDF'er, og mere: ${m[1]} plugins, ${m[2]} klar`],
   [/^Look of the page: (.+)$/, (m) => `Sidens udseende: ${{ earth: 'Jord', light: 'Lys', dark: 'Mørk', system: 'System' }[String(m[1]).toLowerCase()] || m[1]}`],
   [/^Good (morning|afternoon|evening), (.+)$/, (m) => `${{ morning: "God morgen", afternoon: "God eftermiddag", evening: "God aften" }[m[1]]}, ${m[2]}`],
   [/^Good (morning|afternoon|evening)$/, (m) => ({ morning: "God morgen", afternoon: "God eftermiddag", evening: "God aften" })[m[1]]],

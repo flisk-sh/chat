@@ -19,6 +19,8 @@ export const FR = {
   "Say what you want. A computer builds it.": "Dis ce que tu veux. Un ordinateur le construit.",
   "A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.": "Un site web, une application, une vidéo ou une réponse, avec un lien en direct en quelques minutes. Gratuit, sans inscription.",
   "A coffee shop website": "Un site pour un café",
+  "A lab report": "Un compte rendu de TP",
+  "Do a lab report: find g with a pendulum": "Fais un compte rendu de TP : trouver g avec un pendule",
   "A wedding invite page": "Une page d'invitation de mariage",
   "A bakery menu page": "Une page de carte pour une boulangerie",
   "Examples": "Exemples",
@@ -683,7 +685,6 @@ export const FR = {
   "Type a word. Esc closes.": "Saisis un mot. Échap ferme.",
   "Questions": "Questions",
   "Plugins": "Plugins",
-  "Edit photos and PDFs, and more: 54 plugins, 36 ready": "Modifier des photos et des PDF, et plus : 54 plugins, 36 prêts à l'emploi",
   "Connectors": "Connecteurs",
   "GitHub, Linear, web search, maps and more": "GitHub, Linear, recherche web, cartes et plus",
   "Sent with your message:": "Envoyé avec ton message :",
@@ -863,6 +864,9 @@ export const FR = {
 };
 
 export const FR_PATTERNS = [
+  [/^(\d+) of (\d+) (pictures|tasks|chats) left$/, (m) => `reste ${m[1]} sur ${m[2]} ${{ pictures: 'images', tasks: 'tâches', chats: 'conversations' }[m[3]]}`],
+  [/^(\d+) left$/, (m) => `reste ${m[1]}`],
+  [/^Edit photos and PDFs, and more: (\d+) plugins, (\d+) ready$/, (m) => `Modifier des photos et des PDF, et plus : ${m[1]} plugins, ${m[2]} prêts à l'emploi`],
   [/^Look of the page: (.+)$/, (m) => `Apparence de la page : ${{ earth: 'Terre', light: 'Clair', dark: 'Sombre', system: 'Système' }[String(m[1]).toLowerCase()] || m[1]}`],
   [/^Good (morning|afternoon|evening), (.+)$/, (m) => `${{ morning: "Bonjour", afternoon: "Bon après-midi", evening: "Bonsoir" }[m[1]]}, ${m[2]}`],
   [/^Good (morning|afternoon|evening)$/, (m) => ({ morning: "Bonjour", afternoon: "Bon après-midi", evening: "Bonsoir" })[m[1]]],

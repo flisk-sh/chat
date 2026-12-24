@@ -19,6 +19,8 @@ export const NL = {
   "Say what you want. A computer builds it.": "Zeg wat je wilt. Een computer bouwt het.",
   "A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.": "Een website, een app, een video of een antwoord, met een live link binnen enkele minuten. Gratis, zonder registratie.",
   "A coffee shop website": "Een website voor een koffiezaak",
+  "A lab report": "Een labverslag",
+  "Do a lab report: find g with a pendulum": "Maak een labverslag: bepaal g met een slinger",
   "A wedding invite page": "Een trouwuitnodiging",
   "A bakery menu page": "Een menukaart voor een bakkerij",
   "Examples": "Voorbeelden",
@@ -683,7 +685,6 @@ export const NL = {
   "Type a word. Esc closes.": "Typ een woord. Esc sluit.",
   "Questions": "Vragen",
   "Plugins": "Plug-ins",
-  "Edit photos and PDFs, and more: 54 plugins, 36 ready": "Foto's en pdf's bewerken, en meer: 54 plug-ins, 36 direct klaar",
   "Connectors": "Connectors",
   "GitHub, Linear, web search, maps and more": "GitHub, Linear, webzoeken, kaarten en meer",
   "Sent with your message:": "Meegestuurd met je bericht:",
@@ -863,6 +864,9 @@ export const NL = {
 };
 
 export const NL_PATTERNS = [
+  [/^(\d+) of (\d+) (pictures|tasks|chats) left$/, (m) => `nog ${m[1]} van ${m[2]} ${{ pictures: 'afbeeldingen', tasks: 'taken', chats: 'gesprekken' }[m[3]]}`],
+  [/^(\d+) left$/, (m) => `nog ${m[1]}`],
+  [/^Edit photos and PDFs, and more: (\d+) plugins, (\d+) ready$/, (m) => `Foto's en pdf's bewerken, en meer: ${m[1]} plug-ins, ${m[2]} direct klaar`],
   [/^Look of the page: (.+)$/, (m) => `Uiterlijk van de pagina: ${{ earth: 'Aarde', light: 'Licht', dark: 'Donker', system: 'Systeem' }[String(m[1]).toLowerCase()] || m[1]}`],
   [/^Good (morning|afternoon|evening), (.+)$/, (m) => `${{ morning: "Goedemorgen", afternoon: "Goedemiddag", evening: "Goedenavond" }[m[1]]}, ${m[2]}`],
   [/^Good (morning|afternoon|evening)$/, (m) => ({ morning: "Goedemorgen", afternoon: "Goedemiddag", evening: "Goedenavond" })[m[1]]],

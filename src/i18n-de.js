@@ -19,6 +19,8 @@ export const DE = {
   "Say what you want. A computer builds it.": "Sag, was du willst. Ein Computer baut es.",
   "A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.": "Eine Website, eine App, ein Video oder eine Antwort, mit einem Live-Link in wenigen Minuten. Kostenlos, ohne Anmeldung.",
   "A coffee shop website": "Eine Website für ein Café",
+  "A lab report": "Ein Laborbericht",
+  "Do a lab report: find g with a pendulum": "Schreib einen Laborbericht: g mit einem Pendel bestimmen",
   "A wedding invite page": "Eine Hochzeitseinladung",
   "A bakery menu page": "Eine Speisekarte für eine Bäckerei",
   "Examples": "Beispiele",
@@ -683,7 +685,6 @@ export const DE = {
   "Type a word. Esc closes.": "Gib ein Wort ein. Esc schließt.",
   "Questions": "Fragen",
   "Plugins": "Plugins",
-  "Edit photos and PDFs, and more: 54 plugins, 36 ready": "Fotos und PDFs bearbeiten und mehr: 54 Plugins, 36 sofort einsatzbereit",
   "Connectors": "Konnektoren",
   "GitHub, Linear, web search, maps and more": "GitHub, Linear, Websuche, Karten und mehr",
   "Sent with your message:": "Mit deiner Nachricht gesendet:",
@@ -863,6 +864,9 @@ export const DE = {
 };
 
 export const DE_PATTERNS = [
+  [/^(\d+) of (\d+) (pictures|tasks|chats) left$/, (m) => `noch ${m[1]} von ${m[2]} ${{ pictures: 'Bildern', tasks: 'Aufgaben', chats: 'Gesprächen' }[m[3]]}`],
+  [/^(\d+) left$/, (m) => `noch ${m[1]}`],
+  [/^Edit photos and PDFs, and more: (\d+) plugins, (\d+) ready$/, (m) => `Fotos und PDFs bearbeiten und mehr: ${m[1]} Plugins, ${m[2]} sofort einsatzbereit`],
   [/^Look of the page: (.+)$/, (m) => `Aussehen der Seite: ${{ earth: 'Erde', light: 'Hell', dark: 'Dunkel', system: 'System' }[String(m[1]).toLowerCase()] || m[1]}`],
   [/^Good (morning|afternoon|evening), (.+)$/, (m) => `${{ morning: "Guten Morgen", afternoon: "Guten Tag", evening: "Guten Abend" }[m[1]]}, ${m[2]}`],
   [/^Good (morning|afternoon|evening)$/, (m) => ({ morning: "Guten Morgen", afternoon: "Guten Tag", evening: "Guten Abend" })[m[1]]],
