@@ -50,6 +50,7 @@ describe('Delete my data', () => {
       put('INSERT INTO kept_sites (id, login, until, active) VALUES (?, ?, ?, 1)', `s-${who}`, who, now);
       put('INSERT INTO site_photos (day, login, n) VALUES (?, ?, 1)', '2026-12-22', who);
       put('INSERT INTO videos (id, part, login, title, data, created) VALUES (?, 0, ?, ?, ?, ?)', `v-${who}`, who, 't', 'AA==', now);
+      put('INSERT INTO drawings (id, name, part, login, data, created) VALUES (?, ?, 0, ?, ?, ?)', `d-${who}`, 'plan.png', who, 'AA==', now);
       put('INSERT INTO images (id, login, type, prompt, data, created) VALUES (?, ?, ?, ?, ?, ?)', `i-${who}`, who, 'png', 'p', 'AA==', now);
       put('INSERT INTO ai_settings (login, ai, model, key_enc, updated) VALUES (?, ?, ?, ?, ?)', who, 'openai', 'm', 'k', now);
       put('INSERT INTO auto_repos (repo, login, updated) VALUES (?, ?, ?)', `o/${who}`, who, now);

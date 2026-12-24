@@ -874,6 +874,18 @@ export const FR = {
   "Show real products from a public Thor store. No token needed.": "Affiche de vrais produits d'une boutique Thor publique. Aucun jeton nécessaire.",
   "Saved. The shop will use this store if it is public. Open the shop link to check: if the store is protected or an id is wrong, you will still see the preview.": "Enregistré. La boutique utilisera cette boutique si elle est publique. Ouvre le lien de la boutique pour vérifier : si la boutique est protégée ou si un identifiant est faux, tu verras quand même l'aperçu.",
   "Connected store:": "Boutique connectée :",
+  "Checking the description of the house": "Je vérifie la description de la maison",
+  "Getting the drawing program onto the computer": "Je mets le programme de dessin sur l’ordinateur",
+  "Installing the drawing program (about a minute the first time)": "J’installe le programme de dessin (environ une minute la première fois)",
+  "Drawing again with the fixed description": "Je redessine avec la description corrigée",
+  "Model made: drawing the plan, four views and the exploded view": "Modèle prêt : je dessine le plan, quatre vues et la vue éclatée",
+  "The program found a mistake in the description: the AI fixes it": "Le programme a trouvé une erreur dans la description : l’IA la corrige",
+  "Reading the drawings back": "Je relis les dessins",
+  "Saving the drawings": "J’enregistre les dessins",
+  "Drawings of a house are made on a computer you connect yourself. Sign in with GitHub and connect Daytona, then ask again.": "Les dessins d’une maison sont faits sur un ordinateur que tu connectes toi-même. Connecte-toi avec GitHub, connecte Daytona, puis redemande.",
+  "Drawings of a house are made on a Daytona computer. Connect Daytona (it has free credit), then ask again.": "Les dessins d’une maison sont faits sur un ordinateur Daytona. Connecte Daytona (il y a un crédit gratuit), puis redemande.",
+  "The drawing program could not draw this house in two tries.": "Le programme de dessin n’a pas pu dessiner cette maison en deux essais.",
+  "drawings are not set up here": "les dessins ne sont pas configurés ici",
 };
 
 export const FR_PATTERNS = [

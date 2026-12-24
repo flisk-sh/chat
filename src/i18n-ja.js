@@ -390,6 +390,18 @@ export const JA = {
   'Unknown': '不明',
   'Complete': '完了',
   'model': 'モデル',
+  "Checking the description of the house": "家の説明を確認しています",
+  "Getting the drawing program onto the computer": "作図プログラムをコンピューターに入れています",
+  "Installing the drawing program (about a minute the first time)": "作図プログラムをインストールしています(初回は約1分)",
+  "Drawing again with the fixed description": "直した説明でもう一度描いています",
+  "Model made: drawing the plan, four views and the exploded view": "モデル完成:平面図、4つの立面、分解図を描いています",
+  "The program found a mistake in the description: the AI fixes it": "プログラムが説明の誤りを見つけました:AIが直しています",
+  "Reading the drawings back": "図面を読み戻しています",
+  "Saving the drawings": "図面を保存しています",
+  "Drawings of a house are made on a computer you connect yourself. Sign in with GitHub and connect Daytona, then ask again.": "家の図面は、自分でつないだコンピューターで作られます。GitHubでサインインし、Daytonaをつないでから、もう一度聞いてください。",
+  "Drawings of a house are made on a Daytona computer. Connect Daytona (it has free credit), then ask again.": "家の図面はDaytonaのコンピューターで作られます。Daytonaをつないで(無料クレジットがあります)、もう一度聞いてください。",
+  "The drawing program could not draw this house in two tries.": "作図プログラムは2回の試行でこの家を描けませんでした。",
+  "drawings are not set up here": "ここでは図面が設定されていません",
 };
 
 // Messages the app builds from a number or a name: the Japanese is rebuilt from the English shape.

@@ -874,6 +874,18 @@ export const DE = {
   "Show real products from a public Thor store. No token needed.": "Zeige echte Produkte aus einem öffentlichen Thor-Store. Kein Token nötig.",
   "Saved. The shop will use this store if it is public. Open the shop link to check: if the store is protected or an id is wrong, you will still see the preview.": "Gespeichert. Der Shop verwendet diesen Store, wenn er öffentlich ist. Öffne den Shop-Link zur Kontrolle: Ist der Store geschützt oder eine ID falsch, siehst du trotzdem die Vorschau.",
   "Connected store:": "Verbundener Store:",
+  "Checking the description of the house": "Ich prüfe die Beschreibung des Hauses",
+  "Getting the drawing program onto the computer": "Ich hole das Zeichenprogramm auf den Computer",
+  "Installing the drawing program (about a minute the first time)": "Ich installiere das Zeichenprogramm (beim ersten Mal etwa eine Minute)",
+  "Drawing again with the fixed description": "Ich zeichne noch einmal mit der korrigierten Beschreibung",
+  "Model made: drawing the plan, four views and the exploded view": "Modell fertig: Ich zeichne den Grundriss, vier Ansichten und die Explosionsansicht",
+  "The program found a mistake in the description: the AI fixes it": "Das Programm hat einen Fehler in der Beschreibung gefunden: Die KI korrigiert ihn",
+  "Reading the drawings back": "Ich lese die Zeichnungen zurück",
+  "Saving the drawings": "Ich speichere die Zeichnungen",
+  "Drawings of a house are made on a computer you connect yourself. Sign in with GitHub and connect Daytona, then ask again.": "Zeichnungen eines Hauses entstehen auf einem Computer, den du selbst verbindest. Melde dich mit GitHub an, verbinde Daytona und frage dann noch einmal.",
+  "Drawings of a house are made on a Daytona computer. Connect Daytona (it has free credit), then ask again.": "Zeichnungen eines Hauses entstehen auf einem Daytona-Computer. Verbinde Daytona (es gibt Gratisguthaben) und frage dann noch einmal.",
+  "The drawing program could not draw this house in two tries.": "Das Zeichenprogramm konnte dieses Haus in zwei Versuchen nicht zeichnen.",
+  "drawings are not set up here": "Zeichnungen sind hier nicht eingerichtet",
 };
 
 export const DE_PATTERNS = [

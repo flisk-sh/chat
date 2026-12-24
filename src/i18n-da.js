@@ -874,6 +874,18 @@ export const DA = {
   "Show real products from a public Thor store. No token needed.": "Vis rigtige produkter fra en offentlig Thor-butik. Intet token nødvendigt.",
   "Saved. The shop will use this store if it is public. Open the shop link to check: if the store is protected or an id is wrong, you will still see the preview.": "Gemt. Butikken bruger denne butik, hvis den er offentlig. Åbn butikslinket for at tjekke: hvis butikken er beskyttet, eller et ID er forkert, ser du stadig forhåndsvisningen.",
   "Connected store:": "Forbundet butik:",
+  "Checking the description of the house": "Jeg tjekker beskrivelsen af huset",
+  "Getting the drawing program onto the computer": "Jeg henter tegneprogrammet over på computeren",
+  "Installing the drawing program (about a minute the first time)": "Jeg installerer tegneprogrammet (cirka et minut første gang)",
+  "Drawing again with the fixed description": "Jeg tegner igen med den rettede beskrivelse",
+  "Model made: drawing the plan, four views and the exploded view": "Modellen er klar: Jeg tegner plantegningen, fire billeder og eksplosionstegningen",
+  "The program found a mistake in the description: the AI fixes it": "Programmet fandt en fejl i beskrivelsen: AI’en retter den",
+  "Reading the drawings back": "Jeg læser tegningerne tilbage",
+  "Saving the drawings": "Jeg gemmer tegningerne",
+  "Drawings of a house are made on a computer you connect yourself. Sign in with GitHub and connect Daytona, then ask again.": "Tegninger af et hus laves på en computer, du selv forbinder. Log ind med GitHub, forbind Daytona og spørg igen.",
+  "Drawings of a house are made on a Daytona computer. Connect Daytona (it has free credit), then ask again.": "Tegninger af et hus laves på en Daytona-computer. Forbind Daytona (der er gratis kredit) og spørg igen.",
+  "The drawing program could not draw this house in two tries.": "Tegneprogrammet kunne ikke tegne dette hus på to forsøg.",
+  "drawings are not set up here": "tegninger er ikke sat op her",
 };
 
 export const DA_PATTERNS = [

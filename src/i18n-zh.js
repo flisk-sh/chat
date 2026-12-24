@@ -811,6 +811,18 @@ export const ZH = {
   'Unknown': '未知',
   'Complete': '完成',
   'model': '模型',
+  "Checking the description of the house": "正在检查房屋的描述",
+  "Getting the drawing program onto the computer": "正在把绘图程序放到电脑上",
+  "Installing the drawing program (about a minute the first time)": "正在安装绘图程序(第一次约需一分钟)",
+  "Drawing again with the fixed description": "正在用修正后的描述重新绘制",
+  "Model made: drawing the plan, four views and the exploded view": "模型已完成:正在绘制平面图、四个视图和爆炸图",
+  "The program found a mistake in the description: the AI fixes it": "程序在描述中发现了错误:AI 正在修正",
+  "Reading the drawings back": "正在读回图纸",
+  "Saving the drawings": "正在保存图纸",
+  "Drawings of a house are made on a computer you connect yourself. Sign in with GitHub and connect Daytona, then ask again.": "房屋图纸在你自己连接的电脑上生成。请用 GitHub 登录并连接 Daytona,然后再问一次。",
+  "Drawings of a house are made on a Daytona computer. Connect Daytona (it has free credit), then ask again.": "房屋图纸在 Daytona 电脑上生成。请连接 Daytona(有免费额度),然后再问一次。",
+  "The drawing program could not draw this house in two tries.": "绘图程序试了两次,仍无法画出这座房子。",
+  "drawings are not set up here": "这里未设置图纸功能",
 };
 
 // ---- later additions

@@ -53,6 +53,7 @@ async function fill(env, name, id, { linear = 'oauth:' } = {}) {
   run(env, "INSERT INTO kept_sites (id, login, until, active) VALUES (?, ?, '9999-12-31', 1)", hex(name, 1), name);
   run(env, "INSERT INTO site_photos (day, login, n) VALUES ('2026-12-01', ?, 3)", name);
   for (const part of [0, 1]) run(env, "INSERT INTO videos (id, part, login, title, data, created) VALUES (?, ?, ?, 'My film', 'VIDEO-BYTES', ?)", hex(name, 2), part, name, AT);
+  for (const part of [0, 1]) run(env, "INSERT INTO drawings (id, name, part, login, data, created) VALUES (?, 'plan.png', ?, ?, 'DRAWING-BYTES', ?)", hex(name, 4), part, name, AT);
   run(env, "INSERT INTO images (id, login, type, prompt, data, created) VALUES (?, ?, 'jpeg', 'a cat', 'IMAGE-BYTES', ?)", hex(name, 3), name, AT);
   run(env, "INSERT INTO ai_settings (login, ai, model, key_enc, updated) VALUES (?, 'anthropic', 'm', ?, ?)", name, await seal(SECRET, `AI-KEY-${name}`), AT);
   run(env, 'INSERT INTO auto_repos (repo, login, updated) VALUES (?, ?, ?)', `${name}/repo`, name, AT);
@@ -79,6 +80,7 @@ test('a download holds something from every table of this person, nothing of ano
   expect(service).toBe('chat');
   expect(data.pages).toEqual([{ link: `${ORIGIN}/s/${hex('alice', 1)}`, created: AT, kept_until: '9999-12-31' }]);
   expect(data.videos).toEqual([{ link: `${ORIGIN}/v/${hex('alice', 2)}.mp4`, title: 'My film', created: AT }]);
+  expect(data.drawings).toEqual([{ link: `${ORIGIN}/d/${hex('alice', 4)}/plan.png`, created: AT }]);
   expect(data.pictures).toEqual([{ link: `${ORIGIN}/i/${hex('alice', 3)}.jpg`, prompt: 'a cat', created: AT }]);
   expect(data.computers[0].id).toBe('pod_e2b_alice');
   expect(data.saved_access.map((a) => a.to)).toEqual(['GitHub', 'Linear', 'thor']);

@@ -874,6 +874,18 @@ export const NL = {
   "Show real products from a public Thor store. No token needed.": "Toon echte producten uit een openbare Thor-store. Geen token nodig.",
   "Saved. The shop will use this store if it is public. Open the shop link to check: if the store is protected or an id is wrong, you will still see the preview.": "Opgeslagen. De shop gebruikt deze store als die openbaar is. Open de shoplink om te controleren: is de store beveiligd of is een ID fout, dan zie je nog steeds het voorbeeld.",
   "Connected store:": "Verbonden store:",
+  "Checking the description of the house": "Ik controleer de beschrijving van het huis",
+  "Getting the drawing program onto the computer": "Ik haal het tekenprogramma op de computer",
+  "Installing the drawing program (about a minute the first time)": "Ik installeer het tekenprogramma (de eerste keer ongeveer een minuut)",
+  "Drawing again with the fixed description": "Ik teken opnieuw met de verbeterde beschrijving",
+  "Model made: drawing the plan, four views and the exploded view": "Model klaar: ik teken de plattegrond, vier aanzichten en de explosietekening",
+  "The program found a mistake in the description: the AI fixes it": "Het programma vond een fout in de beschrijving: de AI herstelt die",
+  "Reading the drawings back": "Ik lees de tekeningen terug",
+  "Saving the drawings": "Ik sla de tekeningen op",
+  "Drawings of a house are made on a computer you connect yourself. Sign in with GitHub and connect Daytona, then ask again.": "Tekeningen van een huis worden gemaakt op een computer die je zelf koppelt. Log in met GitHub, koppel Daytona en vraag het daarna opnieuw.",
+  "Drawings of a house are made on a Daytona computer. Connect Daytona (it has free credit), then ask again.": "Tekeningen van een huis worden gemaakt op een Daytona-computer. Koppel Daytona (er is gratis tegoed) en vraag het daarna opnieuw.",
+  "The drawing program could not draw this house in two tries.": "Het tekenprogramma kon dit huis in twee pogingen niet tekenen.",
+  "drawings are not set up here": "tekeningen zijn hier niet ingesteld",
 };
 
 export const NL_PATTERNS = [

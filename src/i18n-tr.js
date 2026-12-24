@@ -874,6 +874,18 @@ export const TR = {
   "Show real products from a public Thor store. No token needed.": "Herkese açık bir Thor mağazasından gerçek ürünler göster. Token gerekmez.",
   "Saved. The shop will use this store if it is public. Open the shop link to check: if the store is protected or an id is wrong, you will still see the preview.": "Kaydedildi. Mağaza herkese açıksa dükkân onu kullanacak. Kontrol etmek için dükkân bağlantısını aç: mağaza korumalıysa ya da bir kimlik yanlışsa yine önizlemeyi görürsün.",
   "Connected store:": "Bağlı mağaza:",
+  "Checking the description of the house": "Evin açıklamasını kontrol ediyorum",
+  "Getting the drawing program onto the computer": "Çizim programını bilgisayara alıyorum",
+  "Installing the drawing program (about a minute the first time)": "Çizim programını kuruyorum (ilk seferde yaklaşık bir dakika)",
+  "Drawing again with the fixed description": "Düzeltilmiş açıklamayla yeniden çiziyorum",
+  "Model made: drawing the plan, four views and the exploded view": "Model hazır: planı, dört görünümü ve patlatılmış görünümü çiziyorum",
+  "The program found a mistake in the description: the AI fixes it": "Program açıklamada bir hata buldu: yapay zekâ düzeltiyor",
+  "Reading the drawings back": "Çizimleri geri okuyorum",
+  "Saving the drawings": "Çizimleri kaydediyorum",
+  "Drawings of a house are made on a computer you connect yourself. Sign in with GitHub and connect Daytona, then ask again.": "Bir evin çizimleri kendi bağladığın bir bilgisayarda yapılır. GitHub ile giriş yap, Daytona’yı bağla ve tekrar sor.",
+  "Drawings of a house are made on a Daytona computer. Connect Daytona (it has free credit), then ask again.": "Bir evin çizimleri bir Daytona bilgisayarında yapılır. Daytona’yı bağla (ücretsiz kredisi var) ve tekrar sor.",
+  "The drawing program could not draw this house in two tries.": "Çizim programı bu evi iki denemede çizemedi.",
+  "drawings are not set up here": "çizimler burada ayarlı değil",
 };
 
 export const TR_PATTERNS = [

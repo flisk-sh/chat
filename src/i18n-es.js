@@ -874,6 +874,18 @@ export const ES = {
   "Show real products from a public Thor store. No token needed.": "Muestra productos reales de una tienda pública de Thor. No hace falta token.",
   "Saved. The shop will use this store if it is public. Open the shop link to check: if the store is protected or an id is wrong, you will still see the preview.": "Guardado. La tienda usará esta tienda si es pública. Abre el enlace de la tienda para comprobarlo: si la tienda está protegida o un ID es incorrecto, seguirás viendo la vista previa.",
   "Connected store:": "Tienda conectada:",
+  "Checking the description of the house": "Reviso la descripción de la casa",
+  "Getting the drawing program onto the computer": "Llevo el programa de dibujo al ordenador",
+  "Installing the drawing program (about a minute the first time)": "Instalo el programa de dibujo (alrededor de un minuto la primera vez)",
+  "Drawing again with the fixed description": "Dibujo de nuevo con la descripción corregida",
+  "Model made: drawing the plan, four views and the exploded view": "Modelo listo: dibujo la planta, cuatro vistas y la vista despiezada",
+  "The program found a mistake in the description: the AI fixes it": "El programa encontró un error en la descripción: la IA lo corrige",
+  "Reading the drawings back": "Leo los planos de vuelta",
+  "Saving the drawings": "Guardo los planos",
+  "Drawings of a house are made on a computer you connect yourself. Sign in with GitHub and connect Daytona, then ask again.": "Los planos de una casa se hacen en un ordenador que conectas tú. Inicia sesión con GitHub, conecta Daytona y vuelve a preguntar.",
+  "Drawings of a house are made on a Daytona computer. Connect Daytona (it has free credit), then ask again.": "Los planos de una casa se hacen en un ordenador Daytona. Conecta Daytona (tiene crédito gratis) y vuelve a preguntar.",
+  "The drawing program could not draw this house in two tries.": "El programa de dibujo no pudo dibujar esta casa en dos intentos.",
+  "drawings are not set up here": "los planos no están configurados aquí",
 };
 
 export const ES_PATTERNS = [

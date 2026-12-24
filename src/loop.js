@@ -13,6 +13,7 @@ import { MAX_STEPS, asksShowSite, asksToBuild, githubSourceIn, isBigApp, taskPro
 import { parseWidget } from './widgets.js';
 import { cleanVideo, makeVideo } from './video.js';
 import { cleanSystem, makeSystem } from './system.js';
+import { HOUSE_NOTE, HOUSE_PROVIDER, asksHouse, cleanHouse, guardHouseAnswer, houseFacts, houseRefusal, makeHouse } from './house.js';
 import { cleanShare, KEEP_DAYS, shareApp } from './share.js';
 import { SHOP_ASK, cleanShop, shouldAskShop } from './shop.js';
 import { cleanSite, LAYOUTS, groundPortfolio, photoPrompt, renderSite } from './sites.js';
@@ -430,6 +431,30 @@ export function parseAction(text) {
 
 const CRM_SHAPE = '[{"name": "", "contacts": [{"name": ""}], "deals": [{"name": "", "value": 0, "stage": "Lead"}]}]';
 
+// Closes what a reply left open: a quote, then every bracket, innermost first.
+export function closeJson(t) {
+  const stack = [];
+  let str = false, esc = false;
+  for (const ch of t) {
+    if (str) { if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') str = false; continue; }
+    if (ch === '"') str = true;
+    else if (ch === '{' || ch === '[') stack.push(ch === '{' ? '}' : ']');
+    else if (ch === '}' || ch === ']') stack.pop();
+  }
+  return t + (str ? '"' : '') + stack.reverse().join('');
+}
+function parseHouseJson(t) {
+  const end = t.lastIndexOf('}');
+  const body = end >= 0 ? t.slice(0, end + 1) : t;
+  for (const c of [body, closeJson(body)]) {
+    try {
+      const a = JSON.parse(c);
+      if (a && typeof a === 'object') return a;
+    } catch {}
+  }
+  return null;
+}
+
 function parseOne(text) {
   let s = unwrapName(String(text ?? '').trim()).trim();
 
@@ -441,6 +466,13 @@ function parseOne(text) {
 
   const start = s.indexOf('{');
   const end = s.lastIndexOf('}');
+  // A model often drops the last closing brace of a long description. Closing what is open is safe: the program checks the numbers.
+  if (start >= 0 && /^\{\s*"house"\s*:/.test(s.slice(start, start + 40))) {
+    const a = parseHouseJson(s.slice(start));
+    if (!a?.house) return { type: 'bad', text: s, why: 'The "house" action is not valid JSON. Send {"house": {...}} again, the whole description, as one JSON object.' };
+    const spec = cleanHouse(a.house);
+    return spec.error ? { type: 'bad', text: s, why: `${spec.error}. Send the "house" action again.` } : { type: 'house', spec };
+  }
   if (start >= 0 && end > start) {
     try {
       let a;
@@ -461,6 +493,11 @@ function parseOne(text) {
       if (a?.video) {
         const spec = cleanVideo(a.video);
         if (spec) return { type: 'video', spec };
+      }
+      if (a?.house) {
+        const spec = cleanHouse(a.house);
+        if (spec.error) return { type: 'bad', text: s, why: `${spec.error}. Send the "house" action again.` };
+        return { type: 'house', spec };
       }
       if (a?.system) {
         const spec = cleanSystem(a.system);
@@ -762,7 +799,7 @@ export function budgetNote(step, maxSteps, build = false) {
     (build ? ' If the page is not written yet, write it as one index.html with its CSS and JS inside, then publish.' : '');
 }
 
-export async function runTask({ grade = null, stream = false, decision = null, classify = null, task, history = [], github = undefined, origin = 'https://chat.flisk.si', model, computer, publish, publishShop = null, askShop = false, shopState = '', loadSite = null, photo = async () => '', saveImage = null, ocrText = null, plugin = '', track = {}, saveVideo = async () => ({ error: 'videos are not set up here' }), lookupFacts = null, webRead = null, mode = 'chat', search = null, fetchImpl = fetch, citable = null, maps = null, gateway = null, order = [], files = [], vision = false, modelName = '', note = '', lang = '', kind = '', memo = '', genui = null, emit = () => {}, maxSteps = MAX_STEPS, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
+export async function runTask({ grade = null, stream = false, decision = null, classify = null, task, history = [], github = undefined, origin = 'https://chat.flisk.si', model, computer, publish, publishShop = null, askShop = false, shopState = '', loadSite = null, photo = async () => '', saveImage = null, ocrText = null, plugin = '', track = {}, saveVideo = async () => ({ error: 'videos are not set up here' }), saveDrawings = async () => ({ error: 'drawings are not set up here' }), lookupFacts = null, webRead = null, mode = 'chat', search = null, fetchImpl = fetch, citable = null, maps = null, gateway = null, order = [], files = [], vision = false, modelName = '', note = '', lang = '', kind = '', memo = '', genui = null, emit = () => {}, maxSteps = MAX_STEPS, wait = (ms) => new Promise((r) => setTimeout(r, ms)) }) {
   const wantsOcr = (plugin === 'studio.ocr' || !!parseOcrCommand(task)) && files.some((f) => f.image || isPdfFile(f));
   const where = files.length ? `\n\nThe user attached ${files.length} file(s), already on the computer in the current folder: ${files.map((f) => f.path).join(', ')}. Use them.` : '';
   // A model that sees images gets the attached pictures themselves, not only the file on the computer.
@@ -783,7 +820,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   const before = siteId ? readSiteSpec(beforeHtml) : null;
   // A change to the CRM already on the page stays that page, unless a real system is asked for now.
   const editing = before?.layout === 'crm' && !/\b(?:rebuild|real|system|database|backend)\b/i.test(task);
-  const system = taskPrompt({ app: !before && (computer?.offline || computer?.noServer) && asksToBuild(task, history) && matchBlueprint(task), offline: !!computer?.offline, editing, task, maxSteps, modelName, github, origin, note: note + modeNote(mode, maxSteps) + (picked ? `\nThe person picked "${picked}" in the chat, so what they type describes ${picked}, even if it is vague. Make it now and publish it; do not draw a picture instead and do not ask what they meant.` : ''), lang, memo, ui: genui ? uiSection({ task, current: lastProgram(past), free: !!genui.free, tools: genui.tools }) : '' });
+  const system = taskPrompt({ app: !before && (computer?.offline || computer?.noServer) && asksToBuild(task, history) && matchBlueprint(task), offline: !!computer?.offline, editing, task, maxSteps, modelName, github, origin, note: note + modeNote(mode, maxSteps) + (asksHouse(task, past) ? HOUSE_NOTE : '') + (picked ? `\nThe person picked "${picked}" in the chat, so what they type describes ${picked}, even if it is vague. Make it now and publish it; do not draw a picture instead and do not ask what they meant.` : ''), lang, memo, ui: genui ? uiSection({ task, current: lastProgram(past), free: !!genui.free, tools: genui.tools }) : '' });
   const token = github?.token || '';
   const building = asksToBuild(task, history);
   // With no server to run an app on, an ask the registry has a blueprint for is drawn from it (app-site.js).
@@ -831,6 +868,8 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   // What went wrong or right, counted for the build analytics (src/index.js recordRun): why a build came out weak.
   const stats = { build: building || !!picked, buildNow: asksToBuild(task) || !!picked, step: 0, maxSteps, big: isBigApp(task), bad: 0, empty: 0, provider: 0, errors: 0, refused: 0, refusedWhy: null, salvaged: 0, guarded: 0, podMs: 0, system: false, shared: false, copy: false, firstAction: null, failed: null };
   let refusedImage = 0;
+  let houseTries = 0;
+  let houseResult = null; // what the drawings program made (src/house.js): the answer is checked against it
   let gradeRetried = false;
   const t0 = Date.now();
   const finish = async (answer, error = null) => {
@@ -1323,6 +1362,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         if (saved) stats.partial = true;
         if (saved) text = action.type === 'say' ? `${text}\n\n${keptNote(saved)}` : `I ran out of steps (${maxSteps}) before finishing. ${keptNote(saved)}`;
         else if (nothing) text = `Nothing was published, so there is no link yet.\n\n${text}`;
+        if (houseResult && action.type === 'say') text = guardHouseAnswer(text, houseResult);
         emit({ type: 'answer', text });
         return await finish(text);
       }
@@ -1374,10 +1414,22 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         continue;
       }
       // A layout page is made on the Worker: it needs no computer.
+      // Drawings of a house: only on the person's own Daytona (the one that was tried). A guest or a person without it is told
+      // in one sentence, and nothing starts.
+      if (action.type === 'house') {
+        const no = houseRefusal(computer, !!computer.guest);
+        if (no || houseTries >= 2) {
+          const why = no || 'The drawing program could not draw this house in two tries.';
+          if (no) stats.refusedHouse = true;
+          emit({ type: 'error', error: why, ...(no ? { kind: 'computer' } : {}) });
+          return await finish(null, why);
+        }
+        houseTries++;
+      }
       if (!podId && action.type !== 'site' && action.type !== 'shop' && action.type !== 'image') {
         emit({ type: 'pod_starting' });
         const podT0 = Date.now();
-        const made = await computer.start(order);
+        const made = await computer.start(action.type === 'house' ? [HOUSE_PROVIDER] : order);
         stats.podMs = Date.now() - podT0;
         if (made.error) {
           emit({ type: 'error', error: made.error, kind: 'computer' });
@@ -1387,13 +1439,13 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         provider = made.data.provider;
         await Promise.resolve(track.started?.(podId)).catch(() => {});
         emit({ type: 'pod_started', provider });
-        if (token) {
+        if (token && action.type !== 'house') {
           const g = await setupGithub({ computer, podId, github }).catch((e) => ({ error: String(e?.message || e) }));
           emit({ type: 'github', ok: !!g.ok, error: g.error ? scrub(g.error, token) : null });
           if (g.error) messages.push({ role: 'user', content: `Note: signing GitHub in on this computer failed (${scrub(g.error, token)}), so push and gh may not work.` });
         }
         const lostFiles = [];
-        for (const f of files) {
+        for (const f of action.type === 'house' ? [] : files) {
           const r = await putFile(computer, podId, f);
           emit({ type: 'file', path: f.path, error: r.error || null });
           if (r.error) lostFiles.push(f.path);
@@ -1467,6 +1519,37 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         else {
           links.push(made.url);
           shown = { video: made.url };
+        }
+      } else if (action.type === 'house') {
+        // The same computer repairs the description: the program says what is wrong, the model fixes it, at most twice.
+        // Its own copy of the talk: the first reply is already in it, each fix is added, so the second repair sees the first.
+        const thread = [...messages];
+        const repair = async (why) => {
+          thread.push({ role: 'user', content: `${fence(`The drawing program refused the description: ${why}`, 'tool_output')}\n\nSend the corrected "house" action as JSON only: the whole description again, with that one thing fixed.` });
+          const r = await model(thread);
+          if (r.error) return { error: r.error };
+          thread.push({ role: 'assistant', content: r.text || '' });
+          const a = parseAction(r.text || '');
+          return a.type === 'house' ? a.spec : { error: a.why || 'the AI did not send a corrected "house" action' };
+        };
+        let made;
+        try {
+          made = await makeHouse({ computer, podId, spec: action.spec, repair, save: saveDrawings, emit });
+        } catch (e) {
+          made = { error: `the drawings failed: ${String(e?.message || e).slice(0, 200)}` };
+        }
+        // The computer ends here, with the result or the error: the work is read back, nothing is left to wait for.
+        const stopped = await computer.stop(podId).catch(() => null);
+        emit({ type: 'pod_stopped', ok: stopped?.status === 200 });
+        if (stopped?.status === 200) {
+          await Promise.resolve(track.stopped?.(podId)).catch(() => {});
+          podId = null;
+        }
+        if (made.error) shown = { error: made.error };
+        else {
+          houseResult = made;
+          for (const f of made.files) links.push(f.url);
+          shown = { exitCode: 0, stdout: `${made.files.length} drawing files are ready`, stderr: '', houseNote: houseFacts(made) };
         }
       } else if (action.type === 'system') {
         emit({ type: 'system_plan', title: action.spec.title, services: action.spec.services.map((x) => x.name) });
@@ -1579,6 +1662,8 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       if (!shown.widget) emit({ type: 'output', ...shown });
       const note = shown.error
         ? `Error: ${shown.error}`
+        : shown.houseNote
+          ? shown.houseNote
         : shown.summary
           ? shown.summary
         : shown.live
