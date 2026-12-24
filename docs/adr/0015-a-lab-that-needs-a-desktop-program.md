@@ -65,17 +65,17 @@ The critics put the person's own Mac first, because Archicad has no Linux versio
    4. Programs with windows on that Linux computer: first a design program made for Linux (FreeCAD) that opens the model and saves a plan and views; then Archicad through a Windows layer, tried once and written down.
    5. A person's own computer, only for a program that has no way to run on Linux.
 
-## Where it stands (2026-12-24)
+## Where it stands (2026-12-25)
 
 | Step | State |
 | --- | --- |
 | 1. Flisk Control for Linux | Works (flisk-sh/control#36) |
-| 2. The long job, its questions and its check | Written and tested with a stand-in worker (flisk-sh/bot#100). Closed until chat has a key to call it; it does not collect files yet |
-| 3. The mailbox | Written behind a switch that is off (flisk-sh/connectors#426). It waits for the owner: an address for each task needs a domain of its own, or one mail rule for each mailbox |
-| 4a. A design program on Linux | Works (flisk-sh/control, `scripts/linux/design`) |
+| 2. The long job, its questions and its check | Written and tested with a stand-in worker (flisk-sh/bot#100). Closed until chat has a key to call it; it does not collect files yet. On 2026-12-24 the live bot could not start any computer ("no provider could start a pod"): its fleet login needs a provider that works, and the owner has to connect it |
+| 3. The mailbox | On since 2026-12-24 at mail.flisk.si, with 40 addresses made ahead; a real mail arrived whole. Chat does not use it yet: it does not ask for an address or show a mail |
+| 4a. A design program on Linux | Works. A plain description of a house becomes all the drawings on a fresh Daytona computer in 61 seconds (flisk-sh/control#40). Chat is to do this itself and not through the long job, because nothing in it waits for a person; that is being built and has its own decision |
 | 4b. Archicad through a Windows layer | Not tried |
 
-The house of task 14 went through 4a on a Linux computer with no monitor, in about a minute. The model was the one made with code on 2026-12-22, so this shows the drawing part and not the design part:
+The house of task 14 went through 4a on a Linux computer with no monitor, in about a minute. The model was the one made with code on 2026-12-22, so this shows the drawing part and not the design part. On 2026-12-24 the same house was also drawn from a description in numbers (27 walls, 22 openings, 14 rooms). Those numbers were taken from the finished model, so it is not yet shown that chat can write them from the task:
 
 | The task asks for | From Linux |
 | --- | --- |
