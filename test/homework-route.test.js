@@ -31,7 +31,7 @@ test('a guest gets the solution, streamed, with no computer, and it costs one fr
   });
   expect(asked.model).toBe(PHOTO_MODELS[0]);
   expect(asked.messages.at(-1).content.filter((c) => c.type === 'image_url')).toHaveLength(2);
-  expect(events.map((x) => x.type)).toEqual(['thinking', 'delta', 'delta', 'model', 'answer', 'done']);
+  expect(events.map((x) => x.type)).toEqual(['thinking', 'delta', 'model', 'answer', 'done']);
   expect(events.find((x) => x.type === 'answer').text).toBe('Задача 1. v = s / t');
   expect(await counted(s.e)).toBe(1);
 });

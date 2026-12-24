@@ -16,7 +16,7 @@ export const PAGES = [
 <p><b>Таблиця 1</b></p><table><tr><th>№ досліду</th><th>l, м</th><th>N</th><th>t, с</th><th>T<sub>д</sub>, с</th><th>T (теор.), с</th></tr><tr><td>1</td><td>0,25</td><td>10</td><td></td><td></td><td></td></tr><tr><td>2</td><td>0,50</td><td>10</td><td></td><td></td><td></td></tr><tr><td>3</td><td>0,80</td><td>10</td><td></td><td></td><td></td></tr></table>
 <p><b>Висновок:</b> зробіть висновок, як змінюється період, якщо довжину нитки збільшити у 4 рази.</p>`,
     // 2 * 3.14 * sqrt(0.25 / 9.8) = 1.003; sqrt(0.5 / 9.8) -> 1.419; sqrt(0.8 / 9.8) -> 1.794. Length x4 -> period x2.
-    facts: [['T1', num('1\\.00\\d?|1\\.0')], ['T2', num('1\\.42\\d?|1\\.419')], ['T3', num('1\\.79\\d?|1\\.8')], ['x4 length, x2 period', '(?:у|в|вдвічі|удвічі|двічі)\\s*(?:2|два|дві)?\\s*(?:раз|більш|зрос|збільш)|вдвічі|удвічі']],
+    facts: [['T1', num('1\\.00\\d?|1\\.0')], ['T2', num('1\\.42\\d?|1\\.419')], ['T3', num('1\\.79\\d?|1\\.8')], ['x4 length, x2 period', '(?:у|в|вдвічі|удвічі|двічі)\\s*(?:√4\\s*=\\s*)?(?:2|два|дві)?\\s*(?:раз|більш|зрос|збільш)|вдвічі|удвічі']],
     // In these table rows the time and the period from it stay —. Four cells may hold a number: №, l, N and the calculated period.
     measured: { rows: ['0\\.25', '0\\.50?', '0\\.80?'], dashes: 2, numbers: 4 },
   },

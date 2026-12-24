@@ -64,3 +64,9 @@ test('homework is on for people only with a kept result that passes', () => {
   if (result) expect(result.pass).toBe(verdict(result.pages).pass);
   expect(on && !result?.pass).toBe(false);
 });
+
+test('"у √4 = 2 рази" is a right answer for the period, and another number is not', () => {
+  const t = (end) => scorePage(page('pendulum'), RIGHT.pendulum.replace(/[^.\n]*4 рази[^\n]*/g, '') + `\nпри збільшенні довжини нитки у 4 рази період ${end}.`).missed;
+  expect(t('збільшиться у √4 = 2 рази')).not.toContain('x4 length, x2 period');
+  expect(t('збільшиться у √4 = 3 рази')).toContain('x4 length, x2 period');
+});

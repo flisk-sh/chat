@@ -3,7 +3,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { asksHomework } from '../src/homework-ask.js';
 import { NO_EYES, TOO_BIG, homeworkLang, homeworkOf as homeworkOfAll, homeworkPrompt, plainMaths, runHomework } from '../src/homework.js';
 import { cleanFiles } from '../src/loop.js';
-import { FREE_BUSY, modelShown } from '../src/model.js';
+import { FREE_BUSY, modelShown, readStream } from '../src/model.js';
 import { PHOTO_MODELS, PHOTO_WORKERS_AI, photoModel } from '../src/photo-model.js';
 
 const homeworkOf = (o) => homeworkOfAll({ on: true, ...o });
@@ -117,7 +117,7 @@ describe('runHomework', () => {
     expect(events.at(-1).type).toBe('error');
   });
   test('a second model starts clean: the half answer of the first goes away', async () => {
-    const { events } = await go(async (m, o) => { o.onDelta('half'); o.onReroute('a is busy, switching to b'); o.onDelta('whole'); return { text: 'whole', by: 'b' }; });
+    const { events } = await go(async (m, o) => { o.onDelta('half\n'); o.onReroute('a is busy, switching to b'); o.onDelta('whole'); return { text: 'whole', by: 'b' }; });
     expect(events.map((e) => e.type)).toEqual(['thinking', 'delta', 'retry', 'reroute', 'delta', 'model', 'answer']);
   });
   test('it says so when the AI cannot see, or the photos are too big', async () => {
@@ -191,5 +191,40 @@ describe('the free models that see', () => {
     expect(await photoModel(env)(messages)).toMatchObject({ text: 'from cloudflare', by: PHOTO_WORKERS_AI });
     expect(run).toEqual([PHOTO_WORKERS_AI]);
     expect(await photoModel({})(messages)).toMatchObject({ error: FREE_BUSY, kind: 'busy', detail: 'gemma-4-26b-a4b-it: no Workers AI binding' });
+  });
+});
+
+test('words go to the page a line or about ten words at a time, and none is lost', async () => {
+  const words = Array.from({ length: 100 }, (_, i) => `слово${i} `), ev = [];
+  await runHomework({ homework: { way: 'solve' }, task: 'solve', files, free: true, emit: (e) => ev.push(e), see: async (_m, o) => { for (const w of words) o.onDelta(w); return { text: words.join(''), by: PHOTO_MODELS[0] }; } });
+  const sent = ev.filter((e) => e.type === 'delta').map((e) => e.text);
+  expect(sent.join('')).toBe(words.join(''));
+  expect(sent.length).toBeLessThan(20);
+});
+
+describe('a long answer costs little to read', () => {
+  const piece = (delta, more = {}) => `data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason: null, ...more }] })}\n\n`;
+  const thought = piece({ role: 'assistant', content: '', reasoning: 'hm' });
+  const stream = (parts, ms = 0) => ({ body: new ReadableStream({ async start(c) { for (const p of parts) { if (ms) await new Promise((r) => setTimeout(r, ms)); c.enqueue(new TextEncoder().encode(p)); } c.close(); } }) });
+  const read = (res, limits) => { const got = []; return readStream(res, (d) => got.push(d), { ...limits, alive: (l) => l.startsWith('data:') }).then((r) => ({ ...r, got })); };
+  test('one timer for the whole stream, and thinking is not parsed', async () => {
+    const setT = globalThis.setTimeout, parse = JSON.parse; let timers = 0, parsed = 0;
+    const res = stream([...Array(500).fill(thought), ...Array(20).fill(piece({ content: 'я ' })), piece({ content: '' }, { finish_reason: 'stop' })]);
+    globalThis.setTimeout = (...a) => { timers++; return setT(...a); };
+    JSON.parse = (...a) => { parsed++; return parse(...a); };
+    let r;
+    try { r = await read(res, { first: 5000, idle: 5000 }); } finally { globalThis.setTimeout = setT; JSON.parse = parse; }
+    expect(r).toMatchObject({ text: 'я '.repeat(20), finish: 'stop' });
+    expect(timers).toBe(1);
+    expect(parsed).toBe(21);
+  });
+  test('thinking keeps the model alive, and silence still ends it', async () => {
+    expect((await read(stream([...Array(8).fill(thought), piece({ content: 'ok' })], 20), { first: 100, idle: 100 })).text).toBe('ok');
+    const dead = { body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(thought)); } }) };
+    await expect(read(dead, { first: 40, idle: 40 })).rejects.toThrow('went quiet');
+  });
+  test('an error inside a thinking line is still seen', async () => {
+    const bad = `data: ${JSON.stringify({ error: { message: 'x' }, choices: [{ delta: { content: '', reasoning: 'a' }, finish_reason: null }] })}\n\n`;
+    expect((await read(stream([bad]), { first: 500, idle: 500 })).error).toEqual({ message: 'x' });
   });
 });

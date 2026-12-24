@@ -7,11 +7,29 @@ export function withDeadline(promise, ms, what = 'the call', onLate = () => {}) 
   const late = new Promise((_, no) => {
     timer = setTimeout(() => {
       const e = new DeadlineError(`${what} did not answer in ${Math.round(ms / 1000)} s`);
+      no(e); // first: cancelling a stream ends its read, which would look like a finished answer
       try { onLate(e); } catch { /* it is given up either way */ }
-      no(e);
     }, ms);
   });
   return Promise.race([promise, late]).finally(() => clearTimeout(timer));
+}
+
+// The same for a stream: one timer for all of it. A new timer for each piece costs more than reading the piece, and Cloudflare stops a
+// request that works too long. until() says when to give up, and may move while the stream runs.
+export function streamDeadline(until, what = 'the call', onLate = () => {}) {
+  let timer, give;
+  const from = Date.now();
+  const late = new Promise((_, no) => { give = no; });
+  late.catch(() => {}); // nobody may be waiting for a piece at that moment
+  const look = () => {
+    const left = until() - Date.now();
+    if (left > 0) { timer = setTimeout(look, left); return; }
+    const e = new DeadlineError(`${what} went quiet, ${Math.round((Date.now() - from) / 1000)} s after it was asked`);
+    give(e); // first, as above
+    try { onLate(e); } catch { /* it is given up either way */ }
+  };
+  timer = setTimeout(look, Math.max(1, until() - from));
+  return { late, stop: () => clearTimeout(timer) };
 }
 
 // first: until the first word of a streamed answer. idle: the longest pause between two pieces. whole: an answer that is not streamed.
