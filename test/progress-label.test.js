@@ -2,7 +2,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { runTask } from '../src/loop.js';
-import { applyEv, liveStatus, newTurn, toolRows } from '../web/src/events.js';
+import { applyEv, liveStatus, newTurn, partOf, toolRows } from '../web/src/events.js';
 
 test('the server sends the step budget with every step', async () => {
   const events = [];
@@ -67,4 +67,19 @@ test('each part of the live line is translated on its own: the status by the dic
   expect(tr(JA_PATTERNS, 'step 2 of 8')).toBe('ステップ 2/8');
   expect(tr(ZH_PATTERNS, 'step 2 of 8')).toBe('第 2 步，共 8 步');
   expect(tr(UK_PATTERNS, 'step 3')).toBe('крок 3');
+});
+
+// docs/adr/0019
+test('homework: the server says what it is doing, and the headings say which part is written', () => {
+  const at = (t, s) => liveStatus({ ...t, startedAt: 1 }, 1 + s * 1000);
+  let t = applyEv(applyEv({ ...newTurn('x'), homework: true }, { type: 'thinking' }), { type: 'status', text: 'Photos received: 6. Waiting for the AI' });
+  expect(at(t, 12)).toEqual(['Photos received: 6. Waiting for the AI', '12 s']);
+  expect(t.steps).toEqual([]);
+  t = applyEv(t, { type: 'delta', text: '1. Мета\n2. Таблиця\n3. Запитання\n' });
+  expect(at(t, 70)).toEqual(['Writing the solution', '70 s']);
+  t = applyEv(t, { type: 'delta', text: '\n## 1. Мета\nтекст\n1. крок\n\n## 2. Таблиця\n' });
+  expect(at(t, 90)).toEqual(['Writing the solution', 'part 2 of 3', '90 s']);
+  expect(partOf('Одразу розв’язок\n## Завдання 1\n')).toBe('part 1');
+  t = applyEv(applyEv(t, { type: 'retry' }), { type: 'reroute', text: 'a is busy, switching to b' });
+  expect(at(t, 95)).toEqual(['a is busy, switching to b', '95 s']);
 });

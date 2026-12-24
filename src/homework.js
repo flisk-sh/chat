@@ -46,7 +46,8 @@ const langRule = (lang) => (lang && LANG_NAMES[lang]
 - One exception: a page from a lesson of a foreign language. There the answers to the exercises are in the language that is learned, and every explanation is in the language of the instructions.`);
 
 const HOW = {
-  solve: `Solve every task on the pages, in order. For each task write:
+  solve: `Solve every task on the pages, in order, part by part, so that the student can read a finished part while you write the next one.
+When the pages have more than two parts, first write a numbered list of the parts, one short line each, and nothing else before it. A part is a task, a group of small questions, or a section of a lab work. Then write every part of that list under its own heading that starts with "## ". For each task write:
 1. its number and the task itself, in one or two short lines;
 2. the solution: what is given, the formula, the numbers put into it, each step on its own line;
 3. a last line with the answer in bold.`,
@@ -64,8 +65,12 @@ ${langRule(lang)}
 - Work out every number and check it once more before you write it. Keep the units, and write decimals the way the page does (0,25 or 0.25).
 - When a task has a drawing, read the lengths, angles and letters from the drawing.
 - When a task has a table to fill in, write the whole table with your values in it, as a Markdown table, in this answer.
-- Three kinds of cells. A value printed on the page or given by the student: copy it. A value that follows from those by a formula: work it out and show the calculation once. A value that only an experiment can give (a time, a length, a mass, a reading), and everything that depends on it: put —.
+- One table on the page or in the instructions is one table in your answer. When a lab work asks to write all results into one table, put all series into that one table, with a column that names the series. Never split it.
+- Three kinds of cells. A value printed on the page or given by the student: copy it. A condition or a range that the page sets counts as given: write it in the cell as the page does (≥ 50 cm, 10…15, 4…5°), never —. A value that follows from those by a formula: work it out and show the calculation once. A value that only an experiment can give (a time, a length, a mass, a reading), and everything that depends on it: put —.
 - Never make up a measurement, also not a "typical" or "example" one. Under a table with — write one line that names what the student has to measure, and ask for those values to finish the table.
+- A lab work: go through its numbered steps one by one and leave none out. For each step write what is done, with every condition the page sets (length, angle, number of swings, how many times it is repeated), the formula, and the result or what is still to be measured.
+- When the formulas and the printed conditions give a theoretical value, or the limits of one for a range, work it out and name it theoretical, in its own column or line. It never goes into a measured cell.
+- When a value has no single answer because the student chooses it or the equipment decides it, say so in one line.
 - When the student gives measured values, write the whole table again with them, work out every cell that depends on them, and finish the conclusion of the lab work. Keep — where a value is still missing.
 - If a part of a page cannot be read, say which part, and solve the rest.
 - No greeting and no closing offer.
@@ -107,6 +112,8 @@ const pastTurns = (history, task) => {
 
 const leftOut = (n, all, lang) => (lang === 'uk' ? `Фото, що завеликі для читання і не ввійшли у відповідь: ${n} із ${all}.` : `${n} of ${all} photos were too big to read and are not in this answer.`);
 
+const STAGES = { again: 'Asking the free AI again', work: 'The AI is reading and solving. The first words usually come in 1 to 2 minutes.' };
+
 export const NO_EYES = 'The AI you chose cannot see photos. Choose the free AI, or a model that can see images.';
 export const TOO_BIG = 'The photos are too big to read. Attach them again as smaller JPEG photos.';
 
@@ -119,7 +126,10 @@ export async function runHomework({ trial = false, homework, task, files = [], h
   const shown = photos.filter((f) => f.content.length <= MAX_PHOTO_CHARS);
   if (!free && !vision) return fail(NO_EYES, 'model');
   if (!shown.length) return fail(TOO_BIG, 'other');
-  emit({ type: 'thinking', step: 1, of: 1 });
+  // The page says what is happening from the first second: a minute of "Thinking" read as broken (docs/adr/0019).
+  const status = (text) => emit({ type: 'status', text });
+  emit({ type: 'thinking' });
+  status(`Photos received: ${shown.length}. Waiting for the AI`);
   const lang = homeworkLang({ task, history, ui });
 
   const pages = shown.flatMap((f, i) => [{ type: 'text', text: `Page ${i + 1} of ${shown.length}` }, { type: 'image_url', image_url: { url: `data:${f.image};base64,${f.content}` } }]);
@@ -132,6 +142,7 @@ export async function runHomework({ trial = false, homework, task, files = [], h
     const flush = () => { if (held) { streamed = true; emit({ type: 'delta', text: held }); held = ''; } };
     const reply = await see(messages, {
       ...(by ? { only: by } : {}),
+      onStage: (stage) => { if (!text) status(STAGES[stage]); },
       onDelta: (d) => { held += d; if (held.length >= 60 || d.includes('\n')) flush(); },
       // Another model starts the answer again, so the half answer of the one before goes away.
       onReroute: (note) => { held = ''; if (streamed) { streamed = false; emit({ type: 'retry' }); if (text) emit({ type: 'delta', text }); } emit({ type: 'reroute', text: note }); },

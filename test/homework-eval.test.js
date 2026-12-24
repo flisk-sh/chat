@@ -1,8 +1,8 @@
 // The task set for homework (docs/adr/0012): the scorer knows right from wrong, and the mode is on only with a result that passes.
 import { describe, expect, test } from 'bun:test';
 import { existsSync, readFileSync, statSync } from 'node:fs';
-import { FOLLOW_UP, PAGES } from '../evals/homework/tasks.mjs';
-import { inUkrainian, measuredCells, plain, scorePage, verdict } from '../evals/homework/score.mjs';
+import { FOLLOW_UP, LAB, PAGES } from '../evals/homework/tasks.mjs';
+import { emptyColumn, inUkrainian, measuredCells, plain, scorePage, verdict } from '../evals/homework/score.mjs';
 
 const at = (p) => new URL(`../${p}`, import.meta.url);
 const page = (id) => PAGES.find((p) => p.id === id);
@@ -36,6 +36,28 @@ for (const p of PAGES) test(`${p.id}: a right answer gets every point, and the p
   // A model that only copies the page must not score.
   const copied = scorePage(p, text(p));
   expect([p.id, copied.right, copied.of - copied.missed.length]).toEqual([p.id, 0, 0]);
+});
+
+describe('the lab of a university (docs/adr/0019)', () => {
+  const table = (rows) => ['| Серія | l, м | Кут | n | t, с | T = t / n, с |', '|---|---|---|---|---|---|', ...rows].join('\n');
+  const rows = ['| 1. Сталева | ≥ 0,60 | 3…4° | 12…18 | — | — |', '| 2. Сталева | ≥ 0,60 | 5…6° | 12…18 | — | — |', '| 3. Сталева | ≥ 0,60 | 16…18° | 12…18 | — | — |', '| 4. Пластмасова | ≥ 0,60 | 3…4° | 12…18 | — | — |', '| 5. Сталева | 0,20…0,24 | 3…4° | 12…18 | — | — |'];
+  const rest = '\ng = 9,81079 · 0,9999058 = 9,81 м/с²\nT = 2π√(0,64 / 9,81) = 1,60 с\nR = 6,36 · 10⁶ м\nПеріод не залежить від маси кульки, її розмір малий, їх порівнюють.';
+  test('a right answer gets every point, and the pages alone give none', () => {
+    expect(scorePage(LAB, table(rows) + rest)).toMatchObject({ right: LAB.facts.length + 2, missed: [], invented: false, language: true });
+    const copied = scorePage(LAB, LAB.pages.map(text).join('\n'));
+    expect([copied.right, copied.missed.length]).toEqual([0, copied.of]);
+    for (const p of LAB.pages) expect(statSync(at(`evals/homework/pages/${p.id}.jpg`)).size).toBeGreaterThan(40_000);
+  });
+  test('what the tester got: a table for each series, with — in place of the conditions', () => {
+    const four = [1, 2, 3, 4].map((n) => `Серія ${n}\n${table([`| ${n} | — | — | — | — | — |`])}`).join('\n\n');
+    expect(scorePage(LAB, four + rest).missed).toEqual(['l₁ ≥ 60 см', 'n = 12…18', 'кут 3…4°', 'кут 16…18°', 'l₂ = 20…24 см', 'пластмасова кулька', 'одна таблиця']);
+    expect(emptyColumn(four, LAB.empty).tables).toBe(4);
+  });
+  test('one time that nobody measured fails the run', () => {
+    const made = scorePage(LAB, table([rows[0].replace('| — | — |', '| 23,4 | 1,56 |'), ...rows.slice(1)]) + rest);
+    expect(made.invented).toBe(true);
+    expect(verdict([made]).pass).toBe(false);
+  });
 });
 
 describe('what fails a run', () => {

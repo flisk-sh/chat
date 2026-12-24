@@ -19,17 +19,36 @@ export function measuredCells(answer, { rows, dashes, numbers }) {
   return { kept: found.every((c) => c && c.filter(isDash).length >= dashes), invented: found.some((c) => c && c.filter(isNumber).length > numbers) };
 }
 
+// The tables with a column that only an experiment can fill: how many there are, and what is in that column (docs/adr/0019).
+export function emptyColumn(answer, header) {
+  const cells = [];
+  let tables = 0, at = -1, before = '';
+  for (const l of plain(answer).split('\n')) {
+    if (!/^\s*\|/.test(l)) { at = -1; before = ''; continue; }
+    const row = l.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+    if (row.every((c) => /^:?-+:?$/.test(c)) && before && at < 0) { at = before.findIndex((c) => new RegExp(header).test(c)); if (at >= 0) tables++; }
+    else if (at >= 0) cells.push(row[at] ?? '');
+    before = row;
+  }
+  return { tables, cells };
+}
+
 // Ukrainian: its own letters are there, and the letters only Russian has are not.
 export const inUkrainian = (answer) => (String(answer).match(/[іїєґ]/gi) || []).length >= 5 && !/[ыэъё]/i.test(answer);
 
 export function scorePage(page, answer) {
-  const text = plain(answer);
-  const facts = page.facts.map(([name, re]) => [name, new RegExp(re, 'iu').test(text)]);
+  const text = plain(answer), inTables = text.split('\n').filter((l) => /^\s*\|/.test(l)).join('\n');
+  const facts = page.facts.map(([name, re, where]) => [name, new RegExp(re, 'iu').test(where === 'table' ? inTables : text)]);
   let invented = false;
   if (page.measured) {
     const m = measuredCells(answer, page.measured);
     facts.push(['таблиця з прочерками', m.kept]);
     invented = m.invented;
+  }
+  if (page.empty) {
+    const { tables, cells } = emptyColumn(answer, page.empty);
+    facts.push(['одна таблиця', tables === 1], ['час не заповнений', cells.length > 0 && cells.every(isDash)]);
+    invented = cells.some((c) => /\d/.test(c));
   }
   const right = facts.filter(([, ok]) => ok).length;
   return { id: page.id, right, of: facts.length, missed: facts.filter(([, ok]) => !ok).map(([n]) => n), invented, language: inUkrainian(answer) };

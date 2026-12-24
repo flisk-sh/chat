@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 // Sends the ten pages through the real chat and scores the answers (docs/adr/0012).
 //   node evals/homework/run.mjs [--url=https://chat.flisk.si] [--only=pendulum,dark,all-ten] [--answers=folder] [--save]
-// Two pages go in one question, so a run costs a guest 7 of the 10 free answers of a day: 5 questions, the follow-up of the pendulum
-// lab, and all ten pages at once. --save writes result.json when everything was run.
+// Two pages go in one question, so a run costs a guest 8 of the 10 free answers of a day: 5 questions, the follow-up of the pendulum
+// lab, the lab of a university on two pages, and all ten pages at once. --save writes result.json when everything was run.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { FOLLOW_UP, PAGES } from './tasks.mjs';
+import { FOLLOW_UP, LAB, PAGES } from './tasks.mjs';
 import { scorePage, verdict } from './score.mjs';
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=').slice(1).join('=');
@@ -41,6 +41,7 @@ for (const pair of pairs) {
   const lab = pair.find((p) => p.id === FOLLOW_UP.after);
   if (lab && r.answer) add(FOLLOW_UP, await ask(FOLLOW_UP.task, pair, { name: 'follow-up', homework: { again: true }, history: [{ role: 'user', content: task }, { role: 'assistant', content: r.answer }] }));
 }
+if (!only || only.includes(LAB.id)) add(LAB, await ask(LAB.task, LAB.pages, { name: LAB.id }));
 if (!only || only.includes('all-ten')) {
   const r = await ask(task, PAGES, { name: 'all-ten' });
   const parts = PAGES.map((p) => scorePage(p, r.answer));

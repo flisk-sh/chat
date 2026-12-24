@@ -213,11 +213,16 @@ const json = (status, body, extraHeaders = {}) => new Response(JSON.stringify(bo
 const redirect = (location, extra = {}) => new Response(null, { status: 303, headers: { location, ...extra } });
 // A body bigger than the audio limit allows is refused before it is read, so a huge upload costs nothing.
 const MAX_BODY = 2_000_000;
-const readJson = async (request) => {
+// A task may carry 5 MB of files (docs/adr/0008), and base64 makes them a third longer. The 2 MB above refused six real photos with
+// "type a task" (docs/adr/0019).
+export const MAX_RUN_BODY = 7_500_000;
+const TOO_MUCH = Symbol('too much');
+const readRun = async (request) => (Number(request.headers.get('content-length') || 0) > MAX_RUN_BODY ? TOO_MUCH : readJson(request, MAX_RUN_BODY));
+const readJson = async (request, max = MAX_BODY) => {
   try {
-    if (Number(request.headers.get('content-length') || 0) > MAX_BODY) return null;
+    if (Number(request.headers.get('content-length') || 0) > max) return null;
     const text = await request.text();
-    if (text.length > MAX_BODY) return null;
+    if (text.length > max) return null;
     const v = JSON.parse(text || '{}');
     return v && typeof v === 'object' ? v : null;
   } catch {
@@ -1278,7 +1283,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     }
 
     if (path === '/api/run') {
-      const body = (await readJson(request)) || {};
+      const body = (await readRun(request)) || {};
+      if (body === TOO_MUCH) return json(413, { error: 'The files are too big to send together. Attach fewer or smaller ones.' });
       const task = String(body?.task || '').trim();
       if (!task) return json(400, { error: 'type a task' });
       if (task.length > MAX_TASK) return json(400, { error: `keep the task under ${MAX_TASK} characters` });

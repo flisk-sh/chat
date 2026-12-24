@@ -12,7 +12,7 @@ import {TurnOutputs} from './TurnOutputs.jsx';
 import {KEYS} from './keymap.js';
 import {MAX_FILES, MAX_TOTAL_BYTES, mb, planAttach, attachNotice} from './attach.js';
 import {shrinkPicked} from './shrink-photo.js';
-import {HomeworkBar, HomeworkStart, KEPT_LABEL, isPage, wayWords} from './Homework.jsx';
+import {BUSY_NOTE, HomeworkBar, HomeworkStart, KEPT_LABEL, isPage, wayWords} from './Homework.jsx';
 import {asksHomework} from '../../src/homework-ask.js';
 import {HOMEWORK_ON, HOMEWORK_TRY} from './homework-try.js';
 import {useHotkeys} from '@astryxdesign/core/hooks';
@@ -537,6 +537,7 @@ export function createChatRunner(deps) {
     // A message made with an AI login is not sent again to another AI.
     if (opts.reuse && !sel.runner && turns[Number.isInteger(opts.at) ? opts.at : turns.length - 1]?.own) { setNotice(LOGIN_NO.retry); return; }
     const seqAtCall = runSeq.current, chatAtCall = chatIdRef.current;
+    if (busy && opts.reuse) setNotice(BUSY_NOTE);
     if (busy) return;
     markEngaged();
     await vaultReady;
@@ -562,7 +563,7 @@ export function createChatRunner(deps) {
       setValue(task);
       if (sendFiles.length) setFiles(sendFiles);
     };
-    let t = newTurn(task);
+    let t = homework ? {...newTurn(task), homework: true, status: 'Sending the photos'} : newTurn(task);
     // A button turn stays one when it is sent again: its words are still model text.
     const prior = opts.reuse ? turns[idx] : null;
     const ctx = opts.ctx || prior?.ctx || '';
@@ -1157,7 +1158,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [droppedPhotos, setDroppedPhotos] = useState('');
   const keptPhotos = lastTurn?.homework && lastTurn.uid !== droppedPhotos ? lastTurn.homework : null;
   const startHomework = (way, words) => {
-    if (busy) return;
+    if (busy) { setNotice(BUSY_NOTE); return; }
     const fs = files; setValue(''); setFiles([]);
     run(words || wayWords(way), {files: fs, homework: {way, files: fs}}).catch(() => {});
   };
@@ -1444,7 +1445,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
             {id: 'settings', label: 'Settings and usage', run: () => openSettings('usage')},
           ]} /></ChatComposerDrawer>
               : held ? <ChatComposerDrawer label="Shortcuts"><ShortcutHints /></ChatComposerDrawer>
-              : HOMEWORK_ON && files.some(isPage) ? <ChatComposerDrawer label="Homework"><HomeworkBar tokens={fileTokens} isTry={HOMEWORK_TRY} isBusy={busy} onPick={(way) => startHomework(way, value.trim())} /></ChatComposerDrawer>
+              : HOMEWORK_ON && files.some(isPage) ? <ChatComposerDrawer label="Homework"><HomeworkBar tokens={fileTokens} isTry={HOMEWORK_TRY} onPick={(way) => startHomework(way, value.trim())} /></ChatComposerDrawer>
               : keptPhotos && !files.length ? <ChatComposerDrawer label="Homework"><Token label={KEPT_LABEL} onRemove={() => { setDroppedPhotos(lastTurn.uid); setTimeout(focusComposer, 0); }} /></ChatComposerDrawer> : undefined} value={value} onChange={setValue} onSubmit={submit} onStop={() => ctl.current && ctl.current.abort()} isStopShown={busy} isDisabled={false}
             placeholder={PLACEHOLDER[answer] || 'Ask or build…'} {...(BOOT.embed && hints.length ? {placeholder: hints[hintAt % hints.length]} : {})}
             input={<ChatComposerInput handleRef={composerInput} triggers={SLASH} enterKeyHint={touch ? 'enter' : 'send'} onKeyDown={(e) => {

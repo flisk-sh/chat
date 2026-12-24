@@ -31,7 +31,7 @@ test('a guest gets the solution, streamed, with no computer, and it costs one fr
   });
   expect(asked.model).toBe(PHOTO_MODELS[0]);
   expect(asked.messages.at(-1).content.filter((c) => c.type === 'image_url')).toHaveLength(2);
-  expect(events.map((x) => x.type)).toEqual(['thinking', 'delta', 'model', 'answer', 'done']);
+  expect(events.map((x) => x.type)).toEqual(['thinking', 'status', 'status', 'delta', 'model', 'answer', 'done']);
   expect(events.find((x) => x.type === 'answer').text).toBe('Задача 1. v = s / t');
   expect(await counted(s.e)).toBe(1);
 });
@@ -42,6 +42,20 @@ test('when no model that sees answers, the guest is told and the free answer is 
   expect(events.at(-2)).toMatchObject({ type: 'error', kind: 'busy' });
   expect(events.at(-1).type).toBe('done');
   expect(await counted(s.e)).toBe(0);
+});
+
+test('5 MB of photos get in, as the page allows, and more than that is refused in words (docs/adr/0019)', async () => {
+  const s = await setup();
+  const big = [1, 2, 3, 4, 5, 6].map((n) => ({ name: `p${n}.jpg`, type: 'image/jpeg', b64: true, content: 'A'.repeat(1_100_000) }));
+  let pages = 0;
+  const events = await run(s, { task: "Розв'яжи за мене", files: big }, async (u, init) => {
+    if (!String(u).includes('openrouter.ai')) return Response.json({});
+    pages = JSON.parse(init.body).messages.at(-1).content.filter((c) => c.type === 'image_url').length;
+    return new Response(`data: ${JSON.stringify({ choices: [{ delta: { content: 'ok' } }] })}\n\n`, { headers: { 'content-type': 'text/event-stream' } });
+  });
+  expect([pages, events.at(-1).type]).toEqual([6, 'done']);
+  const res = await handle(new Request(`${ORIGIN}/api/run`, { method: 'POST', headers: { cookie: s.cookie, origin: ORIGIN, 'content-type': 'application/json', 'content-length': '9000000' }, body: '{}' }), s.e, { fetchImpl: async () => Response.json({}) });
+  expect([res.status, (await res.json()).error]).toEqual([413, 'The files are too big to send together. Attach fewer or smaller ones.']);
 });
 
 test('switched off, the page does not offer it and photos work as before (docs/adr/0012)', async () => {

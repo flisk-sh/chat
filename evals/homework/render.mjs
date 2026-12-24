@@ -1,7 +1,7 @@
 // Turns the pages of tasks.mjs into photos: paper on a desk, at an angle, with a shadow and grain, the size a phone takes.
-//   bun evals/homework/render.mjs      writes evals/homework/pages, small JPEGs that are kept in the repository
+//   bun evals/homework/render.mjs [--only=lab-1,lab-2]      writes evals/homework/pages, small JPEGs that are kept in the repository
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { PAGES } from './tasks.mjs';
+import { LAB, PAGES } from './tasks.mjs';
 
 const CSS = `*{box-sizing:border-box}body{margin:0;width:1200px;height:1600px;overflow:hidden;background:#6b5442;position:relative;font:27px/1.5 "Times New Roman",Georgia,serif;color:#1d1d1f}
 .desk{position:absolute;inset:0;background:repeating-linear-gradient(92deg,#7a5f4a 0 60px,#705642 60px 64px,#80654f 64px 150px)}
@@ -38,10 +38,11 @@ export async function renderPages(browser, { scale = 1, quality = 72, pages = PA
 }
 
 if (import.meta.main) {
+  const only = process.argv.find((a) => a.startsWith('--only='))?.slice(7).split(',');
   const { chromium } = await import('playwright');
   const dir = new URL('./pages/', import.meta.url);
   mkdirSync(dir, { recursive: true });
   const browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--disable-features=MacAppCodeSignClone'] });
-  try { for (const f of await renderPages(browser, { scale: 1.3, quality: 62 })) { writeFileSync(new URL(f.name, dir), f.buffer); console.log(f.name, Math.round(f.buffer.length / 1024), 'KB'); } }
+  try { for (const f of await renderPages(browser, { scale: 1.3, quality: 62, pages: [...PAGES, ...LAB.pages].filter((p) => !only || only.includes(p.id)) })) { writeFileSync(new URL(f.name, dir), f.buffer); console.log(f.name, Math.round(f.buffer.length / 1024), 'KB'); } }
   finally { await browser.close(); }
 }

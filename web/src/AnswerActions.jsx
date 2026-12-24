@@ -13,12 +13,12 @@ import {ClipboardDocumentIcon, ArrowPathIcon, ArrowDownTrayIcon, ChatBubbleBotto
 
 // What the menu of one answer (or, with `raw`, of one message of the person) offers. An interface is given as its words;
 // its program only through "Copy interface code".
-export function answerItems({text, raw, copy, save, onAgain, onQuote, quoteLabel, QuoteIcon, againLabel}) {
+export function answerItems({text, raw, copy, save, onAgain, onQuote, quoteLabel, QuoteIcon, againLabel, compact}) {
   const words = raw ? text : plainAnswer(text);
   const code = raw ? '' : splitUi(text).filter((p) => p.type === 'ui' && p.code.trim()).map((p) => p.code).join('\n\n');
   const plain = raw ? text : words.replace(/[*_`#>]/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
   const items = [
-    {label: 'Copy', icon: ClipboardDocumentIcon, endContent: <Kbd keys={KEYS.copyLast} />, onClick: () => copy('Copied', plain)},
+    {label: 'Copy', icon: ClipboardDocumentIcon, endContent: compact ? undefined : <Kbd keys={KEYS.copyLast} />, onClick: () => copy('Copied', plain)},
     ...(raw ? [] : [{label: 'Copy as Markdown', icon: ClipboardDocumentIcon, onClick: () => copy('Copied as Markdown', words)}, {label: 'Download as .md', icon: ArrowDownTrayIcon, onClick: () => save(words)}]),
     ...(code ? [{label: 'Copy interface code', icon: CodeBracketIcon, onClick: () => copy('Copied interface code', code)}] : []),
     ...(onQuote ? [{label: quoteLabel, icon: QuoteIcon, onClick: () => onQuote(words)}] : []),
@@ -44,7 +44,7 @@ export function AnswerActions({text, onAgain, onQuote, raw, quoteLabel = 'Quote 
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
-  const {items, plain, words} = answerItems({text, raw, copy, save, onAgain, onQuote, quoteLabel, QuoteIcon, againLabel});
+  const {items, plain, words} = answerItems({text, raw, copy, save, onAgain, onQuote, quoteLabel, QuoteIcon, againLabel, compact});
   const tool = (icon, label, fn, keys) => <Tip text={label} keys={keys}><Button label={label} size="sm" variant="ghost" isIconOnly icon={<Icon icon={icon} size="sm" />} onClick={fn} /></Tip>;
   return (
     <ContextMenu label={raw ? "Actions for this message" : "Actions for this answer"} items={items}>
