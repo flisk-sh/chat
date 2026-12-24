@@ -8,6 +8,7 @@ import {UK} from '../src/i18n-uk.js';
 import {handle} from '../src/index.js';
 import {newAnonLogin} from '../src/session.js';
 import {makeSession} from './sessions.js';
+import {overlaps} from '../scripts/phone-overlaps.mjs';
 import {readTry} from '../web/src/homework-try.js';
 import {PHOTO_BUDGET, PHOTO_KEEP, PHOTO_MAX_BYTES, photoShare} from '../web/src/shrink-photo.js';
 
@@ -183,16 +184,7 @@ for (const [name, viewport] of [['iPhone SE', {width: 375, height: 667}], ['iPho
       // Attach files is on the screen at once, without scrolling the menu.
       const row = await menu.getByText(UK['Attach files']).first().boundingBox();
       expect(row.y + row.height).toBeLessThan(viewport.height);
-      const bad = await page.evaluate(() => {
-        const all = [...document.querySelectorAll('dialog[open] .astryx-dropdown-menu button, dialog[open] .astryx-dropdown-menu [role=menuitem]')].filter((e) => e.getBoundingClientRect().height);
-        const out = all.filter((e) => e.scrollHeight > e.clientHeight + 2).map((e) => 'spills: ' + e.textContent);
-        all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
-          if (a.contains(b) || b.contains(a)) return;
-          const p = a.getBoundingClientRect(), q = b.getBoundingClientRect();
-          if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) out.push('overlap: ' + a.textContent + ' / ' + b.textContent);
-        }));
-        return {count: all.length, out};
-      });
+      const bad = await page.evaluate(overlaps);
       expect(bad.out).toEqual([]);
       expect(bad.count).toBeGreaterThan(8);
     } finally { await browser.close(); }

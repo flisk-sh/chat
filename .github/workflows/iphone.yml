@@ -1,0 +1,51 @@
+# The real Safari of an iPhone, in the iOS Simulator of a Mac runner, opens the page of this pull request and presses + (docs/adr/0018).
+# Agent testers starts an agent that walks through the live site; this one is small, needs no model and no secret, and can block.
+name: iPhone
+
+on:
+  pull_request:
+    paths: ['web/**', 'src/page.js', 'src/app-page.js', 'src/i18n*.js', 'scripts/ios/safari-phone.mjs', 'scripts/phone-overlaps.mjs', '.github/workflows/iphone.yml']
+  workflow_dispatch:
+    inputs:
+      address:
+        description: "Address to open (empty = the page of this branch)"
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+jobs:
+  safari:
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - run: bun install --frozen-lockfile --ignore-scripts --cwd web
+      - run: cd web && bun run build
+      - run: sudo safaridriver --enable
+      - name: Two iPhones, one after the other
+        env:
+          ADDRESS: ${{ inputs.address }}
+        run: |
+          failed=0
+          for model in "iPhone 15" "iPhone SE (3rd generation)"; do
+            echo "== $model"
+            python3 scripts/ios/create_sim.py "$model" 18 > "$RUNNER_TEMP/sim.env"
+            cat "$RUNNER_TEMP/sim.env"
+            UDID=$(grep '^UDID=' "$RUNNER_TEMP/sim.env" | cut -d= -f2)
+            xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b >/dev/null
+            UDID="$UDID" SHOT="${model// /-}" bun scripts/ios/safari-phone.mjs "$ADDRESS" iphone-shots || failed=1
+            xcrun simctl shutdown "$UDID" || true
+          done
+          exit $failed
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: iphone-shots, path: iphone-shots/, retention-days: 7 }
