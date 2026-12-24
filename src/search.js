@@ -174,7 +174,7 @@ export function bm25Rank(query, docs) {
 }
 
 // "https://www.x.com/a/?utm=1#top" and "http://x.com/a" are the same page.
-const sameUrl = (u) => trimSlashes(String(u).toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, ''));
+const sameUrl = (u) => trimSlashes(String(u).toLowerCase().replace(/^https?:\/\/(www\.)?/, '').split(/[?#]/, 1)[0]);
 
 // ---- cache: the Cache API of the Worker's data centre (free, no binding, nothing to create) ----
 // The key is the question's words in the order typed: word order can change the question ("convert python to javascript"
