@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { handle } from '../src/index.js';
 import { loadSettings, saveSettings } from '../src/keys.js';
 import { alertReview, reportLostReviews, cleanComments, diffLines, parseReview, priorityLine, verdictFor, verifySignature } from '../src/review.js';
+import { cheap } from './cheap.js';
 import { makeSession } from './sessions.js';
 import { fakeD1 } from './d1.js';
 import { FLEET_KEY } from './fleet-key.js';
@@ -312,10 +313,14 @@ describe('review failure alerts', () => {
     expect(sent[0].body.allowed_mentions).toEqual({ parse: [] });
   });
   test('no webhook or no problem sends nothing and never throws', async () => {
-    const f = async () => { throw new Error('should not be called'); };
+    // Counted, not thrown: alertReview catches what the call throws, so a throw here would never fail the test.
+    let calls = 0;
+    const f = async () => { calls++; throw new Error('down'); };
     await alertReview({}, { why: 'x' }, f);
     await alertReview({ DISCORD_ERRORS_WEBHOOK: 'https://d.test' }, {}, f);
-    await alertReview({ DISCORD_ERRORS_WEBHOOK: 'https://d.test' }, { why: 'x' }, async () => { throw new Error('down'); });
+    expect(calls).toBe(0);
+    await expect(alertReview({ DISCORD_ERRORS_WEBHOOK: 'https://d.test' }, { why: 'x' }, f)).resolves.toBeUndefined();
+    expect(calls).toBe(1);
   });
 });
 
@@ -354,5 +359,21 @@ describe('review analytics', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toContain('https://github.com/flisk-sh/flisk/pull/4182');
     expect(sent[0]).toContain('never finished');
+  });
+});
+
+describe('a review with long runs of spaces and lines', () => {
+  test('the object is read with or without a fence and words around it', () => {
+    const said = { summary: 'Fine.', verdict: 'approve', comments: [] };
+    for (const text of ['X', '```json\nX\n```', '```\nX```', '```json X\n```\n', 'Here it is:\n```json\nX\n```\nDone.']) expect(parseReview(text.replace('X', JSON.stringify(said)))).toEqual(said);
+    for (const text of ['', '```', '```json\n```', 'no object }', '{']) expect(parseReview(text)).toBeNull();
+  });
+  test('it costs next to nothing', () => {
+    expect(cheap(() => parseReview(`a${' '.repeat(200_000)}b`))).toBeNull();
+  });
+  test('line breaks after a suggestion go, those inside stay', () => {
+    const body = (suggestion) => cleanComments([{ path: 'a', line: 1, body: 'x', suggestion }], { a: new Set([1]) })[0].body.split('```suggestion')[1];
+    expect(body('a\n\nb\n\n\n')).toBe('\na\n\nb\n```');
+    expect(body('\n\n')).toBe('\n\n```');
   });
 });

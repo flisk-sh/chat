@@ -4,7 +4,9 @@
 
 const MIN_CHARS = 20; // a shorter piece ("Hi.", "Dr.") is joined to the next sentence, so the voice does not chop
 const MAX_CHARS = 180; // a run with no full stop is cut at a space after this many characters
-const STOP = /([.!?…]+["'”’)\]]*)\s+|([。！？]+["”’）」]*)/g;
+// A full stop ends a sentence only with a space after it (group 1). Without one it is taken whole too and skipped below: a pattern that
+// needs the space tries again from each dot, and 20,000 dots took 1 s.
+const STOP = /[.!?…]+["'”’)\]]*(\s+)?|([。！？]+["”’）」]*)/g;
 
 // push(text) returns the sentences that are now complete; flush() returns what is left. With hold the reply is kept back
 // (the page asked to build something: the whole answer is read before anything is said), and a reply that starts like
@@ -16,6 +18,7 @@ export function sentenceSplitter({ hold = false } = {}) {
     let last = 0, m;
     STOP.lastIndex = 0;
     while ((m = STOP.exec(buf))) {
+      if (!m[1] && !m[2]) continue;
       const piece = (carry + ' ' + buf.slice(last, m.index + m[0].length)).trim();
       last = m.index + m[0].length;
       if (piece.length >= MIN_CHARS) { out.push(piece); carry = ''; } else carry = piece;

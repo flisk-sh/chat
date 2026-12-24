@@ -1,6 +1,7 @@
 import { cleanSite, renderSite } from '../src/sites.js';
 import { expect, test } from 'bun:test';
-import { detectLang, resolveLang, replyRule, PRODUCT_FACTS, withPageLang } from '../src/lang.js';
+import { detectLang, resolveLang, replyRule, PRODUCT_FACTS, pageWords, withPageLang } from '../src/lang.js';
+import { cheap } from './cheap.js';
 import { talkMessages } from '../src/index.js';
 import { appPage } from '../src/page.js';
 
@@ -117,4 +118,23 @@ test('isolated foreign words and product names do not override English', () => {
   const text = 'Show the menu for Café de la Paix with a die-cut logo.';
   expect(detectLang(text)).toBe('');
   expect(resolveLang({ text })).toBe('en');
+});
+
+test('the words of a page: scripts, styles and tags become spaces', () => {
+  for (const [html, words] of [
+    ['<p>Hi <b>you</b></p>', ' Hi  you  '],
+    ['a<script>var x = "<p>";</script >b<STYLE media=x>p{}</STYLE>c', 'a b c'],
+    ['a<script>never closed <b>x</b>', 'a never closed  x '],
+    ['a<scripts>b</scripts>', 'a b '],
+    ['a<script-x>b</script-x>c', 'a c'],
+    ['1 < 2, <> and 3 > 2', '1   and 3 > 2'],
+    ['no end <p', 'no end <p'],
+    ['', ''],
+  ]) expect([html, pageWords(html)]).toEqual([html, words]);
+});
+
+test('a page of tags that never close costs next to nothing', () => {
+  for (const part of ['<', '<script>', '<style ', '<html ', '<script></script ', '<>'])
+    for (const end of ['', '>']) cheap(() => withPageLang(`<html>${part.repeat(20_000)}${end}`, 'en'));
+  cheap(() => withPageLang('<html '.repeat(30_000), 'en'));
 });

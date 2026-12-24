@@ -71,17 +71,41 @@ export function pageLangAttr(lang) {
   return `lang="${code}"${RTL_LANGS.has(code) ? ' dir="rtl"' : ''}`;
 }
 
+// The words of a page: each script and style with its content, and each other tag, becomes a space. It only moves forward, and it does
+// not look again for a closing tag that is not there: as one pattern, 20,000 characters of "<" took 270 ms.
+export function pageWords(html) {
+  const s = String(html ?? '');
+  const last = s.lastIndexOf('>'), unclosed = new Set();
+  let out = '', at = 0;
+  for (;;) {
+    let open = s.indexOf('<', at);
+    while (open >= 0 && s[open + 1] === '>') open = s.indexOf('<', open + 1); // "<>" is no tag
+    if (open < 0 || open > last) return out + s.slice(at);
+    let end = s.indexOf('>', open) + 1;
+    const name = /^<(script|style)\b/i.exec(s.slice(open, open + 8))?.[1].toLowerCase();
+    if (name && !unclosed.has(name)) {
+      const closing = name === 'script' ? /<\/script\b/gi : /<\/style\b/gi;
+      closing.lastIndex = end;
+      const c = closing.exec(s);
+      if (c && c.index < last) end = s.indexOf('>', c.index) + 1;
+      else unclosed.add(name);
+    }
+    out += `${s.slice(at, open)} `;
+    at = end;
+  }
+}
+
 // Ensures a published HTML page carries the right <html lang="..."> (and dir="rtl" for RTL languages)
 // instead of a hard-coded or model-defaulted lang="en".
 export function withPageLang(html, lang = '') {
   const s = String(html ?? '');
-  const m = /<html(\b[^>]*)>/i.exec(s);
+  const root = s.search(/<html\b/i);
+  const m = root >= 0 && s.includes('>', root) ? /<html(\b[^>]*)>/i.exec(s) : null;
   if (!m) return s;
   let code = String(lang || '').trim().slice(0, 2).toLowerCase();
   if (!/^[a-z]{2}$/.test(code)) code = '';
   if (!code || code === 'en') {
-    const text = s.replace(/<script\b[^>]*>[\s\S]*?<\/script\b[^>]*>|<style\b[^>]*>[\s\S]*?<\/style\b[^>]*>|<[^>]+>/gi, ' ');
-    const detected = detectLang(text);
+    const detected = detectLang(pageWords(s));
     if (detected) code = detected;
   }
   if (!code) code = 'en';

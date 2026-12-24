@@ -15,6 +15,7 @@ How a chat screen has to look. The [design principles of Flisk](https://github.c
 
 ## Phone first
 
+- The shared Flisk bar takes 65px of every phone. Look at the page with it: a test without it said that the title was fine while it lay under the top bar.
 - One thing to do on the first screen, and it is visible without scrolling ([ADR 0018](adr/0018-a-phone-screen-is-tested-by-pressing-it.md)).
 - A panel that opens never stands half over a title.
 - Anything to press is 44px high. No keyboard keys on a touch screen.

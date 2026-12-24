@@ -10,6 +10,7 @@
 // Contact details are never taken from the model: every page ends with "Add your ... here" placeholders, and anything that
 // looks like an email address or a phone number is removed from the words, so a page never shows invented contacts.
 
+import { trimEndChars } from './trim-end.js';
 import { FRAUNCES, INTER, MONO } from './fonts.js';
 import { blueprint, cleanData, renderApp } from './app-site.js';
 import { coloursFrom, hexColour } from './colour.js';
@@ -84,7 +85,9 @@ export function groundPortfolio(spec, task = '') {
   };
 }
 
-const EMAIL = /[^\s@<>()"']+@[^\s@<>()"']+\.[a-z]{2,}/gi;
+// A word, and the "@host.tld" after it if there is one. The word is taken whole either way: a pattern that needs the "@" tries again from
+// each letter of a word without one, and 20,000 letters took 450 ms.
+const EMAIL = /[^\s@<>()"']+(@[^\s@<>()"']+\.[a-z]{2,})?/gi;
 const NUMBER_RUN = /\(?\+?\d+(?:[ .\t-]+\d+|\)[ .\t-]+\d+)*\)?/g;
 const PHONE_LABEL = /\b(?:call|tel(?:ephone)?|phone|mobile|fax|whatsapp)\s*[:.]?\s*$/i;
 const PHONE_FORMAT = /^(?:\(\d{2,4}\)[ .\t-]*\d|\d{3}[ .\t-]+\d{3}[ .\t-]+\d{4}$|0\d{1,3}(?:[ .\t-]+\d+){1,3}$|\d{9,}$)/;
@@ -101,7 +104,7 @@ function validIsbn(digits, trailing) {
   return checksum.reduce((sum, digit) => sum + digit, 0) % 11 === 0;
 }
 
-export const noContacts = (s) => s.replace(EMAIL, '').replace(NUMBER_RUN, (number, at, text) => {
+export const noContacts = (s) => s.replace(EMAIL, (word, host) => (host ? '' : word)).replace(NUMBER_RUN, (number, at, text) => {
   const digits = number.replace(/\D/g, '');
   if (digits.length < 9) return number;
   const before = text.slice(Math.max(0, at - 24), at);
@@ -119,13 +122,6 @@ export const str = (v, max = 160) => {
 // A schedule time is a date and a time together ("January 22, 2027 · 7:00 PM", 26 characters), so a hard cut
 // drops the time of day. This keeps up to 40, and past that cuts on a space and marks the cut instead of
 // leaving half a word (#828).
-// Cut trailing characters that are in `chars`. A plain loop, so it runs in linear time on any input, where a
-// trailing-class regex can backtrack quadratically (SonarCloud S8786).
-const trimEndChars = (s, chars) => {
-  let end = s.length;
-  while (end > 0 && chars.includes(s[end - 1])) end--;
-  return s.slice(0, end);
-};
 const CLIP_TRAIL = ' \t\n\r\f\v\u00a0·,;:–—-';
 const DAY_TRAIL = ' \t\n\r\f\v\u00a0,;:.…';
 const clipped = (v, max = 40) => {
@@ -288,7 +284,7 @@ function renderAbout(text) {
 }
 
 const rgba = (hex, a) => {
-  const n = parseInt(hex.slice(1), 16);
+  const n = Number.parseInt(hex.slice(1), 16);
   return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
 };
 const pad = (i) => String(i + 1).padStart(2, '0');
