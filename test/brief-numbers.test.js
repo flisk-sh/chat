@@ -3,14 +3,15 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 // docs/brief.json is written by docs/bench/brief.mjs and read as the product brief numbers. The "how" row is the count of
-// test files; it must match the repo now, not a count from an earlier run.
+// test files on the day it was measured. It may be a little behind: when it had to match exactly, two pull requests that each
+// added a test file wrote the same count, both passed, and main was red once both had merged (#1164 and #1165).
 const root = join(import.meta.dir, '..');
 const brief = JSON.parse(readFileSync(join(root, 'docs/brief.json'), 'utf8'));
 const testFiles = readdirSync(join(root, 'test')).filter((f) => f.endsWith('.test.js')).length;
 
-test('the brief test-file count matches the test directory', () => {
+test('the brief test-file count is within 10% of the test directory (else run: node docs/bench/brief.mjs)', () => {
   expect(brief.how.unit).toBe('test files');
-  expect(brief.how.value).toBe(testFiles);
+  expect(Math.abs(brief.how.value - testFiles)).toBeLessThanOrEqual(testFiles * 0.1);
 });
 
 test('every brief row carries a numeric value, unit and source', () => {

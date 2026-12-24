@@ -6,7 +6,7 @@
     "measuredAt": "2026-11-29"
   },
   "who": {
-    "value": 220,
+    "value": 219,
     "unit": "visitors, 30 days",
     "source": "docs/analytics-30d.json",
     "measuredAt": "2026-11-29"
@@ -18,10 +18,10 @@
     "measuredAt": "2026-11-29"
   },
   "how": {
-    "value": 228,
+    "value": 229,
     "unit": "test files",
     "source": "docs/bench/brief.mjs",
-    "measuredAt": "2026-12-22"
+    "measuredAt": "2026-12-24"
   },
   "where": {
     "value": 633,
