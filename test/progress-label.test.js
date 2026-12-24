@@ -79,6 +79,8 @@ test('homework: the server says what it is doing, and the headings say which par
   expect(at(t, 70)).toEqual(['Writing the solution', '70 s']);
   t = applyEv(t, { type: 'delta', text: '\n## 1. Мета\nтекст\n1. крок\n\n## 2. Таблиця\n' });
   expect(at(t, 90)).toEqual(['Writing the solution', 'part 2 of 3', '90 s']);
+  // A point under a part is not a part.
+  expect(partOf('1. Мета\n   1. крок\n2. Таблиця\n\n## 1. Мета\n')).toBe('part 1 of 2');
   expect(partOf('Одразу розв’язок\n## Завдання 1\n')).toBe('part 1');
   t = applyEv(applyEv(t, { type: 'retry' }), { type: 'reroute', text: 'a is busy, switching to b' });
   expect(at(t, 95)).toEqual(['a is busy, switching to b', '95 s']);

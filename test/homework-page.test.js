@@ -220,6 +220,7 @@ test('lines stay lines, and Markdown stays Markdown', () => {
   expect(keepLines('a = 1\nb = 2\n\nc')).toBe('a = 1  \nb = 2\n\nc');
   for (const same of ['# Title\ntext', 'text\n- item', 'text\n1. item', 'Title\n---', '```\na\nb\n```', 'text\n| a |', '    code\n    more', '']) expect(keepLines(same)).toBe(same);
   expect(keepLines('| ≥ 50 см | 10…15 | a long cell of words |\n|---|:--|---|')).toBe('| ≥\u00a050\u00a0см | 10\u2060…\u206015 | a long cell of words |\n|---|:--|---|');
+  expect(keepLines('1. Період:\n    a = 1\n    b = 2')).toBe('1. Період:  \n    a = 1  \n    b = 2');
   expect(keepLines('| `a b` | c |')).toBe('| `a b` | c |');
 });
 

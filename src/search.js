@@ -7,6 +7,7 @@
 //      facts, keyed by the question's sorted topic words, so a repeated question costs nothing.
 // Serverless and free-plan friendly: no D1, no KV writes, no hosted service.
 
+import { trimSlashes } from './trim-slashes.js';
 export const MODES = ['chat', 'build', 'create', 'search', 'computer', 'fast'];
 export const cleanMode = (m) => (MODES.includes(String(m)) ? String(m) : 'chat');
 
@@ -173,7 +174,7 @@ export function bm25Rank(query, docs) {
 }
 
 // "https://www.x.com/a/?utm=1#top" and "http://x.com/a" are the same page.
-const sameUrl = (u) => String(u).toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, '').replace(/\/+$/, '');
+const sameUrl = (u) => trimSlashes(String(u).toLowerCase().replace(/^https?:\/\/(www\.)?/, '').replace(/[?#].*$/, ''));
 
 // ---- cache: the Cache API of the Worker's data centre (free, no binding, nothing to create) ----
 // The key is the question's words in the order typed: word order can change the question ("convert python to javascript"

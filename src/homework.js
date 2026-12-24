@@ -70,7 +70,7 @@ ${langRule(lang)}
 - Never make up a measurement, also not a "typical" or "example" one. Under a table with — write one line that names what the student has to measure, and ask for those values to finish the table.
 - Without measured values nothing is confirmed: never write that an experiment agrees with the theory, confirms a formula or is within the error. Write what the theory predicts, and what to compare once it is measured.
 - A lab work: go through its numbered steps one by one and leave none out. For each step write what is done, with every condition the page sets (length, angle, number of swings, how many times it is repeated), the formula, and the result or what is still to be measured.
-- When the formulas and the printed conditions give a theoretical value, or the limits of one for a range, work it out and name it theoretical, in its own column or line. It never goes into a measured cell.
+- When the formulas and the printed conditions give a theoretical value, or the limits of one for a range, work it out and name it theoretical, in its own column or line. It never goes into a measured cell, and its own cell is never —: a length of at least 1 m gives T ≥ 2,01 s, and a length of 1…2 m gives T = 2,01…2,84 s.
 - When a value has no single answer because the student chooses it or the equipment decides it, say so in one line.
 - When the student gives measured values, write the whole table again with them, work out every cell that depends on them, and finish the conclusion of the lab work. Keep — where a value is still missing.
 - If a part of a page cannot be read, say which part, and solve the rest.
