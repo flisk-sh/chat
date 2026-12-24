@@ -21,7 +21,8 @@ export const asksForUi = (task) => {
 };
 
 export function uiTier({ task = '', current = '', free = false } = {}) {
-  if (DASHBOARD.test(String(task || '')) || /^\s*root\s*=\s*Stack\s*\(/m.test(current || '')) return 'dashboard';
+  // The spaces before "root" are those of its own line: with \s each empty line reads all the empty lines after it.
+  if (DASHBOARD.test(String(task || '')) || /^[^\S\n\r\u2028\u2029]*root\s*=\s*Stack\s*\(/m.test(current || '')) return 'dashboard';
   return free && !current && !asksForUi(task) ? 'core' : 'full';
 }
 
