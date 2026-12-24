@@ -1,4 +1,4 @@
-import {Text} from '@astryxdesign/core/Text';
+import {Text, Heading} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {PHOTO_TYPE, WAYS} from '../../src/homework-ask.js';
@@ -8,6 +8,17 @@ export const WAY_NAMES = {solve: 'Solve it for me', two: 'Show two ways', togeth
 export const KEPT_LABEL = 'Photos kept for your next question';
 
 export const TRY_NOTE = 'You are testing homework. Check the answers before you copy them.';
+
+// What a tester sees before a photo is attached: without it the link opened the usual page and said nothing about homework (docs/adr/0018).
+export function HomeworkStart({onPhotos}) {
+  return (
+    <VStack gap={3} align="center">
+      <Heading level={1} className="greet">Take photos of your homework</Heading>
+      <Text color="secondary" className="sub">Up to 10 photos. You get the steps and the answers.</Text>
+      <Button label="Add photos" variant="primary" size="lg" onClick={onPhotos} />
+    </VStack>
+  );
+}
 
 export const isPage = (f) => !!(f && f.b64 && PHOTO_TYPE.test(f.type || ''));
 

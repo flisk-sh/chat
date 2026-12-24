@@ -56,7 +56,7 @@ function Tile({tile, u, compact, onPick}) {
   const bar = <ProgressBar label={tile.title} isLabelHidden value={left} max={u.limit} variant={level} />;
   const head = <HStack gap={2} align="center" style={{minWidth: 0, flex: 1}}>
     <Icon icon={tile.icon} size="md" />
-    <VStack gap={0} style={{minWidth: 0}}><Text weight="semibold">{tile.title}</Text><Text type="supporting" color="secondary">{sub}</Text></VStack>
+    <VStack gap={0} style={{minWidth: 0}}><Text weight="semibold">{tile.title}</Text>{!compact && <Text type="supporting" color="secondary">{sub}</Text>}</VStack>
   </HStack>;
   return (
     <button type="button" onClick={() => onPick(tile)} aria-label={tile.title + ': ' + left + ' of ' + u.limit + ' left today'}
