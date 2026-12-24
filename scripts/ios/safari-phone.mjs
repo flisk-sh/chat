@@ -83,7 +83,27 @@ try {
   if (!start.title || start.title.top < start.bar.bottom - 1 || start.title.bottom > start.box.top) problems.push('the title is cut off');
   if (start.covers) problems.push('something lies over the send button: ' + start.covers);
 
+  // On a slow CI Mac the driver's tap can last longer than the 600 ms of a touch and hold, and then + explains itself and does not open
+  // (Tip.jsx). Every event of the tap is written down: `at` is when the finger did it, `seen` is when the page heard of it.
+  await js(() => { window.tap = []; for (const type of ['pointerdown', 'pointerup', 'pointercancel', 'touchstart', 'touchend', 'touchcancel', 'contextmenu', 'click']) addEventListener(type, (e) => window.tap.push({type, at: Math.round(e.timeStamp), seen: Math.round(performance.now())}), true); });
   await press('.astryx-chat-composer button[aria-haspopup]');
+  await Bun.sleep(1500);
+  const tap = await js(() => {
+    const at = (types) => window.tap.find((e) => types.includes(e.type))?.at;
+    const down = at(['pointerdown', 'touchstart']), up = at(['pointerup', 'touchend']);
+    return {ms: down === undefined || up === undefined ? null : up - down, explains: !!document.querySelector('.peek-card'), events: window.tap};
+  });
+  console.log('TAP ' + JSON.stringify(tap));
+  if (tap.explains) {
+    if (typeof tap.ms === 'number' && tap.ms < 600) problems.push(`a tap of ${tap.ms} ms on + opened its explanation in place of the menu`);
+    await js(() => { document.querySelector('.peek-card').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, cancelable: true})); });
+    await until('the end of the explanation', () => !document.querySelector('.peek-card'));
+    await js(() => {
+      const plus = document.querySelector('.astryx-chat-composer button[aria-haspopup]');
+      for (const type of ['pointerdown', 'pointerup']) plus.dispatchEvent(new PointerEvent(type, {bubbles: true}));   // a new press, so the click is not taken for the end of the hold
+      plus.click();
+    });
+  }
   await until('the + menu', () => document.querySelectorAll('dialog[open] .astryx-dropdown-menu button').length > 8);
   await Bun.sleep(2500);
   await shot('plus');

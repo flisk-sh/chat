@@ -274,7 +274,7 @@ test.skipIf(skip)('the tester link turns it on in one browser, says so in Ukrain
 
 // A person on an iPhone could not read the + menu: every card was squeezed to 44px and its words lay over the next card. The tests above
 // put files straight into the input and never opened it (docs/adr/0018).
-for (const [name, viewport] of [['iPhone SE', {width: 375, height: 667}], ['iPhone 15', {width: 393, height: 852}], ['iPhone 15 in Safari', {width: 393, height: 659}]]) {
+for (const [name, viewport] of [['iPhone SE', {width: 375, height: 667}], ['iPhone SE in Safari', {width: 375, height: 547}], ['iPhone 15', {width: 393, height: 852}], ['iPhone 15 in Safari', {width: 393, height: 659}]]) {
   test.skipIf(skip)(`${name}: the first screen offers the photos, and the + menu can be read`, async () => {
     const browser = await chromium.launch(LAUNCH);
     try {

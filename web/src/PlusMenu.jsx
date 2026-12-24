@@ -1,6 +1,5 @@
 // The parts of the + menu that are not rows: what is left today (header), three things to ask (header), and the fixed icon row
-// (footer: Dictate, Computers, AI model). The Astryx DropdownMenu keeps header and footer outside the scrolling rows, so the
-// footer stays put on a phone, where the menu is a bottom sheet.
+// (footer: Dictate, Computers, AI model). On a phone the menu is a bottom sheet, and all of it stands under the rows (plusParts).
 import {useEffect, useState} from 'react';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
@@ -121,3 +120,7 @@ export function PlusFooter({free, onDictate, onComputers, onModel}) {
     </HStack>
   );
 }
+
+// Where the two parts go. On a phone the rows come first: under the tiles, "Attach files" was below the edge of an iPhone SE in Safari
+// (375 × 547, docs/adr/0018), and it is what most people open the menu for.
+export const plusParts = (compact, left, tools) => (compact ? {footer: <>{tools}{left}</>} : {header: left, footer: tools});
