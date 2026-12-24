@@ -143,7 +143,7 @@ test('a guest sees what they get and four concrete examples, not category names'
   // 74% of chat.flisk.si visits bounced on 2026-11-22, and most visitors are guests (an anonymous session).
   expect(app).toContain("const guestHome = !!BOOT.login && !!BOOT.anon;");
   expect(app).toContain("'Describe a website or app. Get a live link.'");
-  expect(app).toContain("guestHome ? GUEST_STARTERS : (BOOT.cats || []).slice(0, 6)");
+  expect(app).toContain("guestHome ? GUEST_STARTERS : CAT_STARTERS");
   // The chips come from src/starter-chips.js; src/starters.js holds the ready page each one makes (test/starters.test.js).
   expect(app).toContain('const GUEST_STARTERS = CHIPS;');
   const examples = read('src/starter-chips.js').match(/label: '[^']*'/g).join(' ');

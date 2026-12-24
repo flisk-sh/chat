@@ -1,4 +1,4 @@
-import {CHIPS} from '../../src/starter-chips.js';
+import {CHIPS, LAB_CHIP} from '../../src/starter-chips.js';
 import { keepComposerFocused } from './autofocus.js';
 import { Notice } from './Notice.jsx';
 import { LANG_PAGES, LANG_SHORT, langHref } from './lang-pill.js';
@@ -300,6 +300,9 @@ function LimitCard({info, task, onPick}) {
 
 // Only the chips: their ready pages (src/starters.js) stay in the Worker.
 const GUEST_STARTERS = CHIPS;
+// A signed-in person sees the kinds of work, with the lab report as the fourth.
+const CATS = (BOOT.cats || []).slice(0, 6);
+const CAT_STARTERS = [...CATS.slice(0, 3), LAB_CHIP, ...CATS.slice(3)];
 const LOOKS = {earth: 'Earth', light: 'Light', dark: 'Dark', system: 'Same as your phone'};
 const nextLook = (s) => (s === 'earth' ? 'light' : s === 'light' ? 'dark' : s === 'dark' ? 'system' : 'earth');
 
@@ -1286,7 +1289,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   };
   // A guest (most visitors) sees what they get and three things to ask for, not six category names (the 74% bounce of 2026-11-22).
   const guestHome = !!BOOT.login && !!BOOT.anon;
-  const starters = guestHome ? GUEST_STARTERS : (BOOT.cats || []).slice(0, 6);
+  const starters = guestHome ? GUEST_STARTERS : CAT_STARTERS;
   const used = connected.length ? connected.join(', ') : '';
   const pcLabel = picked.length ? picked.map((p) => (BOOT.providerNames || {})[p] || p).join(' + ') : 'Fleet auto';
   const shown = chats.filter((saved) => { const c = filter ? plainChat(saved) : saved; return !filter || matchesChat(c, filter); });
