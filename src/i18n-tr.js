@@ -674,7 +674,6 @@ export const TR = {
   "Type a word. Esc closes.": "Bir sözcük yaz. Esc kapatır.",
   "Questions": "Sorular",
   "Plugins": "Eklentiler",
-  "Edit photos and PDFs, and more: 54 plugins, 36 ready": "Fotoğrafları ve PDF'leri düzenle, dahası da var: 54 eklenti, 36'sı hazır",
   "Connectors": "Bağlayıcılar",
   "GitHub, Linear, web search, maps and more": "GitHub, Linear, web araması, haritalar ve dahası",
   "Sent with your message:": "Mesajınla birlikte gönderilir:",
@@ -860,6 +859,9 @@ export const TR = {
 };
 
 export const TR_PATTERNS = [
+  [/^(\d+) of (\d+) (pictures|tasks|chats) left$/, (m) => `${m[2]} ${{ pictures: 'görsel', tasks: 'görev', chats: 'sohbet' }[m[3]]} hakkından ${m[1]} kaldı`],
+  [/^(\d+) left$/, (m) => `${m[1]} kaldı`],
+  [/^Edit photos and PDFs, and more: (\d+) plugins, (\d+) ready$/, (m) => `Fotoğrafları ve PDF'leri düzenle, dahası da var: ${m[1]} eklenti, ${m[2]} hazır`],
   [/^Look of the page: (.+)$/, (m) => `Sayfanın görünümü: ${{ earth: 'Toprak', light: 'Açık', dark: 'Koyu', system: 'Sistem' }[String(m[1]).toLowerCase()] || m[1]}`],
   [/^Good (morning|afternoon|evening), (.+)$/, (m) => `${{ morning: "Günaydın", afternoon: "İyi günler", evening: "İyi akşamlar" }[m[1]]}, ${m[2]}`],
   [/^Good (morning|afternoon|evening)$/, (m) => ({ morning: "Günaydın", afternoon: "İyi günler", evening: "İyi akşamlar" })[m[1]]],

@@ -680,7 +680,6 @@ export const DE = {
   "Type a word. Esc closes.": "Gib ein Wort ein. Esc schließt.",
   "Questions": "Fragen",
   "Plugins": "Plugins",
-  "Edit photos and PDFs, and more: 54 plugins, 36 ready": "Fotos und PDFs bearbeiten und mehr: 54 Plugins, 36 sofort einsatzbereit",
   "Connectors": "Konnektoren",
   "GitHub, Linear, web search, maps and more": "GitHub, Linear, Websuche, Karten und mehr",
   "Sent with your message:": "Mit deiner Nachricht gesendet:",
@@ -860,6 +859,9 @@ export const DE = {
 };
 
 export const DE_PATTERNS = [
+  [/^(\d+) of (\d+) (pictures|tasks|chats) left$/, (m) => `noch ${m[1]} von ${m[2]} ${{ pictures: 'Bildern', tasks: 'Aufgaben', chats: 'Gesprächen' }[m[3]]}`],
+  [/^(\d+) left$/, (m) => `noch ${m[1]}`],
+  [/^Edit photos and PDFs, and more: (\d+) plugins, (\d+) ready$/, (m) => `Fotos und PDFs bearbeiten und mehr: ${m[1]} Plugins, ${m[2]} sofort einsatzbereit`],
   [/^Look of the page: (.+)$/, (m) => `Aussehen der Seite: ${{ earth: 'Erde', light: 'Hell', dark: 'Dunkel', system: 'System' }[String(m[1]).toLowerCase()] || m[1]}`],
   [/^Good (morning|afternoon|evening), (.+)$/, (m) => `${{ morning: "Guten Morgen", afternoon: "Guten Tag", evening: "Guten Abend" }[m[1]]}, ${m[2]}`],
   [/^Good (morning|afternoon|evening)$/, (m) => ({ morning: "Guten Morgen", afternoon: "Guten Tag", evening: "Guten Abend" })[m[1]]],

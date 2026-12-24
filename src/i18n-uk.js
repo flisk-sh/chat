@@ -680,7 +680,6 @@ export const UK = {
   "Type a word. Esc closes.": "Введи слово. Esc закриває.",
   "Questions": "Запитання",
   "Plugins": "Плагіни",
-  "Edit photos and PDFs, and more: 54 plugins, 36 ready": "Редагування фото та PDF і не тільки: 54 плагіни, 36 готові до роботи",
   "Connectors": "Конектори",
   "GitHub, Linear, web search, maps and more": "GitHub, Linear, вебпошук, карти та інше",
   "Sent with your message:": "Надіслано разом з твоїм повідомленням:",
@@ -860,6 +859,9 @@ export const UK = {
 };
 
 export const UK_PATTERNS = [
+  [/^(\d+) of (\d+) (pictures|tasks|chats) left$/, (m) => `залишилось ${m[1]} з ${m[2]} ${{ pictures: 'зображень', tasks: 'завдань', chats: 'розмов' }[m[3]]}`],
+  [/^(\d+) left$/, (m) => `залишилось ${m[1]}`],
+  [/^Edit photos and PDFs, and more: (\d+) plugins, (\d+) ready$/, (m) => `Редагування фото та PDF і не тільки: плагінів ${m[1]}, готових до роботи ${m[2]}`],
   [/^Look of the page: (.+)$/, (m) => `Вигляд сторінки: ${{ earth: 'Земля', light: 'Світла', dark: 'Темна', system: 'Системна' }[String(m[1]).toLowerCase()] || m[1]}`],
   [/^Good (morning|afternoon|evening), (.+)$/, (m) => `${{ morning: "Доброго ранку", afternoon: "Добрий день", evening: "Добрий вечір" }[m[1]]}, ${m[2]}`],
   [/^Good (morning|afternoon|evening)$/, (m) => ({ morning: "Доброго ранку", afternoon: "Добрий день", evening: "Добрий вечір" })[m[1]]],

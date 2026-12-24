@@ -47,8 +47,9 @@ html[data-scheme=earth] [role=menu],html[data-scheme=earth] [role=listbox]{backg
 /* Some phone browsers give the message box their own dark form colour, which showed as a darker strip behind "Describe the website or app to build…". The box is part of the composer, so it stays see-through. */
 .astryx-chat-composer-input,.astryx-chat-composer-input [contenteditable],.astryx-chat-composer-input textarea{background:transparent!important;background-color:transparent!important;-webkit-appearance:none;appearance:none;box-shadow:none!important}
 @media (pointer:coarse){.earth-content button,.astryx-app-shell-header button,.astryx-app-shell-header a{min-height:44px;min-width:44px}}
-/* #582: the composer's + and send, the scroll-to-bottom button, the top-bar buttons and the example chips were 28 to 32px on a phone. A fixed height from the UI kit beat min-height, so these set height and width too. */
-@media (pointer:coarse),(max-width:600px){.astryx-chat-composer button,.astryx-chat-layout button[aria-label],.astryx-app-shell-header button,.start .chips button{min-height:44px!important;min-width:44px!important}.astryx-chat-composer.one-row button{height:44px!important;width:auto}}
+/* #582: the composer's + and send, the scroll-to-bottom button, the top-bar buttons and the example chips were 28 to 32px on a phone. A fixed height from the UI kit beat min-height, so these set height and width too.
+   The + menu opens inside the composer (a dialog on a phone): its tiles and rows hold several lines, so they keep only the minimum height. */
+@media (pointer:coarse),(max-width:600px){.astryx-chat-composer button,.astryx-chat-layout button[aria-label],.astryx-app-shell-header button,.start .chips button{min-height:44px!important;min-width:44px!important}.astryx-chat-composer.one-row button:not(dialog *,[popover] *){height:44px!important;width:auto}}
 
 /* Phone chat header: one row (menu, mode, Sign in, more). It never wraps onto a second line. */
 .chat-head:has(.chat-head-end){flex-wrap:nowrap!important;gap:var(--spacing-1)!important}

@@ -681,7 +681,6 @@ export const ZH = {
   'Type a word. Esc closes.': '输入一个词。按 Esc 关闭。',
   'Questions': '问题',
   'Plugins': '插件',
-  'Edit photos and PDFs, and more: 54 plugins, 36 ready': '编辑照片和 PDF 等：54 个插件，36 个可用',
   'Connectors': '连接器',
   'GitHub, Linear, web search, maps and more': 'GitHub、Linear、网络搜索、地图等',
   'Sent with your message:': '随你的消息一起发送：',
@@ -905,6 +904,7 @@ const part = (s) => (typeof window !== 'undefined' && window.__t ? window.__t(s)
 
 export const ZH_HELPERS = { dur, part };
 export const ZH_PATTERNS = [
+  [/^Edit photos and PDFs, and more: (\d+) plugins, (\d+) ready$/, (m) => `编辑照片和 PDF 等：${m[1]} 个插件，${m[2]} 个可用`],
   [/^Feels like (.+)$/, (m) => `体感 ${m[1]}`],
   [/^Humidity (\d+)%$/, (m) => `湿度 ${m[1]}%`],
   [/^Wind (.+)$/, (m) => `风速 ${m[1]}`],
