@@ -166,7 +166,8 @@ export function taskLimitBody(anon, now = new Date()) {
 
 // Wraps a model so the task can tell, at its end, whether the model answered even once.
 // A task (a website, code, a video) thinks harder than a chat reply: the free AI is asked at medium reasoning effort, chat at low.
-export function answeredModel(model, defaults = { effort: 'medium' }) {
+const TASK_EFFORT = Object.freeze({ effort: 'medium' });
+export function answeredModel(model, defaults = TASK_EFFORT) {
   let answered = false, tokens = 0, cost = 0;
   // count(other): the same bookkeeping around another model that answers for this one (the free models that see photos).
   const count = (other) => async (messages, o = {}) => {

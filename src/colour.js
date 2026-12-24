@@ -1,5 +1,5 @@
 // Any colour a person names, made readable (docs/adr/0006): the colour is never refused, the text colours follow it.
-const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const rgb = (hex) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
 const luminance = (hex) => rgb(hex)
   .map((v) => v / 255)
   .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
