@@ -44,10 +44,12 @@ try {
   let ready = false;
   for (let i = 0; i < 240 && !ready && driver.exitCode === null; i++) { ready = await fetch(`http://localhost:${DRIVER}/status`).then((r) => r.ok, () => false); if (!ready) await Bun.sleep(500); }
   if (!ready) throw new Error(`safaridriver did not answer in two minutes (exit code ${driver.exitCode})`);
-  const made = await call('POST', '/session', {capabilities: {alwaysMatch: {browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.UDID}}});
+  // Just after the start of the simulator Safari may be too slow for the first session.
+  const start1 = () => call('POST', '/session', {capabilities: {alwaysMatch: {browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.UDID}}});
+  const made = await start1().catch((e) => { console.log('second try:', e.message.slice(0, 120)); return start1(); });
   session = '/session/' + made.sessionId;
   const js = (fn) => call('POST', session + '/execute/sync', {script: `return (${fn})()`, args: []});
-  const until = async (what, fn) => { for (let i = 0; i < 60; i++) { if (await js(fn)) return; await Bun.sleep(500); } throw new Error('never on the screen: ' + what); };
+  const until = async (what, fn) => { for (let i = 0; i < 180; i++) { if (await js(fn)) return; await Bun.sleep(1000); } await shot('stuck'); throw new Error('never on the screen: ' + what); };
   const shot = async (name) => writeFileSync(join(out, `${shotName}-${name}.png`), Buffer.from(await call('GET', session + '/screenshot'), 'base64'));
   const press = async (css) => { const el = await call('POST', session + '/element', {using: 'css selector', value: css}); await call('POST', `${session}/element/${Object.values(el)[0]}/click`, {}); };
 
