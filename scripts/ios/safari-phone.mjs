@@ -29,9 +29,10 @@ if (!address) {
     return new Response(res.body, {status: res.status, headers});
   }});
 }
-const page = address || `http://localhost:${PORT}/uk/?homework=try`;
+const OWN = `http://localhost:${PORT}/uk/?homework=try`;
+const page = address || OWN;
 if (server) {
-  const own = await fetch(page, {redirect: 'manual'});
+  const own = await fetch(OWN, {redirect: 'manual'});
   if (own.status !== 200) throw new Error(`the test server gives ${own.status} ${own.headers.get('location') || ''} in place of the page`);
 }
 
