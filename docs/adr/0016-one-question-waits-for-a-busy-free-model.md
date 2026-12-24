@@ -20,7 +20,7 @@ On 2026-12-24 the homework path met real models for the first time. The answers 
 4. **Not asked again**: a model that timed out, a daily limit, and a refused key.
 5. **A refused key is its own error in the traces.** The key itself is replaced by the rotator (flisk-sh/secrets ADR 0036).
 6. **Reading an answer has to be cheap**: one timer for a stream, thinking is not parsed, and words go to the page a line at a time.
-7. **Particle-1 is asked to think less.** With full thinking two pages took two to three minutes. The results stayed right.
+7. **Particle-1 is asked to think less.** With full thinking two pages took two to three minutes. The results stayed right. Since [0020](0020-homework-is-written-without-thinking-first.md) it is asked not to think.
 
 ## Considered options
 

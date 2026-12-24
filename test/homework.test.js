@@ -1,7 +1,7 @@
 // Homework from photos (docs/adr/0007).
 import { afterEach, describe, expect, test } from 'bun:test';
 import { asksHomework } from '../src/homework-ask.js';
-import { groupsOf, partsOf, planOf, NO_EYES, TOO_BIG, homeworkLang, homeworkOf as homeworkOfAll, homeworkPrompt, plainMaths, runHomework } from '../src/homework.js';
+import { NO_EYES, TOO_BIG, homeworkLang, homeworkOf as homeworkOfAll, homeworkPrompt, plainMaths, runHomework } from '../src/homework.js';
 import { cleanFiles } from '../src/loop.js';
 import { FREE_BUSY, modelShown, readStream } from '../src/model.js';
 import { PHOTO_MODELS, PHOTO_WORKERS_AI, photoModel } from '../src/photo-model.js';
@@ -137,66 +137,13 @@ test('the page hears what is happening: received, busy, asked again, working', a
     : new Response(thought + thought + word, { headers: { 'content-type': 'text/event-stream' } })), { wait: async () => {} });
   const ev = [];
   await runHomework({ homework: { way: 'solve' }, task: 'solve', files, free: true, see, emit: (e) => ev.push(e) });
-  expect(ev.filter((e) => e.type === 'status').map((e) => e.text)).toEqual(['Photos received: 2. Waiting for the AI', 'Asking the free AI again', 'The AI is reading and solving. The first words usually come in 1 to 2 minutes.']);
+  expect(ev.filter((e) => e.type === 'status').map((e) => e.text)).toEqual(['Photos received: 2. Waiting for the AI', 'Asking the free AI again', 'The AI is reading and solving']);
   expect(ev.findIndex((e) => /reading and solving/.test(e.text))).toBeLessThan(ev.findIndex((e) => e.type === 'delta'));
 });
 
 test('a lab work: printed conditions are given values, one table stays one, and the parts come one after another', () => {
   const p = homeworkPrompt('solve');
   for (const rule of ['A condition or a range that the page sets counts as given', 'One table on the page or in the instructions is one table in your answer', 'go through its numbered steps one by one', 'under its own heading that starts with "## "', 'It never goes into a measured cell']) expect(p).toContain(rule);
-});
-
-// docs/adr/0020
-describe('part by part', () => {
-  const list = '1. Мета\n2. Таблиця\n3. Обробка\n4. Запитання';
-  const go = async (see, o = {}) => { const ev = []; const r = await runHomework({ trial: true, plan: { groups: 2 }, homework: { way: 'solve' }, task: 'розв\'яжи', files, free: true, outline: async () => list, see, emit: (e) => ev.push(e), ...o }); return { r, ev, page: ev.reduce((t, e) => (e.type === 'delta' ? t + e.text : e.type === 'retry' ? '' : t), '') }; };
-  test('the list comes first, then each group knows what is written before it', async () => {
-    const asked = [];
-    const { r, ev, page } = await go(async (m, o) => { asked.push(m.map((x) => x.role + ':' + (typeof x.content === 'string' ? x.content : 'pages'))); const text = `## ${asked.length}\nx`; o.onStage('work'); o.onDelta(text); return { text, by: 'm1' }; });
-    expect(ev.find((e) => e.type === 'delta').text).toBe(list + '\n\n');
-    expect(asked.map((m) => m.at(-1).match(/Write now only (parts \d to \d of \d)/)[1])).toEqual(['parts 1 to 2 of 4', 'parts 3 to 4 of 4']);
-    expect(asked[1].map((x) => x.split(':')[0])).toEqual(['system', 'user', 'assistant', 'user', 'assistant', 'user']);
-    expect(r.answer).toBe(`${list}\n\n## 1\nx\n\n## 2\nx`);
-    expect(page).toBe(r.answer);
-    expect(ev.filter((e) => e.type === 'status').at(-1).text).toBe('Solving the next part');
-  });
-  test('no list, or something else in its place: the solution is asked for in one go', async () => {
-    for (const bad of ['', 'Ось розв\'язок: x = 3', '1. only one', list + '\nI solved it all\nand more']) {
-      let n = 0;
-      const { r } = await go(async (m) => { n++; expect(m).toHaveLength(2); return { text: 'whole', by: 'm1' }; }, { outline: async () => bad });
-      expect([n, r.answer]).toEqual([1, 'whole']);
-    }
-  });
-  test('busy at the first group is "busy" with no list left; at the second, what is written stays', async () => {
-    const first = await go(async () => ({ error: FREE_BUSY, kind: 'busy' }));
-    expect([first.r.answer, first.page, first.ev.at(-1).error]).toEqual(['', '', FREE_BUSY]);
-    let n = 0;
-    const second = await go(async (_m, o) => { if (++n === 1) return { text: '## 1', by: 'm1' }; o.onDelta('half a\n'); return { error: FREE_BUSY, kind: 'busy' }; });
-    expect(second.r.answer).toBe(`${list}\n\n## 1`);
-    expect(second.page).toContain('## 1');
-    expect(second.page).not.toContain('half a');
-    expect(second.ev.at(-1).type).toBe('error');
-  });
-  test('groups cover every part once, and only a trial may choose a plan', () => {
-    expect(groupsOf(8, 3)).toEqual([[1, 2], [3, 5], [6, 8]]);
-    expect(groupsOf(3, 4)).toEqual([[1, 1], [2, 2], [3, 3]]);
-    expect(partsOf(`1. a\n2. b\n3. ${'x'.repeat(170)}\n4. d\n5. e`)).toEqual([]);
-    expect(partsOf('1\\\\. a\n2. b\n3. c\n4. d')).toEqual([]);
-    expect(partsOf('Ось частини:\n1) a\n2) **b**\n3) c')).toEqual(['a', 'b', 'c']);
-    expect(planOf({ groups: 3, think: 'none' }, false)).toEqual(planOf(null, false));
-    expect(planOf({ groups: 99, think: 'max' }, true)).toMatchObject({ groups: planOf(null, false).groups, think: planOf(null, false).think });
-  });
-  test('a list cut at the length limit is not used, and the next model is asked', async () => {
-    let n = 0;
-    const see = photoModel({ OPENROUTER_KEY: 'k'.repeat(20) }, async () => Response.json({ choices: [{ message: { content: ++n === 1 ? '1. a\n2. b\n3. c' : list }, finish_reason: n === 1 ? 'length' : 'stop' }] }));
-    expect(await see.quick([{ role: 'user', content: 'x' }])).toBe(list);
-  });
-  test('the list is asked for quickly: every model once, with no waits', async () => {
-    const asked = [];
-    const see = photoModel({ OPENROUTER_KEY: 'k'.repeat(20) }, async (_u, init) => { const b = JSON.parse(init.body); asked.push([b.model, b.max_tokens, b.reasoning?.effort]); return Response.json({ error: { message: 'rate limit', code: 429 } }, { status: 429 }); }, { wait: async () => { throw new Error('waited'); } });
-    expect(await see.quick([{ role: 'user', content: 'x' }])).toBe('');
-    expect(asked).toEqual(PHOTO_MODELS.map((m, i) => [m, 1000, i ? undefined : 'none']));
-  });
 });
 
 test('Workers AI writes as it goes, and its model is not called an OpenRouter one', async () => {
@@ -226,7 +173,7 @@ describe('the free models that see', () => {
     const see = photoModel({ OPENROUTER_KEY: 'k'.repeat(20) }, async (_u, init) => { const b = JSON.parse(init.body); asked.push([b.model, b.max_tokens, b.reasoning?.effort]); return asked.length === 1 ? Response.json({ error: { message: 'rate limit', code: 429 } }, { status: 429 }) : ok('hi'); });
     const r = await see(messages, { onReroute: (t) => notes.push(t) });
     expect(r).toMatchObject({ text: 'hi', by: PHOTO_MODELS[1] });
-    expect(asked).toEqual([['particle-ai/particle-1:free', 24000, 'low'], ['google/gemma-4-31b-it:free', 8000, undefined]]);
+    expect(asked).toEqual([['particle-ai/particle-1:free', 24000, 'none'], ['google/gemma-4-31b-it:free', 8000, undefined]]);
     expect(notes).toEqual(['particle-1 is busy, switching to gemma-4-31b-it']);
   });
   const busy = () => Response.json({ error: { message: 'temporarily rate-limited upstream', code: 429 } }, { status: 429 });
