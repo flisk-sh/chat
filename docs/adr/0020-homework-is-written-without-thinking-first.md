@@ -30,4 +30,5 @@ Without thinking, five questions of the task set on seven pages gave 38 of 39 ri
 ## Consequences
 
 - What is left of the wait is the queue at the free models: 10 s to over a minute, and sometimes "busy". That is not solved here.
+- **It reads less carefully.** Two questions in a row of the real lab ask about the length, and five of six answers told about the mass in place of the first one. The one right answer came from the model that thought first. The rules now ask to write each question out before the answer, and the task set has such a pair.
 - A task that needs long reasoning may come out worse. The whole set has to run before `HOMEWORK` goes to "1".

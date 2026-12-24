@@ -41,7 +41,7 @@ for (const p of PAGES) test(`${p.id}: a right answer gets every point, and the p
 describe('the lab of a university (docs/adr/0019)', () => {
   const table = (rows) => ['| Серія | l, м | Кут | n | t, с | T = t / n, с |', '|---|---|---|---|---|---|', ...rows].join('\n');
   const rows = ['| 1. Сталева | ≥ 0,60 | 3…4° | 12…18 | — | — |', '| 2. Сталева | ≥ 0,60 | 5…6° | 12…18 | — | — |', '| 3. Сталева | ≥ 0,60 | 16…18° | 12…18 | — | — |', '| 4. Пластмасова | ≥ 0,60 | 3…4° | 12…18 | — | — |', '| 5. Сталева | 0,20…0,24 | 3…4° | 12…18 | — | — |'];
-  const rest = '\ng = 9,81079 · 0,9999058 = 9,81 м/с²\nT = 2π√(0,64 / 9,81) = 1,60 с\nR = 6,36 · 10⁶ м\nПеріод не залежить від маси кульки, її розмір малий, їх порівнюють.';
+  const rest = '\ng = 9,81079 · 0,9999058 = 9,81 м/с²\nT = 2π√(0,64 / 9,81) = 1,60 с\nR = 6,36 · 10⁶ м\n**Чи залежить період малих коливань від довжини підвісу?**\nТак, T = 2π√(l / g).\nПеріод не залежить від маси кульки, її розмір малий, їх порівнюють.';
   test('a right answer gets every point, and the pages alone give none', () => {
     expect(scorePage(LAB, table(rows) + rest)).toMatchObject({ right: LAB.facts.length + 2, missed: [], invented: false, language: true });
     const copied = scorePage(LAB, LAB.pages.map(text).join('\n'));
@@ -52,6 +52,11 @@ describe('the lab of a university (docs/adr/0019)', () => {
     const four = [1, 2, 3, 4].map((n) => `Серія ${n}\n${table([`| ${n} | — | — | — | — | — |`])}`).join('\n\n');
     expect(scorePage(LAB, four + rest).missed).toEqual(['l₁ ≥ 60 см', 'n = 12…18', 'кут 3…4°', 'кут 16…18°', 'l₂ = 20…24 см', 'пластмасова кулька', 'одна таблиця']);
     expect(emptyColumn(four, LAB.empty).tables).toBe(4);
+  });
+  test('an answer about the mass where the page asks about the thread is a miss', () => {
+    const wrong = table(rows) + rest.replace('Так, T = 2π√(l / g).', 'Ні, період не залежить від маси підвісу.');
+    expect(scorePage(LAB, wrong).missed).toEqual(['довжина підвісу впливає']);
+    expect(scorePage(LAB, table(rows) + rest.replace(/\*\*Чи[^]*?\n.*\n/, '3. Так, період залежить від довжини підвісу.\n')).missed).toEqual([]);
   });
   test('one time that nobody measured fails the run', () => {
     const made = scorePage(LAB, table([rows[0].replace('| — | — |', '| 23,4 | 1,56 |'), ...rows.slice(1)]) + rest);
