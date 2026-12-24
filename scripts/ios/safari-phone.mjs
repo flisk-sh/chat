@@ -65,13 +65,13 @@ try {
   if (start.covers) problems.push('something lies over the send button: ' + start.covers);
 
   await press('.astryx-chat-composer button[aria-haspopup]');
-  await until('the + menu', () => !!document.querySelector('dialog[open] .astryx-dropdown-menu [role=menuitem]'));
+  await until('the + menu', () => document.querySelectorAll('dialog[open] .astryx-dropdown-menu button').length > 8);
   await Bun.sleep(2500);
   await shot('plus');
   const menu = await js(overlaps);
   problems.push(...menu.out);
   if (menu.count < 8) problems.push(`only ${menu.count} buttons in the + menu`);
-  const row = await js(() => { const r = document.querySelector('dialog[open] .astryx-dropdown-menu [role=menuitem]').getBoundingClientRect(); return {bottom: r.bottom, screen: innerHeight}; });
+  const row = await js(() => { const r = [...document.querySelectorAll('dialog[open] .astryx-dropdown-menu button')].find((b) => /Прикріпити файли|Attach files/.test(b.textContent)).getBoundingClientRect(); return {bottom: r.bottom, screen: innerHeight}; });
   if (row.bottom > row.screen) problems.push(`"Attach files" ends ${Math.round(row.bottom - row.screen)}px below the screen`);
 } finally {
   if (session) await call('DELETE', session).catch(() => {});

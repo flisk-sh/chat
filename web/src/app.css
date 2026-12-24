@@ -51,7 +51,7 @@ html[data-scheme=earth] [role=menu],html[data-scheme=earth] [role=listbox]{backg
 @media (pointer:coarse),(max-width:600px){.astryx-chat-composer button,.astryx-chat-layout button[aria-label],.astryx-app-shell-header button,.start .chips button{min-height:44px!important;min-width:44px!important}.astryx-chat-composer.one-row button:not(dialog *){height:44px!important;width:auto}
 /* The + menu opens as a sheet (a dialog) inside the box: its cards and rows are as high as their words (docs/adr/0018). */}
 /* A touch screen has no ⌘U, and the keys took the room of the words. */
-@media (pointer:coarse){dialog .row-keys{display:none!important}}
+@media (pointer:coarse),(max-width:600px){dialog .row-keys{display:none!important}}
 /* On a phone the language link at the bottom covered the send button; the top bar has the same choice. */
 @media (max-width:600px){#langsw{display:none!important}}
 
