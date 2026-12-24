@@ -13,6 +13,8 @@ The tester of homework ([0017](0017-a-link-for-testers-of-homework.md)) opened t
 
 The tests put the photos straight into the file input, so they never opened the menu. They ran at 390 × 844, the whole screen. Safari leaves a page 393 × 659 on an iPhone 15.
 
+Agent testers, which walks through the live site on real phones, could not help. Its phone shell had `@capacitor/cli` 9 with version 6 of the other parts, on a Node that version 9 refuses, so the build ended before a phone started. The iOS part was never installed.
+
 ## Decision
 
 1. **A tester sees homework first.** The link opens a screen with one button, "Add photos". It opens the photo picker directly.

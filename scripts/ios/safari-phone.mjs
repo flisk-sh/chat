@@ -1,5 +1,5 @@
 // The real Safari of an iPhone in the iOS Simulator opens the page, presses + and looks at what a person sees (docs/adr/0018).
-//   UDID=<booted simulator> bun scripts/ios/safari-phone.mjs [address] [folder for the screenshots]
+//   UDID=<booted simulator> bun scripts/ios/safari-phone.mjs [address]      (screenshots go to iphone-shots/)
 // Without an address it serves this checkout itself, with no keys and no network, so a pull request is tested before it is live.
 // safaridriver drives it: `sudo safaridriver --enable` once on the Mac.
 import {mkdirSync, writeFileSync} from 'node:fs';
@@ -10,7 +10,7 @@ import {makeSession} from '../../test/sessions.js';
 import {overlaps} from '../phone-overlaps.mjs';
 
 const PORT = 8787, DRIVER = 4723;
-const address = process.argv[2] || '', out = process.argv[3] || 'iphone-shots';
+const address = process.argv[2] || '', out = 'iphone-shots', shotName = (process.env.SHOT || 'iphone').replace(/[^\w-]/g, '');
 mkdirSync(out, {recursive: true});
 const USAGE = {usage: [{key: 'pictures', used: 0, limit: 6}, {key: 'tasks', used: 10, limit: 10}, {key: 'talk', used: 0, limit: 30}, {key: 'computer', used: 0, limit: 10}]};
 
@@ -45,7 +45,7 @@ try {
   session = '/session/' + made.sessionId;
   const js = (fn) => call('POST', session + '/execute/sync', {script: `return (${fn})()`, args: []});
   const until = async (what, fn) => { for (let i = 0; i < 60; i++) { if (await js(fn)) return; await Bun.sleep(500); } throw new Error('never on the screen: ' + what); };
-  const shot = async (name) => writeFileSync(join(out, `${process.env.SHOT || 'iphone'}-${name}.png`), Buffer.from(await call('GET', session + '/screenshot'), 'base64'));
+  const shot = async (name) => writeFileSync(join(out, `${shotName}-${name}.png`), Buffer.from(await call('GET', session + '/screenshot'), 'base64'));
   const press = async (css) => { const el = await call('POST', session + '/element', {using: 'css selector', value: css}); await call('POST', `${session}/element/${Object.values(el)[0]}/click`, {}); };
 
   await call('POST', session + '/url', {url: page});

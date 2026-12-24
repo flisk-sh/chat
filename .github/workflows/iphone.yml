@@ -42,7 +42,7 @@ jobs:
             cat "$RUNNER_TEMP/sim.env"
             UDID=$(grep '^UDID=' "$RUNNER_TEMP/sim.env" | cut -d= -f2)
             xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b >/dev/null
-            UDID="$UDID" SHOT="${model// /-}" bun scripts/ios/safari-phone.mjs "$ADDRESS" iphone-shots || failed=1
+            UDID="$UDID" SHOT="${model// /-}" bun scripts/ios/safari-phone.mjs "$ADDRESS" || failed=1
             xcrun simctl shutdown "$UDID" || true
           done
           exit $failed
