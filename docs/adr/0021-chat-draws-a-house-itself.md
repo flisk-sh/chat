@@ -44,7 +44,7 @@ That is a task of one minute, not hours, and nobody has to decide anything on th
 
 ## Consequences
 
-- `HOUSE_SHA` is one full commit. When flisk-sh/control merges, it moves to the merge commit.
+- `HOUSE_SHA` is one full commit: the merge commit of flisk-sh/control#40.
 - A free Worker run is allowed 50 calls to other services. A drawing needs about 25 (the computer, about 15 reads, polls, the model). That is why reads are capped at 24 and the unkept files are named in the answer.
 - A person who presses Stop does not stop the Worker's job; the computer is stopped when the job ends, at most about five minutes later, or by the hourly clean-up.
 - The sentence for a guest and for a person without Daytona, and the progress words, are in every language file.

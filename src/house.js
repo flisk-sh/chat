@@ -7,7 +7,7 @@
 // computer as a file; no command here holds a word of the person's or the model's.
 import { DRAWING_FILES, DRAWING_FILE_BYTES, DRAWING_ORDER, DRAWING_PART_CHARS } from './drawings.js';
 
-// The commit of flisk-sh/control with scripts/linux/design (branch claude/control-build-house-from-text-7c4d92). Move it to the merge commit.
+// The commit of flisk-sh/control with scripts/linux/design: the merge commit of flisk-sh/control#40.
 export const HOUSE_SHA = '23e970634cea00431b3bf63164e40b1bde161ea1';
 export const HOUSE_TAR = `https://codeload.github.com/flisk-sh/control/tar.gz/${HOUSE_SHA}`;
 export const HOUSE_PROVIDER = 'daytona'; // the only provider that has FreeCAD installed and drawn on in 58 s (docs/adr/0021)
