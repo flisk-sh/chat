@@ -5,8 +5,13 @@ import { overDailyLimit } from './limits.js';
 import { readAiStream } from './say-stream.js';
 import { FREE_BUSY, OPENROUTER_URL, SUBREQUESTS_RE, SUBREQUESTS_USED, oneModel, shortModel } from './model.js';
 
-// Checked on 2026-12-23 against openrouter.ai/api/v1/models: free, and image is one of the inputs.
-export const PHOTO_MODELS = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-super-vl:free'];
+// Checked on 2026-12-24 against openrouter.ai/api/v1/models: free, and image is one of the inputs. Three companies run them, so a
+// queue at one does not stop the others.
+export const PHOTO_MODELS = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'particle-ai/particle-1:free'];
+// A queue at a free model is short: the models that said "later" are asked again after the first wait, then Workers AI, then once more.
+export const PHOTO_WAITS = [5000, 15000];
+// "Later", and not "no more today": the account's daily share of free answers does not come back in seconds.
+const askAgain = (r) => !r.timedOut && !/per.?day|daily/i.test(r.error) && (r.kind === 'limit' || r.kind === 'provider');
 export const PHOTO_WORKERS_AI = '@cf/google/gemma-4-26b-a4b-it';
 export const PHOTO_TOKENS = 8000; // several pages with every step written out
 // The account's free Workers AI allowance is shared by all of Flisk, and one long answer costs far more than a chat reply.
@@ -15,7 +20,7 @@ export const PHOTO_WORKERS_PER_PERSON = 3;
 // Ten pages took it up to two minutes on 2026-12-24, so two minutes was too little.
 export const PHOTO_WORKERS_MS = 240_000;
 
-export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {} } = {}) {
+export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const viaOpenRouter = (model) => oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model, key: env.OPENROUTER_KEY, referer: true, maxTokens: PHOTO_TOKENS });
   const workersFull = async () => (await overDailyLimit(id || 'nobody', { cache: env.LIMIT_CACHE, limit: PHOTO_WORKERS_PER_PERSON, scope: 'photo-ai-person' }))
     || overDailyLimit('everyone', { cache: env.LIMIT_CACHE, limit: PHOTO_WORKERS_PER_DAY, scope: 'photo-ai' });
@@ -46,19 +51,40 @@ export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {} }
   };
   // only: the model that wrote the first part of a long answer writes the rest of it.
   return async (messages, { onDelta, onReroute, only = '' } = {}) => {
-    const tried = [];
-    let failed = '';
-    const models = [...(env.OPENROUTER_KEY ? PHOTO_MODELS : []), PHOTO_WORKERS_AI].filter((m) => !only || m === only);
-    for (const model of models) {
+    const tried = new Map(); // the last thing each model said
+    let failed = '', refusedKey = false;
+    const ask = async (model) => {
       if (failed) onReroute?.(`${failed} is busy, switching to ${shortModel(model)}`);
       const r = model === PHOTO_WORKERS_AI ? await viaWorkers(messages, onDelta) : await viaOpenRouter(model)(messages, { onDelta });
       if (!r.error) return { ...r, by: model };
       if (SUBREQUESTS_RE.test(r.error)) return { error: SUBREQUESTS_USED, kind: 'subrequests' };
-      tried.push(`${shortModel(model)}: ${r.error}`);
+      // Our own key stopped working: nobody can fix that by trying again, so it must not look like a queue (it did until 2026-12-24).
+      if (r.kind === 'key' && !refusedKey) { refusedKey = true; trace({ kind: 'error', why: "chat's OpenRouter key was refused", expected: 'openrouter', actual: 'none', detail: r.error.slice(0, 300) }); }
+      tried.set(model, r);
       failed = shortModel(model);
+      return null;
+    };
+    const wanted = (m) => !only || m === only;
+    let queue = (env.OPENROUTER_KEY ? PHOTO_MODELS : []).filter(wanted);
+    for (let round = 0; round <= PHOTO_WAITS.length; round++) {
+      if (round) {
+        queue = queue.filter((m) => askAgain(tried.get(m)));
+        if (!queue.length && round > 1) break;
+        if (queue.length) {
+          onReroute?.(`Every free model is busy, trying again in ${Math.round(PHOTO_WAITS[round - 1] / 1000)} s`);
+          await wait(PHOTO_WAITS[round - 1]);
+          failed = '';
+        }
+      }
+      // Workers AI has a small daily share, so it comes after the free models had their second chance.
+      for (const model of [...queue, ...(round === 1 && wanted(PHOTO_WORKERS_AI) ? [PHOTO_WORKERS_AI] : [])]) {
+        const r = await ask(model);
+        if (r) return r;
+      }
     }
-    trace({ kind: 'error', why: 'no free model read the photos', expected: 'photo', actual: 'none', detail: tried.join('; ').slice(0, 300) });
+    const said = [...tried].map(([m, r]) => `${shortModel(m)}: ${r.error}`).join('; ');
+    trace({ kind: 'error', why: 'no free model read the photos', expected: 'photo', actual: 'none', detail: said.slice(0, 300) });
     // detail: why each model said no. The task set reads it; a person only sees "busy".
-    return { error: FREE_BUSY, kind: 'busy', detail: tried.join('; ').slice(0, 600) };
+    return { error: FREE_BUSY, kind: 'busy', detail: said.slice(0, 1200) };
   };
 }
