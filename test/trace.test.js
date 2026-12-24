@@ -1,7 +1,8 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
 import { modelFrom, OPENROUTER_URL, resetFallbacks, usageFrom } from '../src/model.js';
+import { cheap } from './cheap.js';
 import { answeredModel } from '../src/limits.js';
-import { deploySha, runEvents, sampleRate, sendTrace } from '../src/trace.js';
+import { deploySha, redactSecrets, runEvents, sampleRate, sendTrace } from '../src/trace.js';
 
 const WOLF = 'https://inf.test/v1/chat/completions';
 const msgs = [{ role: 'user', content: 'hi' }];
@@ -166,4 +167,28 @@ test('a task adds up what its calls used, and reports nothing when no reply said
   expect(m.used()).toEqual({});
   await m.ask([]); await m.ask([]); await m.ask([]);
   expect(m.used()).toEqual({ tokens: 17, cost_micro: 5 });
+});
+
+test('a key that is masked with stars is cut out whole, two stars are no mask', () => {
+  for (const [text, clean] of [
+    ['key_gl8C********hRTv is wrong', '[key] is wrong'],
+    ['***', '[key]'],
+    ['(***ab)', '([key])'],
+    ['ab-12***', '[key]'],
+    ['**bold** a**b', '**bold** a**b'],
+    ['a**b***c', 'a**[key]'],
+    ['plain words, 2 * 3', 'plain words, 2 * 3'],
+  ]) expect([text, redactSecrets(text)]).toEqual([text, clean]);
+});
+
+test('a long word in an error, and a long run of spaces in an answer, cost next to nothing', () => {
+  const word = 'a'.repeat(200_000);
+  expect(cheap(() => redactSecrets(word))).toBe(word);
+  cheap(() => redactSecrets('a**'.repeat(60_000)));
+  const said = (answer) => runEvents({ answer }, null).map((e) => e.why);
+  const empty = 'the answer says nothing useful';
+  expect(said('Flisk Wolf, a free model')).toEqual([empty]);
+  expect(said('The free AI, hosted by Flisk for you.  \n')).toEqual([empty]);
+  expect(said('The free AI, a free model. It can help.')).toEqual([]);
+  expect(cheap(() => said(`The free AI, a free model${' '.repeat(200_000)}.x`))).toEqual([]);
 });

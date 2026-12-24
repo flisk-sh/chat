@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
-import { runConnector, saveLinearKey } from '../src/connectors.js';
+import { runConnector, saveLinearKey, snippetOf } from '../src/connectors.js';
 import { seal } from '../src/keys.js';
+import { cheap } from './cheap.js';
 
 const SECRET = 'test-secret-test-secret-test-secret';
 const GH_TOKEN = 'ghp_supersecrettoken';
@@ -343,5 +344,24 @@ describe('Thor commerce connector', () => {
     expect(r.ok).toBe(true);
     expect(urls).toEqual(['https://login.test/commerce/storefront/graphql']);
     expect(r.text).not.toContain('grant_abc_secret');
+  });
+});
+
+describe('the words under a web result', () => {
+  it('lose the date and the "Read more" the search engine put around them', () => {
+    for (const [raw, words] of [
+      ['Nov 3, 2026 · A lake. … Read more', 'A lake.'],
+      ['A lake ... Read more ', 'A lake'],
+      ['A lake.... READ MORE', 'A lake.'],
+      ['A lake … ... Read more', 'A lake …'],
+      ['A lake Read more', 'A lake'],
+      ['Read more', ''],
+      ['Read more about lakes', 'Read more about lakes'],
+      ['A lake …', 'A lake …'],
+      [undefined, ''],
+    ]) expect([raw, snippetOf(raw)]).toEqual([raw, words]);
+  });
+  it('cost next to nothing with a long run of spaces', () => {
+    for (const end of ['b', 'Read more', '... Read mor']) cheap(() => snippetOf(`a${' '.repeat(200_000)}${end}`));
   });
 });

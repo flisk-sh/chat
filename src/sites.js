@@ -10,6 +10,7 @@
 // Contact details are never taken from the model: every page ends with "Add your ... here" placeholders, and anything that
 // looks like an email address or a phone number is removed from the words, so a page never shows invented contacts.
 
+import { trimEndChars } from './trim-end.js';
 import { FRAUNCES, INTER, MONO } from './fonts.js';
 import { blueprint, cleanData, renderApp } from './app-site.js';
 import { coloursFrom, hexColour } from './colour.js';
@@ -119,13 +120,6 @@ export const str = (v, max = 160) => {
 // A schedule time is a date and a time together ("January 22, 2027 · 7:00 PM", 26 characters), so a hard cut
 // drops the time of day. This keeps up to 40, and past that cuts on a space and marks the cut instead of
 // leaving half a word (#828).
-// Cut trailing characters that are in `chars`. A plain loop, so it runs in linear time on any input, where a
-// trailing-class regex can backtrack quadratically (SonarCloud S8786).
-const trimEndChars = (s, chars) => {
-  let end = s.length;
-  while (end > 0 && chars.includes(s[end - 1])) end--;
-  return s.slice(0, end);
-};
 const CLIP_TRAIL = ' \t\n\r\f\v\u00a0·,;:–—-';
 const DAY_TRAIL = ' \t\n\r\f\v\u00a0,;:.…';
 const clipped = (v, max = 40) => {

@@ -8,7 +8,8 @@ export const SLOW_STEP_MS = 90_000;
 // Provider errors can quote a key, even a masked one ("key_gl8C********hRTv"). Cut anything key-shaped before it leaves for traces.
 export function redactSecrets(text) {
   return String(text)
-    .replace(/[A-Za-z0-9_-]*\*{3,}[A-Za-z0-9_*-]*/g, '[key]')
+    // The word before the stars is taken whole, with or without stars, so a long word is read once and not again from each letter.
+    .replace(/[A-Za-z0-9_-]+(\*{3,}[A-Za-z0-9_*-]*)?|(\*{3,}[A-Za-z0-9_*-]*)/g, (all, after, alone) => (after || alone ? '[key]' : all))
     .replace(/\b(?:sk|rk|pk|key|gsk|xai|ghp|github_pat)[-_][A-Za-z0-9_-]{6,}/gi, '[key]')
     .replace(/\bAIza[A-Za-z0-9_-]{10,}/g, '[key]')
     .replace(/\bBearer\s+\S+/gi, 'Bearer [key]')
@@ -58,7 +59,7 @@ export function runEvents(result, problem, route = '/api/run', lang = '') {
   if (result.stats?.guarded) out.push({ route, kind: 'unexpected', why: `last guard cut model plumbing from the answer (${result.stats.guarded}x)`, detail, ms });
   if (result.stats?.bad >= 2) out.push({ route, kind: 'unexpected', why: `model sent ${result.stats.bad} unusable replies in one task`, detail, ms });
   if (result.stats?.refused === 1) out.push({ route, kind: 'unexpected', why: `chat refused the model once: ${result.stats.refusedWhy}`.slice(0, 200), detail, ms });
-  if (/^\s*(?:Flisk Wolf|the free AI), (?:a free model|hosted by Flisk)[^.]*\.?\s*$/i.test(result.answer || '')) out.push({ route, kind: 'unexpected', why: 'the answer says nothing useful', detail, ms });
+  if (/^\s*(?:Flisk Wolf|the free AI), (?:a free model|hosted by Flisk)[^.]*(?:\.\s*)?$/i.test(result.answer || '')) out.push({ route, kind: 'unexpected', why: 'the answer says nothing useful', detail, ms });
   // One step or none is a plain answer: 30 s is already slow. Only longer tasks (a site, a computer) get the per-step allowance.
   const slow = steps > 1 ? ms / steps > SLOW_STEP_MS : ms > SLOW_ASK_MS;
   if (slow) out.push({ route, kind: 'slow', why: steps ? `a step took ${Math.round(ms / steps / 1000)} s on average` : `answered in ${Math.round(ms / 1000)} s`, detail, ms });
