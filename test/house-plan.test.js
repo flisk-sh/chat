@@ -81,6 +81,14 @@ describe('the plan of a house', () => {
     expect(planHouse({ rows: [[{ name: 'Hall', area: 10 }]], layers: ['Render', 10] }).error).toContain('pairs');
   });
 
+  test('the layers of the outer wall give its thickness', () => {
+    const d = { rows: [[{ name: 'Hall', area: 8 }, { name: 'Room', area: 18 }]], layers: [['Render', 10], ['Insulation', 100], ['Aerated concrete', 300]] };
+    const plan = planHouse(d);
+    expect(plan.description.walls.find((w) => w.id === 'S').box[3]).toBe(0.41);
+    expect(plan.chosen.some((c) => c.what === 'outer wall thickness')).toBe(false);
+    expect(planHouse({ ...d, outer_wall: 0.5 }).description.walls.find((w) => w.id === 'S').box[3]).toBe(0.5);
+  });
+
   test('500 houses made at random are all sound', () => {
     let seed = 11;
     const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;

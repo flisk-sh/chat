@@ -96,7 +96,9 @@ export function planHouse(d) {
   if (!rooms.length) return { error: 'no row has a room in it' };
   if (rooms.length > MAX_ROOMS) return { error: `at most ${MAX_ROOMS} rooms` };
   const height = read(d.height, '"height"', 2, 6) ?? (chose('ceiling height', '2.8 m'), 2.8);
-  const outer = read(d.outer_wall, '"outer_wall"', 0.1, 1) ?? (chose('outer wall thickness', '0.4 m'), 0.4);
+  // The layers of the outer wall say how thick it is.
+  const layered = Array.isArray(d.layers) ? r3(sum(d.layers, (p) => (typeof p?.[1] === 'number' ? p[1] : 0)) / 1000) : 0;
+  const outer = read(d.outer_wall, '"outer_wall"', 0.1, 1) ?? (layered >= 0.1 && layered <= 1 ? layered : undefined) ?? (chose('outer wall thickness', '0.4 m'), 0.4);
   const inner = read(d.inner_wall, '"inner_wall"', 0.05, 0.6) ?? (chose('partition thickness', '0.12 m'), 0.12);
   let width = read(d.width, '"width"', 3, 100);
   let depth = read(d.depth, '"depth"', 3, 100);

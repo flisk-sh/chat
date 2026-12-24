@@ -16,7 +16,7 @@ export function fakePod({ outcomes = [GOOD], files = DRAWING_ORDER, bytes = (n) 
     write: async (id, path, content) => { log.writes.push({ path, content }); return { data: {} }; },
     run: async (id, command) => {
       log.commands.push(command);
-      if (command.includes('codeload.github.com')) return out('control-x/scripts/linux/design/pod.sh');
+      if (command.includes('| tar xz')) return out('control-x/scripts/linux/design/pod.sh');
       if (command.includes('pod.sh in.json out')) { current = outcomes[Math.min(n++, outcomes.length - 1)]; log.starts++; return out('started'); }
       if (command.includes('out/done.json') && command.includes('sleep 3')) {
         const ok = current === GOOD;
