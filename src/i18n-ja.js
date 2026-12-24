@@ -96,6 +96,7 @@ export const JA = {
   "Sending the photos": "写真を送信しています",
   "The AI is reading and solving. The first words usually come in 1 to 2 minutes.": "AI が読んで解いています。最初の文字が出るまで通常 1〜2 分かかります。",
   "Asking the free AI again": "無料の AI にもう一度聞いています",
+  "Solving the next part": "次のパートを解いています",
   "Writing the solution": "解答を書いています",
   "Still working on the last question. Wait for the answer, or press Stop.": "前の質問に答えている途中です。回答を待つか、停止を押してください。",
   "The files are too big to send together. Attach fewer or smaller ones.": "ファイルの合計が大きすぎます。数を減らすか、小さいものを添付してください。",

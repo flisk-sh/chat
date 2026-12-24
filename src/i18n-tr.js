@@ -149,6 +149,7 @@ export const TR = {
   "Sending the photos": "Fotoğraflar gönderiliyor",
   "The AI is reading and solving. The first words usually come in 1 to 2 minutes.": "Yapay zekâ okuyor ve çözüyor. İlk sözcükler genelde 1-2 dakikada gelir.",
   "Asking the free AI again": "Ücretsiz yapay zekâya yeniden soruluyor",
+  "Solving the next part": "Sonraki bölüm çözülüyor",
   "Writing the solution": "Çözüm yazılıyor",
   "Still working on the last question. Wait for the answer, or press Stop.": "Son soru üzerinde hâlâ çalışılıyor. Yanıtı bekle ya da Durdur’a bas.",
   "The files are too big to send together. Attach fewer or smaller ones.": "Dosyalar birlikte çok büyük. Daha az ya da daha küçük dosya ekle.",

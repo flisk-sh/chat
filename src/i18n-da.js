@@ -155,6 +155,7 @@ export const DA = {
   "Sending the photos": "Sender billederne",
   "The AI is reading and solving. The first words usually come in 1 to 2 minutes.": "AI’en læser og løser. De første ord kommer som regel efter 1 til 2 minutter.",
   "Asking the free AI again": "Spørger den gratis AI igen",
+  "Solving the next part": "Løser den næste del",
   "Writing the solution": "Skriver løsningen",
   "Still working on the last question. Wait for the answer, or press Stop.": "Arbejder stadig på det sidste spørgsmål. Vent på svaret, eller tryk på Stop.",
   "The files are too big to send together. Attach fewer or smaller ones.": "Filerne er for store tilsammen. Vedhæft færre eller mindre filer.",

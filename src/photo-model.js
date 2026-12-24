@@ -11,6 +11,7 @@ import { FREE_BUSY, OPENROUTER_URL, SUBREQUESTS_RE, SUBREQUESTS_USED, oneModel, 
 export const PHOTO_MODELS = ['particle-ai/particle-1:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-super-vl:free'];
 // Particle-1 thinks before it writes, and that took two to three minutes for two pages. It is asked to think less, and its thinking
 // counts as tokens, so it gets more of them.
+export const OUTLINE_MS = 15_000; // the list of parts is only worth having while it is quick (docs/adr/0020)
 const EXTRA = { 'particle-ai/particle-1:free': { maxTokens: 24_000, reasoning: { effort: 'low' } } };
 // A queue at a free model is short: the models that said "later" are asked again after the first wait, then Workers AI, then three
 // times more. 20 s in all was too little: on 2026-12-24 a question that got "busy" was often answered a minute later.
@@ -26,7 +27,21 @@ export const PHOTO_WORKERS_PER_PERSON = 3;
 export const PHOTO_WORKERS_MS = 240_000;
 
 export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-  const viaOpenRouter = (model) => oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model, key: env.OPENROUTER_KEY, referer: true, maxTokens: PHOTO_TOKENS, ...EXTRA[model] });
+  const viaOpenRouter = (model, think = '') => oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model, key: env.OPENROUTER_KEY, referer: true, maxTokens: PHOTO_TOKENS, ...EXTRA[model], ...(think && EXTRA[model] ? { reasoning: { effort: think } } : {}) });
+  // A short question about the pages, asked before the real one: each model once, no waits, no daily share of Workers AI. '' when nobody
+  // answered in time: the solution does not depend on it.
+  const quick = async (messages) => {
+    const until = Date.now() + OUTLINE_MS;
+    for (const model of env.OPENROUTER_KEY ? PHOTO_MODELS : []) {
+      const left = until - Date.now();
+      if (left < 1000) break;
+      const ask = oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model, key: env.OPENROUTER_KEY, referer: true, maxTokens: 1000, ms: left, ...(EXTRA[model] ? { reasoning: { effort: 'none' } } : {}) });
+      const r = await ask(messages);
+      if (!r.error && !r.cut) return r.text; // half a list would leave the rest of the homework out
+      if (r.error && SUBREQUESTS_RE.test(r.error)) break;
+    }
+    return '';
+  };
   const workersFull = async () => (await overDailyLimit(id || 'nobody', { cache: env.LIMIT_CACHE, limit: PHOTO_WORKERS_PER_PERSON, scope: 'photo-ai-person' }))
     || overDailyLimit('everyone', { cache: env.LIMIT_CACHE, limit: PHOTO_WORKERS_PER_DAY, scope: 'photo-ai' });
   const viaWorkers = async (messages, onDelta) => {
@@ -55,13 +70,14 @@ export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {}, 
     }
   };
   // only: the model that wrote the first part of a long answer writes the rest of it.
+  // think: how hard a model that thinks is asked to (it is not called effort: answeredModel adds an effort of its own).
   // onStage: 'again' when a wait is over, 'work' when a model has started (docs/adr/0019).
-  return async (messages, { onDelta, onReroute, onStage, only = '' } = {}) => {
+  const see = async (messages, { onDelta, onReroute, onStage, only = '', think = '' } = {}) => {
     const tried = new Map(); // the last thing each model said
     let failed = '', refusedKey = false;
     const ask = async (model) => {
       if (failed) onReroute?.(`${failed} is busy, switching to ${shortModel(model)}`);
-      const r = model === PHOTO_WORKERS_AI ? await viaWorkers(messages, onDelta) : await viaOpenRouter(model)(messages, { onDelta, onAlive: () => onStage?.('work') });
+      const r = model === PHOTO_WORKERS_AI ? await viaWorkers(messages, onDelta) : await viaOpenRouter(model, think)(messages, { onDelta, onAlive: () => onStage?.('work') });
       if (!r.error) return { ...r, by: model };
       if (SUBREQUESTS_RE.test(r.error)) return { error: SUBREQUESTS_USED, kind: 'subrequests' };
       // Our own key stopped working: nobody can fix that by trying again, so it must not look like a queue (it did until 2026-12-24).
@@ -94,4 +110,5 @@ export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {}, 
     // detail: why each model said no. The task set reads it; a person only sees "busy".
     return { error: FREE_BUSY, kind: 'busy', detail: said.slice(0, 1200) };
   };
+  return Object.assign(see, { quick });
 }

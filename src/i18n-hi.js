@@ -82,6 +82,7 @@ export const HI = {
   "Sending the photos": "फ़ोटो भेजी जा रही हैं",
   "The AI is reading and solving. The first words usually come in 1 to 2 minutes.": "AI पढ़ रहा है और हल कर रहा है। पहले शब्द आम तौर पर 1 से 2 मिनट में आते हैं।",
   "Asking the free AI again": "मुफ़्त AI से फिर पूछा जा रहा है",
+  "Solving the next part": "अगला भाग हल हो रहा है",
   "Writing the solution": "हल लिखा जा रहा है",
   "Still working on the last question. Wait for the answer, or press Stop.": "पिछले सवाल पर काम चल रहा है। जवाब का इंतज़ार करें या रोकें दबाएँ।",
   "The files are too big to send together. Attach fewer or smaller ones.": "फ़ाइलें मिलकर बहुत बड़ी हैं। कम या छोटी फ़ाइलें जोड़ें।",
