@@ -143,7 +143,7 @@ test('the page hears what is happening: received, busy, asked again, working', a
 
 test('a lab work: printed conditions are given values, one table stays one, and the parts come one after another', () => {
   const p = homeworkPrompt('solve');
-  for (const rule of ['A condition or a range that the page sets counts as given', 'One table on the page or in the instructions is one table in your answer', 'go through its numbered steps one by one', 'under its own heading that starts with "## "', 'It never goes into a measured cell']) expect(p).toContain(rule);
+  for (const rule of ['A condition or a range that the page sets counts as given', 'One table on the page or in the instructions is one table in your answer', 'exactly one table for all its measurements', 'go through its numbered steps one by one', 'under its own heading that starts with "## "', 'It never goes into a measured cell']) expect(p).toContain(rule);
 });
 
 test('Workers AI writes as it goes, and its model is not called an OpenRouter one', async () => {

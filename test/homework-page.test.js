@@ -170,6 +170,22 @@ test('every status of homework is in Ukrainian and in the other languages', asyn
   }
 });
 
+test.skipIf(skip)('a wide table scrolls by itself and never cuts the words beside it', async () => {
+  const browser = await chromium.launch(LAUNCH);
+  try {
+    const row = (c) => `| ${Array(7).fill(c).join(' | ')} |`;
+    const reply = {now: line({type: 'answer', text: `${'Довге речення про маятник, яке займає кілька рядків на екрані. '.repeat(4)}\n\n${row('Теоретичний')}\n${row('---')}\n${row('10…15')}`}, {type: 'done'})};
+    const {page} = await open(browser, '/uk/', 'uk-UA', reply, '1', {width: 390, height: 844});
+    await page.locator('input[type=file][multiple]').first().setInputFiles([{name: 'p.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('/9j/4AAQSkZJRg==', 'base64')}]);
+    await page.getByRole('button', {name: UK['Solve it for me'], exact: true}).click();
+    await page.locator('table').first().waitFor();
+    const got = await page.evaluate(() => { const t = document.querySelector('table'), s = t.closest('.astryx-table-scroll-wrapper'), p = [...document.querySelectorAll('.ans-wrap')].at(-1); return {right: Math.round(p.getBoundingClientRect().right), left: Math.round(s.getBoundingClientRect().left), scrolls: s.scrollWidth > s.clientWidth}; });
+    expect(got.right).toBeLessThanOrEqual(390);
+    expect(got.left).toBeGreaterThanOrEqual(0);
+    expect(got.scrolls).toBe(true);
+  } finally { await browser.close(); }
+}, 40000);
+
 test('who is a tester (docs/adr/0017)', () => {
   const m = {}, o = {on: false, get: (k) => m[k] || '', set: (k, v) => { m[k] = v; }};
   expect(readTry('', o)).toBe(false);
