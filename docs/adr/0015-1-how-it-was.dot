@@ -1,0 +1,24 @@
+// Drawn for 0015. Redraw: dot -Tsvg docs/adr/0015-1-how-it-was.dot -o docs/adr/0015-1-how-it-was.svg
+digraph was {
+  rankdir=LR; nodesep=0.32; ranksep=0.9; bgcolor="white"; pad=0.25; fontname="Helvetica"; fontsize=20; labelloc=t;
+  label=<<b>1. Як це було: завдання 14 руками, у Claude Code на твоєму Mac</b><br/><font point-size="14">понад доба, близько 3 годин роботи, 787 дій агента. Червоне: робила людина</font><br/> >;
+  node [fontname="Helvetica", fontsize=14, shape=box, style="rounded,filled", fillcolor="white", color="#6b7280", margin="0.15,0.09"];
+  edge [fontname="Helvetica", fontsize=12, color="#6b7280", fontcolor="#374151"];
+  task [label=<<b>Завдання 14</b><br/><font point-size="12">docx: план, фасади, таблиці</font>>, fillcolor="#f3f4f6"];
+  subgraph cluster_h { label="Людина"; style="rounded,filled"; fillcolor="#fdeef0"; color="#c2455a"; fontsize=15;
+    node [color="#c2455a", penwidth=2];
+    acc [label=<<b>Обліковий запис Graphisoft</b><br/><font point-size="12">вхід, лист підтвердження</font>>];
+    adm [label=<<b>Пароль адміністратора</b><br/><font point-size="12">і «приймаю ліцензію»</font>>];
+    lic [label=<<b>Пробна ліцензія</b><br/><font point-size="12">форма на сайті, вхід у програмі</font>>];
+    teach [label=<<b>Викладач</b><br/><font point-size="12">7 параметрів, був зайнятий</font>>];
+  }
+  subgraph cluster_a { label="Агент на Mac"; style="rounded,filled"; fillcolor="#eef3fb"; color="#4a74c9"; fontsize=15;
+    dl [label=<<b>Завантажити 3,6 ГБ</b><br/><font point-size="12">перевірити підпис, встановити</font>>];
+    code [label=<<b>Модель кодом</b><br/><font point-size="12">ifcopenshell, Blender<br/>27 стін, дах, вікна, двері</font>>];
+    gui [label=<<b>Archicad кліками</b><br/><font point-size="12">знімки екрана, близько 700 дій<br/>API не використано</font>>];
+    out [label=<<b>Віддати</b><br/><font point-size="12">4 листи, архіви, сайт</font>>];
+  }
+  res [label=<<b>.pln, план, види</b><br/><font point-size="12">138 МБ</font>>, fillcolor="#f3f4f6"];
+  task -> acc -> dl -> adm -> lic -> gui; task -> code; code -> gui [label="IFC"]; teach -> code [style=dashed, label="обрав сам"];
+  gui -> res -> out;
+}
