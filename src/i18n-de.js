@@ -155,6 +155,7 @@ export const DE = {
   "Sending the photos": "Fotos werden gesendet",
   "The AI is reading and solving. The first words usually come in 1 to 2 minutes.": "Die KI liest und löst. Die ersten Worte kommen meist nach 1 bis 2 Minuten.",
   "Asking the free AI again": "Die kostenlose KI wird erneut gefragt",
+  "Solving the next part": "Der nächste Teil wird gelöst",
   "Writing the solution": "Die Lösung wird geschrieben",
   "Still working on the last question. Wait for the answer, or press Stop.": "Die letzte Frage läuft noch. Warte auf die Antwort oder drücke Stopp.",
   "The files are too big to send together. Attach fewer or smaller ones.": "Die Dateien sind zusammen zu groß. Hänge weniger oder kleinere an.",

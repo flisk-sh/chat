@@ -154,6 +154,7 @@ export const ZH = {
   "Sending the photos": "正在发送照片",
   "The AI is reading and solving. The first words usually come in 1 to 2 minutes.": "AI 正在阅读和解题，通常 1 到 2 分钟后出现第一行文字。",
   "Asking the free AI again": "正在再次询问免费 AI",
+  "Solving the next part": "正在解下一部分",
   "Writing the solution": "正在写解答",
   "Still working on the last question. Wait for the answer, or press Stop.": "还在处理上一个问题。请等待回答，或按停止。",
   "The files are too big to send together. Attach fewer or smaller ones.": "文件加起来太大。请减少附件或换小一点的。",

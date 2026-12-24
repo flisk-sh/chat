@@ -155,6 +155,7 @@ export const NL = {
   "Sending the photos": "Foto’s versturen",
   "The AI is reading and solving. The first words usually come in 1 to 2 minutes.": "De AI leest en lost op. De eerste woorden komen meestal na 1 tot 2 minuten.",
   "Asking the free AI again": "De gratis AI wordt opnieuw gevraagd",
+  "Solving the next part": "Het volgende deel wordt opgelost",
   "Writing the solution": "De oplossing wordt geschreven",
   "Still working on the last question. Wait for the answer, or press Stop.": "De vorige vraag loopt nog. Wacht op het antwoord of druk op Stop.",
   "The files are too big to send together. Attach fewer or smaller ones.": "De bestanden zijn samen te groot. Voeg er minder of kleinere toe.",

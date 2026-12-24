@@ -166,7 +166,7 @@ test('every status of homework is in Ukrainian and in the other languages', asyn
     const m = await import(`../src/i18n-${code}.js`);
     const window = {}, el = {dataset: {}, style: {}, appendChild() {}, addEventListener() {}};
     new Function('window', 'document', 'localStorage', 'MutationObserver', langScript(code, m[name], m[name + '_PATTERNS'], true))(window, {readyState: 'loading', addEventListener() {}, documentElement: el, body: el}, {getItem: () => ''}, class {});
-    for (const s of ['Sending the photos', 'Photos received: 6. Waiting for the AI', 'a is busy, switching to b', 'Every free model is busy, trying again in 15 s', 'Asking the free AI again', 'The AI is reading and solving. The first words usually come in 1 to 2 minutes.', 'Writing the solution', 'part 2 of 6', 'part 2', 'Answered by x · switched model 3 times', 'step 2 of 8', 'Edit and resend', 'Send again', BUSY_NOTE]) expect([code, s, window.__t(s) !== s]).toEqual([code, s, true]);
+    for (const s of ['Sending the photos', 'Photos received: 6. Waiting for the AI', 'a is busy, switching to b', 'Every free model is busy, trying again in 15 s', 'Asking the free AI again', 'The AI is reading and solving. The first words usually come in 1 to 2 minutes.', 'Writing the solution', 'Solving the next part', 'part 2 of 6', 'part 2', 'Answered by x · switched model 3 times', 'step 2 of 8', 'Edit and resend', 'Send again', BUSY_NOTE]) expect([code, s, window.__t(s) !== s]).toEqual([code, s, true]);
   }
 });
 

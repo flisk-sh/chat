@@ -155,6 +155,7 @@ export const ES = {
   "Sending the photos": "Enviando las fotos",
   "The AI is reading and solving. The first words usually come in 1 to 2 minutes.": "La IA lee y resuelve. Las primeras palabras suelen llegar en 1 o 2 minutos.",
   "Asking the free AI again": "Preguntando de nuevo a la IA gratuita",
+  "Solving the next part": "Resolviendo la parte siguiente",
   "Writing the solution": "Escribiendo la solución",
   "Still working on the last question. Wait for the answer, or press Stop.": "Todavía trabajo en la última pregunta. Espera la respuesta o pulsa Detener.",
   "The files are too big to send together. Attach fewer or smaller ones.": "Los archivos juntos son demasiado grandes. Adjunta menos o más pequeños.",

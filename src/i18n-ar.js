@@ -155,6 +155,7 @@ export const AR = {
   "Sending the photos": "جارٍ إرسال الصور",
   "The AI is reading and solving. The first words usually come in 1 to 2 minutes.": "الذكاء الاصطناعي يقرأ ويحل. تظهر الكلمات الأولى عادةً خلال دقيقة إلى دقيقتين.",
   "Asking the free AI again": "نسأل الذكاء الاصطناعي المجاني من جديد",
+  "Solving the next part": "نحل الجزء التالي",
   "Writing the solution": "جارٍ كتابة الحل",
   "Still working on the last question. Wait for the answer, or press Stop.": "ما زلت أعمل على السؤال الأخير. انتظر الإجابة أو اضغط إيقاف.",
   "The files are too big to send together. Attach fewer or smaller ones.": "الملفات كبيرة جدًا معًا. أرفق عددًا أقل أو ملفات أصغر.",

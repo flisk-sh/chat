@@ -157,6 +157,7 @@ export const UK = {
   "Sending the photos": "Надсилаю фото",
   "The AI is reading and solving. The first words usually come in 1 to 2 minutes.": "ШІ читає сторінки й розв'язує. Перші слова зазвичай з'являються за 1–2 хвилини.",
   "Asking the free AI again": "Знову питаю безкоштовний ШІ",
+  "Solving the next part": "Розв'язую наступну частину",
   "Writing the solution": "Пишу розв'язок",
   "Still working on the last question. Wait for the answer, or press Stop.": "Ще працюю над попереднім запитанням. Дочекайтеся відповіді або натисніть «Зупинити».",
   "The files are too big to send together. Attach fewer or smaller ones.": "Файли завеликі, щоб надіслати їх разом. Прикріпіть менше файлів або менші.",

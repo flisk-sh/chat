@@ -80,6 +80,8 @@ test('homework: the server says what it is doing, and the headings say which par
   t = applyEv(t, { type: 'delta', text: '\n## 1. Мета\nтекст\n1. крок\n\n## 2. Таблиця\n' });
   expect(at(t, 90)).toEqual(['Writing the solution', 'part 2 of 3', '90 s']);
   expect(partOf('Одразу розв’язок\n## Завдання 1\n')).toBe('part 1');
+  // The next part is thought about: the page does not say that it writes.
+  expect(at(applyEv(t, { type: 'status', text: 'Solving the next part' }), 92)).toEqual(['Solving the next part', 'part 2 of 3', '92 s']);
   t = applyEv(applyEv(t, { type: 'retry' }), { type: 'reroute', text: 'a is busy, switching to b' });
   expect(at(t, 95)).toEqual(['a is busy, switching to b', '95 s']);
 });
