@@ -137,7 +137,7 @@ export const UK = {
   "Ask me": "Спитай",
   "Take time": "Не поспішай",
   "Homework in the photos?": "На фото домашнє завдання?",
-  "You are testing homework. Check the answers before you copy them.": "Ви тестуєте домашні завдання. Перевірте відповіді, перш ніж переписувати.",
+  "You are testing homework. Check the answers before you copy them.": "Ти тестуєш домашні завдання. Перевір відповіді, перш ніж переписувати.",
   "Solve it for me": "Розв'яжіть за мене",
   "Show two ways": "Покажіть два способи",
   "Solve it with me": "Розв'яжімо разом",
