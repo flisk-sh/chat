@@ -149,7 +149,7 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = { ai: 'wolf', fre
       const r = await withDeadline(call(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}`, 'user-agent': 'flisk-chat', ...(chosen.referer ? { 'http-referer': 'https://chat.flisk.si', 'x-title': 'Flisk Chat' } : {}) },
-        body: JSON.stringify({ model, messages, [opts.completion ? 'max_completion_tokens' : 'max_tokens']: chosen.referer && wantsUi ? 2048 : maxTokens, ...(opts.temperature ? { temperature: 0 } : {}), ...(chosen.free ? { reasoning_effort: o.effort === 'medium' ? 'medium' : 'low' } : {}), ...(stream ? { stream: true } : {}) }),
+        body: JSON.stringify({ model, messages, [opts.completion ? 'max_completion_tokens' : 'max_tokens']: chosen.referer && wantsUi ? 2048 : maxTokens, ...(opts.temperature ? { temperature: 0 } : {}), ...(chosen.free ? { reasoning_effort: o.effort === 'medium' ? 'medium' : 'low' } : {}), ...(chosen.reasoning ? { reasoning: chosen.reasoning } : {}), ...(stream ? { stream: true } : {}) }),
         signal: ac.signal,
       }), ms, 'the model', quit);
       const isSse = stream && r.ok && (r.headers?.get('content-type') || '').includes('text/event-stream');

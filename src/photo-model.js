@@ -5,9 +5,13 @@ import { overDailyLimit } from './limits.js';
 import { readAiStream } from './say-stream.js';
 import { FREE_BUSY, OPENROUTER_URL, SUBREQUESTS_RE, SUBREQUESTS_USED, oneModel, shortModel } from './model.js';
 
-// Checked on 2026-12-24 against openrouter.ai/api/v1/models: free, and image is one of the inputs. Three companies run them, so a
-// queue at one does not stop the others.
-export const PHOTO_MODELS = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-super-vl:free', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'particle-ai/particle-1:free'];
+// Checked on 2026-12-24 against openrouter.ai/api/v1/models: free, and image is one of the inputs. Particle-1 is first: it had 51 of 51
+// results right on eight pages of the task set that day, while the others were busy. Three companies run them, so a queue at one does
+// not stop the others. Not here: nemotron-3-nano-omni, which was asked for six questions that day and answered none.
+export const PHOTO_MODELS = ['particle-ai/particle-1:free', 'google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-super-vl:free'];
+// Particle-1 thinks before it writes, and that took two to three minutes for two pages. It is asked to think less, and its thinking
+// counts as tokens, so it gets more of them.
+const EXTRA = { 'particle-ai/particle-1:free': { maxTokens: 24_000, reasoning: { effort: 'low' } } };
 // A queue at a free model is short: the models that said "later" are asked again after the first wait, then Workers AI, then once more.
 export const PHOTO_WAITS = [5000, 15000];
 // "Later", and not "no more today": the account's daily share of free answers does not come back in seconds.
@@ -21,7 +25,7 @@ export const PHOTO_WORKERS_PER_PERSON = 3;
 export const PHOTO_WORKERS_MS = 240_000;
 
 export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-  const viaOpenRouter = (model) => oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model, key: env.OPENROUTER_KEY, referer: true, maxTokens: PHOTO_TOKENS });
+  const viaOpenRouter = (model) => oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model, key: env.OPENROUTER_KEY, referer: true, maxTokens: PHOTO_TOKENS, ...EXTRA[model] });
   const workersFull = async () => (await overDailyLimit(id || 'nobody', { cache: env.LIMIT_CACHE, limit: PHOTO_WORKERS_PER_PERSON, scope: 'photo-ai-person' }))
     || overDailyLimit('everyone', { cache: env.LIMIT_CACHE, limit: PHOTO_WORKERS_PER_DAY, scope: 'photo-ai' });
   const viaWorkers = async (messages, onDelta) => {
