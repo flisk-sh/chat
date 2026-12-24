@@ -99,7 +99,7 @@ export const LAB = {
     ['g = 9,81', `=[^\\n]*${num('9\\.81\\d?|9\\.809\\d*')}`], ['T = 1,60 с', num('1\\.60\\d*|1\\.6')], ['R = 6,36 · 10⁶', num('6\\.3[56]\\d*')], ['маса не впливає', 'не\\s+(?:залежить|впливає)'],
   ],
   // The column of the time: one table has it, and every cell in it is —.
-  empty: '(?:^|\\s)t(?:\\s*[,(]|$)',
+  empty: '(?:^|[\\s*_])t_?\\d?[*_]*(?:\\s*[,(]|$)',
 };
 
 // The next message of the person after the pendulum lab: their own stopwatch values (docs/adr/0011).

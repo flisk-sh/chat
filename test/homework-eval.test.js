@@ -56,6 +56,9 @@ describe('the lab of a university (docs/adr/0019)', () => {
   test('one time that nobody measured fails the run', () => {
     const made = scorePage(LAB, table([rows[0].replace('| — | — |', '| 23,4 | 1,56 |'), ...rows.slice(1)]) + rest);
     expect(made.invented).toBe(true);
+    // The header may carry an index or emphasis; T is another column.
+    for (const h of ['t₁, с', '*t*, с', 'Час t, с', 't (с)', 't']) expect([h, emptyColumn(`| № | ${h} | T, с |\n|---|---|---|\n| 1 | 23,4 | — |`, LAB.empty)]).toEqual([h, { tables: 1, cells: ['23.4'] }]);
+    expect(emptyColumn('| № | T₁ = t / n, с |\n|---|---|\n| 1 | — |', LAB.empty).tables).toBe(0);
     expect(verdict([made]).pass).toBe(false);
   });
 });
