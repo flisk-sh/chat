@@ -127,13 +127,16 @@ export async function runHomework({ trial = false, homework, task, files = [], h
 
   let text = '', by = '', named = '';
   for (let round = 0; round <= MAX_CONTINUES; round++) {
-    let streamed = false;
+    let streamed = false, held = '';
+    // A line or about ten words at a time: a message to the page for every word is thousands of them for ten photos.
+    const flush = () => { if (held) { streamed = true; emit({ type: 'delta', text: held }); held = ''; } };
     const reply = await see(messages, {
       ...(by ? { only: by } : {}),
-      onDelta: (d) => { streamed = true; emit({ type: 'delta', text: d }); },
+      onDelta: (d) => { held += d; if (held.length >= 60 || d.includes('\n')) flush(); },
       // Another model starts the answer again, so the half answer of the one before goes away.
-      onReroute: (note) => { if (streamed) { streamed = false; emit({ type: 'retry' }); if (text) emit({ type: 'delta', text }); } emit({ type: 'reroute', text: note }); },
+      onReroute: (note) => { held = ''; if (streamed) { streamed = false; emit({ type: 'retry' }); if (text) emit({ type: 'delta', text }); } emit({ type: 'reroute', text: note }); },
     });
+    flush();
     if (reply.error) {
       if (!text) return fail(reply.error, reply.kind || 'other', '', reply.detail);
       break; // what came before the length limit is kept, and the end is marked below

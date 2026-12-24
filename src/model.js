@@ -1,6 +1,6 @@
 import { readAiStream } from './say-stream.js';
 import { fence } from './safety.js';
-import { BACKUP_LIMITS, DeadlineError, FREE_LIMITS, HELPER_MS, OWN_KEY_LIMITS, WORKERS_AI_MS, withDeadline } from './deadline.js';
+import { BACKUP_LIMITS, DeadlineError, FREE_LIMITS, HELPER_MS, OWN_KEY_LIMITS, WORKERS_AI_MS, streamDeadline, withDeadline } from './deadline.js';
 import { backupUiSystem, dropUiSection } from './openui-prompt.js';
 // Calling a model: which provider a choice means (the free AI, or the visitor's own key), the free fallback
 // chain behind Wolf (OpenRouter, Workers AI, Pollinations), and how a failed call is explained. loop.js only asks.
@@ -76,7 +76,10 @@ export function usageFrom(u) {
 }
 
 // limits: { first, idle } in ms (src/deadline.js). alive(line): does this line show that the model is at work?
-async function readStream(res, onDelta, { first, idle, alive }) {
+// A piece of thinking, with no word of the answer in it. A model may send thousands of them, so they are not parsed.
+const THINKING_ONLY = (l) => l.includes('"reasoning":"') && l.includes('"content":""') && l.includes('"finish_reason":null') && !l.includes('"error"') && !l.includes('"usage"');
+
+export async function readStream(res, onDelta, { first, idle, alive }) {
   const rd = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '', text = '', finish = '', error = null, usage = null;
@@ -86,7 +89,7 @@ async function readStream(res, onDelta, { first, idle, alive }) {
     if (l && alive(l)) until = Date.now() + idle;
     if (!l.startsWith('data:')) return;
     const data = l.slice(5).trim();
-    if (!data || data === '[DONE]') return;
+    if (!data || data === '[DONE]' || THINKING_ONLY(data)) return;
     let j;
     try { j = JSON.parse(data); } catch { return; }
     if (j?.error && !text) error = j.error;
@@ -96,13 +99,17 @@ async function readStream(res, onDelta, { first, idle, alive }) {
     if (c?.finish_reason) finish = c.finish_reason;
     usage = usageFrom(j?.usage) || usage;
   };
-  for (;;) {
-    const { value, done } = await withDeadline(rd.read(), Math.max(1, until - Date.now()), 'the model', () => { rd.cancel().catch(() => {}); });
-    if (done) break;
-    buf += dec.decode(value, { stream: true });
-    let i;
-    while ((i = buf.indexOf('\n')) >= 0) { line(buf.slice(0, i)); buf = buf.slice(i + 1); }
-  }
+  const quiet = streamDeadline(() => until, 'the model', () => { rd.cancel().catch(() => {}); });
+  try {
+    for (;;) {
+      const { value, done } = await Promise.race([rd.read(), quiet.late]);
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let from = 0, i;
+      while ((i = buf.indexOf('\n', from)) >= 0) { line(buf.slice(from, i)); from = i + 1; }
+      buf = buf.slice(from);
+    }
+  } finally { quiet.stop(); }
   line(buf);
   return error ? { error, text, finish, usage } : { text, finish, usage };
 }
