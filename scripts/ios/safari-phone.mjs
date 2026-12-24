@@ -22,7 +22,8 @@ if (!address) {
     const path = new URL(req.url).pathname;
     if (path === '/settings/data') return Response.json(USAGE);
     if (path.startsWith('/api/')) return Response.json({});
-    const res = await handle(new Request(req.url, {headers: {cookie}}), env, {fetchImpl: async () => Response.json({})});
+    // Asked as https, as Cloudflare does: a plain http request is sent on to an https address, which this small server does not have.
+    const res = await handle(new Request(req.url.replace('http:', 'https:'), {headers: {cookie}}), env, {fetchImpl: async () => Response.json({})});
     const headers = new Headers(res.headers);
     headers.delete('content-security-policy'); headers.delete('strict-transport-security');
     return new Response(res.body, {status: res.status, headers});
