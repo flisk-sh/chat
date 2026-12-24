@@ -26,7 +26,7 @@ export function applyEv(t, ev) {
     // A retry repeats a step and a backup model can start counting again: the shown step only goes up (#670).
     case 'thinking': return { ...t, status: 'Thinking…', step: Math.max(t.step || 0, Number(ev.step) || 0), of: Number(ev.of) || t.of || 0, text: '' };
     // What the server is doing right now, in words for the person. It adds no row (docs/adr/0019).
-    case 'status': return { ...t, status: String(ev.text || '') || t.status, writing: false };
+    case 'status': return { ...t, status: String(ev.text || '') || t.status };
     case 'sources': return { ...t, status: 'Read ' + ev.sources.length + (ev.sources.length > 1 ? ' sources' : ' source') + ' on Wikipedia' };
     case 'pod_starting': return { ...step(t, { name: 'computer', target: 'Starting a computer' }), status: 'Starting a computer', podStarted: Date.now() };
     case 'pod_started': return { ...t, podStarted: 0, status: 'Computer ready on ' + ev.provider, node: ev.provider };
@@ -76,9 +76,9 @@ export function applyEv(t, ev) {
       return { ...step(t, { name: 'computer', target }), kept: { days: Number(ev.days) || 0, until: ev.until || 0 } };
     }
     case 'widget': return { ...t, widgets: [...t.widgets, ev] };
-    case 'delta': return { ...t, text: t.text + ev.text, writing: true };
+    case 'delta': return { ...t, text: t.text + ev.text };
     case 'retry': return { ...t, text: '' };
-    case 'reroute': return { ...step(t, { name: 'model', target: ev.text }), status: ev.text, writing: false };
+    case 'reroute': return { ...step(t, { name: 'model', target: ev.text }), status: ev.text };
     case 'model': return { ...step(t, { name: 'model', target: 'Answered by ' + ev.name }), model: ev.name };
     case 'answer': return { ...t, answer: ev.text };
     case 'shopask': return ev.spec && typeof ev.spec === 'object' ? { ...t, shopAsk: ev.spec } : t;
@@ -130,8 +130,7 @@ export function partOf(text) {
 export function liveStatus(t, now = Date.now()) {
   const secs = t.startedAt ? Math.floor((now - t.startedAt) / 1000) : 0;
   // Homework is written part by part (docs/adr/0019): the words that came say which part it is at.
-  // The list of parts may stand there while the AI still thinks, so words on the page do not mean that it writes.
-  if (t.homework && t.text) return [t.writing ? 'Writing the solution' : t.status, partOf(t.text), secs >= 5 ? secs + ' s' : ''].filter(Boolean);
+  if (t.homework && t.text) return ['Writing the solution', partOf(t.text), secs >= 5 ? secs + ' s' : ''].filter(Boolean);
   return [t.status || 'Working', t.step ? 'step ' + t.step + (t.of ? ' of ' + t.of : '') : '', secs >= 5 ? secs + ' s' : ''].filter(Boolean);
 }
 

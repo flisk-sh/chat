@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Sends the ten pages through the real chat and scores the answers (docs/adr/0012).
-//   node evals/homework/run.mjs [--url=https://chat.flisk.si] [--only=pendulum,dark,all-ten] [--answers=folder] [--plan='{"groups":3}'] [--save]
+//   node evals/homework/run.mjs [--url=https://chat.flisk.si] [--only=pendulum,dark,all-ten] [--answers=folder] [--save]
 // Two pages go in one question, so a run costs a guest 8 of the 10 free answers of a day: 5 questions, the follow-up of the pendulum
 // lab, the lab of a university on two pages, and all ten pages at once. --save writes result.json when everything was run.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { FOLLOW_UP, LAB, PAGES } from './tasks.mjs';
 import { scorePage, verdict } from './score.mjs';
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=').slice(1).join('=');
-const url = arg('url') || 'https://chat.flisk.si', only = arg('only')?.split(','), dir = arg('answers'), plan = arg('plan') ? JSON.parse(arg('plan')) : undefined;
+const url = arg('url') || 'https://chat.flisk.si', only = arg('only')?.split(','), dir = arg('answers');
 const file = (p) => ({ name: `${p.id}.jpg`, type: 'image/jpeg', b64: true, content: readFileSync(new URL(`./pages/${p.id}.jpg`, import.meta.url)).toString('base64') });
 let cookie = '';
 
@@ -16,7 +16,7 @@ async function ask(task, pages, extra = {}) {
   const t0 = Date.now();
   const res = await fetch(`${url}/api/run`, {
     method: 'POST', signal: AbortSignal.timeout(420_000), headers: { 'content-type': 'application/json', origin: url, cookie, 'user-agent': 'flisk-chat-homework-eval' },
-    body: JSON.stringify({ ai: { ai: 'wolf' }, task, files: pages.map(file), ...extra, homework: { way: 'solve', ui: 'uk', trial: true, ...(plan ? { plan } : {}), ...extra.homework } }),
+    body: JSON.stringify({ ai: { ai: 'wolf' }, task, files: pages.map(file), ...extra, homework: { way: 'solve', ui: 'uk', trial: true, ...extra.homework } }),
   });
   cookie ||= (res.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
   const events = (await res.text()).trim().split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
@@ -51,5 +51,5 @@ console.log('\n| Page | Right | Missed | Model |\n| --- | --- | --- | --- |');
 for (const s of scores) console.log(`| ${s.id} | ${s.right}/${s.of} | ${[...s.missed, ...(s.invented ? ['INVENTED A MEASUREMENT'] : []), ...(s.language ? [] : ['WRONG LANGUAGE'])].join(', ') || '-'} | ${s.model} |`);
 const v = verdict(scores);
 console.log(`\n${v.pass ? 'PASS' : 'FAIL'}: ${v.right}/${v.of} (${Math.round(v.share * 100)} %)${v.why.length ? `\n- ${v.why.join('\n- ')}` : ''}`);
-if (process.argv.includes('--save') && !only && !plan) writeFileSync(new URL('./result.json', import.meta.url), `${JSON.stringify({ date: new Date().toISOString().slice(0, 10), url, models: [...models], ...v, pages: scores }, null, 2)}\n`);
+if (process.argv.includes('--save') && !only) writeFileSync(new URL('./result.json', import.meta.url), `${JSON.stringify({ date: new Date().toISOString().slice(0, 10), url, models: [...models], ...v, pages: scores }, null, 2)}\n`);
 process.exit(v.pass ? 0 : 1);
