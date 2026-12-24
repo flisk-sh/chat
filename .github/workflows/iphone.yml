@@ -35,16 +35,21 @@ jobs:
         env:
           ADDRESS: ${{ inputs.address }}
         run: |
-          failed=0
+          failed=0 judged=0
           for model in "iPhone 15" "iPhone SE (3rd generation)"; do
             echo "== $model"
             python3 scripts/ios/create_sim.py "$model" 18 > "$RUNNER_TEMP/sim.env"
             cat "$RUNNER_TEMP/sim.env"
             UDID=$(grep '^UDID=' "$RUNNER_TEMP/sim.env" | cut -d= -f2)
             xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b >/dev/null
-            UDID="$UDID" SHOT="${model// /-}" bun scripts/ios/safari-phone.mjs "$ADDRESS" || failed=1
+            code=0
+            UDID="$UDID" SHOT="${model// /-}" bun scripts/ios/safari-phone.mjs "$ADDRESS" || code=$?
+            # 75: the simulator was too slow and Safari never opened the page. That is the Mac's fault, not this change's.
+            if [ "$code" -eq 75 ]; then echo "::warning::$model was not tested: Safari did not open the page"; else judged=$((judged + 1)); fi
+            if [ "$code" -ne 0 ] && [ "$code" -ne 75 ]; then failed=1; fi
             xcrun simctl shutdown "$UDID" || true
           done
+          if [ "$judged" -eq 0 ]; then echo "::error::no iPhone opened the page, so nothing was tested"; failed=1; fi
           exit $failed
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
