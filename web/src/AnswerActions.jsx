@@ -16,7 +16,7 @@ import {ClipboardDocumentIcon, ArrowPathIcon, ArrowDownTrayIcon, ChatBubbleBotto
 export function answerItems({text, raw, copy, save, onAgain, onQuote, quoteLabel, QuoteIcon, againLabel, compact}) {
   const words = raw ? text : plainAnswer(text);
   const code = raw ? '' : splitUi(text).filter((p) => p.type === 'ui' && p.code.trim()).map((p) => p.code).join('\n\n');
-  const plain = raw ? text : words.replace(/[*_`#>]/g, '').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+  const plain = raw ? text : words.replace(/[*_`#>]/g, '').replace(/\[([^\][]*)\]\((?:[^()]|\([^()]*\)){0,2000}\)/g, '$1');
   const items = [
     {label: 'Copy', icon: ClipboardDocumentIcon, endContent: compact ? undefined : <Kbd keys={KEYS.copyLast} />, onClick: () => copy('Copied', plain)},
     ...(raw ? [] : [{label: 'Copy as Markdown', icon: ClipboardDocumentIcon, onClick: () => copy('Copied as Markdown', words)}, {label: 'Download as .md', icon: ArrowDownTrayIcon, onClick: () => save(words)}]),

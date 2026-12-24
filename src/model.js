@@ -116,7 +116,8 @@ export async function readStream(res, onDelta, { first, idle, alive, onAlive }) 
 }
 
 // Calls one model (OpenAI-compatible). Errors come back as { error }. A second argument { onDelta } streams the answer.
-export function oneModel(env = {}, fetchImpl = fetch, chosen = { ai: 'wolf', free: true }) {
+const FREE_AI = Object.freeze({ ai: 'wolf', free: true });
+export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
   const url = chosen.free ? env.INFERENCE_URL || 'https://inference.flisk.si/v1/chat/completions' : chosen.url;
   const model = chosen.free ? env.INFERENCE_MODEL || 'flisk-wolf-chat' : chosen.model;
   const key = chosen.free ? env.INFERENCE_KEY : chosen.key;
@@ -435,7 +436,7 @@ function withNameGuesses(make, env, fetchImpl, chosen, trace = () => {}) {
 
 // Languages the Workers AI fallback is trusted in (the old Llama 3.1 8B list, kept): anything else (Ukrainian, Russian, Arabic...) tries the other backups first.
 const WORKERS_AI_LANGS = new Set(['en', 'de', 'fr', 'it', 'pt', 'hi', 'es', 'th']);
-export function modelFrom(env = {}, fetchImpl = fetch, chosen = { ai: 'wolf', free: true }, { overLimit = null, overVercel = null, now = () => Date.now(), log = () => {}, trace = () => {} } = {}) {
+export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overLimit = null, overVercel = null, now = () => Date.now(), log = () => {}, trace = () => {} } = {}) {
   if (ownFreeOpenRouter(chosen)) return ownFreeModel(env, fetchImpl, chosen);
   if (!chosen.free) return withNameGuesses(oneModel, env, fetchImpl, chosen, trace);
   const wolf = oneModel(env, fetchImpl, chosen);

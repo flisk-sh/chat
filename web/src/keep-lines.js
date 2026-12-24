@@ -3,18 +3,24 @@
 const BLOCK = /^\s*(?:[-*+]\s|\d{1,3}[.)]\s|#{1,6}\s|>|\||```|~~~|<|[-=*_]{3,}\s*$)/;
 const FENCE = /^\s*(?:```|~~~)/;
 const SHORT = 14;
-const cell = (c) => (c.trim().length <= SHORT && !/^\s*:?-+:?\s*$/.test(c) ? c.replace(/^(\s*)(.*?)(\s*)$/, (_, a, t, z) => a + t.replace(/ /g, '\u00a0').replace(/\s*(…|\.{3})\s*/g, '\u2060$1\u2060') + z) : c);
+const cell = (c) => {
+  const t = c.trim();
+  if (!t || t.length > SHORT || /^:?-+:?$/.test(t)) return c;
+  return ` ${t.replaceAll(' ', '\u00a0').replace(/…|\.{3}/g, '\u2060$&\u2060')} `;
+};
+const indent = (l) => l.length - l.trimStart().length;
 
 export function keepLines(text) {
   const lines = String(text || '').split('\n');
-  let code = false;
+  let code = false, list = false;
   return lines.map((l, i) => {
     if (FENCE.test(l)) { code = !code; return l; }
     if (code) return l;
     if (/^\s*\|/.test(l)) return l.includes('`') || l.includes('\\|') ? l : l.split('|').map(cell).join('|');
     const next = lines[i + 1];
-    // A heading ends by itself, and an indented block of four spaces is code.
-    if (!l.trim() || /^\s*#{1,6}\s/.test(l) || /^ {4}\S/.test(l) || next === undefined || !next.trim() || BLOCK.test(next) || / {2}$|\\$/.test(l)) return l;
+    if (l && !/^\s/.test(l)) list = /^(?:[-*+]|\d{1,3}[.)])\s/.test(l);
+    // A heading ends by itself. Four spaces are code, but under a point of a list they are the steps of that point.
+    if (!l.trim() || /^\s*#{1,6}\s/.test(l) || (!list && indent(l) >= 4) || next === undefined || !next.trim() || BLOCK.test(next) || / {2}$|\\$/.test(l)) return l;
     return `${l}  `;
   }).join('\n');
 }

@@ -35,6 +35,7 @@ describe('copy, download, quote', () => {
     expect(m.copied['Copied interface code']).toBe(PROGRAM);
   });
   test('no interface, no code item; a message of the person is untouched', () => {
+    expect(menu('See [Mercury](https://en.wikipedia.org/wiki/Mercury_(planet)) and [a](b).').copied.Copied).toBe('See Mercury and a.');
     expect(menu('**Bold**').labels).not.toContain('Copy interface code');
     expect(menu('**Bold**').copied['Copied as Markdown']).toBe('**Bold**');
     const own = menu(ANSWER, true);

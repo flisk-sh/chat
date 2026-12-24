@@ -63,6 +63,7 @@ import { forgetAllConnectorGrants } from './connector-grants.js';
 import { approve as gatewayApprove, connections as gatewayConnections, gatewayOn, isConnected as gatewayIsConnected, revoke as gatewayRevoke, revokeAll as gatewayRevokeAll, usesGateway } from './connectors-gateway.js';
 import { connectGatewayPage } from './connect-generic.js';
 import { gatewayLookup, gatewayRead, gatewaySearchChat, viaGateway } from './web-search-gateway.js';
+import { trimSlashes } from './trim-slashes.js';
 
 // Web search, lookups and the web read: connectors.flisk.si for a signed-in visitor when the gateway is on (ADR 0108),
 // the in-chat path otherwise.
@@ -541,7 +542,7 @@ export async function handle(request, env = {}, opts = {}) {
 export const GUEST_FIRST_USE = new Set(['/api/run', '/api/keep', '/api/shop-create', '/api/connector', '/api/connect', '/api/transcribe', '/api/talk/warm', '/api/talk', '/api/memo', '/api/ui-tool', '/api/ui-fix']);
 async function withGuestSession(request, env, opts) {
   const url = new URL(request.url);
-  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const path = trimSlashes(url.pathname) || '/';
   const socket = (request.headers.get('upgrade') || '').toLowerCase() === 'websocket';
   const fromHere = socket ? request.headers.get('origin') === (env.PUBLIC_ORIGIN || url.origin) : request.method === 'POST' && sameOrigin(request, env.PUBLIC_ORIGIN || url.origin);
   if (!env.SESSION_SECRET || !GUEST_FIRST_USE.has(path) || !fromHere || (!socket && request.method !== 'POST') || (await readSession(env, request))) return handleRequest(request, env, opts);
@@ -568,7 +569,7 @@ const noIndex = (page) => page.replace('<meta name="robots" content="index,follo
 
 async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil = null, socketPair = null, now = Date.now(), commerceConn = null } = {}) {
   const url = new URL(request.url);
-  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const path = trimSlashes(url.pathname) || '/';
   const origin = env.PUBLIC_ORIGIN || url.origin;
 
   // <name>-<port>.app.flisk.si is a sandbox preview shown on our own host (share.js friendlyUrl): pass the request through.

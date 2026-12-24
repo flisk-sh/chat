@@ -1358,7 +1358,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
           header={shut ? <Brand name="wolf" size={28} /> : <HStack gap={2} align="center"><Brand name="wolf" size={28} /><Text type="emphasized">Flisk Chat</Text></HStack>}
           topContent={<VStack gap={2} hAlign={shut ? 'center' : undefined}><Tip title="New chat" scene="model" keys={KEYS.newChat} text="Start a fresh chat. Your old chats stay in the list."><Button label="New chat" variant="secondary" icon={<Icon icon={PlusIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || compact ? undefined : <Kbd keys={KEYS.newChat} />} onClick={newChat} /></Tip>
             <Tip text="Find an older chat by a word you remember." keys={KEYS.search}><Button label={searchOpen && !shut ? 'Close search' : 'Search your chats'} variant="ghost" icon={<Icon icon={MagnifyingGlassIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || searchOpen || compact ? undefined : <Kbd keys={KEYS.search} />} onClick={toggleSearch} /></Tip>
-            {searchOpen && !shut && <div className="chat-search" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); toggleSearch(); } }}><TextInput label="Search your chats" isLabelHidden size="sm" autoFocus value={filter} onChange={setFilter} placeholder="Type a word. Esc closes." /></div>}</VStack>}
+            {searchOpen && !shut && <div className="chat-search" role="search" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); toggleSearch(); } }}><TextInput label="Search your chats" isLabelHidden size="sm" autoFocus value={filter} onChange={setFilter} placeholder="Type a word. Esc closes." /></div>}</VStack>}
           footer={
             <HStack gap={2} align="center" justify={shut ? 'center' : 'space-between'} style={{width: '100%'}}>
               <HStack gap={2} align="center">
@@ -1517,7 +1517,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
               </ChatMessage>
             </div>
           ))}
-          {asking && <ChatMessage sender="user"><ChatMessageBubble>{asking.task}{asking.files.length > 0 ? '\n📎 ' + asking.files.map((f) => f.name).join(', ') : ''}</ChatMessageBubble></ChatMessage>}
+          {asking && <ChatMessage sender="user"><ChatMessageBubble>{asking.task}{asking.files.length > 0 ? '\n📎 ' + (asking.files.length > 2 ? asking.files.length : asking.files.map((f) => f.name).join(', ')) : ''}</ChatMessageBubble></ChatMessage>}
           {limit && <ChatMessage sender="assistant" className="turn-ai" avatar={<Brand name="wolf" size={32} />}><LimitCard info={limit} task={limit.task} onPick={pick} /></ChatMessage>}
         </ChatMessageList>
       </ChatLayout>

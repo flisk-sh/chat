@@ -1,4 +1,5 @@
 // The languages the chat is written in, with the page each one opens. English is "/" and listed first.
+import {trimSlashes} from '../../src/trim-slashes.js';
 export const LANG_PAGES = [['en', 'English', '/'], ['ja', '日本語', '/ja/'], ['zh', '中文', '/zh/'], ['hi', 'हिन्दी', '/hi/'], ['de', 'Deutsch', '/de/'], ['uk', 'Українська', '/uk/'], ['nl', 'Nederlands', '/nl/'], ['ar', 'العربية', '/ar/'], ['fr', 'Français', '/fr/'], ['es', 'Español', '/es/'], ['da', 'Dansk', '/da/'], ['tr', 'Türkçe', '/tr/']];
 
 // The pill shows a short label: the code for Latin and right-to-left scripts, the native name for Japanese and Chinese.
@@ -6,7 +7,7 @@ export const LANG_SHORT = {ja: '日本語', zh: '中文'};
 
 // A path without its trailing slash: '/ja/' and '/ja' are the same page, and the home page is '/'.
 export function normPath(p) {
-  return String(p || '').replace(/\/+$/, '') || '/';
+  return trimSlashes(p || '') || '/';
 }
 
 // The home page of each language is the only page the server serves in every language. /settings and /reviews exist in English
