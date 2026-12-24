@@ -55,7 +55,7 @@ function unescapePdfLiteral(raw) {
     else if (/[0-7]/.test(n)) {
       let oct = n;
       for (let k = 0; k < 2 && /[0-7]/.test(raw[i + 1] || ''); k++) oct += raw[++i];
-      out += String.fromCharCode(parseInt(oct, 8));
+      out += String.fromCharCode(Number.parseInt(oct, 8));
     } else {
       out += n;
     }
@@ -69,24 +69,37 @@ function decodePdfHex(hex) {
   const even = clean.length % 2 ? clean + '0' : clean;
   if (/^feff/i.test(even) && even.length >= 8) {
     let out = '';
-    for (let i = 4; i + 3 < even.length; i += 4) out += String.fromCharCode(parseInt(even.slice(i, i + 4), 16));
+    for (let i = 4; i + 3 < even.length; i += 4) out += String.fromCharCode(Number.parseInt(even.slice(i, i + 4), 16));
     return out;
   }
   let out = '';
   for (let i = 0; i < even.length; i += 2) {
-    const code = parseInt(even.slice(i, i + 2), 16);
+    const code = Number.parseInt(even.slice(i, i + 2), 16);
     if (code >= 32 || code === 9 || code === 10 || code === 13) out += String.fromCharCode(code);
   }
   return out;
 }
 
+// The BT ... ET blocks, or everything when there is none. Two searches that only move forward: one pattern for both reads to the end
+// of the file again for each BT that is never closed.
+function textBlocks(content) {
+  const begin = /\bBT\b/g, end = /\bET\b/g, out = [];
+  for (let b; (b = begin.exec(content)); begin.lastIndex = end.lastIndex) {
+    end.lastIndex = begin.lastIndex;
+    if (!end.exec(content)) break;
+    out.push(content.slice(b.index, end.lastIndex));
+  }
+  return out.length ? out : [content];
+}
+
 // Extracts readable text tokens from BT ... ET content stream blocks.
 function textFromStream(content) {
   const lines = [];
-  const blocks = content.match(/\bBT\b[\s\S]*?\bET\b/g) || [content];
+  const blocks = textBlocks(content);
   for (const blk of blocks) {
     if (!/\b(?:Tj|TJ|['"])\b|\)\s*['"]/.test(blk)) continue;
     let cur = '';
+    const lastHex = blk.lastIndexOf('>');
     for (let i = 0; i < blk.length; i++) {
       const ch = blk[i];
       if (ch === '(') {
@@ -100,8 +113,8 @@ function textFromStream(content) {
         }
         cur += unescapePdfLiteral(raw);
       } else if (ch === '<' && blk[i + 1] !== '<') {
-        const end = blk.indexOf('>', i + 1);
-        if (end > i) {
+        if (lastHex > i) {
+          const end = blk.indexOf('>', i + 1);
           cur += decodePdfHex(blk.slice(i + 1, end));
           i = end;
         }
@@ -114,23 +127,37 @@ function textFromStream(content) {
   return lines.join('\n').replace(/[^\S\n]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
 }
 
+// Every "<<dict>> stream ... endstream" of the file, in order. The file is a person's upload of up to 5 MB, so each search goes on from
+// where the last one ended and stops when a part is missing: one pattern for the whole took 1.8 s on 12 KB of "<<>>stream" lines.
+export function* pdfStreams(raw) {
+  const head = />>\s*stream\r?\n/g;
+  for (let at = 0; ;) {
+    const open = raw.indexOf('<<', at);
+    if (open < 0) return;
+    head.lastIndex = open + 2;
+    const h = head.exec(raw);
+    if (!h) return;
+    const start = head.lastIndex, stop = raw.indexOf('endstream', start);
+    if (stop < 0) return;
+    // The line break before "endstream" is not part of the stream.
+    let end = stop;
+    if (end > start && raw[end - 1] === '\n') end--;
+    if (end > start && raw[end - 1] === '\r') end--;
+    yield { dict: raw.slice(open + 2, h.index), start, end };
+    at = stop + 'endstream'.length;
+  }
+}
+
 export async function extractPdfText(input) {
   const bytes = toBytes(input);
   if (!bytes.length) return '';
   const raw = decodeLatin1(bytes);
   if (!raw.startsWith('%PDF-')) return '';
   const parts = [];
-  const streamRe = /<<([\s\S]*?)>>\s*stream\r?\n([\s\S]*?)\r?\n?endstream/g;
-  let m;
-  while ((m = streamRe.exec(raw)) !== null) {
-    const dict = m[1];
-    const body = m[2];
-    const isFlate = /\/FlateDecode\b/.test(dict);
-    let textStream = body;
-    if (isFlate) {
-      const startOffset = m.index + m[0].indexOf(body);
-      const slice = bytes.subarray(startOffset, startOffset + body.length);
-      const inflated = await inflateFlate(slice);
+  for (const { dict, start, end } of pdfStreams(raw)) {
+    let textStream = raw.slice(start, end);
+    if (/\/FlateDecode\b/.test(dict)) {
+      const inflated = await inflateFlate(bytes.subarray(start, end));
       if (!inflated) continue;
       textStream = decodeLatin1(inflated);
     }

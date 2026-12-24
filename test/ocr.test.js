@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test';
 import { FLEET_KEY } from './fleet-key.js';
 import { deflateSync } from 'node:zlib';
-import { extractPdfText, isPdfFile, isPhotoFile } from '../src/ocr.js';
+import { extractPdfText, isPdfFile, isPhotoFile, pdfStreams } from '../src/ocr.js';
+import { cheap } from './cheap.js';
 import { parseOcrCommand } from 'flisk-connectors/client/ocr.js';
 import { OCR_PROMPT, VISION_MODELS, ocrForFiles } from '../src/see.js';
 import { cleanFiles, runTask } from '../src/loop.js';
@@ -224,5 +225,31 @@ describe('studio.ocr runs in chat, not in the Studio editor (Studio has no OCR)'
     expect(plugins).toContain('onOcr(p)');
     expect(app).toContain("c.cmd === 'ocr') return false;");
     expect(app).toContain('onOcr={');
+  });
+});
+
+describe('a PDF built to be slow', () => {
+  const found = (raw) => [...pdfStreams(raw)].map(({ dict, start, end }) => [dict, raw.slice(start, end)]);
+  test('the streams of a file are found as before', () => {
+    expect(found('<</A 1>>\nstream\r\nab\r\nendstream <</B>>stream\ncd\nendstream')).toEqual([['/A 1', 'ab'], ['/B', 'cd']]);
+    // The dictionary starts at the first "<<" and can hold others; only one line break before "endstream" is cut.
+    expect(found('<</P <</Q 1>> /R 2>> stream\nx\n\nendstream')).toEqual([['/P <</Q 1>> /R 2', 'x\n']]);
+    expect(found('<<>>stream\nendstream')).toEqual([['', '']]);
+    for (const none of ['', '<<', '<<>>', '<<>>stream\n', '<<>>streamx\nendstream', '>>stream\nendstream']) expect(found(none)).toEqual([]);
+  });
+  test('streams that never close, and dictionaries that never open one, cost next to nothing', () => {
+    for (const part of ['<<>>stream\n', '<<', '<<>>', '>>  ']) expect(cheap(() => found('<<' + part.repeat(50_000)))).toEqual([]);
+  });
+  test('text blocks and hex strings that never close cost next to nothing', async () => {
+    for (const part of ['BT ', '< ']) {
+      const pdf = new TextEncoder().encode(`%PDF-1.4\n<<>>stream\n${part.repeat(100_000)} (Hi) Tj\nendstream`);
+      const t0 = performance.now();
+      expect(await extractPdfText(pdf)).toBe('Hi');
+      expect(performance.now() - t0).toBeLessThan(300);
+    }
+  });
+  test('text outside a block that is closed is not read, a block that is not closed ends the reading', async () => {
+    const pdf = (body) => new TextEncoder().encode(`%PDF-1.4\n<<>>stream\n${body}\nendstream`);
+    expect(await extractPdfText(pdf('(no) Tj BT (one) Tj ET (no) Tj BT (two) Tj ET BT (no) Tj'))).toBe('one\ntwo');
   });
 });
