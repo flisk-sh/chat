@@ -200,7 +200,7 @@ export async function inlineLocal(html, pagePath, read) {
   const missing = [];
   const deferred = [];
   const load = async (href) => {
-    const path = dir + href.replace(/^\.?\//, '').replace(/[?#].*$/, '');
+    const path = dir + href.replace(/^\.?\//, '').split(/[?#]/, 1)[0];
     if (!files.has(path)) {
       const r = await read(path);
       files.set(path, r.error || r.data?.encoding !== 'utf8' ? null : r.data.content);
@@ -211,7 +211,7 @@ export async function inlineLocal(html, pagePath, read) {
   // A picture next to the page (the model saved cat.jpg and wrote <img src="cat.jpg">) goes into the page as data:
   // a published page is one file, so a picture left beside it would show as a broken image.
   const picture = async (src) => {
-    const path = dir + src.replace(/^\.\//, '').replace(/[?#].*$/, '');
+    const path = dir + src.replace(/^\.\//, '').split(/[?#]/, 1)[0];
     const type = IMAGE_TYPES[path.toLowerCase().match(/\.([a-z0-9]+)$/)?.[1]];
     const r = type ? await read(path) : { error: 'not a picture' };
     const content = r.error ? '' : r.data?.content;
@@ -434,12 +434,9 @@ function parseOne(text) {
   let s = unwrapName(String(text ?? '').trim()).trim();
 
   // Strip common tool-call / DSML / XML wrappers the free model sometimes emits.
-  s = s
-    .replace(/<\|DSML\|>[\s\S]*?<\|\/DSML\|>/gi, '')
-    .replace(/<\/?invoke[^>]*>/gi, '')
-    .replace(/<\/?parameter[^>]*>/gi, '')
-    .replace(/<\|[^|]+\|>/g, '')
-    .trim();
+  s = cutTags(s, TOOL_BLOCK, blocksEnd(s));
+  for (const tag of [/<\/?invoke[^>]*>/gi, /<\/?parameter[^>]*>/gi, /<\|[^|]+\|>/g]) s = cutTags(s, tag);
+  s = s.trim();
   s = unwrapName(s);
 
   const start = s.indexOf('{');
@@ -533,10 +530,22 @@ function parseOne(text) {
 // The last guard before a person reads an answer. Cuts model plumbing out of the text: a leftover {"say": ...} wrapper (also two of
 // them, or one nested in another), other action JSON (no words in it), and tool tags. Returns { text, changed, empty }.
 const PLUMBING_START = /^\s*(?:```(?:json)?\s*)?\{\s*"(say|run|write|read|publish|worker|image|site|shop|video|system|share|search|widget)(?:"|\s*:\s*[{["])/;
-const TOOL_TAGS = /<\|DSML\|>[\s\S]*?<\|\/DSML\|>|<\/?(?:invoke|parameter|tool_call|function_call)[^>]*>|<\|[^|]+\|>/gi;
+const TOOL_BLOCK = /<\|DSML\|>[\s\S]*?<\|\/DSML\|>/gi;
+const TOOL_TAG = /<\/?(?:invoke|parameter|tool_call|function_call)[^>]*>|<\|[^|]+\|>/gi;
+const TOOL_TAGS = new RegExp(`${TOOL_BLOCK.source}|${TOOL_TAG.source}`, 'gi');
+// Where the last block that is closed ends, 0 when there is none.
+function blocksEnd(s) {
+  let end = 0;
+  for (const m of s.matchAll(/<\|\/DSML\|>/gi)) end = m.index + m[0].length;
+  return end;
+}
+// Cuts `tag` out of the text up to `end`, where the last one can end. A start after that never closes, and looking for its end reads
+// the rest of the text again from each start: 40,000 characters of "<invoke" took 0.3 s.
+const cutTags = (s, tag, end = s.lastIndexOf('>') + 1) => s.slice(0, end).replace(tag, '') + s.slice(end);
 export function guardAnswer(text) {
   const orig = String(text ?? '');
-  let t = unwrapName(orig.replace(TOOL_TAGS, '').trim());
+  const blocks = blocksEnd(orig);
+  let t = unwrapName((orig.slice(0, blocks).replace(TOOL_TAGS, '') + cutTags(orig.slice(blocks), TOOL_TAG)).trim());
   // A bare JSON object with no "say" is plumbing, never words for a person.
   if (/^\s*\{/.test(t)) { try { const o = JSON.parse(t); if (o && typeof o === 'object' && !Array.isArray(o) && typeof o.say !== 'string') return { text: '', changed: true, empty: true }; } catch {} }
   for (let i = 0; i < 3 && PLUMBING_START.test(t); i++) {
@@ -551,16 +560,24 @@ export function guardAnswer(text) {
   return { text: t, changed: t !== orig.trim(), empty: !t };
 }
 
+// What closes a "say" goes: "}, a fence after it, and the space around them, each where it is there. Cut from the end: as a pattern
+// (/"?\s*\}?\s*$/) each space tries every way to share the run after it, and 20,000 spaces in a cut-off reply took minutes.
+function withoutClosing(body) {
+  let t = body.trimEnd();
+  if (t.endsWith('```')) t = t.slice(0, -3).trimEnd();
+  if (t.endsWith('}')) t = t.slice(0, -1).trimEnd();
+  return t.endsWith('"') ? t.slice(0, -1) : t;
+}
+
 // Pulls the words out of a broken {"say": "..."} reply. Returns null when the text is not a say action at all.
 export function salvageSay(s) {
   const m = /^\s*(?:```(?:json)?\s*)?\{\s*"say(?:"\s*:\s*"?)?/.exec(s);
   if (!m) return null;
   if (s.split('"say"').length > 2) return null; // two answers in one reply stay as written
-  let body = s.slice(m[0].length);
+  const body = s.slice(m[0].length);
   if (!/"say"\s*:/.test(m[0])) return { type: 'bad', text: s, why: 'That reply was cut off before any words. Answer again as {"say": "..."}.' };
-  body = body.replace(/\s*```\s*$/, '').replace(/"?\s*\}?\s*$/, '');
-  const text = body
-    .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(parseInt(h, 16)))
+  const text = withoutClosing(body)
+    .replace(/\\u([0-9a-fA-F]{4})/g, (_, h) => String.fromCharCode(Number.parseInt(h, 16)))
     .replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\(["\\/])/g, '$1')
     .trim();
   if (!text) return { type: 'bad', text: s, why: 'That reply had no words. Answer again as {"say": "..."}.' };

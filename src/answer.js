@@ -5,7 +5,7 @@ import { SAFETY, fence } from './safety.js';
 // Auth: Authorization: Bearer <X_BOT_KEY>. Unset key = endpoint answers 404, like /api/admin/runs.
 import { KIT_GUIDE, KIT_MARK } from './kit.js';
 import { imageUrls } from './see.js';
-import { stripUi, takeReplyUi } from './openui-text.js';
+import { linkWords, stripUi, takeReplyUi } from './openui-text.js';
 export const ANSWER_PER_DAY = 500;
 export const ANSWER_PER_ASKER_PER_DAY = 40;
 export const MAX_QUESTION = 500;
@@ -61,7 +61,7 @@ export function postable(raw) {
   if (t.startsWith('{')) {
     try { const o = JSON.parse(t); t = String(o.say || o.answer || o.text || o.reply || '').trim() || t; } catch {}
   }
-  t = stripUi(t).replace(/```[\s\S]*?```/g, ' ').replace(/\[([^\]]+)\]\([^)]*\)/g, '$1').replace(/https?:\/\/\S+/g, '').replace(/[*_#>|`~]/g, '').replace(/@/g, '@​').replace(/\s+/g, ' ').trim();
+  t = stripUi(t).replace(/```[\s\S]*?```/g, ' ').replace(/\[([^\]]+)(?:\](?:\([^)]*(\)|$))?|$)/g, linkWords).replace(/https?:\/\/\S+/g, '').replace(/[*_#>|`~]/g, '').replace(/@/g, '@​').replace(/\s+/g, ' ').trim();
   if (t.length <= MAX_ANSWER) return t;
   const cut = t.slice(0, MAX_ANSWER - 1);
   const stop = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));

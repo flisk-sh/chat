@@ -85,7 +85,15 @@ export async function mcpCall(fetchImpl, base, tool, args) {
 
 // The site name under a result, and the snippet without the date and "Read more" the search engine adds around it.
 const hostOf = (u) => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch { return ''; } };
-const snippetOf = (t) => clip(String(t || '').replace(/^[A-Z][a-z]{2} \d{1,2}, \d{4}\s*[·-]\s*/, '').replace(/\s*(…|\.\.\.)?\s*Read more\s*$/i, '').trim(), 200);
+export const snippetOf = (t) => clip(withoutReadMore(String(t || '').replace(/^[A-Z][a-z]{2} \d{1,2}, \d{4}\s*[·-]\s*/, '')), 200);
+// "Words … Read more" as "Words". Read from the end: a pattern with a space run on each side of the dots tries every way to share a long
+// run between them, from every space.
+function withoutReadMore(s) {
+  const t = s.trimEnd();
+  if (!/^read more$/i.test(t.slice(-9))) return s;
+  const words = t.slice(0, -9).trimEnd();
+  return words.endsWith('…') ? words.slice(0, -1) : words.endsWith('...') ? words.slice(0, -3) : words;
+}
 
 async function runSearch(req, { env, fetchImpl, login }) {
   if (req.cmd !== 'web-search') return fail('Say "search the web for ..." and what to look for.');

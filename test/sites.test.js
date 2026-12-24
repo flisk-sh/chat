@@ -5,6 +5,7 @@ import { BROWSER_NOTE } from '../src/browserpod.js';
 import { contrast } from '../src/colour.js';
 import { ACCENTS, accentColours, SITE_HELP, cleanSite, groundPortfolio, LAYOUTS, money, noContacts, photoPrompt, renderSite } from '../src/sites.js';
 import { withPageLang } from '../src/lang.js';
+import { cheap } from './cheap.js';
 import { PHOTOS_PER_DAY, PHOTOS_PER_LOGIN, pollinationsPhoto, sitePhoto } from '../src/photo.js';
 
 const PHOTO = `data:image/jpeg;base64,${'A'.repeat(800 * 1024)}`;
@@ -746,4 +747,20 @@ test('a quiz and an app take the colour asked for', () => {
   const red = renderSite(cleanSite({ ...app, blueprint: 'inventory', accent: '#ff0000' }));
   expect(red).toContain('--accent:#');
   expect(red).not.toBe(renderSite(cleanSite({ ...app, blueprint: 'inventory' })));
+});
+
+test('an e-mail address is taken out wherever it stands, and a word without one stays', () => {
+  for (const [text, left] of [
+    ['Write to ana.b@shop.co.uk today', 'Write to  today'],
+    ['(x@y.com)', '()'],
+    ['a@b.com9c@d.org', ''],
+    ['a@b@c.de', 'a@'],
+    ['me@home, a@b.c and @flisk', 'me@home, a@b.c and @flisk'],
+    ['"ana@x.si"', '""'],
+  ]) expect([text, noContacts(text)]).toEqual([text, left]);
+});
+
+test('a very long word from the model costs next to nothing', () => {
+  for (const part of ['a', 'a.a1', '@a', 'a@a.', '1', '1 '])
+    cheap(() => cleanSite({ layout: 'landing', title: 'A', about: part.repeat(100_000 / part.length) }));
 });

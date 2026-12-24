@@ -51,12 +51,19 @@ try {
   let ready = false;
   for (let i = 0; i < 240 && !ready && driver.exitCode === null; i++) { ready = await fetch(`http://localhost:${DRIVER}/status`).then((r) => r.ok, () => false); if (!ready) await Bun.sleep(500); }
   if (!ready) throw new Error(`safaridriver did not answer in two minutes (exit code ${driver.exitCode})`);
-  // Just after the start of the simulator Safari may be too slow for the first session.
-  const start1 = () => call('POST', '/session', {capabilities: {alwaysMatch: {browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.UDID}}});
-  const made = await start1().catch((e) => { console.log('second try:', e.message.slice(0, 120)); return start1(); });
+  // A simulator that has just started is sometimes too slow for Safari: ask again, twice at most.
+  let made;
+  for (let i = 0; !made; i++) {
+    try { made = await call('POST', '/session', {capabilities: {alwaysMatch: {browserName: 'safari', platformName: 'iOS', 'safari:useSimulator': true, 'safari:deviceUDID': process.env.UDID}}}); }
+    catch (e) { if (i === 2 || !/timed out/i.test(e.message)) throw e; console.log('Safari did not start, asked again: ' + e.message.slice(0, 120)); }
+  }
   session = '/session/' + made.sessionId;
   const js = (fn) => call('POST', session + '/execute/sync', {script: `return (${fn})()`, args: []});
-  const until = async (what, fn) => { for (let i = 0; i < 180; i++) { if (await js(fn)) return; await Bun.sleep(1000); } await shot('stuck'); throw new Error('never on the screen: ' + what); };
+  const until = async (what, fn) => { for (let i = 0; i < 180; i++) { if (await js(fn)) return; await Bun.sleep(1000); }
+    // What is there in its place: the log is often all that a person can open.
+    await shot('stuck').catch(() => {});
+    console.log('STUCK ' + JSON.stringify(await js(() => ({size: innerWidth + 'x' + innerHeight, focus: document.activeElement?.outerHTML.slice(0, 160), dialogs: [...document.querySelectorAll('dialog')].map((d) => [d.open, d.className.slice(0, 40), d.querySelectorAll('button').length]), popovers: [...document.querySelectorAll('[popover]')].filter((p) => p.matches(':popover-open')).map((p) => p.innerText.slice(0, 80)), openers: [...document.querySelectorAll('.astryx-chat-composer button[aria-haspopup]')].map((b) => { const r = b.getBoundingClientRect(); return [b.getAttribute('aria-label'), b.getAttribute('aria-expanded'), Math.round(r.left), Math.round(r.top)]; })}))));
+    throw new Error('never on the screen: ' + what); };
   const shot = async (name) => writeFileSync(join(out, `${shotName}-${name}.png`), Buffer.from(await call('GET', session + '/screenshot'), 'base64'));
   const press = async (css) => { const el = await call('POST', session + '/element', {using: 'css selector', value: css}); await call('POST', `${session}/element/${Object.values(el)[0]}/click`, {}); };
 
