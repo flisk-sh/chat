@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Sends the ten pages through the real chat and scores the answers (docs/adr/0012).
-//   node evals/homework/run.mjs [--url=https://chat.flisk.si] [--only=pendulum,dark] [--answers=folder] [--save]
+//   node evals/homework/run.mjs [--url=https://chat.flisk.si] [--only=pendulum,dark,all-ten] [--answers=folder] [--save]
 // Two pages go in one question, so a run costs a guest 7 of the 10 free answers of a day: 5 questions, the follow-up of the pendulum
 // lab, and all ten pages at once. --save writes result.json when everything was run.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -21,7 +21,7 @@ async function ask(task, pages, extra = {}) {
   cookie ||= (res.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
   const events = (await res.text()).trim().split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
   const of = (type) => events.filter((e) => e.type === type);
-  const answer = of('answer').at(-1)?.text || '', detail = of('error')[0]?.detail || '', error = of('error')[0]?.error || (res.ok ? '' : `HTTP ${res.status} ${events[0]?.error || ''}`);
+  const answer = of('answer').at(-1)?.text || '', detail = of('error')[0]?.detail || '', error = of('error')[0]?.error || (!res.ok ? `HTTP ${res.status} ${events[0]?.error || ''}` : of('done').length ? '' : `the answer broke off after ${events.length} events, the last one is "${events.at(-1)?.type}"`);
   const out = { answer, error, model: of('model').at(-1)?.name || '', rerouted: of('reroute').map((e) => e.text), seconds: Math.round((Date.now() - t0) / 1000) };
   console.log(`${pages.map((p) => p.id).join(' + ')}: ${out.model || 'no model'}, ${out.seconds} s${error ? `, ERROR ${error}${detail ? ` [${detail}]` : ''}` : ''}${out.rerouted.length ? ` (${out.rerouted.join('; ')})` : ''}`);
   if (dir) { mkdirSync(dir, { recursive: true }); writeFileSync(`${dir}/${extra.name || pages.map((p) => p.id).join('-').slice(0, 60)}.md`, `${answer}\n${error}`); }
@@ -45,7 +45,7 @@ await Promise.all([0, 1, 2].map(async (n) => {
     if (lab && r.answer) add(FOLLOW_UP, await ask(FOLLOW_UP.task, pair, { name: 'follow-up', homework: { again: true }, history: [{ role: 'user', content: task }, { role: 'assistant', content: r.answer }] }));
   }
 }));
-if (!only) {
+if (!only || only.includes('all-ten')) {
   const r = await ask(task, PAGES, { name: 'all-ten' });
   const parts = PAGES.map((p) => scorePage(p, r.answer));
   scores.push({ id: 'all ten at once', right: parts.reduce((n, s) => n + s.right, 0), of: parts.reduce((n, s) => n + s.of, 0), missed: parts.flatMap((s) => s.missed.map((m) => `${s.id}: ${m}`)), invented: parts.some((s) => s.invented), language: parts[0].language, model: r.model, ...(r.error ? { error: r.error } : {}) });

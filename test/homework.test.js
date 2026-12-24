@@ -151,11 +151,11 @@ describe('the free models that see', () => {
   const messages = [{ role: 'user', content: [{ type: 'text', text: 'x' }] }];
   test('a busy one is skipped, and the page hears about it', async () => {
     const asked = [], notes = [];
-    const see = photoModel({ OPENROUTER_KEY: 'k'.repeat(20) }, async (_u, init) => { const b = JSON.parse(init.body); asked.push([b.model, b.max_tokens]); return asked.length === 1 ? Response.json({ error: { message: 'rate limit', code: 429 } }, { status: 429 }) : ok('hi'); });
+    const see = photoModel({ OPENROUTER_KEY: 'k'.repeat(20) }, async (_u, init) => { const b = JSON.parse(init.body); asked.push([b.model, b.max_tokens, b.reasoning?.effort]); return asked.length === 1 ? Response.json({ error: { message: 'rate limit', code: 429 } }, { status: 429 }) : ok('hi'); });
     const r = await see(messages, { onReroute: (t) => notes.push(t) });
     expect(r).toMatchObject({ text: 'hi', by: PHOTO_MODELS[1] });
-    expect(asked).toEqual([[PHOTO_MODELS[0], 8000], [PHOTO_MODELS[1], 8000]]);
-    expect(notes).toEqual(['gemma-4-31b-it is busy, switching to gemma-4-26b-a4b-it']);
+    expect(asked).toEqual([['particle-ai/particle-1:free', 24000, 'low'], ['google/gemma-4-31b-it:free', 8000, undefined]]);
+    expect(notes).toEqual(['particle-1 is busy, switching to gemma-4-31b-it']);
   });
   const busy = () => Response.json({ error: { message: 'temporarily rate-limited upstream', code: 429 } }, { status: 429 });
   const env = { OPENROUTER_KEY: 'k'.repeat(20) };
