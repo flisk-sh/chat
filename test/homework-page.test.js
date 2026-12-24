@@ -29,6 +29,9 @@ test('one photo may be big, ten together stay in the budget, however they are pi
 
 const USAGE = [{key: 'pictures', used: 0, limit: 6}, {key: 'tasks', used: 10, limit: 10}, {key: 'talk', used: 0, limit: 30}, {key: 'computer', used: 0, limit: 10}];
 
+// The shared Flisk bar is 65px high on a phone. Without it the tests saw a title that a person did not (docs/DESIGN.md).
+const BAR = `(function go(){if(!document.body)return setTimeout(go,10);const d=document.createElement('div');d.style.cssText='height:65px;position:relative;z-index:2147483000;background:#123';document.body.prepend(d);})()`;
+
 // The page as the server gives it, with only /api/ answered here.
 async function open(browser, path, lang, reply, homework = '1', viewport = null) {
   const env = {PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', HOMEWORK: homework};
@@ -38,6 +41,7 @@ async function open(browser, path, lang, reply, homework = '1', viewport = null)
   const sent = [];
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
+    if (url.href === 'https://flisk.si/assets/bar.js') return route.fulfill({contentType: 'text/javascript', body: BAR});
     if (url.origin !== ORIGIN) return route.abort();
     if (url.pathname === '/api/run') { sent.push(route.request().postDataJSON()); await reply.wait; return route.fulfill({contentType: 'application/x-ndjson', body: reply.now}); }
     if (url.pathname === '/settings/data') return route.fulfill({json: {usage: USAGE}});
@@ -215,6 +219,20 @@ test.skipIf(skip)('an answer can be read on a phone: the whole width, each step 
     await page.getByText('📎 3').waitFor();
   } finally { await browser.close(); }
 }, 40000);
+
+test.skipIf(skip)('on every phone the title of the first screen is whole, below the Flisk bar and the top bar', async () => {
+  const browser = await chromium.launch(LAUNCH);
+  try {
+    for (const [width, height] of [[375, 547], [393, 659], [320, 568], [390, 844]]) for (const path of ['/uk/', '/uk/?homework=try']) {
+      const {page} = await open(browser, path, 'uk-UA', {now: ''}, '0', {width, height});
+      await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--fbar') === '65px');
+      await page.waitForTimeout(300);
+      const got = await page.evaluate(() => { const at = (css) => document.querySelector(css).getBoundingClientRect(); return {bar: at('.chat-head').bottom, title: at('.greet').top, end: at('.greet').bottom, first: at('.start button').bottom, box: at('.astryx-chat-composer').top}; });
+      expect([width, height, path, got.title >= got.bar, got.end < got.box, got.first <= got.box]).toEqual([width, height, path, true, true, true]);
+      await page.close();
+    }
+  } finally { await browser.close(); }
+}, 60000);
 
 test('lines stay lines, and Markdown stays Markdown', () => {
   expect(keepLines('a = 1\nb = 2\n\nc')).toBe('a = 1  \nb = 2\n\nc');
