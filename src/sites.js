@@ -84,7 +84,9 @@ export function groundPortfolio(spec, task = '') {
   };
 }
 
-const EMAIL = /[^\s@<>()"']+@[^\s@<>()"']+\.[a-z]{2,}/gi;
+// A word, and the "@host.tld" after it if there is one. The word is taken whole either way: a pattern that needs the "@" tries again from
+// each letter of a word without one, and 20,000 letters took 450 ms.
+const EMAIL = /[^\s@<>()"']+(@[^\s@<>()"']+\.[a-z]{2,})?/gi;
 const NUMBER_RUN = /\(?\+?\d+(?:[ .\t-]+\d+|\)[ .\t-]+\d+)*\)?/g;
 const PHONE_LABEL = /\b(?:call|tel(?:ephone)?|phone|mobile|fax|whatsapp)\s*[:.]?\s*$/i;
 const PHONE_FORMAT = /^(?:\(\d{2,4}\)[ .\t-]*\d|\d{3}[ .\t-]+\d{3}[ .\t-]+\d{4}$|0\d{1,3}(?:[ .\t-]+\d+){1,3}$|\d{9,}$)/;
@@ -101,7 +103,7 @@ function validIsbn(digits, trailing) {
   return checksum.reduce((sum, digit) => sum + digit, 0) % 11 === 0;
 }
 
-export const noContacts = (s) => s.replace(EMAIL, '').replace(NUMBER_RUN, (number, at, text) => {
+export const noContacts = (s) => s.replace(EMAIL, (word, host) => (host ? '' : word)).replace(NUMBER_RUN, (number, at, text) => {
   const digits = number.replace(/\D/g, '');
   if (digits.length < 9) return number;
   const before = text.slice(Math.max(0, at - 24), at);
@@ -288,7 +290,7 @@ function renderAbout(text) {
 }
 
 const rgba = (hex, a) => {
-  const n = parseInt(hex.slice(1), 16);
+  const n = Number.parseInt(hex.slice(1), 16);
   return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`;
 };
 const pad = (i) => String(i + 1).padStart(2, '0');
