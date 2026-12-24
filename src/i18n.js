@@ -146,7 +146,7 @@ export const UK = {
   "Solve it for me": "Розв'яжіть за мене",
   "Show two ways": "Покажіть два способи",
   "Solve it with me": "Розв'яжімо разом",
-  "Photos kept for your next question": "Фото збережено для наступного питання",
+  "Photos kept for your next question": "Фото збережено для запитань",
   "Close message": "Закрити повідомлення",
   "Edit and resend": "Змінити й надіслати знову",
   "Send again": "Надіслати ще раз",
@@ -353,6 +353,7 @@ export const UK = {
 
 // Strings with a number or a name in them.
 export const UK_PATTERNS = [
+  [/^Photo (\d+)$/, (m) => `Фото ${m[1]}`],
   [/^Photos received: (\d+)\. Waiting for the AI$/, (m) => `Фото отримано: ${m[1]}. Чекаю на ШІ`],
   [/^Answered by (.+) · switched model (\d+) times?$/, (m) => `Відповідає ${m[1]} · змін моделі: ${m[2]}`],
   [/^part (\d+) of (\d+)$/, (m) => `частина ${m[1]} з ${m[2]}`],

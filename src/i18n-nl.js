@@ -877,6 +877,7 @@ export const NL = {
 };
 
 export const NL_PATTERNS = [
+  [/^Photo (\d+)$/, (m) => `Foto ${m[1]}`],
   [/^Photos received: (\d+)\. Waiting for the AI$/, (m) => `Foto’s ontvangen: ${m[1]}. Wachten op de AI`],
   [/^(.+) is busy, switching to (.+)$/, (m) => `${m[1]} is bezet, overschakelen naar ${m[2]}`],
   [/^Every free model is busy, trying again in (\d+) s$/, (m) => `Alle gratis modellen zijn bezet, nieuwe poging over ${m[1]} s`],

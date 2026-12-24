@@ -1,3 +1,4 @@
+import { trimSlashes } from './trim-slashes.js';
 import { parse as parseJs } from 'acorn';
 import { talkMessages } from './voice.js';
 import { asksWeather, weatherNote } from './weather.js';
@@ -705,7 +706,7 @@ export function noteDeadLinks(text, hadComputer) {
 
 // One address, however it is spelled: host in lower case, no #fragment, no trailing slash.
 export function webKey(url) {
-  try { const u = new URL(String(url)); u.hash = ''; return (u.origin + u.pathname.replace(/\/+$/, '') + u.search).toLowerCase(); } catch { return String(url).trim().toLowerCase(); }
+  try { const u = new URL(String(url)); u.hash = ''; return (u.origin + trimSlashes(u.pathname) + u.search).toLowerCase(); } catch { return String(url).trim().toLowerCase(); }
 }
 
 export function cleanHistory(history) {

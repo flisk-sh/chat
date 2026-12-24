@@ -922,6 +922,7 @@ const part = (s) => (typeof window !== 'undefined' && window.__t ? window.__t(s)
 
 export const ZH_HELPERS = { dur, part };
 export const ZH_PATTERNS = [
+  [/^Photo (\d+)$/, (m) => `照片 ${m[1]}`],
   [/^Photos received: (\d+)\. Waiting for the AI$/, (m) => `已收到 ${m[1]} 张照片，正在等待 AI`],
   [/^Answered by (.+) · switched model (\d+) times?$/, (m) => `由 ${m[1]} 回答 · 切换模型 ${m[2]} 次`],
   [/^part (\d+) of (\d+)$/, (m) => `第 ${m[1]} 部分，共 ${m[2]} 部分`],

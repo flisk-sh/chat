@@ -16,20 +16,26 @@ const USAGE = {usage: [{key: 'pictures', used: 0, limit: 6}, {key: 'tasks', used
 
 let server;
 if (!address) {
-  const env = {PUBLIC_ORIGIN: `http://localhost:${PORT}`, SESSION_SECRET: 'test-only', HOMEWORK: '0'};
+  const env = {PUBLIC_ORIGIN: `https://localhost:${PORT}`, SESSION_SECRET: 'test-only', HOMEWORK: '0'};
   const cookie = (await makeSession(env, newAnonLogin())).split(';')[0];
   server = Bun.serve({port: PORT, async fetch(req) {
     const path = new URL(req.url).pathname;
     if (path === '/settings/data') return Response.json(USAGE);
     if (path.startsWith('/api/')) return Response.json({});
     // Asked as https, as Cloudflare does: a plain http request is sent on to an https address, which this small server does not have.
-    const res = await handle(new Request(req.url.replace('http:', 'https:'), {headers: {cookie}}), env, {fetchImpl: async () => Response.json({})});
+    // Chat sends http to https, so it is told that the page came by https. Until 2026-12-24 every run got that redirect and no page.
+    const res = await handle(new Request(req.url.replace(/^http:/, 'https:'), {headers: {cookie}}), env, {fetchImpl: async () => Response.json({})});
     const headers = new Headers(res.headers);
     headers.delete('content-security-policy'); headers.delete('strict-transport-security');
     return new Response(res.body, {status: res.status, headers});
   }});
 }
-const page = address || `http://localhost:${PORT}/uk/?homework=try`;
+const OWN = `http://localhost:${PORT}/uk/?homework=try`;
+const page = address || OWN;
+if (server) {
+  const own = await fetch(OWN, {redirect: 'manual'});
+  if (own.status !== 200) throw new Error(`the test server gives ${own.status} ${own.headers.get('location') || ''} in place of the page`);
+}
 
 const driver = Bun.spawn(['safaridriver', '-p', String(DRIVER)], {stdout: 'inherit', stderr: 'inherit'});
 const call = async (method, path, body) => {

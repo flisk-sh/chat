@@ -52,7 +52,7 @@ test('3 writes and a publish are 4 action rows plus one model row, however often
 
 test('the page draws the rows through toolRows and the live line through liveStatus', () => {
   const app = readFileSync(new URL('../web/src/App.jsx', import.meta.url), 'utf8');
-  expect(app).toContain('calls={toolRows(t.steps).map(');
+  expect(app).toContain('calls={toolRows(steps).map(');
   expect(app).toContain('{busy && i === runAt && <LiveStatus t={x.t} />}');
   expect(app).toContain('{liveStatus(t, now).map((part, i) =>');
 });
@@ -79,6 +79,8 @@ test('homework: the server says what it is doing, and the headings say which par
   expect(at(t, 70)).toEqual(['Writing the solution', '70 s']);
   t = applyEv(t, { type: 'delta', text: '\n## 1. Мета\nтекст\n1. крок\n\n## 2. Таблиця\n' });
   expect(at(t, 90)).toEqual(['Writing the solution', 'part 2 of 3', '90 s']);
+  // A point under a part is not a part.
+  expect(partOf('1. Мета\n   1. крок\n2. Таблиця\n\n## 1. Мета\n')).toBe('part 1 of 2');
   expect(partOf('Одразу розв’язок\n## Завдання 1\n')).toBe('part 1');
   t = applyEv(applyEv(t, { type: 'retry' }), { type: 'reroute', text: 'a is busy, switching to b' });
   expect(at(t, 95)).toEqual(['a is busy, switching to b', '95 s']);

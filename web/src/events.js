@@ -116,11 +116,11 @@ export function podProgress(startedAt, now = Date.now()) {
   return {pct, text: pct + '%' + (left > 0 ? ' · about ' + left + 's left' : ' · taking longer than usual, still starting')};
 }
 
-// "part 2 of 6": the headings that are written, out of the numbered list the solution starts with.
+// "part 2 of 6": the headings that are written, out of the numbered list the solution starts with (its own lines, not the points under one).
 export function partOf(text) {
   const at = text.search(/^## /m);
   if (at < 0) return '';
-  const done = (text.match(/^## /gm) || []).length, all = (text.slice(0, at).match(/^\s*\d+[.)] /gm) || []).length;
+  const done = (text.match(/^## /gm) || []).length, all = text.slice(0, at).split('\n').filter((l) => /^\d{1,3}[.)] /.test(l)).length;
   return 'part ' + done + (all >= done ? ' of ' + all : '');
 }
 

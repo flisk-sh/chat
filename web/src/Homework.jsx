@@ -27,6 +27,9 @@ export const isPage = (f) => !!(f && f.b64 && PHOTO_TYPE.test(f.type || ''));
 // The words a press sends when the box is empty, in the language of the page.
 export const wayWords = (way) => { const t = globalThis.window?.__t; return (t && t(WAY_NAMES[way])) || WAY_NAMES[way]; };
 
+// Translated here, so that its remove button is called "Видалити Фото 1" and not "Видалити Photo 1".
+export const pageName = (n) => { const t = globalThis.window?.__t; return (t && t('Photo ' + n)) || 'Photo ' + n; };
+
 // `tokens` are the attached files: beside the message box ten of them would push the answer modes out of their row on a phone.
 export function HomeworkBar({tokens, isTry, onPick}) {
   return (
