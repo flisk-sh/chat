@@ -1,4 +1,4 @@
-import {hasUi, plainAnswer} from '../../src/openui-text.js';
+import {hasUi, linkWords, plainAnswer} from '../../src/openui-text.js';
 
 // Pure helpers for the list of past chats (rename, pin, duplicate, delete with undo). No React and no storage here, so
 // they can be tested directly; App.jsx calls loadChats/saveChats around them. A chat is
@@ -73,7 +73,7 @@ export function restoreChat(list, chat, index) {
 
 // What "Quote in message" puts in the box: the answer without Markdown marks, cut to one short quoted line.
 export function quoteText(text, max = 200) {
-  const plain = plainAnswer(text || '').replace(/```[\s\S]*?```/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
+  const plain = plainAnswer(text || '').replace(/```[\s\S]*?```/g, ' ').replace(/\[([^\]]*)(?:\](?:\([^)]*(\)|$))?|$)/g, linkWords).replace(/[*_`#>]/g, '').replace(/\s+/g, ' ').trim();
   if (!plain) return '';
   const cut = plain.length > max ? plain.slice(0, max).replace(/\s+\S*$/, '') + '…' : plain;
   return '> ' + cut + '\n\n';
@@ -96,7 +96,7 @@ export function groupChats(list, now = Date.now()) {
 const SECRET_WORD = /^(?:\w*(?:password|passwd|passcode|passphrase)\w*|(?:user|new|old|my)?pass|pwd|\w*secret(?:s|key)?|(?:access|api|auth|refresh|bearer|bot|session)?token|cvv2?|cvc2?|(?:user)?iban|(?:user)?ssn)$/;
 const SECRET_NAME = /^cards?$|(?:credit|debit)card|card(?:number|num|no$|holder|expiry|expiration|pin|cvv|cvc|details)|apikey|passport(?:number|num|no$|id$)/;
 const looksSecret = (key) => {
-  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z]+)([A-Z][a-z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').replace(/([A-Z])(?=[A-Z][a-z])/g, '$1 ').toLowerCase().split(/[^a-z]+/).filter(Boolean);
   return words.some((w) => SECRET_WORD.test(w)) || SECRET_NAME.test(words.join(''));
 };
 export function cleanState(value) {

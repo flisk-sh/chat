@@ -29,7 +29,7 @@ const inPage = () => {
     const label = (el.getAttribute("aria-label") || el.innerText || el.placeholder || el.id || el.tagName).trim().slice(0, 30);
     const tag = el.tagName.toLowerCase();
     const isText = tag === "input" || tag === "textarea" || el.isContentEditable;
-    if (isText && parseFloat(cs.fontSize) < 16) res.zoom.push(`${tag} "${label}" ${cs.fontSize}`);
+    if (isText && Number.parseFloat(cs.fontSize) < 16) res.zoom.push(`${tag} "${label}" ${cs.fontSize}`);
     if (tag !== "a" || !el.closest("p,li")) if (r.width < 40 || r.height < 40) res.tiny.push(`${tag} "${label}" ${Math.round(r.width)}x${Math.round(r.height)}`);
     if (r.right > vw + 1 || r.left < -1) res.offscreen.push(`${tag} "${label}" l=${Math.round(r.left)} r=${Math.round(r.right)}`);
     const cx = Math.min(Math.max(r.left + r.width / 2, 0), vw - 1), cy = r.top + r.height / 2;

@@ -38,9 +38,10 @@ export function ChatRow({chat, selected, nameMatch, onOpen, onRename, onPin, onD
 
   if (editing) {
     return (
-      <div ref={box} style={{padding: '2px 8px'}}
-        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEditing(false); } }}>
-        <TextInput label="Chat name" isLabelHidden size="sm" value={draft} onChange={setDraft} onBlur={() => setEditing(false)} placeholder="Name this chat (Enter saves, Esc cancels)" />
+      <div ref={box} style={{padding: '2px 8px'}}>
+        <TextInput label="Chat name" isLabelHidden size="sm" value={draft}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEditing(false); } }}
+          onChange={setDraft} onBlur={() => setEditing(false)} placeholder="Name this chat (Enter saves, Esc cancels)" />
       </div>
     );
   }
