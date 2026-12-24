@@ -877,6 +877,7 @@ export const AR = {
 };
 
 export const AR_PATTERNS = [
+  [/^Photo (\d+)$/, (m) => `صورة ${m[1]}`],
   [/^Photos received: (\d+)\. Waiting for the AI$/, (m) => `الصور المستلمة: ${m[1]}. في انتظار الذكاء الاصطناعي`],
   [/^(.+) is busy, switching to (.+)$/, (m) => `${m[1]} مشغول، ننتقل إلى ${m[2]}`],
   [/^Every free model is busy, trying again in (\d+) s$/, (m) => `كل النماذج المجانية مشغولة، نحاول مجددًا بعد ${m[1]} ث`],

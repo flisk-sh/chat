@@ -877,6 +877,7 @@ export const ES = {
 };
 
 export const ES_PATTERNS = [
+  [/^Photo (\d+)$/, (m) => `Foto ${m[1]}`],
   [/^Photos received: (\d+)\. Waiting for the AI$/, (m) => `Fotos recibidas: ${m[1]}. Esperando a la IA`],
   [/^(.+) is busy, switching to (.+)$/, (m) => `${m[1]} está ocupado, cambiando a ${m[2]}`],
   [/^Every free model is busy, trying again in (\d+) s$/, (m) => `Todos los modelos gratuitos están ocupados, nuevo intento en ${m[1]} s`],

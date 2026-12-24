@@ -309,6 +309,7 @@ export const HI = {
 };
 
 export const HI_PATTERNS = [
+  [/^Photo (\d+)$/, (m) => `फ़ोटो ${m[1]}`],
   [/^Photos received: (\d+)\. Waiting for the AI$/, (m) => `मिली फ़ोटो: ${m[1]}. AI का इंतज़ार है`],
   [/^(.+) is busy, switching to (.+)$/, (m) => `${m[1]} व्यस्त है, ${m[2]} पर जा रहे हैं`],
   [/^Every free model is busy, trying again in (\d+) s$/, (m) => `सभी मुफ़्त मॉडल व्यस्त हैं, ${m[1]} सेकंड में फिर कोशिश`],
