@@ -12,8 +12,9 @@ export const PHOTO_MODELS = ['particle-ai/particle-1:free', 'google/gemma-4-31b-
 // Particle-1 thinks before it writes, and that took two to three minutes for two pages. It is asked to think less, and its thinking
 // counts as tokens, so it gets more of them.
 const EXTRA = { 'particle-ai/particle-1:free': { maxTokens: 24_000, reasoning: { effort: 'low' } } };
-// A queue at a free model is short: the models that said "later" are asked again after the first wait, then Workers AI, then once more.
-export const PHOTO_WAITS = [5000, 15000];
+// A queue at a free model is short: the models that said "later" are asked again after the first wait, then Workers AI, then three
+// times more. 20 s in all was too little: on 2026-12-24 a question that got "busy" was often answered a minute later.
+export const PHOTO_WAITS = [5000, 15000, 30_000, 30_000];
 // "Later", and not "no more today": the account's daily share of free answers does not come back in seconds.
 const askAgain = (r) => !r.timedOut && !/per.?day|daily/i.test(r.error) && (r.kind === 'limit' || r.kind === 'provider');
 export const PHOTO_WORKERS_AI = '@cf/google/gemma-4-26b-a4b-it';

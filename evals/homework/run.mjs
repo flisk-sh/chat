@@ -15,7 +15,7 @@ let cookie = '';
 async function ask(task, pages, extra = {}) {
   const t0 = Date.now();
   const res = await fetch(`${url}/api/run`, {
-    method: 'POST', signal: AbortSignal.timeout(300_000), headers: { 'content-type': 'application/json', origin: url, cookie, 'user-agent': 'flisk-chat-homework-eval' },
+    method: 'POST', signal: AbortSignal.timeout(420_000), headers: { 'content-type': 'application/json', origin: url, cookie, 'user-agent': 'flisk-chat-homework-eval' },
     body: JSON.stringify({ ai: { ai: 'wolf' }, task, files: pages.map(file), ...extra, homework: { way: 'solve', ui: 'uk', trial: true, ...extra.homework } }),
   });
   cookie ||= (res.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
@@ -34,17 +34,13 @@ const scores = [], models = new Set();
 const add = (page, r) => { const s = { ...scorePage(page, r.answer), model: r.model, ...(r.error ? { error: r.error } : {}) }; scores.push(s); if (r.model) models.add(r.model); return s; };
 const pairs = [];
 for (let i = 0; i < pages.length; i += 2) pairs.push(pages.slice(i, i + 2));
-// Three questions at a time: a free model that is asked for everything at once only answers "too many requests".
-const rest = pairs.slice();
-await Promise.all([0, 1, 2].map(async (n) => {
-  for (let pair; (pair = rest.shift());) {
-    if (n && !cookie) await new Promise((r) => setTimeout(r, 1500 * n));
-    const r = await ask(task, pair);
-    for (const p of pair) add(p, r);
-    const lab = pair.find((p) => p.id === FOLLOW_UP.after);
-    if (lab && r.answer) add(FOLLOW_UP, await ask(FOLLOW_UP.task, pair, { name: 'follow-up', homework: { again: true }, history: [{ role: 'user', content: task }, { role: 'assistant', content: r.answer }] }));
-  }
-}));
+// One question at a time, as a person asks. Three at once made the free models refuse two of them (2026-12-24).
+for (const pair of pairs) {
+  const r = await ask(task, pair);
+  for (const p of pair) add(p, r);
+  const lab = pair.find((p) => p.id === FOLLOW_UP.after);
+  if (lab && r.answer) add(FOLLOW_UP, await ask(FOLLOW_UP.task, pair, { name: 'follow-up', homework: { again: true }, history: [{ role: 'user', content: task }, { role: 'assistant', content: r.answer }] }));
+}
 if (!only || only.includes('all-ten')) {
   const r = await ask(task, PAGES, { name: 'all-ten' });
   const parts = PAGES.map((p) => scorePage(p, r.answer));
