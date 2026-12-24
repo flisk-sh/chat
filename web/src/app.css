@@ -346,6 +346,10 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 
 /* Hover toolbar under an answer (AnswerActions.jsx): hidden until hover or keyboard focus, always on touch screens. */
 .ans-wrap{position:relative}
+/* A flex item is as wide as its widest table by itself: on a phone every line of the answer was cut off at the right. The table scrolls. */
+/* Two rules, not one: the CSS minifier dropped the first half of the joined one. */
+div:has(> .ans-wrap){min-width:0;max-width:100%}
+.ans-wrap{max-width:100%}
 .ans-tools{opacity:0;transition:opacity .12s ease;margin-top:2px}
 .ans-wrap:hover .ans-tools,.ans-wrap:focus-within .ans-tools{opacity:1}
 @media (hover:none){.ans-tools{opacity:1}}
