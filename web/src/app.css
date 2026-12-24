@@ -321,6 +321,11 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 @media (max-height:700px){.earth-content.empty .start>div:first-child:not(:only-child){display:none}.earth-content.empty .start>div:last-child,.earth-content.empty .start>div:last-child>div{gap:var(--spacing-2,8px)}.earth-content.empty .start .greet{font-size:1.25rem}}
 /* A phone held sideways: the greeting and the box do not both fit, so the greeting shrinks and scrolls and the box stays on screen. */
 @media (max-height:500px){.earth-content.empty .astryx-chat-layout > div:first-child{flex:0 1 auto;min-height:0;overflow-y:auto}}
+/* On a phone the shared Flisk bar takes 65px more, so the greeting did not fit and its title lay under the top bar: on an iPhone 15 half of
+   it, on an iPhone SE all of it. Now it starts below the bar, is a little smaller, and scrolls if it must; the box stays where it is. */
+@media (max-width:600px){.earth-content.empty .astryx-chat-layout > div:first-child{flex:0 1 auto;min-height:0;overflow-y:auto;scrollbar-width:none}
+.earth-content.empty .astryx-chat-message-list,.earth-content.empty .astryx-chat-message-list>div{padding-block:4px!important}
+.earth-content.empty .start .ai-notice{font-size:12px!important;line-height:16px!important}}
 /* The drawer (Questions, ⌘K menu, held-⌘ list) sits above the one-row grid inside the same box: undo the row's grid rules for it. */
 .astryx-chat-composer.one-row > .astryx-chat-composer-drawer { display: block !important; padding: 12px 16px 40px !important; /* Astryx's own: the bottom 40px sit under the row */ }
 .astryx-chat-composer.one-row > .astryx-chat-composer-drawer > div, .astryx-chat-composer.one-row > .astryx-chat-composer-drawer > div > div { display: block !important; min-height: 0 !important; grid-column: auto !important; grid-row: auto !important; align-self: auto !important; justify-self: stretch !important; margin-inline: 0 !important; }
