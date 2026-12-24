@@ -111,10 +111,10 @@ export const NO_EYES = 'The AI you chose cannot see photos. Choose the free AI, 
 export const TOO_BIG = 'The photos are too big to read. Attach them again as smaller JPEG photos.';
 
 // Returns what runTask returns. `see(messages, o)` is a model that takes pictures: the free ones (photo-model.js) or the visitor's own.
-export async function runHomework({ homework, task, files = [], history = [], ui = '', vision = false, free = false, see, emit = () => {} }) {
+export async function runHomework({ trial = false, homework, task, files = [], history = [], ui = '', vision = false, free = false, see, emit = () => {} }) {
   const t0 = Date.now();
   const end = (answer, error = null) => ({ answer, error, steps: [], links: [], provider: null, ms: Date.now() - t0, stats: { firstAction: 'homework', big: false, bad: 0, empty: 0, provider: 0, errors: 0, refused: 0, refusedWhy: null, salvaged: 0, guarded: 0, podMs: 0, system: false, shared: false, copy: false, failed: null } });
-  const fail = (error, kind, answer = '') => { emit({ type: 'error', error, kind }); return end(answer, error); };
+  const fail = (error, kind, answer = '', detail = '') => { emit({ type: 'error', error, kind, ...(trial && detail ? { detail } : {}) }); return end(answer, error); };
   const photos = files.filter((f) => f.image);
   const shown = photos.filter((f) => f.content.length <= MAX_PHOTO_CHARS);
   if (!free && !vision) return fail(NO_EYES, 'model');
@@ -135,7 +135,7 @@ export async function runHomework({ homework, task, files = [], history = [], ui
       onReroute: (note) => { if (streamed) { streamed = false; emit({ type: 'retry' }); if (text) emit({ type: 'delta', text }); } emit({ type: 'reroute', text: note }); },
     });
     if (reply.error) {
-      if (!text) return fail(reply.error, reply.kind || 'other');
+      if (!text) return fail(reply.error, reply.kind || 'other', '', reply.detail);
       break; // what came before the length limit is kept, and the end is marked below
     }
     text += reply.text;

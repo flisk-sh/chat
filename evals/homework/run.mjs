@@ -21,9 +21,9 @@ async function ask(task, pages, extra = {}) {
   cookie ||= (res.headers.getSetCookie?.() || []).map((c) => c.split(';')[0]).join('; ');
   const events = (await res.text()).trim().split('\n').flatMap((l) => { try { return [JSON.parse(l)]; } catch { return []; } });
   const of = (type) => events.filter((e) => e.type === type);
-  const answer = of('answer').at(-1)?.text || '', error = of('error')[0]?.error || (res.ok ? '' : `HTTP ${res.status} ${events[0]?.error || ''}`);
+  const answer = of('answer').at(-1)?.text || '', detail = of('error')[0]?.detail || '', error = of('error')[0]?.error || (res.ok ? '' : `HTTP ${res.status} ${events[0]?.error || ''}`);
   const out = { answer, error, model: of('model').at(-1)?.name || '', rerouted: of('reroute').map((e) => e.text), seconds: Math.round((Date.now() - t0) / 1000) };
-  console.log(`${pages.map((p) => p.id).join(' + ')}: ${out.model || 'no model'}, ${out.seconds} s${error ? `, ERROR ${error}` : ''}${out.rerouted.length ? ` (${out.rerouted.join('; ')})` : ''}`);
+  console.log(`${pages.map((p) => p.id).join(' + ')}: ${out.model || 'no model'}, ${out.seconds} s${error ? `, ERROR ${error}${detail ? ` [${detail}]` : ''}` : ''}${out.rerouted.length ? ` (${out.rerouted.join('; ')})` : ''}`);
   if (dir) { mkdirSync(dir, { recursive: true }); writeFileSync(`${dir}/${extra.name || pages.map((p) => p.id).join('-').slice(0, 60)}.md`, `${answer}\n${error}`); }
   return out;
 }
