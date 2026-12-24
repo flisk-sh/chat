@@ -71,7 +71,8 @@ try {
   const menu = await js(overlaps);
   problems.push(...menu.out);
   if (menu.count < 8) problems.push(`only ${menu.count} buttons in the + menu`);
-  const row = await js(() => { const r = [...document.querySelectorAll('dialog[open] .astryx-dropdown-menu button')].find((b) => /Прикріпити файли|Attach files/.test(b.textContent)).getBoundingClientRect(); return {bottom: r.bottom, screen: innerHeight}; });
+  const row = await js(() => { const r = [...document.querySelectorAll('dialog[open] .astryx-dropdown-menu button')].find((b) => /Прикріпити файли|Attach files/.test(b.textContent)).getBoundingClientRect(); const on = document.elementFromPoint(r.left + 80, r.top + r.height / 2); return {bottom: r.bottom, screen: innerHeight, covers: on && !on.closest('.astryx-dropdown-menu') ? on.outerHTML.slice(0, 120) : ''}; });
+  if (row.covers) problems.push('something lies over "Attach files": ' + row.covers);
   if (row.bottom > row.screen) problems.push(`"Attach files" ends ${Math.round(row.bottom - row.screen)}px below the screen`);
 } finally {
   if (session) await call('DELETE', session).catch(() => {});
