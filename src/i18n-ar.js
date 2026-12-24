@@ -135,6 +135,7 @@ export const AR = {
   "Quick": "سريع",
   "Take time": "خذ وقتك",
   "Homework in the photos?": "هل في الصور واجب مدرسي؟",
+  "You are testing homework. Check the answers before you copy them.": "أنت تختبر ميزة الواجبات. راجع الإجابات قبل أن تنسخها.",
   "Solve it for me": "حلّه لي",
   "Show two ways": "أرني طريقتين",
   "Solve it with me": "حلّه معي",

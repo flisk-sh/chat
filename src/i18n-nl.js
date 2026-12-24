@@ -135,6 +135,7 @@ export const NL = {
   "Quick": "Snel",
   "Take time": "Neem de tijd",
   "Homework in the photos?": "Huiswerk op de foto’s?",
+  "You are testing homework. Check the answers before you copy them.": "Je test de huiswerkhulp. Controleer de antwoorden voordat je ze overschrijft.",
   "Solve it for me": "Los het voor me op",
   "Show two ways": "Laat twee manieren zien",
   "Solve it with me": "Los het samen met mij op",

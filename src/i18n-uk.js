@@ -135,6 +135,7 @@ export const UK = {
   "Quick": "Швидко",
   "Take time": "Не поспішай",
   "Homework in the photos?": "На фото домашнє завдання?",
+  "You are testing homework. Check the answers before you copy them.": "Ви тестуєте домашні завдання. Перевірте відповіді, перш ніж переписувати.",
   "Solve it for me": "Розв'яжи за мене",
   "Show two ways": "Покажи два способи",
   "Solve it with me": "Розв'яжімо разом",

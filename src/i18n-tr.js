@@ -129,6 +129,7 @@ export const TR = {
   "Quick": "Hızlı",
   "Take time": "Acele etme",
   "Homework in the photos?": "Fotoğraflarda ödev mi var?",
+  "You are testing homework. Check the answers before you copy them.": "Ödev özelliğini deniyorsun. Cevapları yazmadan önce kontrol et.",
   "Solve it for me": "Benim için çöz",
   "Show two ways": "İki yol göster",
   "Solve it with me": "Benimle birlikte çöz",

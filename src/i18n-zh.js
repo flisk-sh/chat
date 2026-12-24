@@ -134,6 +134,7 @@ export const ZH = {
   'Attach files (up to 10, 5 MB in all)': '添加文件（最多 10 个，共 5 MB）',
   'Attach files': '添加文件',
   "Homework in the photos?": "照片里是作业吗？",
+  "You are testing homework. Check the answers before you copy them.": "你正在测试作业功能。抄写之前请检查答案。",
   "Solve it for me": "帮我解答",
   "Show two ways": "给出两种解法",
   "Solve it with me": "和我一起解",

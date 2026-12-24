@@ -17,7 +17,7 @@ Every model reply in the first tests was written by hand in the test. They show 
    - no page is under **50 %**;
    - **no invented measurement**;
    - every answer is in the right language.
-5. **The switch is `HOMEWORK` in `wrangler.toml`.** It is "0" until a run passes. The code can be on the server before that, because the set needs the real models and their keys are only there. With "0" nobody sees the choices, and photos work as they did before. The set asks with `trial: true`.
+5. **The switch is `HOMEWORK` in `wrangler.toml`.** It is "0" until a run passes. The code can be on the server before that, because the set needs the real models and their keys are only there. With "0" nobody but a tester ([0017](0017-a-link-for-testers-of-homework.md)) sees the choices, and photos work as they did before. The set asks with `trial: true`.
 6. **The result is kept** in `evals/homework/result.json`: date, models, score of each page. The change that sets the switch to "1" has to carry a result that passes, and a test checks that.
 7. **Run it again** when the prompt, the models or their order change.
 
