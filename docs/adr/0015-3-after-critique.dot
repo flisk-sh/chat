@@ -1,28 +1,26 @@
 // Drawn for 0015. Redraw: dot -Tsvg docs/adr/0015-3-after-critique.dot -o docs/adr/0015-3-after-critique.svg
 digraph after {
   rankdir=LR; nodesep=0.36; ranksep=0.95; bgcolor="white"; pad=0.25; fontname="Helvetica"; fontsize=20; labelloc=t;
-  label=<<b>3. Після критики: що будувати і в якому порядку</b><br/><font point-size="14">цифра в кружечку: порядок. Пунктир: лише якщо попередній крок не допоміг. Червоне: за людиною</font><br/> >;
+  label=<<b>3. Рішення: Linux без монітора, і в якому порядку будувати</b><br/><font point-size="14">цифра: порядок. Зелена рамка: нове. Пунктир: пізніше. Червоне: за людиною</font><br/> >;
   node [fontname="Helvetica", fontsize=14, shape=box, style="rounded,filled", fillcolor="white", color="#6b7280", margin="0.15,0.09"];
   edge [fontname="Helvetica", fontsize=12, color="#6b7280", fontcolor="#374151"];
   task [label=<<b>Завдання</b><br/><font point-size="12">документ із вимогами</font>>, fillcolor="#f3f4f6"];
   subgraph cluster_bot { label="bot: робота, що живе годинами"; style="rounded,filled"; fillcolor="#eef3fb"; color="#4a74c9"; fontsize=15;
     plan [label=<<b>② План за пунктами завдання</b><br/><font point-size="12">усі питання до людини й викладача<br/>одним списком на початку</font>>, color="#2e8b57", penwidth=2];
-    wait [label=<<b>② «Чекаю на тебе»</b><br/><font point-size="12">питання живе днями,<br/>а не 10 хвилин</font>>, color="#2e8b57", penwidth=2];
+    wait [label=<<b>② «Чекаю на тебе»</b><br/><font point-size="12">питання живе днями</font>>, color="#2e8b57", penwidth=2];
     check [label=<<b>② Перевірка і записка</b><br/><font point-size="12">зроблено, не зроблено,<br/>що вирішив AI</font>>, color="#2e8b57", penwidth=2];
   }
-  lin [label=<<b>Linux без екрана</b>: fleet<br/><font point-size="12">модель кодом (IFC, рендери)<br/>вже є</font>>, fillcolor="#fdeef0"];
-  subgraph cluster_own { label="Комп'ютер людини (Mac), вкладка чату відкрита"; style="rounded,filled"; fillcolor="#fff7e6"; color="#c98a1b"; fontsize=15;
-    api [label=<<b>① API програми</b><br/><font point-size="12">Archicad: порт 19723 + Tapir<br/>дослід: відкрити IFC, зберегти .pln</font>>, color="#2e8b57", penwidth=2];
-    ctl [label=<<b>④ Flisk Control</b><br/><font point-size="12">кнопки й меню, спарений<br/>кодом на цьому екрані</font>>, style="rounded,filled,dashed"];
+  subgraph cluster_pod { label="Linux від fleet, екран лише в пам'яті"; style="rounded,filled"; fillcolor="#eef7fa"; color="#2b8ca3"; fontsize=15;
+    code [label=<<b>Модель кодом</b><br/><font point-size="12">IFC, рендери: вже можна</font>>];
+    ctl [label=<<b>① Flisk Control для Linux</b><br/><font point-size="12">кнопки за назвами, знімок екрана<br/>перша версія працює</font>>, color="#2e8b57", penwidth=2];
+    prog [label=<<b>④ Програми з вікнами</b><br/><font point-size="12">FreeCAD та інші для Linux;<br/>Archicad через шар Windows: дослід</font>>, color="#2e8b57", penwidth=2];
   }
   mail [label=<<b>③ Пошта завдання</b>: connectors<br/><font point-size="12">окремий піддомен, лише приймає,<br/>лист це дані, а не команда</font>>, color="#2e8b57", penwidth=2, fillcolor="#ecf8f0"];
-  desk [label=<<b>⑤ Linux з екраном</b>: fleet<br/><font point-size="12">лише для програми,<br/>яка справді є для Linux</font>>, style="rounded,filled,dashed", fillcolor="#fdeef0"];
-  human [label=<<b>Людина</b><br/><font point-size="12">вхід, «я не робот», умови, ліцензія,<br/>пароль адміністратора, ім'я й підпис</font>>, color="#c2455a", penwidth=2, fillcolor="#fdeef0"];
-  no [label=<<b>Не будуємо</b><br/><font point-size="12">Control для Linux<br/>реєстрацію «будь-де»<br/>знімки екрана, доки ① не скаже</font>>, shape=note, style=filled, fillcolor="#f3f4f6", fontcolor="#6b7280"];
+  own [label=<<b>⑤ Комп'ютер людини</b><br/><font point-size="12">лише для програми,<br/>яка на Linux не йде ніяк</font>>, style="rounded,filled,dashed", fillcolor="#fff7e6"];
+  human [label=<<b>Людина</b><br/><font point-size="12">вхід, «я не робот», умови, ліцензія,<br/>ім'я й підпис</font>>, color="#c2455a", penwidth=2, fillcolor="#fdeef0"];
   res [label=<<b>Файли посиланням</b>>, fillcolor="#f3f4f6"];
-  task -> plan; plan -> lin [label="усе, що можна кодом"]; plan -> api [label="програма лише\nдля Mac чи Windows"];
-  api -> ctl [style=dashed, label="чого не вміє API"]; plan -> desk [style=dashed];
+  task -> plan; plan -> code; plan -> ctl; ctl -> prog; plan -> own [style=dashed];
   plan -> wait; wait -> human [color="#c2455a", penwidth=2]; human -> wait [color="#c2455a", label="так або ні"];
   mail -> wait [label="лист із кодом\nпоказано людині"];
-  lin -> check; api -> check; check -> res; desk -> no [style=invis];
+  code -> check; prog -> check; check -> res;
 }

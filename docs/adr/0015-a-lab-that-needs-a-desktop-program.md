@@ -32,14 +32,16 @@ The owner asked for chat to do such labs by itself: a Flisk mail address that si
 
 Two critics read that against the code, one for whether it works, one for safety and rules.
 
-![3. After the critique: what is built and in which order; a Linux build of Control, sign-ups anywhere and screen pictures are not](0015-3-after-critique.svg)
+The critics put the person's own Mac first, because Archicad has no Linux version. The owner decided otherwise: **Linux, with no monitor**. A lab must not need a person's computer to be on, and Archicad is one example of many programs.
+
+![3. The decision: a Linux computer from fleet with a screen in memory, Flisk Control for Linux as the hands, and the order of work](0015-3-after-critique.svg)
 
 | Asked | Decided | Why |
 | --- | --- | --- |
-| A Linux with Archicad | The person's own Mac or Windows | The program does not run on Linux, and the licence is the person's |
+| A Linux with the program | A Linux computer from fleet with a screen in memory | The owner's decision. Archicad itself has no Linux version: whether it runs there through a Windows layer is tried once |
 | Sign up anywhere with a Flisk address | Only on a site the person named, with their yes | An address whose operator reads the mail is a disposable mailbox; sites block those |
-| Flisk Control drives the program | The program's API first, Control for the rest | 700 clicks against a handful of calls; a click cannot tell if it worked |
-| Flisk Control for Linux, with no window | Not built | A Linux with no screen has nothing to read |
+| Flisk Control drives the program | Yes: the program's API or script first, then its buttons by name, then a picture | 700 clicks against a handful of calls; a click cannot tell if it worked |
+| Flisk Control for Linux, with no window | Built first: a command-line tool, tested on a real program (flisk-sh/control#36) | It is what lets fleet stay as it is: fleet already runs commands |
 | "It is an AI, it must do everything" | A list of what it does and what it refuses | People can rely on it because of the second list |
 
 ## Decision
@@ -47,7 +49,7 @@ Two critics read that against the code, one for whether it works, one for safety
 1. **Such a lab is a job that lives for hours or days**, not a chat answer. It runs in bot, which already keeps a job between runs, with one new state: waiting for the person. Chat starts it, shows it and carries the questions.
 2. **Everything the person or the teacher must do or decide is listed before the work starts**: the account, the licence and which kind, each value the task says to agree with the teacher. The job does not start the program until the licence question is answered.
 3. **A question waits as long as it takes.** It has one sentence and buttons, and can be answered from a phone.
-4. **Code first.** Whatever can be made with code is made on a Linux computer with no screen. The desktop program gets only the steps that need it.
+4. **Everything runs on a Linux computer from fleet.** Whatever can be made with code is made with code. A program with a window runs there on a screen in memory, driven by Flisk Control for Linux (connectors ADR 0148).
 5. **The finished work is checked against the points of the task**, one line each: done, not done, decided by the AI. Chat never says "done" while a required file is missing.
 6. **Files are handed over as links**, not as mail.
 7. **What chat does not do in a lab**:
@@ -57,15 +59,16 @@ Two critics read that against the code, one for whether it works, one for safety
    - write the student's name, group or signature, or say it is the student.
 8. **Every lab comes with a note of what the AI did and what it decided**, for the student to give to the teacher. "Do it with me" is offered before "do it for me".
 9. **Order of work.** Each step starts only when the one before has its number.
-   1. The experiment of connectors ADR 0148: Archicad's API opens an IFC file and saves a `.pln`. Target: under 30 calls and one step by the person, against about 700 actions and six.
+   1. Flisk Control for Linux. Done as a first version: a real program on a screen with no monitor, its buttons pressed by name, the result read back.
    2. The job with its list of questions, its waiting state and its check, in bot.
    3. The mailbox of connectors ADR 0147.
-   4. Flisk Control through the bridge, only for steps the API cannot do.
-   5. A Linux computer with a screen in fleet, only for a program that runs on Linux.
+   4. Programs with windows on that Linux computer: first a design program made for Linux (FreeCAD) that opens the model and saves a plan and views; then Archicad through a Windows layer, tried once and written down.
+   5. A person's own computer, only for a program that has no way to run on Linux.
 
 ## Considered options
 
-- **Build all of drawing 2 at once.** Rejected: three of its parts (Control for Linux, a screen in fleet, screen pictures) are costly, and the first experiment may show that none is needed.
+- **The person's own Mac first**, as the critics proposed. Rejected by the owner: a task must run without a person's computer.
+- **Build all of drawing 2 at once.** Rejected: each part starts when the one before has its number.
 - **Run the job inside chat's own request.** Rejected: 8 steps and one request against 787 actions and a day.
 - **A new runner for long jobs.** Rejected: bot already keeps jobs in a database and wakes every five minutes.
 - **Let the AI choose what the teacher did not answer**, as happened. Rejected: the task says those values are agreed with the teacher.
@@ -73,6 +76,7 @@ Two critics read that against the code, one for whether it works, one for safety
 ## Consequences
 
 - A lab like this stays out of chat until step 2 exists. Today chat says so and offers what it can do: explain the task, plan it, make the model with code.
-- The person's computer has to be on, with chat's page open, while the program is used.
+- Until Archicad is shown to run on Linux, a lab that must hand in a `.pln` can be done there up to that file: the model, the plan and the views come from Linux programs, and chat says which file it could not make.
+- A fleet computer needs the person's own provider key, so a guest cannot start such a job.
 - Whether a file made in a trial version opens in the teacher's education version is not checked. It is asked before the work starts.
 - What the rules of Ukrainian universities say about work made with an AI has not been read in the original. It is read before step 2 ships.
