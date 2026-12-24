@@ -25,7 +25,7 @@ describe('icons drawn by the page script', () => {
     expect(refs(b).every((r) => ids(b).includes(r))).toBe(true);
   });
   it('leave no id twice on the page, so a hidden copy cannot take the colours of a visible one', () => {
-    const all = ids(String(appPage({ login: 'x' })).replace(/<script[\s\S]*?<\/script>/g, '')).filter((id) => /-(bg|rim|shine|frost|glass|rose|violet|green|teal|blue|sun)(-|$)/.test(id));
+    const all = [...String(appPage({ login: 'x' })).matchAll(/<svg.*?<\/svg>/gs)].flatMap(([svg]) => ids(svg));
     expect(all.length).toBeGreaterThan(0);
     expect(all.filter((id, i) => all.indexOf(id) !== i)).toEqual([]);
   });
