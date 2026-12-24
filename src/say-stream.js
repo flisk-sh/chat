@@ -13,7 +13,7 @@ function shown(say, tail) {
   if (tail) parts.push(...splitUi(tail).filter((p) => p.type === 'ui'));
   return parts.map((p) => {
     if (p.type !== 'ui') return p.text;
-    const code = (p.closed ? p.code : p.code.replace(/(^|\n)[ \t]*`*[ \t]*\r?$/, '')).replace(/^(?:\r?\n)+/, '').replace(/\s+$/, '');
+    const code = (p.closed ? p.code : p.code.replace(/(^|\n)[ \t]*(?:`+[ \t]*)?\r?$/, '')).replace(/^(?:\r?\n)+/, '').trimEnd();
     return code && '```openui-lang\n' + code + (p.closed ? '\n```' : '');
   }).filter(Boolean).join('\n\n').trimStart();
 }
@@ -31,7 +31,7 @@ export function sayStreamer(emit) {
       for (let i = m.index + m[0].length; i < raw.length; i++) {
         const c = raw[i];
         if (esc) {
-          if (c === 'u') { if (i + 4 >= raw.length) break; say += String.fromCharCode(parseInt(raw.slice(i + 1, i + 5), 16) || 63); i += 4; }
+          if (c === 'u') { if (i + 4 >= raw.length) break; say += String.fromCharCode(Number.parseInt(raw.slice(i + 1, i + 5), 16) || 63); i += 4; }
           else say += ESCAPES[c] ?? c;
           esc = false;
         } else if (c === '\\') esc = true;

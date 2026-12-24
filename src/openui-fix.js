@@ -48,5 +48,5 @@ export function cleanPatch(reply) {
     code = first < 0 ? '' : lines.slice(first).join('\n');
   }
   code = code.trim();
-  return code.length > MAX_PROGRAM || !/^\s*\$?[A-Za-z_]\w*\s*=/m.test(code) ? '' : code;
+  return code.length > MAX_PROGRAM || !/^[^\S\n\r\u2028\u2029]*\$?[A-Za-z_]\w*\s*=/m.test(code) ? '' : code;
 }
