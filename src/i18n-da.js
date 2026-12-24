@@ -135,6 +135,7 @@ export const DA = {
   "Quick": "Hurtig",
   "Take time": "Tag dig tid",
   "Homework in the photos?": "Er der lektier på billederne?",
+  "You are testing homework. Check the answers before you copy them.": "Du tester lektiehjælpen. Tjek svarene, før du skriver dem af.",
   "Solve it for me": "Løs det for mig",
   "Show two ways": "Vis to måder",
   "Solve it with me": "Løs det sammen med mig",

@@ -76,6 +76,7 @@ export const JA = {
   'Talk out loud with the Flisk Oracle': 'Flisk Oracle と声で会話します',
   'Attach files': 'ファイルを添付',
   "Homework in the photos?": "写真は宿題ですか？",
+  "You are testing homework. Check the answers before you copy them.": "宿題機能をテスト中です。書き写す前に答えを確認してください。",
   "Solve it for me": "代わりに解いて",
   "Show two ways": "2通りの解き方を見せて",
   "Solve it with me": "一緒に解いて",

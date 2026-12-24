@@ -7,13 +7,15 @@ import {PHOTO_TYPE, WAYS} from '../../src/homework-ask.js';
 export const WAY_NAMES = {solve: 'Solve it for me', two: 'Show two ways', together: 'Solve it with me'};
 export const KEPT_LABEL = 'Photos kept for your next question';
 
+export const TRY_NOTE = 'You are testing homework. Check the answers before you copy them.';
+
 export const isPage = (f) => !!(f && f.b64 && PHOTO_TYPE.test(f.type || ''));
 
 // The words a press sends when the box is empty, in the language of the page.
 export const wayWords = (way) => { const t = globalThis.window?.__t; return (t && t(WAY_NAMES[way])) || WAY_NAMES[way]; };
 
 // `tokens` are the attached files: beside the message box ten of them would push the answer modes out of their row on a phone.
-export function HomeworkBar({tokens, isBusy, onPick}) {
+export function HomeworkBar({tokens, isBusy, isTry, onPick}) {
   return (
     <VStack gap={2}>
     <div className="homework-files">{tokens}</div>
@@ -21,6 +23,7 @@ export function HomeworkBar({tokens, isBusy, onPick}) {
       <Text type="caption" color="secondary">Homework in the photos?</Text>
       {WAYS.map((w) => <Button key={w} label={WAY_NAMES[w]} size="sm" isDisabled={isBusy} variant={w === 'solve' ? 'primary' : 'secondary'} onClick={() => onPick(w)} />)}
     </HStack>
+    {isTry && <Text type="caption" color="secondary">{TRY_NOTE}</Text>}
     </VStack>
   );
 }

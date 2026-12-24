@@ -8,6 +8,7 @@ import {UK} from '../src/i18n-uk.js';
 import {handle} from '../src/index.js';
 import {newAnonLogin} from '../src/session.js';
 import {makeSession} from './sessions.js';
+import {readTry} from '../web/src/homework-try.js';
 import {PHOTO_BUDGET, PHOTO_KEEP, PHOTO_MAX_BYTES, photoShare} from '../web/src/shrink-photo.js';
 
 const executablePath = process.env.CHROMIUM_PATH || chromium.executablePath();
@@ -118,3 +119,33 @@ test.skipIf(skip)('in English the same choices are in English; switched off, a p
     expect(await off.page.getByRole('button', {name: 'Solve it for me', exact: true}).count()).toBe(0);
   } finally { await browser.close(); }
 }, 40000);
+
+test('who is a tester (docs/adr/0017)', () => {
+  const m = {}, o = {on: false, get: (k) => m[k] || '', set: (k, v) => { m[k] = v; }};
+  expect(readTry('', o)).toBe(false);
+  expect(readTry('?homework=try', o)).toBe(true);
+  expect(readTry('', o)).toBe(true);
+  expect(readTry('', {...o, on: true})).toBe(false);
+  expect(readTry('?homework=off', o)).toBe(false);
+  expect(readTry('', o)).toBe(false);
+});
+
+test.skipIf(skip)('the tester link turns it on in one browser, says so in Ukrainian, and it stays on (docs/adr/0017)', async () => {
+  const browser = await chromium.launch(LAUNCH);
+  try {
+    const {page, sent} = await open(browser, '/uk/?homework=try', 'uk-UA', {now: line({type: 'answer', text: 'готово'}, {type: 'done'})}, '0');
+    const photo = {name: 'p.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('/9j/4AAQSkZJRg==', 'base64')};
+    const button = page.getByRole('button', {name: UK['Solve it for me'], exact: true});
+    await page.locator('input[type=file][multiple]').first().setInputFiles([photo]);
+    await page.getByText(UK['You are testing homework. Check the answers before you copy them.']).waitFor();
+    const box = await button.boundingBox();
+    expect(box.x >= 0 && box.x + box.width <= 390).toBe(true);
+    if (process.env.HOMEWORK_SHOT) await page.screenshot({path: process.env.HOMEWORK_SHOT + '-try.png'});
+    await button.click();
+    await page.getByText('готово').first().waitFor();
+    expect(sent[0].homework).toEqual({way: 'solve', again: false, ui: 'uk', trial: true});
+    await page.goto(ORIGIN + '/uk/');
+    await page.locator('input[type=file][multiple]').first().setInputFiles([photo]);
+    await button.waitFor();
+  } finally { await browser.close(); }
+}, 60000);

@@ -62,6 +62,7 @@ export const HI = {
   'Talk out loud with the Flisk Oracle': 'Flisk Oracle से ज़ोर से बात करें',
   'Attach files': 'फ़ाइलें जोड़ें',
   "Homework in the photos?": "क्या फ़ोटो में होमवर्क है?",
+  "You are testing homework. Check the answers before you copy them.": "आप होमवर्क सुविधा को परख रहे हैं। उतारने से पहले जवाब जाँच लें।",
   "Solve it for me": "मेरे लिए हल करो",
   "Show two ways": "दो तरीके दिखाओ",
   "Solve it with me": "मेरे साथ हल करो",

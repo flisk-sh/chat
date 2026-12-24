@@ -135,6 +135,7 @@ export const ES = {
   "Quick": "Rápido",
   "Take time": "Con calma",
   "Homework in the photos?": "¿Hay deberes en las fotos?",
+  "You are testing homework. Check the answers before you copy them.": "Estás probando los deberes. Revisa las respuestas antes de copiarlas.",
   "Solve it for me": "Resuélvelo por mí",
   "Show two ways": "Muestra dos métodos",
   "Solve it with me": "Resuélvelo conmigo",
