@@ -14,6 +14,7 @@ import {PHOTO_BUDGET, PHOTO_KEEP, PHOTO_MAX_BYTES, photoShare} from '../web/src/
 
 const executablePath = process.env.CHROMIUM_PATH || chromium.executablePath();
 const ORIGIN = 'https://chat.test';
+const BUSY_NOTE = 'Still working on the last question. Wait for the answer, or press Stop.';
 
 test('one photo may be big, ten together stay in the budget, however they are picked', () => {
   expect(photoShare({used: 0, picking: 1, free: 9})).toBe(750_000);
@@ -37,7 +38,7 @@ async function open(browser, path, lang, reply, homework = '1', viewport = null)
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort();
-    if (url.pathname === '/api/run') { sent.push(route.request().postDataJSON()); return route.fulfill({contentType: 'application/x-ndjson', body: reply.now}); }
+    if (url.pathname === '/api/run') { sent.push(route.request().postDataJSON()); await reply.wait; return route.fulfill({contentType: 'application/x-ndjson', body: reply.now}); }
     if (url.pathname === '/settings/data') return route.fulfill({json: {usage: USAGE}});
     if (url.pathname.startsWith('/api/')) return route.fulfill({json: {}});
     const res = await handle(new Request(url, {headers: {cookie}}), env, {fetchImpl: async () => Response.json({})});
@@ -123,6 +124,51 @@ test.skipIf(skip)('in English the same choices are in English; switched off, a p
     expect(await off.page.getByRole('button', {name: 'Solve it for me', exact: true}).count()).toBe(0);
   } finally { await browser.close(); }
 }, 40000);
+
+test.skipIf(skip)('the wait is in words, a press while it works is answered, and the menus are in Ukrainian with no keys on a phone (docs/adr/0019)', async () => {
+  const browser = await chromium.launch(LAUNCH);
+  try {
+    let go;
+    const reply = {now: line({type: 'answer', text: 'Готовий розв’язок'}, {type: 'done'}), wait: new Promise((r) => { go = r; })};
+    const {page, sent} = await open(browser, '/uk/', 'uk-UA', reply, '1', {width: 390, height: 844});
+    const photo = {name: 'p.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('/9j/4AAQSkZJRg==', 'base64')};
+    const solve = page.getByRole('button', {name: UK['Solve it for me'], exact: true});
+    const attach = () => page.locator('input[type=file][multiple]').first().setInputFiles([photo]);
+    await attach();
+    await solve.click();
+    await page.getByText(UK['Sending the photos']).first().waitFor();
+    await attach();
+    await solve.click();
+    await page.getByText(UK['Still working on the last question. Wait for the answer, or press Stop.']).waitFor();
+    await page.getByRole('button', {name: UK['Close message'], exact: true}).waitFor();
+    if (process.env.HOMEWORK_SHOT) await page.screenshot({path: process.env.HOMEWORK_SHOT + '-busy.png'});
+    expect(sent.length).toBe(1);
+    go();
+    await page.getByText('Готовий розв’язок').first().waitFor();
+    for (const [name, items] of [['More actions for this message', ['Copy', 'Edit and resend', 'Send again']], ['More actions for this answer', ['Copy', 'Copy as Markdown', 'Download as .md', 'Quote in message', 'Try again']]]) {
+      await page.getByRole('button', {name: UK[name], exact: true}).first().click();
+      const menu = page.locator('dialog[open]').filter({hasText: UK[items.at(-1)]});
+      await menu.waitFor();
+      const words = await menu.innerText();
+      for (const item of items) expect(words).toContain(UK[item]);
+      expect(words.replace('Markdown', '').replace('.md', '')).not.toMatch(/[A-Za-z]/);
+      if (process.env.HOMEWORK_SHOT) await page.waitForTimeout(700);
+      if (process.env.HOMEWORK_SHOT) await page.screenshot({path: `${process.env.HOMEWORK_SHOT}-menu-${items.length}.png`});
+      await page.keyboard.press('Escape');
+      await menu.waitFor({state: 'hidden'});
+    }
+  } finally { await browser.close(); }
+}, 60000);
+
+test('every status of homework is in Ukrainian and in the other languages', async () => {
+  const {langScript} = await import('../src/i18n-script.js');
+  for (const [code, name] of [['uk', 'UK'], ['de', 'DE'], ['fr', 'FR'], ['es', 'ES'], ['nl', 'NL'], ['da', 'DA'], ['tr', 'TR'], ['ar', 'AR'], ['hi', 'HI'], ['ja', 'JA'], ['zh', 'ZH']]) {
+    const m = await import(`../src/i18n-${code}.js`);
+    const window = {}, el = {dataset: {}, style: {}, appendChild() {}, addEventListener() {}};
+    new Function('window', 'document', 'localStorage', 'MutationObserver', langScript(code, m[name], m[name + '_PATTERNS'], true))(window, {readyState: 'loading', addEventListener() {}, documentElement: el, body: el}, {getItem: () => ''}, class {});
+    for (const s of ['Sending the photos', 'Photos received: 6. Waiting for the AI', 'a is busy, switching to b', 'Every free model is busy, trying again in 15 s', 'Asking the free AI again', 'The AI is reading and solving. The first words usually come in 1 to 2 minutes.', 'Writing the solution', 'part 2 of 6', 'part 2', 'Answered by x · switched model 3 times', 'step 2 of 8', 'Edit and resend', 'Send again', BUSY_NOTE]) expect([code, s, window.__t(s) !== s]).toEqual([code, s, true]);
+  }
+});
 
 test('who is a tester (docs/adr/0017)', () => {
   const m = {}, o = {on: false, get: (k) => m[k] || '', set: (k, v) => { m[k] = v; }};

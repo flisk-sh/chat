@@ -118,13 +118,32 @@ describe('runHomework', () => {
   });
   test('a second model starts clean: the half answer of the first goes away', async () => {
     const { events } = await go(async (m, o) => { o.onDelta('half\n'); o.onReroute('a is busy, switching to b'); o.onDelta('whole'); return { text: 'whole', by: 'b' }; });
-    expect(events.map((e) => e.type)).toEqual(['thinking', 'delta', 'retry', 'reroute', 'delta', 'model', 'answer']);
+    expect(events.map((e) => e.type)).toEqual(['thinking', 'status', 'delta', 'retry', 'reroute', 'delta', 'model', 'answer']);
   });
   test('it says so when the AI cannot see, or the photos are too big', async () => {
     const never = async () => { throw new Error('asked'); };
     expect((await go(never, { free: false, vision: false })).r.error).toBe(NO_EYES);
     expect((await go(never, { files: [{ path: 'a', image: 'image/jpeg', content: 'A'.repeat(1_400_001) }] })).r.error).toBe(TOO_BIG);
   });
+});
+
+// docs/adr/0019
+test('the page hears what is happening: received, busy, asked again, working', async () => {
+  let n = 0;
+  const thought = `data: ${JSON.stringify({ choices: [{ delta: { content: '', reasoning: 'hm' }, finish_reason: null }] })}\n\n`;
+  const word = `data: ${JSON.stringify({ choices: [{ delta: { content: 'done' }, finish_reason: 'stop' }] })}\n\n`;
+  const see = photoModel({ OPENROUTER_KEY: 'k'.repeat(20) }, async () => (++n <= PHOTO_MODELS.length
+    ? Response.json({ error: { message: 'temporarily rate-limited upstream', code: 429 } }, { status: 429 })
+    : new Response(thought + thought + word, { headers: { 'content-type': 'text/event-stream' } })), { wait: async () => {} });
+  const ev = [];
+  await runHomework({ homework: { way: 'solve' }, task: 'solve', files, free: true, see, emit: (e) => ev.push(e) });
+  expect(ev.filter((e) => e.type === 'status').map((e) => e.text)).toEqual(['Photos received: 2. Waiting for the AI', 'Asking the free AI again', 'The AI is reading and solving. The first words usually come in 1 to 2 minutes.']);
+  expect(ev.findIndex((e) => /reading and solving/.test(e.text))).toBeLessThan(ev.findIndex((e) => e.type === 'delta'));
+});
+
+test('a lab work: printed conditions are given values, one table stays one, and the parts come one after another', () => {
+  const p = homeworkPrompt('solve');
+  for (const rule of ['A condition or a range that the page sets counts as given', 'One table on the page or in the instructions is one table in your answer', 'go through its numbered steps one by one', 'under its own heading that starts with "## "', 'It never goes into a measured cell']) expect(p).toContain(rule);
 });
 
 test('Workers AI writes as it goes, and its model is not called an OpenRouter one', async () => {

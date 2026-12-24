@@ -25,6 +25,8 @@ export function applyEv(t, ev) {
   switch (ev.type) {
     // A retry repeats a step and a backup model can start counting again: the shown step only goes up (#670).
     case 'thinking': return { ...t, status: 'Thinking…', step: Math.max(t.step || 0, Number(ev.step) || 0), of: Number(ev.of) || t.of || 0, text: '' };
+    // What the server is doing right now, in words for the person. It adds no row (docs/adr/0019).
+    case 'status': return { ...t, status: String(ev.text || '') || t.status };
     case 'sources': return { ...t, status: 'Read ' + ev.sources.length + (ev.sources.length > 1 ? ' sources' : ' source') + ' on Wikipedia' };
     case 'pod_starting': return { ...step(t, { name: 'computer', target: 'Starting a computer' }), status: 'Starting a computer', podStarted: Date.now() };
     case 'pod_started': return { ...t, podStarted: 0, status: 'Computer ready on ' + ev.provider, node: ev.provider };
@@ -114,11 +116,21 @@ export function podProgress(startedAt, now = Date.now()) {
   return {pct, text: pct + '%' + (left > 0 ? ' · about ' + left + 's left' : ' · taking longer than usual, still starting')};
 }
 
+// "part 2 of 6": the headings that are written, out of the numbered list the solution starts with.
+export function partOf(text) {
+  const at = text.search(/^## /m);
+  if (at < 0) return '';
+  const done = (text.match(/^## /gm) || []).length, all = (text.slice(0, at).match(/^\s*\d+[.)] /gm) || []).length;
+  return 'part ' + done + (all >= done ? ' of ' + all : '');
+}
+
 // The line under a running turn (#670): what it is doing, the step out of the budget, and the seconds so far once the
 // wait is long enough to notice: ["Thinking…", "step 2 of 8", "23 s"]. Each part is its own text node, so the page
 // translator matches each one ("Thinking…" from the dictionary, "step 2 of 8" from a pattern).
 export function liveStatus(t, now = Date.now()) {
   const secs = t.startedAt ? Math.floor((now - t.startedAt) / 1000) : 0;
+  // Homework is written part by part (docs/adr/0019): the words that came say which part it is at.
+  if (t.homework && t.text) return ['Writing the solution', partOf(t.text), secs >= 5 ? secs + ' s' : ''].filter(Boolean);
   return [t.status || 'Working', t.step ? 'step ' + t.step + (t.of ? ' of ' + t.of : '') : '', secs >= 5 ? secs + ' s' : ''].filter(Boolean);
 }
 

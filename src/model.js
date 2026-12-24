@@ -79,14 +79,15 @@ export function usageFrom(u) {
 // A piece of thinking, with no word of the answer in it. A model may send thousands of them, so they are not parsed.
 const THINKING_ONLY = (l) => l.includes('"reasoning":"') && l.includes('"content":""') && l.includes('"finish_reason":null') && !l.includes('"error"') && !l.includes('"usage"');
 
-export async function readStream(res, onDelta, { first, idle, alive }) {
+// onAlive: called once, at the first sign that the model works on it. A thinking model writes nothing for a minute, and that is not a queue.
+export async function readStream(res, onDelta, { first, idle, alive, onAlive }) {
   const rd = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '', text = '', finish = '', error = null, usage = null;
-  let until = Date.now() + first;
+  let until = Date.now() + first, seen = false;
   const line = (raw) => {
     const l = raw.trim();
-    if (l && alive(l)) until = Date.now() + idle;
+    if (l && alive(l)) { until = Date.now() + idle; if (!seen) { seen = true; onAlive?.(); } }
     if (!l.startsWith('data:')) return;
     const data = l.slice(5).trim();
     if (!data || data === '[DONE]' || THINKING_ONLY(data)) return;
@@ -178,7 +179,7 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = { ai: 'wolf', fre
     if (!res.ok || (body?.error && !body?.choices)) return explainModelError(body, res.status, chosen);
     if (stream && (res.headers?.get('content-type') || '').includes('text/event-stream')) {
       let got;
-      try { got = await readStream(res, o.onDelta, { ...limits, alive }); } catch (e) { return { error: `the model stopped answering: ${String(e?.message || e).slice(0, 150)}`, kind: 'provider', ...timedOut(e) }; }
+      try { got = await readStream(res, o.onDelta, { ...limits, alive, onAlive: o.onAlive }); } catch (e) { return { error: `the model stopped answering: ${String(e?.message || e).slice(0, 150)}`, kind: 'provider', ...timedOut(e) }; }
       if (got.error) return explainModelError({ error: got.error }, 0, chosen);
       if (got.text.trim()) return { text: got.text, ...(got.finish === 'length' ? { cut: true } : {}), ...(got.usage ? { usage: got.usage } : {}) };
       return { error: 'the model sent an empty answer' + (got.finish ? ` (finish reason: ${String(got.finish).slice(0, 30)})` : ''), kind: 'empty' };

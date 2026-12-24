@@ -5,6 +5,8 @@ import {PHOTO_TYPE, WAYS} from '../../src/homework-ask.js';
 
 // The three ways to solve homework from photos (docs/adr/0007). They show above the box only while a photo is attached.
 export const WAY_NAMES = {solve: 'Solve it for me', two: 'Show two ways', together: 'Solve it with me'};
+// A press while an answer is on its way says why nothing starts (docs/adr/0019).
+export const BUSY_NOTE = 'Still working on the last question. Wait for the answer, or press Stop.';
 export const KEPT_LABEL = 'Photos kept for your next question';
 
 export const TRY_NOTE = 'You are testing homework. Check the answers before you copy them.';
@@ -26,13 +28,13 @@ export const isPage = (f) => !!(f && f.b64 && PHOTO_TYPE.test(f.type || ''));
 export const wayWords = (way) => { const t = globalThis.window?.__t; return (t && t(WAY_NAMES[way])) || WAY_NAMES[way]; };
 
 // `tokens` are the attached files: beside the message box ten of them would push the answer modes out of their row on a phone.
-export function HomeworkBar({tokens, isBusy, isTry, onPick}) {
+export function HomeworkBar({tokens, isTry, onPick}) {
   return (
     <VStack gap={2}>
     <div className="homework-files">{tokens}</div>
     <HStack gap={2} wrap="wrap" vAlign="center">
       <Text type="caption" color="secondary">Homework in the photos?</Text>
-      {WAYS.map((w) => <Button key={w} label={WAY_NAMES[w]} size="sm" isDisabled={isBusy} variant={w === 'solve' ? 'primary' : 'secondary'} onClick={() => onPick(w)} />)}
+      {WAYS.map((w) => <Button key={w} label={WAY_NAMES[w]} size="sm" variant={w === 'solve' ? 'primary' : 'secondary'} onClick={() => onPick(w)} />)}
     </HStack>
     {isTry && <Text type="caption" color="secondary">{TRY_NOTE}</Text>}
     </VStack>

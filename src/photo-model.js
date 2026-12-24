@@ -55,12 +55,13 @@ export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {}, 
     }
   };
   // only: the model that wrote the first part of a long answer writes the rest of it.
-  return async (messages, { onDelta, onReroute, only = '' } = {}) => {
+  // onStage: 'again' when a wait is over, 'work' when a model has started (docs/adr/0019).
+  return async (messages, { onDelta, onReroute, onStage, only = '' } = {}) => {
     const tried = new Map(); // the last thing each model said
     let failed = '', refusedKey = false;
     const ask = async (model) => {
       if (failed) onReroute?.(`${failed} is busy, switching to ${shortModel(model)}`);
-      const r = model === PHOTO_WORKERS_AI ? await viaWorkers(messages, onDelta) : await viaOpenRouter(model)(messages, { onDelta });
+      const r = model === PHOTO_WORKERS_AI ? await viaWorkers(messages, onDelta) : await viaOpenRouter(model)(messages, { onDelta, onAlive: () => onStage?.('work') });
       if (!r.error) return { ...r, by: model };
       if (SUBREQUESTS_RE.test(r.error)) return { error: SUBREQUESTS_USED, kind: 'subrequests' };
       // Our own key stopped working: nobody can fix that by trying again, so it must not look like a queue (it did until 2026-12-24).
@@ -78,6 +79,7 @@ export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {}, 
         if (queue.length) {
           onReroute?.(`Every free model is busy, trying again in ${Math.round(PHOTO_WAITS[round - 1] / 1000)} s`);
           await wait(PHOTO_WAITS[round - 1]);
+          onStage?.('again');
           failed = '';
         }
       }
