@@ -1,5 +1,6 @@
 // "@flisk-chat review" in a pull request comment: a GitHub App webhook, the model reads the diff, one review is posted.
 // Compact on purpose (Workers Free: 10 ms CPU, 50 subrequests): about 8 calls per review, the diff is cut to a size cap.
+import { trimEndChars } from './trim-end.js';
 import { stripUi } from './openui-text.js';
 import { loadSettings } from './keys.js';
 import { ownsName } from './people.js';
@@ -42,8 +43,9 @@ function prompt(diff, cut) {
 }
 
 export function parseReview(text) {
-  // GitHub comments get words, never an interface program (docs/adr/0004).
-  const t = stripUi(String(text)).replace(/^```(?:json)?\s*|\s*```$/g, '');
+  // GitHub comments get words, never an interface program (docs/adr/0004). A ```json fence around the object is cut off with all else
+  // outside its braces.
+  const t = stripUi(String(text));
   const a = t.indexOf('{');
   const b = t.lastIndexOf('}');
   try {
@@ -72,7 +74,7 @@ export function cleanComments(comments, files) {
     .slice(0, 8)
     .map((c) => {
       const text = `**[${c.priority}]** ICE ${c.ice} (impact ${c.impact} x confidence ${c.confidence} x ease ${c.ease})\n\n${c.body}`;
-      return { path: c.path, line: c.line, side: 'RIGHT', priority: c.priority, ice: c.ice, body: c.suggestion ? `${text}\n\n\`\`\`suggestion\n${c.suggestion.replace(/\n+$/, '')}\n\`\`\`` : text };
+      return { path: c.path, line: c.line, side: 'RIGHT', priority: c.priority, ice: c.ice, body: c.suggestion ? `${text}\n\n\`\`\`suggestion\n${trimEndChars(c.suggestion, '\n')}\n\`\`\`` : text };
     });
 }
 

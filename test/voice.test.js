@@ -2,6 +2,8 @@ import { expect, test } from 'bun:test';
 import { handle, voiceDesc, MAX_AUDIO_B64, transcribe, hedgedRun, VOICE_PARTS_PER_DAY, VOICE_PER_DAY, WHISPER_MODEL } from '../src/index.js';
 import { makeSession } from './sessions.js';
 import { appPage } from '../src/page.js';
+import { phantom } from '../src/voice.js';
+import { cheap } from './cheap.js';
 
 const ORIGIN = 'https://chat.test';
 const memCache = () => { const m = new Map(); return { match: async (k) => m.get(String(k.url || k))?.clone(), put: async (k, r) => { m.set(String(k.url || k), r); } }; };
@@ -673,4 +675,35 @@ test('/api/talk with stream:true caps non-build replies to two sentences', async
   const lines = await readNd(res);
   expect(lines.filter((l) => l.say).map((l) => l.say)).toEqual(['Verse one is here, long enough to flush.', 'Verse two is also here, long enough to flush.']);
   expect(lines.at(-1).text).toBe('Verse one is here, long enough to flush. Verse two is also here, long enough to flush.');
+});
+
+test('a reply is cut after a full stop with a space after it, and a full stop inside a word is not one', () => {
+  for (const [text, parts] of [
+    ['Version 2.5 of flisk.si is out today. It is a good one, they say.', ['Version 2.5 of flisk.si is out today.', 'It is a good one, they say.']],
+    ['He said "this is the end of it." Then he left the room...', ['He said "this is the end of it."', 'Then he left the room...']],
+    ['これはとても長い最初の文章です。これはとても長い二番目の文章です。', ['これはとても長い最初の文章です。 これはとても長い二番目の文章です。']],
+    ['Wait...what is this thing over there?!', ['Wait...what is this thing over there?!']],
+  ]) expect(splitReply(text)).toEqual(parts);
+});
+
+test('a reply of dots costs next to nothing, whole or a letter at a time', () => {
+  const dots = '.'.repeat(200_000);
+  expect(cheap(() => splitReply(`${dots}x`))).toEqual([`${dots}x`]);
+  const s = sentenceSplitter();
+  cheap(() => { for (const c of dots.slice(0, 1000)) s.push(c); });
+  expect(s.flush()).toEqual([dots.slice(0, 1000)]);
+});
+
+test('a credit is a phantom with any name on its line, and not with words after it', () => {
+  for (const [text, is] of [
+    ['Subtitles by the Amara.org community', true],
+    ['subtitle by Ana\n...\n', true],
+    ['Amara.org', true],
+    ['Subtitles by Ana\nHello there', false],
+    ['Thank you for watching!', true],
+    ['Thank you for watching my dog', false],
+    ['You.', true],
+    ['Bye... ', true],
+  ]) expect([text, phantom({ text })]).toEqual([text, is]);
+  expect(cheap(() => phantom({ text: `subtitles by ${','.repeat(200_000)}\nx` }))).toBe(false);
 });

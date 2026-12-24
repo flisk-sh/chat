@@ -93,11 +93,13 @@ export function hedgedRun(run, hedgeMs = WHISPER_HEDGE_MS) {
 }
 // Whisper writes words for noise and silence: stock phrases from its training subtitles, or a clip it rates as "not speech".
 // Such a clip is treated as nothing heard, so the Oracle does not answer a person who never spoke.
-const STOCK = /^\W*(thanks? for watching|thank you for watching|please subscribe|subtitles? by .*|amara\.org.*|you|bye\.?|so|uh|um|hmm+|mm+)\W*$/i;
+const STOCK = /^\W*(?:thanks? for watching|thank you for watching|please subscribe|you|bye\.?|so|uh|um|hmm+|mm+)\W*$/i;
+// A credit: the rest of its line can be any name, the lines after it hold no words.
+const CREDIT = /^\W*(?:subtitles? by |amara\.org).*(?:[\n\r\u2028\u2029]\W*)?$/i;
 export function phantom(r) {
   const text = String(r?.text || '').trim();
   if (!text) return true;
-  if (STOCK.test(text)) return true;
+  if (STOCK.test(text) || CREDIT.test(text)) return true;
   const segs = Array.isArray(r?.segments) ? r.segments : [];
   return segs.length > 0 && segs.every((g) => Number(g?.no_speech_prob) > 0.6 && Number(g?.avg_logprob) < -1);
 }
