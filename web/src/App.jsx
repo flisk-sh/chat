@@ -12,7 +12,7 @@ import {TurnOutputs} from './TurnOutputs.jsx';
 import {KEYS} from './keymap.js';
 import {MAX_FILES, MAX_TOTAL_BYTES, mb, planAttach, attachNotice} from './attach.js';
 import {shrinkPicked} from './shrink-photo.js';
-import {BUSY_NOTE, HomeworkBar, HomeworkStart, KEPT_LABEL, isPage, wayWords} from './Homework.jsx';
+import {BUSY_NOTE, HomeworkBar, HomeworkStart, KEPT_LABEL, isPage, pageName, wayWords} from './Homework.jsx';
 import {asksHomework} from '../../src/homework-ask.js';
 import {HOMEWORK_ON, HOMEWORK_TRY} from './homework-try.js';
 import {useHotkeys} from '@astryxdesign/core/hooks';
@@ -75,6 +75,7 @@ import {ProgressBar} from '@astryxdesign/core/ProgressBar';
 import {Token} from '@astryxdesign/core/Token';
 import {Avatar} from '@astryxdesign/core/Avatar';
 import {Markdown} from '@astryxdesign/core/Markdown';
+import {keepLines} from './keep-lines.js';
 import {DropdownMenu} from '@astryxdesign/core/DropdownMenu';
 import {
   ChatComposer, ChatComposerDrawer, ChatComposerInput, ChatLayout, ChatMessage, ChatMessageBubble,
@@ -183,17 +184,19 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
   const owner = !!BOOT.login && !BOOT.anon;
   const text = shownText(t);
   const links = t.link ? [t.link] : [];
+  // Which model answered means nothing to a student (docs/DESIGN.md).
+  const steps = t.homework ? t.steps.filter((s) => s.name !== 'model') : t.steps;
   const pics = pictures(text);
   return (
     <>
-      {t.steps.length > 0 && (
-        <ChatToolCalls defaultIsExpanded calls={toolRows(t.steps).map((s) => ({name: s.name, target: s.target, status: s.status, duration: s.duration, node: s.node, errorMessage: s.errorMessage}))} />
+      {steps.length > 0 && (
+        <ChatToolCalls defaultIsExpanded calls={toolRows(steps).map((s) => ({name: s.name, target: s.target, status: s.status, duration: s.duration, node: s.node, errorMessage: s.errorMessage}))} />
       )}
       <TurnOutputs outputs={t.outs} />
       {running && t.podStarted > 0 && <PodProgress startedAt={t.podStarted} />}
       {text && <AnswerActions text={text} onAgain={onAgain} onQuote={onQuote}><ChatMessageBubble variant="ghost">{hasUi(text)
         ? <UiAnswer key={ui.id} text={text} streaming={!!ui.streaming} previous={ui.previous || ''} state={ui.state} tools={ui.tools !== false} onSend={ui.onSend} onState={ui.onState} onErrors={ui.onErrors} />
-        : <Markdown density="compact">{ui.streaming ? stripUi(text) : text}</Markdown>}</ChatMessageBubble></AnswerActions>}
+        : <Markdown density="compact">{keepLines(ui.streaming ? stripUi(text) : text)}</Markdown>}</ChatMessageBubble></AnswerActions>}
       {t.pending && <PendingCard pending={t.pending} />}
       {t.historyResults && t.historyResults.length > 0 && onOpenChat && (
         <HStack gap={2} wrap="wrap">
@@ -1163,7 +1166,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     run(words || wayWords(way), {files: fs, homework: {way, files: fs}}).catch(() => {});
   };
 
-  const fileTokens = files.map((f, i) => <Tip key={f.name + i} title="Attached file" scene="attach" text={'Sent with your message: ' + f.name + '.'}><span><Token label={f.name} onRemove={() => { setFiles(currentFiles.current.filter((_, j) => j !== i)); setTimeout(focusComposer, 0); }} /></span></Tip>);
+  // A photo of homework is called by its place: IMG_2043.jpeg says nothing and leaves room for two of ten.
+  const fileTokens = (pages) => files.map((f, i) => <Tip key={f.name + i} title="Attached file" scene="attach" text={'Sent with your message: ' + f.name + '.'}><span><Token label={pages && isPage(f) ? pageName(i + 1) : f.name} onRemove={() => { setFiles(currentFiles.current.filter((_, j) => j !== i)); setTimeout(focusComposer, 0); }} /></span></Tip>);
 
   const submit = async (text) => {
     let task = (text || '').trim();
@@ -1430,7 +1434,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       }
       sideNav={BOOT.embed ? undefined : side}>
       <div className="chat-split">
-      <div className={'earth-content' + (turns.length || asking || limit ? '' : ' empty')} style={{display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, flex: 1, minWidth: 0}}>
+      <div className={'earth-content' + (turns.length || asking || limit ? '' : ' empty') + (HOMEWORK_ON && files.some(isPage) ? ' has-pages' : '')} style={{display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, flex: 1, minWidth: 0}}>
       <ChatLayout style={{flex: 1, minHeight: 0}} density="spacious"
         composer={<>
           <ChatComposer className="one-row" drawer={asking ? <ChatComposerDrawer label="Questions"><AskFirst task={asking.task} onDone={startAsked} onSkip={skipAsked} /></ChatComposerDrawer>
@@ -1445,7 +1449,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
             {id: 'settings', label: 'Settings and usage', run: () => openSettings('usage')},
           ]} /></ChatComposerDrawer>
               : held ? <ChatComposerDrawer label="Shortcuts"><ShortcutHints /></ChatComposerDrawer>
-              : HOMEWORK_ON && files.some(isPage) ? <ChatComposerDrawer label="Homework"><HomeworkBar tokens={fileTokens} isTry={HOMEWORK_TRY} onPick={(way) => startHomework(way, value.trim())} /></ChatComposerDrawer>
+              : HOMEWORK_ON && files.some(isPage) ? <ChatComposerDrawer label="Homework"><HomeworkBar tokens={fileTokens(true)} isTry={HOMEWORK_TRY} onPick={(way) => startHomework(way, value.trim())} /></ChatComposerDrawer>
               : keptPhotos && !files.length ? <ChatComposerDrawer label="Homework"><Token label={KEPT_LABEL} onRemove={() => { setDroppedPhotos(lastTurn.uid); setTimeout(focusComposer, 0); }} /></ChatComposerDrawer> : undefined} value={value} onChange={setValue} onSubmit={submit} onStop={() => ctl.current && ctl.current.abort()} isStopShown={busy} isDisabled={false}
             placeholder={PLACEHOLDER[answer] || 'Ask or build…'} {...(BOOT.embed && hints.length ? {placeholder: hints[hintAt % hints.length]} : {})}
             input={<ChatComposerInput handleRef={composerInput} triggers={SLASH} enterKeyHint={touch ? 'enter' : 'send'} onKeyDown={(e) => {
@@ -1469,7 +1473,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                     {label: 'Plugins', description: <span>{`Edit photos and PDFs, and more: ${PLUGINS.length} plugins, ${pluginReady} ready`}</span>, icon: PhotoIcon, endContent: kd(KEYS.plugins), onClick: () => { setPlugTab('all'); setPlugOpen(true); }},
                     {label: 'Connectors', description: <span>GitHub, Linear, web search, maps and more</span>, icon: LinkIcon, onClick: () => { setPlugTab('connect'); setPlugOpen(true); }},
                   ]} /></span></Tip>
-                {!(HOMEWORK_ON && files.some(isPage)) && fileTokens}
+                {!(HOMEWORK_ON && files.some(isPage)) && fileTokens(false)}
                 {dictating && <Tip title="Listening" scene="dictate" text="Stops listening and writes what you said into the box."><span><Button label="Stop and write what I said" variant="primary" size="sm" icon={<Icon icon={MicrophoneIcon} size="sm" />} onClick={dictate} /></span></Tip>}
               </HStack>
             }
@@ -1501,8 +1505,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
           )}
           {turns.map((x, i) => (
             <div key={i}>
-              <ChatMessage sender="user"><AnswerActions raw text={x.task} quoteLabel="Edit and resend" QuoteIcon={PencilSquareIcon} againLabel="Send again" onQuote={(txt) => { setValue(txt); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})}><ChatMessageBubble>{x.task}{x.files && x.files.length ? '\n📎 ' + x.files.join(', ') : ''}</ChatMessageBubble></AnswerActions></ChatMessage>
-              <ChatMessage sender="assistant" avatar={<Brand name="wolf" size={32} />}>
+              <ChatMessage sender="user"><AnswerActions raw text={x.task} quoteLabel="Edit and resend" QuoteIcon={PencilSquareIcon} againLabel="Send again" onQuote={(txt) => { setValue(txt); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})}><ChatMessageBubble>{x.task}{x.files && x.files.length ? '\n📎 ' + (x.files.length > 2 ? x.files.length : x.files.join(', ')) : ''}</ChatMessageBubble></AnswerActions></ChatMessage>
+              <ChatMessage sender="assistant" className="turn-ai" avatar={<Brand name="wolf" size={32} />}>
                 {busy && i === runAt && <LiveStatus t={x.t} />}
                 <Answer t={x.t} running={busy && i === runAt} openUrl={panel} onPreview={setPanel} onOpenChat={openChat} onShopStore={setShopStore} onShopAsk={(how) => { if (x.t.shopAsk) shopAnswer(i, x.t.shopAsk, how).catch(() => {}); }} shopBusy={shopBusy} onQuote={(txt) => { setValue((v) => quoteText(txt) + v); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})} onPick={pick}
                   ui={{id: x.uid || chatId + ':' + i, streaming: busy && i === runAt, previous: x.previous, state: x.ui, tools: !x.own,
@@ -1514,7 +1518,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
             </div>
           ))}
           {asking && <ChatMessage sender="user"><ChatMessageBubble>{asking.task}{asking.files.length > 0 ? '\n📎 ' + asking.files.map((f) => f.name).join(', ') : ''}</ChatMessageBubble></ChatMessage>}
-          {limit && <ChatMessage sender="assistant" avatar={<Brand name="wolf" size={32} />}><LimitCard info={limit} task={limit.task} onPick={pick} /></ChatMessage>}
+          {limit && <ChatMessage sender="assistant" className="turn-ai" avatar={<Brand name="wolf" size={32} />}><LimitCard info={limit} task={limit.task} onPick={pick} /></ChatMessage>}
         </ChatMessageList>
       </ChatLayout>
       </div>

@@ -143,7 +143,7 @@ test('each attached file in the app has its own "Remove <name>" button, reachabl
   const html = renderToStaticMarkup(createElement(Token, {label: 'f.txt', onRemove: () => {}}));
   expect(html).toMatch(/<button type="button" aria-label="Remove f\.txt"/);
   const app = readFileSync(new URL('../web/src/App.jsx', import.meta.url), 'utf8');
-  expect(app).toContain('<Token label={f.name} onRemove=');
+  expect(app).toContain('<Token label={pages && isPage(f) ? pageName(i + 1) : f.name} onRemove=');
 });
 
 test('the classic page drops an unsent file on New chat, which openChat goes through too (#911)', () => {

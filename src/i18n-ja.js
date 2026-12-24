@@ -394,6 +394,7 @@ export const JA = {
 
 // Messages the app builds from a number or a name: the Japanese is rebuilt from the English shape.
 export const JA_PATTERNS = [
+  [/^Photo (\d+)$/, (m) => `写真 ${m[1]}`],
   [/^Photos received: (\d+)\. Waiting for the AI$/, (m) => `写真を ${m[1]} 枚受け取りました。AI を待っています`],
   [/^Answered by (.+) · switched model (\d+) times?$/, (m) => `回答:${m[1]} · モデル切り替え ${m[2]} 回`],
   [/^part (\d+) of (\d+)$/, (m) => `パート ${m[1]}/${m[2]}`],

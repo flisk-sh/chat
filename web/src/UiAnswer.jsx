@@ -1,6 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
 import {Markdown} from '@astryxdesign/core/Markdown';
+import {keepLines} from './keep-lines.js';
 import {splitUi, uiToText} from '../../src/openui-text.js';
 import {showBlock} from './openui-loader.js';
 import {cleanState} from './chat-store.js';
@@ -46,7 +47,7 @@ export default function UiAnswer({text, streaming = false, previous = '', state,
   return (
     <div className="ui-answer">
       {splitUi(text).map((p, i) => {
-        if (p.type !== 'ui') return <Markdown key={'md' + i} density="compact">{p.text}</Markdown>;
+        if (p.type !== 'ui') return <Markdown key={'md' + i} density="compact">{keepLines(p.text)}</Markdown>;
         const index = block++;
         const base = before;
         before = p.code;

@@ -877,6 +877,7 @@ export const TR = {
 };
 
 export const TR_PATTERNS = [
+  [/^Photo (\d+)$/, (m) => `Fotoğraf ${m[1]}`],
   [/^Photos received: (\d+)\. Waiting for the AI$/, (m) => `Alınan fotoğraf: ${m[1]}. Yapay zekâ bekleniyor`],
   [/^(.+) is busy, switching to (.+)$/, (m) => `${m[1]} meşgul, ${m[2]} modeline geçiliyor`],
   [/^Every free model is busy, trying again in (\d+) s$/, (m) => `Tüm ücretsiz modeller meşgul, ${m[1]} sn sonra yeniden denenecek`],

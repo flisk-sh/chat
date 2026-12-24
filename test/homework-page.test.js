@@ -9,6 +9,7 @@ import {handle} from '../src/index.js';
 import {newAnonLogin} from '../src/session.js';
 import {makeSession} from './sessions.js';
 import {overlaps} from '../scripts/phone-overlaps.mjs';
+import {keepLines} from '../web/src/keep-lines.js';
 import {readTry} from '../web/src/homework-try.js';
 import {PHOTO_BUDGET, PHOTO_KEEP, PHOTO_MAX_BYTES, photoShare} from '../web/src/shrink-photo.js';
 
@@ -185,6 +186,42 @@ test.skipIf(skip)('a wide table scrolls by itself and never cuts the words besid
     expect(got.scrolls).toBe(true);
   } finally { await browser.close(); }
 }, 40000);
+
+// docs/DESIGN.md: what a tester could not read on a phone on 2026-12-24.
+test.skipIf(skip)('an answer can be read on a phone: the whole width, each step on its line, numbers in one piece, no planet behind it', async () => {
+  const browser = await chromium.launch(LAUNCH);
+  try {
+    const text = `## Завдання 1\n\nФормула періоду маятника записана нижче, і цей рядок довший за один рядок екрана.\n\nsin 49° = 0,7547\nsin 98° = 0,9903\ng = 9,8091 м/с²\n\n| Серія | l, м | Кут, ° | n | t, с | T, с | T теор., с |\n|---|---|---|---|---|---|---|\n| Завд. 1 | ≥ 0,50 | 15…20 | 10…15 | — | — | 1,42 |`;
+    const {page} = await open(browser, '/uk/', 'uk-UA', {now: line({type: 'model', name: 'particle-1 (OpenRouter, free)'}, {type: 'answer', text}, {type: 'done'})}, '1', {width: 390, height: 844});
+    await page.locator('input[type=file][multiple]').first().setInputFiles([1, 2, 3].map((n) => ({name: `IMG_204${n}.jpeg`, mimeType: 'image/jpeg', buffer: Buffer.from('/9j/4AAQSkZJRg==', 'base64')})));
+    await page.getByText('Фото 3', {exact: true}).waitFor();
+    await page.getByRole('button', {name: 'Видалити Фото 3', exact: true}).waitFor();
+    await page.getByRole('button', {name: UK['Solve it for me'], exact: true}).click();
+    await page.locator('table').first().waitFor();
+    await page.waitForTimeout(1500);
+    const got = await page.evaluate(() => {
+      const ai = document.querySelector('.turn-ai'), p = [...ai.querySelectorAll('.astryx-markdown *')].filter((e) => !e.closest('table') && [...e.childNodes].some((n) => n.nodeType === 3 && n.nodeValue.trim()));
+      const long = p.find((e) => e.textContent.includes('довший')), steps = p.find((e) => e.textContent.includes('sin 49'));
+      const tds = [...ai.querySelectorAll('td')];
+      return {width: long.getBoundingClientRect().width, size: parseFloat(getComputedStyle(long).fontSize), breaks: steps.querySelectorAll('br').length, tall: Math.max(...tds.map((e) => e.getBoundingClientRect().height)),
+        planet: [getComputedStyle(document.body, '::before').opacity, getComputedStyle(document.querySelector('.earthc') || document.body).opacity].map(Number), words: ai.innerText};
+    });
+    expect(got.width).toBeGreaterThanOrEqual(350);
+    expect(got.size).toBe(17);
+    expect(got.breaks).toBe(2);
+    expect(got.tall).toBeLessThan(45);
+    if (await page.evaluate(() => document.documentElement.dataset.scheme === 'earth')) expect(Math.min(...got.planet)).toBeLessThan(0.1);
+    expect(got.words).not.toContain('particle');
+    await page.getByText('📎 3').waitFor();
+  } finally { await browser.close(); }
+}, 40000);
+
+test('lines stay lines, and Markdown stays Markdown', () => {
+  expect(keepLines('a = 1\nb = 2\n\nc')).toBe('a = 1  \nb = 2\n\nc');
+  for (const same of ['# Title\ntext', 'text\n- item', 'text\n1. item', 'Title\n---', '```\na\nb\n```', 'text\n| a |', '    code\n    more', '']) expect(keepLines(same)).toBe(same);
+  expect(keepLines('| ≥ 50 см | 10…15 | a long cell of words |\n|---|:--|---|')).toBe('| ≥\u00a050\u00a0см | 10\u2060…\u206015 | a long cell of words |\n|---|:--|---|');
+  expect(keepLines('| `a b` | c |')).toBe('| `a b` | c |');
+});
 
 test('who is a tester (docs/adr/0017)', () => {
   const m = {}, o = {on: false, get: (k) => m[k] || '', set: (k, v) => { m[k] = v; }};

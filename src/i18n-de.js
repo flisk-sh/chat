@@ -877,6 +877,7 @@ export const DE = {
 };
 
 export const DE_PATTERNS = [
+  [/^Photo (\d+)$/, (m) => `Foto ${m[1]}`],
   [/^Photos received: (\d+)\. Waiting for the AI$/, (m) => `Fotos erhalten: ${m[1]}. Warten auf die KI`],
   [/^(.+) is busy, switching to (.+)$/, (m) => `${m[1]} ist ausgelastet, Wechsel zu ${m[2]}`],
   [/^Every free model is busy, trying again in (\d+) s$/, (m) => `Alle kostenlosen Modelle sind ausgelastet, neuer Versuch in ${m[1]} s`],

@@ -52,7 +52,7 @@ test('3 writes and a publish are 4 action rows plus one model row, however often
 
 test('the page draws the rows through toolRows and the live line through liveStatus', () => {
   const app = readFileSync(new URL('../web/src/App.jsx', import.meta.url), 'utf8');
-  expect(app).toContain('calls={toolRows(t.steps).map(');
+  expect(app).toContain('calls={toolRows(steps).map(');
   expect(app).toContain('{busy && i === runAt && <LiveStatus t={x.t} />}');
   expect(app).toContain('{liveStatus(t, now).map((part, i) =>');
 });

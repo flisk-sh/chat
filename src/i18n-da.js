@@ -877,6 +877,7 @@ export const DA = {
 };
 
 export const DA_PATTERNS = [
+  [/^Photo (\d+)$/, (m) => `Billede ${m[1]}`],
   [/^Photos received: (\d+)\. Waiting for the AI$/, (m) => `Billeder modtaget: ${m[1]}. Venter på AI’en`],
   [/^(.+) is busy, switching to (.+)$/, (m) => `${m[1]} er optaget, skifter til ${m[2]}`],
   [/^Every free model is busy, trying again in (\d+) s$/, (m) => `Alle gratis modeller er optaget, prøver igen om ${m[1]} s`],

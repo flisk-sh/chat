@@ -2,6 +2,11 @@
 
 chat.flisk.si: a Cloudflare Worker (bun). Run the tests with `bun test`.
 
+## Read before you change it
+
+- What to build, or how an answer should behave: [docs/PRODUCT.md](docs/PRODUCT.md).
+- Anything a person sees: [docs/DESIGN.md](docs/DESIGN.md). Its last part says which pictures to take and to read before you say it is done.
+
 ## Agent skills
 
 ### Issue tracker

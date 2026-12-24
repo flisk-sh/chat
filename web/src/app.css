@@ -33,6 +33,11 @@ html[data-scheme=earth] body::before{transition:opacity 1.2s}
 html[data-scheme=earth] .astryx-app-shell [class~="x10l6tqk"]{background:rgba(0,0,0,.5)!important;transition:background .6s}
 html[data-scheme=earth].chatting .astryx-app-shell [class~="x10l6tqk"]{background:rgba(0,0,0,.9)!important}
 html[data-scheme=earth] .earth-content{text-shadow:0 1px 3px #000,0 0 12px #000}
+/* The rule above hangs on a class name of the UI kit, and the kit changed it: the bright planet lay behind the words and the tables of
+   every answer. So the planet itself is dimmed, and then the words need no shadow. */
+html[data-scheme=earth].chatting body::before,html[data-scheme=earth].chatting.earthon .earthc{opacity:.08}
+html[data-scheme=earth].chatting.earthon body::before{opacity:0}
+html[data-scheme=earth].chatting .earth-content{text-shadow:none}
 
 html[data-scheme=earth] .chips button{background:rgba(0,0,0,.72)!important;color:#fff!important}
 html[data-scheme=earth] [role=menu],html[data-scheme=earth] [role=listbox]{background:#121214!important;max-height:min(70vh,420px);overflow:auto}
@@ -323,6 +328,9 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 /* The pages of a homework question: one row that scrolls sideways. */
 .homework-files { display: flex; gap: var(--spacing-1); max-width: 100%; min-width: 0; overflow-x: auto; }
 .homework-files > * { flex: none; }
+@media (max-width:600px){.homework-files{flex-wrap:wrap;overflow-x:visible}
+/* The attached pages grow the box over the title, so the title makes room instead of standing half behind it. */
+.earth-content.empty.has-pages .start{visibility:hidden}}
 .cmd-hints { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacing-1) var(--spacing-3); min-width: 0; max-width: 100%; }
 .cmd-hint { display: inline-flex; align-items: center; gap: var(--spacing-1); min-width: 0; }
 /* ⌘K: the composer's drawer holds a filter and the grouped choices. */
@@ -366,6 +374,21 @@ div:has(> .ans-wrap){min-width:0;max-width:100%}
 @media (pointer:coarse){.ans-tools button{min-width:40px;min-height:40px}}
 
 .ans-user .ans-tools{justify-content:flex-end}
+.ans-user{display:flex;flex-direction:column;align-items:flex-end}
+
+.turn-ai .astryx-chat-message-bubble{max-width:100%!important}
+/* An answer is read, so on a phone it has the whole width (docs/DESIGN.md). With the picture, the indents of the list and the bubble,
+   248 of 390px were left for the words. */
+@media (max-width:600px){
+.earth-content:not(.empty) .astryx-chat-message-list,.earth-content:not(.empty) .astryx-chat-message-list>div{padding-inline:0!important}
+.turn-ai>div:first-child:not(:has(.ans-wrap,.astryx-chat-message-bubble)):not(:only-child){display:none!important}
+.turn-ai{gap:0!important}
+.turn-ai .astryx-chat-message-bubble{padding-inline:0!important}
+.turn-ai .astryx-markdown :is(div,li,span,strong,em,a):not(table *,:is(h1,h2,h3) *,pre *){font-size:17px!important;line-height:1.5!important}
+.turn-ai .astryx-markdown :is(h1,h2,h3){font-size:20px!important;line-height:1.3!important;font-weight:700!important}
+.turn-ai .astryx-markdown table :is(th,td){font-size:15px!important;line-height:1.4!important}
+.turn-ai .astryx-markdown :is(td,th){padding:7px 9px!important}
+}
 /* The message box is always two rows: the text across the whole box, then one quiet row with +, the modes and send. */
 html .astryx-chat-composer.astryx-chat-composer.one-row .astryx-segmented-control{background:transparent!important;padding:0!important;gap:0!important;max-width:100%;flex-wrap:wrap;justify-content:flex-end}
 html .astryx-chat-composer.astryx-chat-composer.one-row .astryx-segmented-control-item{min-width:0!important;padding-inline:8px!important;font-size:12px!important}

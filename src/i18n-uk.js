@@ -144,7 +144,7 @@ export const UK = {
   "Solve it for me": "Розв'яжи за мене",
   "Show two ways": "Покажи два способи",
   "Solve it with me": "Розв'яжімо разом",
-  "Photos kept for your next question": "Фото збережено для наступного питання",
+  "Photos kept for your next question": "Фото збережено для запитань",
   "Close message": "Закрити повідомлення",
   "Edit and resend": "Змінити й надіслати знову",
   "Send again": "Надіслати ще раз",
@@ -877,6 +877,7 @@ export const UK = {
 };
 
 export const UK_PATTERNS = [
+  [/^Photo (\d+)$/, (m) => `Фото ${m[1]}`],
   [/^Photos received: (\d+)\. Waiting for the AI$/, (m) => `Фото отримано: ${m[1]}. Чекаю на ШІ`],
   [/^(.+) is busy, switching to (.+)$/, (m) => `${m[1]} зайнятий, перемикаюся на ${m[2]}`],
   [/^Every free model is busy, trying again in (\d+) s$/, (m) => `Усі безкоштовні моделі зайняті, пробую знову за ${m[1]} с`],
