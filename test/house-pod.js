@@ -25,7 +25,7 @@ export function fakePod({ outcomes = [GOOD], files = DRAWING_ORDER, bytes = (n) 
       if (command.includes('install.log')) return out(`${JSON.stringify({ ok: false, error: String(current) })}\n@@FLISK-SPLIT@@\n\n@@FLISK-SPLIT@@\n`);
       if (command.includes('base64 -w0')) {
         const listing = files.map((f) => `${f} ${bytes(f).length} 1`).join('\n');
-        return out(`${listing}\n\n@@FLISK-SPLIT@@\n${JSON.stringify({ ok: true, made: 12, area: 60, asked: 61, differs })}\n@@FLISK-SPLIT@@\n${JSON.stringify({ ok: true, reopened: 30 })}`);
+        return out(`${listing}\n\n@@FLISK-SPLIT@@\n${JSON.stringify({ ok: true, made: { IfcWall: 7, IfcDoor: 5 }, area: 60, asked: 61, differs })}\n@@FLISK-SPLIT@@\n${JSON.stringify({ ok: true, reopened: 30 })}`);
       }
       return { status: 200, data: { exitCode: 1, stdout: '', stderr: 'unknown command' } };
     },
@@ -40,8 +40,8 @@ export function fakePod({ outcomes = [GOOD], files = DRAWING_ORDER, bytes = (n) 
 
 export const HOUSE = {
   name: 'Test house',
-  walls: [{ id: 'S', kind: 'external', box: [0, 0, 10, 0.4] }],
-  rooms: [{ number: '1', name: 'Living room', box: [0.4, 0.4, 5, 5] }],
+  rows: [[{ name: 'Living room', area: 20 }, { name: 'Hall', area: 8 }], [{ name: 'Bedroom', area: 14 }]],
+  roof: { pitch: 30 },
   missing: ['a terrace'],
   chosen: [{ what: 'wall thickness', value: '0.4 m', agree: true }],
 };

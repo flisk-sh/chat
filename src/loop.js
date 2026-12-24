@@ -431,8 +431,8 @@ export function parseAction(text) {
 
 const CRM_SHAPE = '[{"name": "", "contacts": [{"name": ""}], "deals": [{"name": "", "value": 0, "stage": "Lead"}]}]';
 
-// Closes what a reply left open: a quote, then every bracket, innermost first.
-export function closeJson(t) {
+// The brackets a reply left open, innermost first; null when it stopped inside a word.
+function openBrackets(t) {
   const stack = [];
   let str = false, esc = false;
   for (const ch of t) {
@@ -441,18 +441,16 @@ export function closeJson(t) {
     else if (ch === '{' || ch === '[') stack.push(ch === '{' ? '}' : ']');
     else if (ch === '}' || ch === ']') stack.pop();
   }
-  return t + (str ? '"' : '') + stack.reverse().join('');
+  return str ? null : stack.reverse().join('');
 }
+// A model often drops the last braces of a description. At most three are added: a reply that was cut off among its rooms lacks
+// four or more, and closing that one would draw a house with rooms missing and say nothing.
 function parseHouseJson(t) {
-  const end = t.lastIndexOf('}');
-  const body = end >= 0 ? t.slice(0, end + 1) : t;
-  for (const c of [body, closeJson(body)]) {
-    try {
-      const a = JSON.parse(c);
-      if (a && typeof a === 'object') return a;
-    } catch {}
-  }
-  return null;
+  const read = (c) => { try { const a = JSON.parse(c); return a && typeof a === 'object' ? a : null; } catch { return null; } };
+  const end = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
+  const body = t.slice(0, end + 1);
+  const open = openBrackets(body);
+  return read(body) || (open && open.length <= 3 && /^[\s`]*$/.test(t.slice(end + 1)) ? read(body + open) : null);
 }
 
 function parseOne(text) {
@@ -466,7 +464,6 @@ function parseOne(text) {
 
   const start = s.indexOf('{');
   const end = s.lastIndexOf('}');
-  // A model often drops the last closing brace of a long description. Closing what is open is safe: the program checks the numbers.
   if (start >= 0 && /^\{\s*"house"\s*:/.test(s.slice(start, start + 40))) {
     const a = parseHouseJson(s.slice(start));
     if (!a?.house) return { type: 'bad', text: s, why: 'The "house" action is not valid JSON. Send {"house": {...}} again, the whole description, as one JSON object.' };
