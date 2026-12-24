@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
-export const declared = (sql) => [...sql.replace(/--.*$/gm, '').matchAll(/CREATE\s+(?:UNIQUE\s+)?(?:TABLE|INDEX)\s+IF\s+NOT\s+EXISTS\s+(\w+)/gi)].map((m) => m[1]);
+export const declared = (sql) => [...sql.split("\n").map((l) => (l.includes("--") ? l.slice(0, l.indexOf("--")) + (l.endsWith("\r") ? "\r" : "") : l)).join("\n").matchAll(/CREATE\s+(?:UNIQUE\s+)?(?:TABLE|INDEX)\s+IF\s+NOT\s+EXISTS\s+(\w+)/gi)].map((m) => m[1]);
 
 export function applySchema({ sql, wrangler, log = console.log }) {
   const out = wrangler(['--command', 'SELECT name FROM sqlite_master', '--json']);
