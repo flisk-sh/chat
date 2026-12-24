@@ -12,7 +12,7 @@ import {TurnOutputs} from './TurnOutputs.jsx';
 import {KEYS} from './keymap.js';
 import {MAX_FILES, MAX_TOTAL_BYTES, mb, planAttach, attachNotice} from './attach.js';
 import {shrinkPicked} from './shrink-photo.js';
-import {HomeworkBar, KEPT_LABEL, isPage, wayWords} from './Homework.jsx';
+import {HomeworkBar, HomeworkStart, KEPT_LABEL, isPage, wayWords} from './Homework.jsx';
 import {asksHomework} from '../../src/homework-ask.js';
 import {HOMEWORK_ON, HOMEWORK_TRY} from './homework-try.js';
 import {useHotkeys} from '@astryxdesign/core/hooks';
@@ -100,8 +100,8 @@ const ICON = {Globe: GlobeAltIcon, Cloud: CloudIcon, Chart: ChartBarIcon, Film: 
 const {ready: pluginReady} = countPlugins(PLUGINS);
 const WOLF = {id: 'flisk-wolf-chat', name: 'The free AI', provider: 'flisk', providerName: 'Flisk', description: '', free: true, key: '', model: 'flisk-wolf-chat'};
 
-// A shortcut in a menu row: its keycaps (not on a phone, which has no keys to press), then the small live scene when the row has one.
-const kd = (k, demo, compact) => <span style={{display: 'inline-flex', gap: 8, alignItems: 'center'}}>{!compact && <Kbd keys={k} />}{demo}</span>;
+// A shortcut in a menu row: its keycaps, then the small live scene when the row has one.
+const kd = (k, demo) => <span className="row-keys" style={{display: 'inline-flex', gap: 8, alignItems: 'center'}}><Kbd keys={k} />{demo}</span>;
 
 // The visible user name: a guest or visitor without a login is called Guest, never an anon- id (#363).
 export const userLabel = (boot = BOOT) => (!boot.login || boot.anon ? 'Guest' : '@' + boot.login);
@@ -838,6 +838,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   useEffect(() => { if (hints.length < 2) return undefined; const t = setInterval(() => setHintAt((n) => n + 1), 4000); return () => clearInterval(t); }, [hints]);
   const ctl = useRef(null);
   const fileIn = useRef(null);
+  const photoIn = useRef(null);
   const fileDragDepth = useRef(0);
   const [fileDrag, setFileDrag] = useState(false);
   // Ready to type on open. ChatComposerInput ignores autoFocus on its editor, so focus it through its handle.
@@ -1414,6 +1415,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="turn-status">{asking ? 'A few quick questions: ' + asking.task : liveText(turns, busy)}</div>
     {(turns.length > 0 || asking) && <h1 className="sr-only">{'Flisk Chat: ' + String((turns[0] || asking).task || 'files').slice(0, 80)}</h1>  /* the greeting h1 is gone once a chat has turns (#357) */}
     <input ref={fileIn} type="file" multiple hidden onChange={(e) => { void attach(e.target.files); e.target.value = ''; }} />
+    {HOMEWORK_TRY && <input ref={photoIn} type="file" accept="image/*" multiple hidden data-testid="homework-photos" onChange={(e) => { void attach(e.target.files); e.target.value = ''; }} />}
     {/* A custom top bar gets no automatic menu button, so it is placed here: without it phones cannot reach New chat or the chat list. */}
     <AppShell height="fill" mobileNav={{hasToggle: false, isOpen: navOpen, onOpenChange: setNavOpen, content: drawer}}
       topNav={BOOT.embed ? undefined : 
@@ -1459,8 +1461,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                   header={<PlusHeader usage={plusUsage} named={!!BOOT.login && !BOOT.anon} onAsk={(t) => { setPlusOpen(false); setValue(t); focusComposerEnd(); }} onPick={(t) => { setPlusOpen(false); if (t.id === 'talk') setTalk(true); else if (t.id === 'computer') setPcOpen(true); else { setValue(t.ask); setTimeout(focusComposer, 0); } }} />}
                   footer={<PlusFooter free={brandOf(sel.provider) === 'wolf'} onDictate={() => { setPlusOpen(false); dictate().catch(() => {}); }} onComputers={() => { setPlusOpen(false); setPcOpen(true); }} onModel={() => { setPlusOpen(false); setMdlOpen(true); }} />}
                   items={[
-                    {label: 'Attach files', description: <span>Up to 10 files, 5 MB in all</span>, icon: PaperClipIcon, endContent: kd(KEYS.attach, <Demo kind="attach" />, compact), onClick: () => fileIn.current && fileIn.current.click()},
-                    {label: 'Plugins', description: <span>{`Edit photos and PDFs, and more: ${PLUGINS.length} plugins, ${pluginReady} ready`}</span>, icon: PhotoIcon, endContent: compact ? undefined : kd(KEYS.plugins), onClick: () => { setPlugTab('all'); setPlugOpen(true); }},
+                    {label: 'Attach files', description: <span>Up to 10 files, 5 MB in all</span>, icon: PaperClipIcon, endContent: kd(KEYS.attach, <Demo kind="attach" />), onClick: () => fileIn.current && fileIn.current.click()},
+                    {label: 'Plugins', description: <span>{`Edit photos and PDFs, and more: ${PLUGINS.length} plugins, ${pluginReady} ready`}</span>, icon: PhotoIcon, endContent: kd(KEYS.plugins), onClick: () => { setPlugTab('all'); setPlugOpen(true); }},
                     {label: 'Connectors', description: <span>GitHub, Linear, web search, maps and more</span>, icon: LinkIcon, onClick: () => { setPlugTab('connect'); setPlugOpen(true); }},
                   ]} /></span></Tip>
                 {!(HOMEWORK_ON && files.some(isPage)) && fileTokens}
@@ -1479,14 +1481,14 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
         <ChatMessageList>
           {!turns.length && !asking && (
             <ChatMessage sender="assistant" className="start" avatar={<Brand name="wolf" size={40} />}>
-              <ChatMessageBubble variant="ghost"><VStack gap={2}>
+              <ChatMessageBubble variant="ghost">{HOMEWORK_TRY && !BOOT.embed ? <HomeworkStart onPhotos={() => photoIn.current?.click()} /> : <VStack gap={2}>
                 <Heading level={1} className="greet">{BOOT.embed ? 'Ask about what you see here' : !BOOT.login ? 'Make real websites and apps from a sentence' : guestHome ? 'Describe a website or app. Get a live link.' : 'What shall we make today?'}</Heading>
                 <Text color="secondary" className="sub">{BOOT.embed ? (hints.length ? 'Pick a question or type your own.' : 'Type a question.') : BOOT.login ? (guestHome ? 'Free, no sign-up. Pick an example or type your own.' : 'Ask a question, or describe a website or app.') : 'Flisk Chat makes them on a computer that is yours. You can look around first.'}</Text>
-              </VStack></ChatMessageBubble>
+              </VStack>}</ChatMessageBubble>
               <ChatMessageBubble variant="ghost"><Text type="supporting" color="secondary" className="ai-notice">{AI_NOTICE} <a href="https://flisk.si/privacy/">Privacy</a></Text></ChatMessageBubble>
               {!BOOT.login && <ChatMessageBubble variant="ghost"><VStack gap={1}><Button label="Start free with GitHub" variant="primary" className="next-cta" data-next-cta="" href={HERO_SIGNIN} /><Text type="supporting">No card. Free to start.</Text></VStack></ChatMessageBubble>}
               {/* An embed shows what the host page suggests, never the general starters (Website, Small app, Video...). */}
-              {(BOOT.embed ? hints.length > 0 : true) && <ChatMessageBubble variant="ghost"><HStack className="chips" gap={2} wrap="wrap">
+              {(BOOT.embed ? hints.length > 0 : !HOMEWORK_TRY) && <ChatMessageBubble variant="ghost"><HStack className="chips" gap={2} wrap="wrap">
                 {BOOT.embed
                   ? hints.map((h) => <Button key={h} label={h} variant="secondary" size="sm" onClick={() => setValue(h)} />)
                   : starters.map((c) => <Tip key={c.label || c.id} title={c.label} brand="flisk" text={'Tap to try: ' + (c.prompt || c.label)} more="Flisk does the work and shows you the result in this chat."><Button label={c.label} variant="secondary" size="sm" onClick={() => setValue(c.prompt || c.label)} /></Tip>)}

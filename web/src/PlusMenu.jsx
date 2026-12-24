@@ -48,8 +48,7 @@ export function useUsage(open) {
   return usage;
 }
 
-// One counter. Wide: a full row (icon, name, "N of M left", then "N left" and a bar on the right). Phone: a tile, two to a line, with only the bar
-// under the name (the line above it already says the number, and a second copy wrapped in longer languages).
+// One counter. Wide: a full row (icon, name, "N of M left", then "N left" and a bar on the right). Phone: a tile, two to a line.
 function Tile({tile, u, compact, onPick}) {
   if (u.unavailable) return <div style={{width: compact ? 'calc(50% - 4px)' : '100%', boxSizing: 'border-box', padding: '10px 12px'}}><Text weight="semibold">{tile.title}</Text><br /><Text type="supporting" color="secondary">Usage is not available right now.</Text></div>;
   const left = leftOf(u), level = levelOf(u), out = left === 0;
@@ -57,13 +56,13 @@ function Tile({tile, u, compact, onPick}) {
   const bar = <ProgressBar label={tile.title} isLabelHidden value={left} max={u.limit} variant={level} />;
   const head = <HStack gap={2} align="center" style={{minWidth: 0, flex: 1}}>
     <Icon icon={tile.icon} size="md" />
-    <VStack gap={0} style={{minWidth: 0}}><Text weight="semibold">{tile.title}</Text><Text type="supporting" color="secondary">{sub}</Text></VStack>
+    <VStack gap={0} style={{minWidth: 0}}><Text weight="semibold">{tile.title}</Text>{!compact && <Text type="supporting" color="secondary">{sub}</Text>}</VStack>
   </HStack>;
   return (
     <button type="button" onClick={() => onPick(tile)} aria-label={tile.title + ': ' + left + ' of ' + u.limit + ' left today'}
       style={{all: 'unset', boxSizing: 'border-box', cursor: 'pointer', opacity: out ? 0.8 : 1, width: compact ? 'calc(50% - 4px)' : '100%', padding: '10px 12px', borderRadius: 'var(--radius, 12px)', background: compact ? 'var(--color-surface-secondary, rgba(127,127,127,.10))' : 'transparent'}}>
       {compact
-        ? <VStack gap={2}>{head}<div style={{width: '100%'}}>{bar}</div></VStack>
+        ? <VStack gap={1}>{head}<HStack gap={2} align="center"><Text weight="semibold" color={level}>{out ? '0 left' : left + ' left'}</Text><div style={{flex: 1}}>{bar}</div></HStack></VStack>
         : <HStack gap={3} align="center">{head}<VStack gap={1} align="end" style={{width: 96}}><Text weight="semibold" color={level}>{out ? '0 left' : left + ' left'}</Text><div style={{width: '100%'}}>{bar}</div></VStack></HStack>}
     </button>
   );

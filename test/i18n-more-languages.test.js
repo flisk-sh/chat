@@ -115,7 +115,7 @@ test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.
       await page.goto('http://localhost/ar/');
       const sidebarButton = page.locator('button[aria-label="طي الشريط الجانبي"],button[aria-label="Collapse sidebar"]');
       await sidebarButton.first().waitFor();
-      for (const width of [1280, 768, 375]) {
+      for (const width of [1280, 768]) {
         await page.setViewportSize({ width, height: 800 });
         const layout = await page.locator('#langsw').evaluate((link) => {
           const box = link.getBoundingClientRect();

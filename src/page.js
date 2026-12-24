@@ -1,5 +1,5 @@
 import { STARTERS } from './starters.js';
-import { icon, fam } from './icons.js';
+import { icon, fam, ownIds } from './icons.js';
 import { EARTH_JS, TEXTURES, earthUsers, orbJs } from './earth.js';
 import { LOGOS } from './logos.js';
 import { ICON_SVG } from './icon.js';
@@ -575,7 +575,8 @@ html .side .newchat,html .side .search{display:flex;align-items:center;justify-c
 
 const FONTS = '<link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2">';
 // The product's own mark is the delivered file src/icon.js (flisk-sh/flisk-emoji). Inline use is sized and hidden from screen readers.
-const brand = (n) => ICON_SVG.replace(' role="img" aria-label="Flisk Chat"', '').replace('<svg ', `<svg width="${n}" height="${n}" aria-hidden="true" focusable="false" `);
+// The page has the logo more than once, and the look and the screen size decide which copy is hidden, so each copy has its own ids.
+const brand = (n, at = n) => ownIds(ICON_SVG, at).replace(' role="img" aria-label="Flisk Chat"', '').replace('<svg ', `<svg width="${n}" height="${n}" aria-hidden="true" focusable="false" `);
 // The chat bubble, inline on every page and served on its own at /favicon.ico (#627).
 export const FAVICON_SVG = ICON_SVG;
 const FAVICON = `data:image/svg+xml,${encodeURIComponent(FAVICON_SVG)}`;
@@ -626,7 +627,8 @@ const shell = (title, body, script = '', index = false, theme = '') =>
 ;${SETTINGS_JS}
 ;${I18N}</script></body></html>`;
 
-const LOGO = `<a class="logo" href="/">${brand(26)}<b style="font-weight:inherit">chat<span>.</span>flisk</b></a>`;
+const logoLink = (at) => `<a class="logo" href="/">${brand(26, at)}<b style="font-weight:inherit">chat<span>.</span>flisk</b></a>`;
+const LOGO = logoLink('a');
 
 export const homePage = () =>
   shell(
@@ -884,7 +886,7 @@ $('sidecollapse').onclick=()=>setC(true);$('sideexpand').onclick=()=>setC(false)
 async function roll(){const upto=history.length-6;if(memoBusy||upto-memoN<6)return;memoBusy=true;const id=chatId,from=memoN;try{const r=await fetch('/api/memo',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({memo,msgs:history.slice(from,upto).map(m=>({role:m.role,content:m.content})),ai:{ai:aiSel.value,key:byoKey.value,model:cur.model||fixModel(byoModel.value.trim()).model}})});const b=await r.json().catch(()=>({}));if(r.ok&&b.memo&&id===chatId){memo=b.memo;memoN=upto;saveChat();}}catch(e){}memoBusy=false;}
 function newChat(){history=[];chatLang='';memo='';memoN=0;go.disabled=false;treeAnswer=null;attached=[];drawFiles();box.placeholder='What should it do?';chatId=null;talk.textContent='';setup.hidden=true;signin.hidden=true;chatting(false);drawHist();box.focus();}
 // Result cards for a finished website or video. Built in run() and again when a saved chat is reopened, from the link in its answer.
-function siteCard(link){const r=node('div','result');r.innerHTML=IC.website.replace('<svg ','<svg width="34" height="34" style="border-radius:var(--radius);flex:none" aria-hidden="true" ')+'<div class="rt"><b></b><div class="url"></div></div>';r.querySelector('b').textContent=link.indexOf('/s/')>0&&link.indexOf('chat.flisk.si')>0?'Your page is live':'Your app is live: the real website and API';r.querySelector('.url').textContent=link.replace(/^https?:\\/\\//,'');
+function siteCard(link){const r=node('div','result');r.innerHTML=svgAt(IC.website,34).replace('<svg ','<svg style="flex:none" ')+'<div class="rt"><b></b><div class="url"></div></div>';r.querySelector('b').textContent=link.indexOf('/s/')>0&&link.indexOf('chat.flisk.si')>0?'Your page is live':'Your app is live: the real website and API';r.querySelector('.url').textContent=link.replace(/^https?:\\/\\//,'');
   const cp=node('button','btn','Copy link');cp.type='button';cp.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(link).then(()=>{cp.textContent='Copied';setTimeout(()=>cp.textContent='Copy link',1500);});};
   const op=node('a','btn go','Open');op.href=link;op.target='_blank';op.rel='noopener';
   const gw=growButton(link),gl=growLink(link);
@@ -1714,7 +1716,7 @@ export function appPage({ login, anon = false, connected = [], models = DEFAULT_
 <div id="scrim" class="scrim" aria-hidden="true"></div>
 <main id="main" class="main">
 ${creditsNotice(null)}
-<div class="top"><button type="button" id="sideopen" class="iconbtn" aria-label="Open the menu"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>${LOGO}</div>
+<div class="top"><button type="button" id="sideopen" class="iconbtn" aria-label="Open the menu"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>${logoLink('b')}</div>
 <div id="scroll" class="scroll"><div class="col">
 <section id="ideas" class="welcome"><div class="tpill">${esc(pill)}<em>New: voice talk</em></div><button type="button" id="vorb" class="vorb" aria-label="Start voice talk"><svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M2 10v3"/><path d="M6 6v11"/><path d="M10 3v18"/><path d="M14 8v7"/><path d="M18 5v13"/><path d="M22 10v3"/></svg></button><h1><span class="h-def">What should we build?</span><span class="h-voice">Just talk. Flisk builds it.</span><span class="h-focus">${brand(34)}<span id="hello" data-who="${login && !anon ? esc(login) : ''}">Good evening</span></span></h1><div class="pitch"><p class="pl">Say what you want. A computer builds it.</p><p class="ps">A website, an app, a video or an answer, with a live link in minutes. Free, no sign-up.</p><div class="egs" role="group" aria-label="Examples">${STARTERS.map((x) => `<button type="button" class="eg" data-t="${esc(x.prompt)}">${esc(x.label)}</button>`).join('')}</div></div><p class="sub">${esc(sub)}</p>
 <div id="slot" class="slot"></div>

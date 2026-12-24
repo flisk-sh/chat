@@ -24,17 +24,20 @@ test('one photo may be big, ten together stay in the budget, however they are pi
   expect(photoShare({used: 9e9, picking: 1, free: 0})).toBe(PHOTO_KEEP);
 });
 
+const USAGE = [{key: 'pictures', used: 0, limit: 6}, {key: 'tasks', used: 10, limit: 10}, {key: 'talk', used: 0, limit: 30}, {key: 'computer', used: 0, limit: 10}];
+
 // The page as the server gives it, with only /api/ answered here.
-async function open(browser, path, lang, reply, homework = '1') {
+async function open(browser, path, lang, reply, homework = '1', viewport = null) {
   const env = {PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', HOMEWORK: homework};
   const cookie = (await makeSession(env, newAnonLogin())).split(';')[0];
-  const page = await browser.newPage({viewport: {width: 390, height: 844}, locale: lang});
+  const page = await browser.newPage({viewport: viewport || {width: 390, height: 844}, locale: lang, hasTouch: !!viewport});
   page.setDefaultTimeout(8000);
   const sent = [];
   await page.route('**/*', async (route) => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort();
     if (url.pathname === '/api/run') { sent.push(route.request().postDataJSON()); return route.fulfill({contentType: 'application/x-ndjson', body: reply.now}); }
+    if (url.pathname === '/settings/data') return route.fulfill({json: {usage: USAGE}});
     if (url.pathname.startsWith('/api/')) return route.fulfill({json: {}});
     const res = await handle(new Request(url, {headers: {cookie}}), env, {fetchImpl: async () => Response.json({})});
     return route.fulfill({status: res.status, headers: Object.fromEntries([...res.headers].filter(([k]) => k !== 'content-security-policy')), body: Buffer.from(await res.arrayBuffer())});
@@ -149,3 +152,49 @@ test.skipIf(skip)('the tester link turns it on in one browser, says so in Ukrain
     await button.waitFor();
   } finally { await browser.close(); }
 }, 60000);
+
+// A person on an iPhone could not read the + menu: every card was squeezed to 44px and its words lay over the next card. The tests above
+// put files straight into the input and never opened it (docs/adr/0018).
+for (const [name, viewport] of [['iPhone SE', {width: 375, height: 667}], ['iPhone 15', {width: 393, height: 852}], ['iPhone 15 in Safari', {width: 393, height: 659}]]) {
+  test.skipIf(skip)(`${name}: the first screen offers the photos, and the + menu can be read`, async () => {
+    const browser = await chromium.launch(LAUNCH);
+    try {
+      const {page} = await open(browser, '/uk/?homework=try', 'uk-UA', {now: ''}, '0', viewport);
+      const shot = (n) => process.env.HOMEWORK_SHOT && page.screenshot({path: `${process.env.HOMEWORK_SHOT}-${viewport.width}x${viewport.height}-${n}.png`});
+      const title = page.getByRole('heading', {name: UK['Take photos of your homework']});
+      await title.waitFor();
+      await page.waitForTimeout(600);
+      await shot('start');
+      // The title is whole: under the top bar and above the message box.
+      const [bar, head, box] = await Promise.all([page.locator('.chat-head').boundingBox(), title.boundingBox(), page.locator('.astryx-chat-composer').boundingBox()]);
+      expect(head.y).toBeGreaterThanOrEqual(bar.y + bar.height);
+      expect(head.y + head.height).toBeLessThan(box.y);
+      const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', {name: UK['Add photos'], exact: true}).click()]);
+      expect(chooser.isMultiple()).toBe(true);
+      // Nothing lies over the send button.
+      expect(await page.locator('#langsw').isVisible()).toBe(false);
+
+      await page.locator('.astryx-chat-composer button[aria-haspopup]').first().click();
+      const menu = page.locator('dialog .astryx-dropdown-menu').first();
+      await menu.getByText(UK['Attach files']).first().waitFor();
+      await page.getByText('вичерпано', {exact: true}).first().waitFor();
+      await page.waitForTimeout(600);
+      await shot('plus');
+      // Attach files is on the screen at once, without scrolling the menu.
+      const row = await menu.getByText(UK['Attach files']).first().boundingBox();
+      expect(row.y + row.height).toBeLessThan(viewport.height);
+      const bad = await page.evaluate(() => {
+        const all = [...document.querySelectorAll('dialog[open] .astryx-dropdown-menu button, dialog[open] .astryx-dropdown-menu [role=menuitem]')].filter((e) => e.getBoundingClientRect().height);
+        const out = all.filter((e) => e.scrollHeight > e.clientHeight + 2).map((e) => 'spills: ' + e.textContent);
+        all.forEach((a, i) => all.slice(i + 1).forEach((b) => {
+          if (a.contains(b) || b.contains(a)) return;
+          const p = a.getBoundingClientRect(), q = b.getBoundingClientRect();
+          if (Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1) out.push('overlap: ' + a.textContent + ' / ' + b.textContent);
+        }));
+        return {count: all.length, out};
+      });
+      expect(bad.out).toEqual([]);
+      expect(bad.count).toBeGreaterThan(8);
+    } finally { await browser.close(); }
+  }, 60000);
+}

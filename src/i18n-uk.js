@@ -136,6 +136,9 @@ export const UK = {
   "Take time": "Не поспішай",
   "Homework in the photos?": "На фото домашнє завдання?",
   "You are testing homework. Check the answers before you copy them.": "Ти тестуєш домашні завдання. Перевір відповіді, перш ніж переписувати.",
+  "Take photos of your homework": "Сфотографуй домашнє завдання",
+  "Up to 10 photos. You get the steps and the answers.": "До 10 фото. Отримаєш розв'язок кроками і відповіді.",
+  "Add photos": "Додати фото",
   "Solve it for me": "Розв'яжи за мене",
   "Show two ways": "Покажи два способи",
   "Solve it with me": "Розв'яжімо разом",
@@ -860,7 +863,7 @@ export const UK = {
 
 export const UK_PATTERNS = [
   [/^(\d+) of (\d+) (pictures|tasks|chats) left$/, (m) => `залишилось ${m[1]} з ${m[2]} ${{ pictures: 'зображень', tasks: 'завдань', chats: 'розмов' }[m[3]]}`],
-  [/^(\d+) left$/, (m) => `залишилось ${m[1]}`],
+  [/^(\d+) left$/, (m) => (m[1] === '0' ? 'вичерпано' : `ще ${m[1]}`)],
   [/^Edit photos and PDFs, and more: (\d+) plugins, (\d+) ready$/, (m) => `Редагування фото та PDF і не тільки: плагінів ${m[1]}, готових до роботи ${m[2]}`],
   [/^Look of the page: (.+)$/, (m) => `Вигляд сторінки: ${{ earth: 'Земля', light: 'Світла', dark: 'Темна', system: 'Системна' }[String(m[1]).toLowerCase()] || m[1]}`],
   [/^Good (morning|afternoon|evening), (.+)$/, (m) => `${{ morning: "Доброго ранку", afternoon: "Добрий день", evening: "Добрий вечір" }[m[1]]}, ${m[2]}`],
