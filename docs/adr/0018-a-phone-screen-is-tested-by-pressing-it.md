@@ -34,5 +34,6 @@ Agent testers, which walks through the live site on real phones, could not help.
 ## Consequences
 
 - A pull request that changes the page waits for a Mac runner, a few minutes more.
+- On a CI Mac the simulator is often too slow, and Safari never opens the page. That says nothing about the change, so the run warns and goes on. It fails when the page is wrong on one phone, or when neither phone opened it. Before 2026-12-24 a slow simulator failed the run, and every pull request behind it waited for a person.
 - The simulator has no camera, so the photo picker is pressed only in Chrome.
 - The device preview of Flisk Browser showed the whole screen height too. It is fixed in flisk-sh/browser.
