@@ -5,7 +5,7 @@ import { LANG_PAGES, LANG_SHORT, langHref } from './lang-pill.js';
 import {useState, useEffect, useRef, useCallback, useLayoutEffect} from 'react';
 import {focusComposer, focusComposerEnd, AnswerBar, AnswerMenu, AskFirst, ShortcutHints, LongPill, PLACEHOLDER, frame, readSlash, useAnswerKeys, useHeldModifier} from './Modes.jsx';
 import {Tip, ExplainContext} from './Tip.jsx';
-import {ChatRow, useCompact} from './ChatRow.jsx';
+import {ChatRow, focusRow, useCompact} from './ChatRow.jsx';
 import {AnswerActions} from './AnswerActions.jsx';
 import {PendingCard} from './PendingCard.jsx';
 import {TurnOutputs} from './TurnOutputs.jsx';
@@ -21,7 +21,7 @@ import {useHotkeys} from '@astryxdesign/core/hooks';
 import {Kbd} from '@astryxdesign/core/Kbd';
 import {createStaticSource} from '@astryxdesign/core/Typeahead';
 import {TextInput} from '@astryxdesign/core/TextInput';
-import {chatLabel, groupChats, quoteText, withSaved, fitChats, cleanState, renameChat, togglePin, duplicateChat, restoreChat, publishedPageLink} from './chat-store.js';
+import {chatLabel, groupChats, quoteText, withSaved, fitChats, cleanState, renameChat, togglePin, duplicateChat, restoreChat, sortChats, publishedPageLink} from './chat-store.js';
 import {useToast} from '@astryxdesign/core/Toast';
 import {Brand} from './Brand.jsx';
 import {Oracle} from './Oracle.jsx';
@@ -1295,25 +1295,40 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const newChat = () => { setAsking(null); return runnerRef.current.newChat(); };
   // The button and its shortcut also put the cursor in the message box, so paste and Enter work at once. A phone would open its keyboard.
   const startNewChat = () => { newChat(); if (!touch) focusComposerEnd(); };
+  // The stored list, plus the open chat while its first answer runs: that one is not stored yet (#587).
+  const showChats = (next) => {
+    const id = chatIdRef.current;
+    setChats((shownNow) => {
+      const live = next.some((c) => c.id === id) ? null : shownNow.find((c) => c.id === id);
+      return (live ? sortChats([live, ...next]) : next).slice(0, 30);
+    });
+  };
   // Delete one past chat from this browser (#355). Deleting the open chat starts a new one.
   // No confirm box: the chat goes at once and a toast offers Undo for a few seconds.
   const dropChat = (c) => {
     const before = loadChats();
     const at = before.findIndex((x) => x.id === c.id);
-    setChats(deleteChat(c.id));
+    const left = deleteChat(c.id);
     if (c.id === chatId) newChat();
+    showChats(left);
+    // The open drawer of a phone makes the rest of the page inert, so Undo could be seen there but not pressed.
+    setNavOpen(false);
+    if (!phone) { const i = flat.findIndex((x) => x.id === c.id); focusRow((flat[i + 1] || flat[i - 1])?.id); }
     toast({body: 'Deleted "' + chatLabel(c) + '"', autoHideDuration: 8000, uniqueID: 'del-' + c.id,
-      endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => { const back = restoreChat(loadChats(), before[at] || c, at); saveChats(back); setChats(back.slice(0, 30)); }} />});
+      endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => { const back = restoreChat(loadChats(), before[at] || c, at); saveChats(back); showChats(back); }} />});
   };
-  const storeEdit = (fn) => { const next = fn(loadChats()); saveChats(next); setChats(next.slice(0, 30)); };
-  const renameOne = (c, name) => storeEdit((l) => renameChat(l, c.id, name));
-  const pinOne = (c) => storeEdit((l) => togglePin(l, c.id));
-  const dupOne = (c) => { const before = loadChats(), next = duplicateChat(before, c.id); if (saveChats(next)) markOwned(before, next); setChats(next.slice(0, 30)); toast({body: 'Duplicated "' + chatLabel(c) + '"'}); };
+  // Naming or pinning a chat whose first answer still runs stores it first: until then it is only in the list on screen.
+  const storeEdit = (c, fn) => { if (c.id === chatIdRef.current) runnerRef.current.saveOnLeave(); const next = fn(loadChats()); saveChats(next); showChats(next); };
+  const renameOne = (c, name) => storeEdit(c, (l) => renameChat(l, c.id, name));
+  const pinOne = (c) => { storeEdit(c, (l) => togglePin(l, c.id)); focusRow(c.id); };
+  const dupOne = (c) => { const before = loadChats(), next = duplicateChat(before, c.id); if (saveChats(next)) markOwned(before, next); showChats(next); toast({body: 'Duplicated "' + chatLabel(c) + '"'}); };
   const chatUrl = (c) => location.origin + location.pathname + '#chat=' + encodeURIComponent(c.id);
   const linkOne = (c) => { void copy(chatUrl(c)); toast({body: 'Link copied. It opens this chat in this browser.'}); };
   const tabOne = (c) => { window.open(chatUrl(c), '_blank', 'noopener'); };
   const openChat = (c) => { newChat(); const back = restoreTurns(c.msgs, newTurn, newId); hist.current = back.msgs; memo.current = {text: c.memo || '', n: c.memoN || 0, busy: false}; chatIdRef.current = c.id; setChatId(c.id);
     setTurns(back.turns); };
+  // The chat that is already open stays as it is: opening it again would stop its running answer.
+  const openRow = (c) => { if (c.id === chatIdRef.current) setNavOpen(false); else openChat(c); };
   useEffect(() => {
     const out = () => {
       const id = runnerRef.current.saveOnLeave();
@@ -1405,7 +1420,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const goChat = (d) => {
     if (!flat.length) return;
     const at = flat.findIndex((c) => c.id === chatId);
-    openChat(flat[Math.max(0, Math.min(flat.length - 1, (at < 0 ? (d > 0 ? -1 : flat.length) : at) + d))]);
+    openRow(flat[Math.max(0, Math.min(flat.length - 1, (at < 0 ? (d > 0 ? -1 : flat.length) : at) + d))]);
   };
   const lastText = () => { const x = turns[turns.length - 1]; return x && x.t ? plainAnswer(shownText(x.t)) : ''; };
   // One place for every shortcut (keymap.js). ⌘ or Ctrl chords also work while typing in the box; plain Alt+arrows and
@@ -1461,7 +1476,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
           {!shut && <>
           {groups.map((g) => (
             <SideNavSection key={g.id} title={g.title}>
-              {g.chats.map((c) => <ChatRow key={c.id} chat={c} selected={c.id === chatId} nameMatch={!!nameQuery && String(c.name || '').toLowerCase().includes(nameQuery)} onOpen={openChat} onRename={renameOne} onPin={pinOne} onDuplicate={dupOne} onDelete={dropChat} onCopyLink={linkOne} onNewTab={tabOne} />)}
+              {g.chats.map((c) => <ChatRow key={c.id} chat={c} selected={c.id === chatId} nameMatch={!!nameQuery && String(c.name || '').toLowerCase().includes(nameQuery)} onOpen={openRow} onRename={renameOne} onPin={pinOne} onDuplicate={dupOne} onDelete={dropChat} onCopyLink={linkOne} onNewTab={tabOne} />)}
             </SideNavSection>
           ))}
           <SideNavSection title={shown.length ? undefined : 'Your chats'}>

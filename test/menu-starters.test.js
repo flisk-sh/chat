@@ -4,7 +4,7 @@ import { expect, test } from 'bun:test';
 import { existsSync, readFileSync } from 'node:fs';
 import { chromium } from 'playwright';
 import { appAsset, chatPage } from '../src/app-page.js';
-import { STARTERS, withStarter } from '../web/src/plus-starters.js';
+import { COUNTER_ASKS, STARTERS, withStarter } from '../web/src/plus-starters.js';
 import { caretToEnd } from '../web/src/Modes.jsx';
 import { parseConnectorCommand } from '../web/src/connector-commands.js';
 import { parseVoiceCommand } from '../web/src/voice-commands.js';
@@ -66,6 +66,8 @@ test('a chip keeps the words already typed, and another chip only changes the st
   expect(withStarter(STARTERS.search, 'castles in Slovenia')).toBe('Search the web for castles in Slovenia');
   expect(withStarter(STARTERS.maps, 'Search the web for castles')).toBe('Find place castles');
   expect(withStarter(STARTERS.maps, STARTERS.maps)).toBe(STARTERS.maps);
+  expect(withStarter(COUNTER_ASKS.image, 'a red fox')).toBe('Draw a picture of a red fox');
+  expect(withStarter(STARTERS.search, 'Draw a picture of a red fox')).toBe('Search the web for a red fox');
   expect(withStarter(STARTERS.maps, STARTERS.search.trim())).toBe(STARTERS.maps);
 });
 
