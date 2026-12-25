@@ -1,4 +1,4 @@
-import {hasUi, linkWords, plainAnswer} from '../../src/openui-text.js';
+import {hasUi, plainAnswer} from '../../src/openui-text.js';
 import {plainText} from './plain-text.js';
 
 // Pure helpers for the list of past chats (rename, pin, duplicate, delete with undo). No React and no storage here, so
@@ -74,7 +74,7 @@ export function restoreChat(list, chat, index) {
 
 // What "Quote in message" puts in the box: the answer without Markdown marks, cut to one short quoted line.
 export function quoteText(text, max = 200) {
-  const plain = plainText(plainAnswer(text || '').replace(/```[\s\S]*?```/g, ' ').replace(/\[([^\]]*)(?:\](?:\([^)]*(\)|$))?|$)/g, linkWords)).replace(/\s+/g, ' ').trim();
+  const plain = plainText(plainAnswer(text || '').replace(/```[\s\S]*?```/g, ' ')).replace(/\s+/g, ' ').trim();
   if (!plain) return '';
   const cut = plain.length > max ? plain.slice(0, max).replace(/\s+\S*$/, '') + '…' : plain;
   return '> ' + cut + '\n\n';

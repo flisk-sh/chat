@@ -67,7 +67,8 @@ it('no microphone is not called a blocked one, and Dictate can be pressed again'
   await dictate(page);
   await page.getByText('No microphone found on this device.').first().waitFor({ timeout: 5000 });
   await dictate(page);
-  await page.waitForFunction(() => window.asked === 2, null, { timeout: 5000 });
+  await page.waitForFunction(() => window.asked >= 2, null, { timeout: 5000 });
+  expect(await page.evaluate(() => window.asked)).toBe(2);
 }), 30000);
 
 for (const lang of [undefined, 'de', 'ar']) {

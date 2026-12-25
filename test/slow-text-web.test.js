@@ -20,7 +20,7 @@ test('an answer read aloud: links become words, code blocks go, brackets that ar
 
 test('a quote: links become words, and thousands of brackets cost next to nothing', () => {
   expect(quoteText('See [the lake](https://x.si), [] and [a')).toBe('> See the lake, [] and [a\n\n');
-  for (const part of ['[', '[a](', '[]']) cheap(() => quoteText(run(part)));
+  for (const part of ['[', '[a](', '[]', '`', '~~~', '*a', '_a ', '> ']) cheap(() => quoteText(run(part)));
 });
 
 test('a field with a secret in its name is dropped however the name is written, and a very long name costs next to nothing', () => {
