@@ -213,19 +213,22 @@ export function ComputerDialog({open, onClose, connected, onConnected, picked, s
   const [keys, setKeys] = useState({});
   const [errs, setErrs] = useState({});
   const [busy, setBusy] = useState('');
+  // Set one computer's value on the latest state: a key pasted in another box while this one connects is kept.
+  const setKey = (id, v) => setKeys((all) => ({...all, [id]: v}));
+  const setErr = (id, v) => setErrs((all) => ({...all, [id]: v}));
   const connect = async (c) => {
-    if ((keys[c.id] || '').trim().length < 8) {setErrs({...errs, [c.id]: 'Paste your ' + c.label + ' key first.'}); return;}
+    if ((keys[c.id] || '').trim().length < 8) {setErr(c.id, 'Paste your ' + c.label + ' key first.'); return;}
     setBusy(c.id);
     const r = await connectComputer(c.id, keys[c.id].trim());
     setBusy('');
-    if (!r.ok) {setErrs({...errs, [c.id]: r.error || 'Could not save that key. Check it and try again.'}); return;}
-    setErrs({...errs, [c.id]: ''}); setKeys({...keys, [c.id]: ''}); onConnected(c.id);
+    if (!r.ok) {setErr(c.id, r.error || 'Could not save that key. Check it and try again.'); return;}
+    setErr(c.id, ''); setKey(c.id, ''); onConnected(c.id);
   };
   const toggle = (id) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
   return (
-    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={560} purpose="info">
-      <VStack gap={4}>
-        <Heading level={3}>Where your app runs</Heading>
+    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={560} purpose="info" aria-labelledby="computers-title">
+      <VStack gap={4} className="computers-dialog">
+        <Heading level={3} id="computers-title">Where your app runs</Heading>
         <HStack gap={3} align="center" wrap="wrap" className="computers-fleet-row">
           <Brand name="fleet" size={32} />
           <VStack gap={0} className="computers-fleet-text"><Text weight="semibold">Fleet auto</Text><Text type="supporting" color="secondary">Uses your cheapest connected computer first</Text></VStack>
@@ -241,7 +244,7 @@ export function ComputerDialog({open, onClose, connected, onConnected, picked, s
             </HStack>
             {!connected.includes(c.id) && (
               <VStack gap={2}>
-                <KeyField label={c.label + ' key'} hideLabel value={keys[c.id] || ''} onChange={(v) => setKeys({...keys, [c.id]: v})} placeholder="Paste key" error={errs[c.id]} />
+                <KeyField label={c.label + ' key'} hideLabel value={keys[c.id] || ''} onChange={(v) => setKey(c.id, v)} placeholder="Paste key" error={errs[c.id]} />
                 <HStack gap={2} align="center" wrap="wrap">
                   <Button label={busy === c.id ? 'Connecting…' : 'Connect'} variant="primary" size="sm" isDisabled={!!busy} onClick={() => connect(c)} />
                   <Button label="Get key" variant="secondary" size="sm" href={c.url} target="_blank" />
