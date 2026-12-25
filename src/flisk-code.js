@@ -73,7 +73,8 @@ export function handoffText(turns, at = turns.length - 1, say = (s) => s) {
   const others = turns.filter((x, i) => i !== at).map((x) => clean(x.task)).filter(Boolean).slice(-8);
   const links = [...new Set(turns.flatMap((x) => [x.t?.link, x.t?.video]).filter((u) => /^https?:\/\//i.test(u || '')))].slice(-10);
   const files = [...new Set(turns.flatMap((x) => x.files || []))].slice(0, 20);
-  const last = clean([...turns].reverse().map((x) => x.t?.answer).find(Boolean));
+  // Words about a stranger's mail never go to something that can act (docs/adr/0022).
+  const last = clean([...turns].reverse().filter((x) => !x.t?.mail).map((x) => x.t?.answer).find(Boolean));
   const part = (title, body) => (body ? `${say(title)}\n${body}` : '');
   return cut([
     say('This work started in Flisk Chat (chat.flisk.si).'),
