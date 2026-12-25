@@ -123,6 +123,9 @@ function Reviews({data, reload}) {
   const [key, setKey] = useState('');
   const [msg, setMsg] = useState({text: '', bad: false});
   const [busy, setBusy] = useState(false);
+  // The answer stands by the button that was pressed: at the top of the section a phone had scrolled it away.
+  const note = useRef(null);
+  useEffect(() => { if (msg.text) note.current?.scrollIntoView({block: 'nearest'}); }, [msg]);
   const post = useCallback(async (path, body) => {
     setBusy(true); setMsg({text: '', bad: false});
     try {
@@ -141,9 +144,8 @@ function Reviews({data, reload}) {
   const opts = Object.entries(keyPages).map(([v, [n]]) => ({value: v, label: n}));
   const link = keyPages[ai];
   return (
-    <VStack gap={5}>
+    <VStack gap={5} className="settings-reviews">
       <Group title="Current AI"><Row icon={SparklesIcon} label="Reviews" description={current} /></Group>
-      {msg.text && <Text role={msg.bad ? 'alert' : 'status'} color={msg.bad ? 'error' : 'secondary'}>{msg.text}</Text>}
       {data.stored
         ? <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(); f.set('ai', ai); f.set('model', model); f.set('key', key); post('/reviews/save', f); }}>
             <VStack gap={3}>
@@ -157,6 +159,7 @@ function Reviews({data, reload}) {
             </VStack>
           </form>
         : <Text color="secondary">Saving a key is not switched on yet.</Text>}
+      {msg.text && <div ref={note}><Text role={msg.bad ? 'alert' : 'status'} color={msg.bad ? 'error' : 'secondary'}>{msg.text}</Text></div>}
       {data.saved && <Group><Row icon={KeyIcon} label="Delete my saved key" description="Deleting the key puts reviews back on the free AI." control={<Button label="Delete my saved key" variant="secondary" isDisabled={busy} onClick={() => post('/reviews/delete', new FormData())} />} /></Group>}
     </VStack>
   );
@@ -258,10 +261,11 @@ export function SettingsDialog({open, onClose, section, onSection, scheme, setSc
   }, [open, cur]);
   const title = SECTIONS.flatMap(([, items]) => items).find((i) => i[0] === cur)[1];
   let body;
+  // Reviews gets a new key once the data is here, so its fields start with the saved AI and model.
   if (failed) body = <VStack gap={3} align="start"><Text color="secondary">Could not load your settings.</Text><Button label="Try again" variant="secondary" onClick={load} /></VStack>;
   else if (cur === 'profile') body = <Profile {...{scheme, setScheme, explain, onExplain, onModel, onClose, data}} />;
   else if (cur === 'usage') body = <Usage data={data} />;
-  else if (cur === 'ai') body = <Reviews data={data} reload={load} />;
+  else if (cur === 'ai') body = <Reviews key={data ? 'loaded' : 'loading'} data={data} reload={load} />;
   else if (cur === 'connectors') body = <Connectors data={data} reload={load} />;
   else if (cur === 'github') body = <GitHub />;
   else body = <Computers />;

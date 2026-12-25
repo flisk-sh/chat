@@ -319,6 +319,7 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 .settings-pane{display:flex;flex-direction:column;gap:var(--spacing-4);overflow-y:auto;min-width:0;padding:0 2px 8px 0}
 @media (max-width:760px){.settings-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.settings-nav{flex-direction:row;overflow-x:auto;gap:var(--spacing-2)}.settings-nav>div{flex-direction:row}.settings-gl{display:none}}
 @media (pointer:coarse){.settings-head button{min-width:44px;min-height:44px}.settings-nav>div>:not(.settings-gl){min-height:44px}.srow-ctl button,.srow-ctl a{min-height:44px}.srow-ctl input[role=switch]{height:44px}}
+@media (pointer:coarse){.settings-reviews .astryx-button{max-width:100%;height:auto}.settings-reviews .astryx-button,.settings-reviews .astryx-button *{white-space:normal}.settings-reviews .astryx-button,.settings-reviews .astryx-selector,.settings-reviews .astryx-text-input,.settings-reviews [role=option]{min-height:44px}.settings-reviews .astryx-selector>button{min-height:42px}}
 .srow{display:flex;align-items:center;gap:var(--spacing-2);flex-wrap:wrap}.srow-text{flex:1 1 240px;min-width:0}.srow-ctl{flex:0 0 auto;padding-inline-end:var(--spacing-3);padding-block:var(--spacing-1)}
 @media (max-width:760px){.srow-ctl{flex:1 1 100%;padding:0 var(--spacing-3) var(--spacing-3)}.srow-ctl>*{max-width:100%}}
 
