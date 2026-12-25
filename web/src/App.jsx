@@ -803,6 +803,13 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [plugTab, setPlugTab] = useState('all');
   const [plusOpen, setPlusOpen] = useState(false);
   const plusUsage = useUsage(plusOpen);
+  const plusPress = useRef(null); // the last press on + itself: {t, x, y}
+  // The second tap of a double tap on + lands on whatever the opening menu put under the finger (it started Voice talk), so it does nothing.
+  const dropDoubleTap = (e) => {
+    const p = plusPress.current;
+    if (!e.target.closest('dialog,[popover]')) plusPress.current = {t: Date.now(), x: e.clientX, y: e.clientY};
+    else if (e.detail && p && Date.now() - p.t < 400 && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 30) { e.preventDefault(); e.stopPropagation(); }
+  };
   const plusCompact = useCompact();
   const [iconsOpen, setIconsOpen] = useState(false);
   const [iconsFile, setIconsFile] = useState(null);
@@ -1547,11 +1554,11 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                   {kind: 'talk', label: 'Voice talk', text: 'Talk out loud with the Flisk Oracle.'},
                   {kind: 'attach', label: 'Attach files', text: 'Drop up to 10 files, 5 MB in all.'},
                   {kind: 'computers', label: 'Choose computers', text: 'Pick which of your computers may run it.'},
-                  {kind: 'model', label: 'Choose AI model', text: 'Use the free AI, or use your own key.'}]}><span><DropdownMenu
+                  {kind: 'model', label: 'Choose AI model', text: 'Use the free AI, or use your own key.'}]}><span onClickCapture={dropDoubleTap}><DropdownMenu
                   button={{label: 'More: model, computers, voice, attach', variant: 'ghost', size: 'sm', isIconOnly: true, icon: <Icon icon={PlusIcon} size="sm" />}}
                   isMenuOpen={plusOpen} onOpenChange={setPlusOpen} menuWidth={380} menuMaxHeight={640} presentation="adaptive"
                   {...plusParts(plusCompact,
-                    <PlusHeader usage={plusUsage} named={!!BOOT.login && !BOOT.anon} onAsk={(t) => { setPlusOpen(false); setValue(t); focusComposerEnd(); }} onPick={(t) => { setPlusOpen(false); if (t.id === 'talk') setTalk(true); else if (t.id === 'computer') setPcOpen(true); else { setValue(t.ask); setTimeout(focusComposer, 0); } }} />,
+                    <PlusHeader usage={plusUsage} named={!!BOOT.login && !BOOT.anon} onAsk={(t) => { setPlusOpen(false); setValue(t); focusComposerEnd(); }} onPick={(t) => { setPlusOpen(false); if (t.id === 'talk') setTalk(true); else if (t.id === 'computer') setPcOpen(true); else { setValue(t.ask); focusComposerEnd(); } }} />,
                     <PlusFooter free={brandOf(sel.provider) === 'wolf'} onDictate={() => { setPlusOpen(false); dictate().catch(() => {}); }} onComputers={() => { setPlusOpen(false); setPcOpen(true); }} onModel={() => { setPlusOpen(false); setMdlOpen(true); }} />)}
                   items={[
                     {label: 'Attach files', description: <span>Up to 10 files, 5 MB in all</span>, icon: PaperClipIcon, endContent: kd(KEYS.attach, <Demo kind="attach" />), onClick: () => fileIn.current && fileIn.current.click()},
