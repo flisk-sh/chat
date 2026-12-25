@@ -24,11 +24,13 @@ const key = (k, compact) => (k && !compact ? <Kbd keys={k} /> : undefined);
 const ago = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(t).toLocaleDateString(); };
 
 // A row that is renamed, pinned or deleted is drawn anew and the focus falls to the page. Put it on the row with this id.
-export function focusRow(id) {
+// A slow device needs more than one look: the old row can still hold the focus, or the new one is not drawn yet.
+export function focusRow(id, tries = 20) {
   setTimeout(() => {
-    if (document.activeElement && document.activeElement !== document.body) return;
-    const row = [...document.querySelectorAll('.chat-row')].find((el) => el.dataset.id === id && el.offsetParent);
-    row?.querySelector('button')?.focus();
+    const lost = !document.activeElement || document.activeElement === document.body;
+    const row = lost && [...document.querySelectorAll('.chat-row')].find((el) => el.dataset.id === id && el.offsetParent);
+    if (row) row.querySelector('button')?.focus();
+    else if (tries > 1) focusRow(id, tries - 1);
   }, 50);
 }
 

@@ -115,7 +115,8 @@ test.skipIf(skip)('a search that was open when the sidebar closed takes the typi
   }
   await page.keyboard.type('banana');
   expect(await page.locator('.chat-search input').inputValue()).toBe('banana');
-  expect((await page.getByLabel('Message input', {exact: true}).innerText()).trim()).toBe('');
+  // By role: while the page changes width the composer keeps a hidden copy of itself to measure.
+  expect((await page.getByRole('combobox', {name: 'Message input', exact: true}).innerText()).trim()).toBe('');
 }), 45000);
 
 test.skipIf(skip)('in a narrow window the search key opens the drawer with the search in it', () => withPage({width: 600, height: 800}, async (page) => {
