@@ -398,7 +398,8 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
           ...(guest ? [{label: 'You are a guest', description: wraps('Sign in with GitHub to keep your chats and get more free tasks'), isDisabled: true}, {type: 'divider'}] : []),
           ...(signIn && tiny ? [{label: 'Start free with GitHub', description: wraps('No card. Keep your chats and get more free tasks'), icon: KeyIcon, onClick: () => { location.href = HERO_SIGNIN; }}] : []),
           {label: explain ? 'Leave explain mode' : 'Explain', description: wraps('Tap anything to read what it does, without running it'), icon: QuestionMarkCircleIcon, onClick: onExplain},
-          {label: 'Look: ' + (LOOKS[scheme] || scheme), description: wraps('Tap to switch to ' + LOOKS[nextLook(scheme)]), icon: SunIcon, onClick: onLook},
+          // The words and the look are two pieces of text, because the page translates one whole piece at a time.
+          {label: <>{'Look: '}{LOOKS[scheme] || scheme}</>, description: wraps(<>{'Tap to switch to '}{LOOKS[nextLook(scheme)]}</>), icon: SunIcon, onClick: onLook},
           {type: 'divider'},
           {label: 'Settings and usage', description: wraps('Free tasks left today, your account, the AI model and keys'), icon: Cog6ToothIcon, onClick: onSettings},
         ]} />

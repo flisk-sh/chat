@@ -5,7 +5,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size
 .vv-root textarea,.vv-root input,.vv-root [contenteditable]{font-size:16px}
 :root[data-keyboard="closed"] .vv-root{padding-bottom:env(safe-area-inset-bottom)}
 :root[data-keyboard="open"] .vv-root{padding-bottom:0}
-.caption{position:fixed;z-index:50;left:8px;right:8px;top:calc(var(--vv-top,0px) + 8px);padding:12px 14px;border-radius:12px;background:#1d3a8a;color:#fff;font-size:15px;line-height:1.35;box-shadow:0 6px 24px #0006}
+/* Below the top bar: the way out of Explain mode is a button in that bar. In the middle on a wide screen, beside the side list. */
+.caption{position:fixed;z-index:50;left:8px;right:8px;width:fit-content;max-width:680px;margin-inline:auto;top:calc(var(--vv-top,0px) + var(--fbar,0px) + 64px);padding:12px 14px;border-radius:12px;background:#1d3a8a;color:#fff;font-size:15px;line-height:1.35;box-shadow:0 6px 24px #0006}
 .notice{position:fixed;z-index:50;left:8px;right:8px;top:calc(var(--vv-top,0px) + var(--fbar,0px) + 56px);padding:10px 14px;border-radius:12px;background:#1d3a8a;color:#fff;font-size:15px;line-height:1.35;box-shadow:0 6px 24px #0006;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .notice button{color:#fff;flex-shrink:0}
 

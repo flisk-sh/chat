@@ -136,6 +136,8 @@ export const JA = {
   'Dark': 'ダーク',
   'Same as your phone': 'スマートフォンの設定に合わせる',
   'Look of the page': 'ページの見た目',
+  'Look:': '見た目:',
+  'Tap to switch to': 'タップで切り替え:',
   'Look: tap to switch between Earth, light, dark and the same as your phone.': '見た目: タップして、地球、ライト、ダーク、スマートフォンの設定に合わせる、を切り替えます。',
   // voice talk
   'Tap anywhere to start talking': 'どこかをタップして話し始める',
