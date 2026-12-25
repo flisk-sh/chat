@@ -16,20 +16,22 @@ export function Oracle({open, onClose, aiBlock, onKeep, onBuild}) {
   const [msg, setMsg] = useState('Opening the microphone…');
   const [you, setYou] = useState('');
   const [say, setSay] = useState('');
-  const live = useRef({on: false, stream: null, ctx: null, rec: null, aud: null, turns: [], lang: '', stopListen: null, stopSpeak: null});
-  const closeRef = useRef(null);
+  const live = useRef({on: false, stream: null, ctx: null, rec: null, aud: null, turns: [], lang: '', stopListen: null, stopSpeak: null, run: 0});
+  const closeRef = useRef(null); const orbRef = useRef(null);
   const o = (st, m) => { setState(st); setMsg(m); };
 
   const speak = (text) => new Promise((done) => {
-    const L = live.current; const parts = sentences(text); let i = 0; let cancelled = false;
+    const L = live.current; const parts = sentences(text); const a = L.aud; let i = 0; let said = 0; let cancelled = false;
     L.stopSpeak = () => { cancelled = true; try { L.aud.pause(); } catch (e) { /* none */ } try { speechSynthesis.cancel(); } catch (e) { /* none */ } done(); };
-    const fallback = (s) => { try { const u = new SpeechSynthesisUtterance(s); u.onend = u.onerror = next; speechSynthesis.speak(u); } catch (e) { next(); } };
+    // A failed sentence reports twice (the error event and play()), and stopping one that still loads reports a failure too.
+    const fallback = (s, n) => { if (cancelled || n !== i) return; if (said === n) return; said = n; try { const u = new SpeechSynthesisUtterance(s); u.onend = u.onerror = next; speechSynthesis.speak(u); } catch (e) { next(); } };
     function next() {
-      if (cancelled || !L.on || i >= parts.length) { L.stopSpeak = null; done(); return; }
-      const s = parts[i++]; const a = L.aud;
-      a.onended = next; a.onerror = () => fallback(s);
+      if (cancelled) return;
+      if (!L.on || i >= parts.length) { L.stopSpeak = null; done(); return; }
+      const s = parts[i++]; const n = i;
+      a.onended = next; a.onerror = () => fallback(s, n);
       a.src = '/voice?l=' + encodeURIComponent(L.lang) + '&t=' + encodeURIComponent(s.slice(0, 1200));
-      const p = a.play(); if (p) p.catch(() => fallback(s));
+      const p = a.play(); if (p) p.catch(() => fallback(s, n));
     }
     next();
   });
@@ -57,20 +59,21 @@ export function Oracle({open, onClose, aiBlock, onKeep, onBuild}) {
   });
 
   const loop = async () => {
-    const L = live.current;
-    while (L.on) {
+    const L = live.current; const run = L.run; const on = () => L.on && L.run === run;
+    while (on()) {
       o('listening', 'Listening…');
       const blob = await hearOne();
-      if (!L.on) return;
+      if (!on()) return;
       if (!blob) { o('idle', 'Tap the circle when you want to talk.'); return; }
       o('thinking', 'Thinking…');
       let j;
       try {
         const res = await fetch('/api/talk', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({genui: true, audio: await b64(blob), type: blob.type, lang: L.lang, memo: '', ui: '', history: L.turns, ai: aiBlock()})});
         j = await res.json().catch(() => ({}));
+        if (!on()) return;
         if (res.status === 401) { o('idle', 'Sign in with GitHub to talk.'); return; }
         if (!res.ok) throw new Error(j.error || 'Voice talk answered ' + res.status);
-      } catch (e) { o('idle', String(e.message || e).slice(0, 160)); return; }
+      } catch (e) { if (on()) o('idle', String(e.message || e).slice(0, 160)); return; }
       const heard = String(j.heard || '').trim();
       if (!heard) { o('idle', 'I did not catch that. Tap the circle and try again.'); return; }
       if (j.lang) L.lang = j.lang;
@@ -78,13 +81,18 @@ export function Oracle({open, onClose, aiBlock, onKeep, onBuild}) {
       L.turns.push({role: 'user', content: heard}, {role: 'assistant', content: String(j.text || '')});
       o('speaking', 'Speaking… tap the circle to interrupt');
       await speak(j.text);
-      if (!L.on) return;
+      if (!on()) return;
       if (j.build) { const b = String(j.build).trim(); close(); onBuild(b); return; }
     }
   };
 
+  const start = () => {
+    const L = live.current; const run = L.run; L.on = true;
+    loop().catch(() => { if (L.run === run) o('idle', 'Something went wrong. Tap the circle to try again.'); });
+  };
+
   const close = () => {
-    const L = live.current; L.on = false;
+    const L = live.current; L.on = false; L.run++;
     if (L.stopListen) L.stopListen(); if (L.stopSpeak) L.stopSpeak();
     if (L.stream) { L.stream.getTracks().forEach((t) => t.stop()); L.stream = null; }
     if (L.ctx) { try { L.ctx.close(); } catch (e) { /* closed */ } L.ctx = null; }
@@ -116,10 +124,11 @@ export function Oracle({open, onClose, aiBlock, onKeep, onBuild}) {
       L.aud = new Audio(); L.aud.src = SILENT; const p = L.aud.play(); if (p) p.catch(() => {});
     }
     o('thinking', 'Opening the microphone…');
+    const run = ++L.run; // closed and opened again while the browser still asks: only the newest request may keep the microphone
     navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}).then((s) => {
-      if (!live.current.open) { s.getTracks().forEach((t) => t.stop()); return; }
-      L.stream = s; L.on = true; loop().catch(() => o('idle', 'Something went wrong. Tap the circle to try again.'));
-    }).catch((e) => o('idle', micHelp(e)));
+      if (!L.open || L.run !== run) { s.getTracks().forEach((t) => t.stop()); return; }
+      L.stream = s; start();
+    }).catch((e) => { if (L.run === run) o('idle', micHelp(e)); });
   };
 
   useEffect(() => {
@@ -129,7 +138,7 @@ export function Oracle({open, onClose, aiBlock, onKeep, onBuild}) {
     const L = live.current; L.open = true; L.turns = []; L.lang = ''; setYou(''); setSay('');
     if (!BOOT.login) { o('idle', 'Sign in with GitHub to talk with the Oracle.'); return undefined; }
     requestMic();
-    return () => { L.open = false; if (L.on) { L.on = false; if (L.stopListen) L.stopListen(); if (L.stopSpeak) L.stopSpeak(); if (L.stream) L.stream.getTracks().forEach((t) => t.stop()); if (L.ctx) { try { L.ctx.close(); } catch (e) { /* closed */ } } } };
+    return () => { L.open = false; L.run++; if (L.on) { L.on = false; if (L.stopListen) L.stopListen(); if (L.stopSpeak) L.stopSpeak(); if (L.stream) L.stream.getTracks().forEach((t) => t.stop()); if (L.ctx) { try { L.ctx.close(); } catch (e) { /* closed */ } } } };
   }, [open]);
 
   // The Back button closes the talk, like Esc, instead of leaving it open behind the page.
@@ -140,6 +149,21 @@ export function Oracle({open, onClose, aiBlock, onKeep, onBuild}) {
     const back = () => { popped = true; closeRef.current(); };
     window.addEventListener('popstate', back);
     return () => { window.removeEventListener('popstate', back); if (!popped && history.state && history.state.oracle) history.back(); };
+  }, [open]);
+
+  // The talk covers the page, so the keyboard stays on its two buttons and goes back to where it was at the end.
+  useEffect(() => {
+    if (!open) return undefined;
+    const orb = orbRef.current; const box = orb.parentElement; let back = document.activeElement;
+    const stay = (e) => { if (!box.contains(e.target)) { back = e.target; orb.focus(); } };
+    const tab = (e) => {
+      if (e.key !== 'Tab') return;
+      e.preventDefault(); const all = [...box.querySelectorAll('button')]; const at = all.indexOf(document.activeElement);
+      all[(at + (e.shiftKey ? all.length - 1 : 1)) % all.length].focus();
+    };
+    orb.focus();
+    document.addEventListener('focusin', stay); document.addEventListener('keydown', tab);
+    return () => { document.removeEventListener('focusin', stay); document.removeEventListener('keydown', tab); if (back && back.isConnected) back.focus({preventScroll: true}); };
   }, [open]);
 
   useEffect(() => {
@@ -155,13 +179,14 @@ export function Oracle({open, onClose, aiBlock, onKeep, onBuild}) {
     if (state === 'speaking' && L.stopSpeak) { L.stopSpeak(); return; }
     if (state === 'listening' && L.stopListen) { L.stopListen(); return; }
     if (state === 'idle') {
-      if (L.stream) { L.on = true; loop().catch(() => {}); }
+      // An unplugged microphone stays dead: ask for one again.
+      if (L.stream && L.stream.getTracks().every((t) => t.readyState !== 'ended')) start();
       else requestMic();
     }
   };
   return (
     <div className={'earth-talk ' + state} role="dialog" aria-modal="true" aria-label="Voice talk with the Flisk Oracle">
-      <button type="button" className="earth-orb" aria-label="Interrupt or talk again" onClick={tap} />
+      <button ref={orbRef} type="button" className="earth-orb" aria-label="Interrupt or talk again" onClick={tap} />
       <Text type="emphasized">Flisk Oracle</Text>
       <Text type="supporting" color="secondary">{AI_NOTICE}</Text>
       <Text type="supporting" color="secondary" role="status">{msg}</Text>
