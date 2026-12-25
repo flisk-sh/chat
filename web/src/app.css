@@ -6,6 +6,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size
 :root[data-keyboard="closed"] .vv-root{padding-bottom:env(safe-area-inset-bottom)}
 :root[data-keyboard="open"] .vv-root{padding-bottom:0}
 .caption{position:fixed;z-index:50;left:8px;right:8px;top:calc(var(--vv-top,0px) + 8px);padding:12px 14px;border-radius:12px;background:#1d3a8a;color:#fff;font-size:15px;line-height:1.35;box-shadow:0 6px 24px #0006}
+/* In the page flow: over the top bar it hid the only button of a phone that leaves Explain mode. */
+.vv-root>.explain-note{position:static;flex:none;margin:8px}
 .notice{position:fixed;z-index:50;left:8px;right:8px;top:calc(var(--vv-top,0px) + var(--fbar,0px) + 56px);padding:10px 14px;border-radius:12px;background:#1d3a8a;color:#fff;font-size:15px;line-height:1.35;box-shadow:0 6px 24px #0006;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .notice button{color:#fff;flex-shrink:0}
 

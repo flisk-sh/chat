@@ -34,7 +34,8 @@ export function Tip({text, title, brand, more, scene, scenes, passThrough, keys,
     if (on && show) show(text);
     setPeek({x: r.left + r.width / 2, y: r.top + r.height / 2});
   };
-  const card = peek && createPortal(<Peek at={peek} title={title} brand={brand} text={text} more={more} scene={scene} scenes={scenes} onClose={() => setPeek(null)} />, document.body);
+  // Everything outside an open modal <dialog> (the chat drawer, the + sheet) is behind it and takes no press, so the card goes inside.
+  const card = peek && createPortal(<Peek at={peek} title={title} brand={brand} text={text} more={more} scene={scene} scenes={scenes} onClose={() => setPeek(null)} />, el.current?.closest('dialog') || document.body);
   if (on && !passThrough) {
     return (
       <>
@@ -93,24 +94,28 @@ const CSS = `@keyframes peekFade{from{opacity:0}to{opacity:1}}
 .peek-mini{flex:none;width:132px;border:1px solid #e6e6e6;overflow:hidden;color:#111;color-scheme:light;border-radius:var(--radius)}
 @media (prefers-reduced-motion:reduce){.peek-card>*,.peek-brand,.peek-row{animation-duration:.01s;animation-delay:0s}}`;
 
+// It closes on the click, not on the pointerdown: a card that is gone before the finger lifts lets that same tap press the control under it.
+// The press has to start on the card: the finger that opened it by holding also ends in a click.
 function Peek({at, title, brand, text, more, scene, scenes, onClose}) {
-  const box = useRef(null), textId = useId(), hintId = useId();
+  const box = useRef(null), textId = useId(), hintId = useId(), pressed = useRef(false);
   useEffect(() => {
     const back = document.activeElement;
+    box.current.showPopover?.(); // the top layer, over an open menu
     box.current.focus();
     return () => { if (back && back.isConnected) back.focus(); };
   }, []);
   useEffect(() => {
     // The card holds no controls, so Tab stays on it.
-    const k = (e) => { if (e.key === 'Escape') onClose(); if (e.key === 'Tab') { e.preventDefault(); box.current.focus(); } };
-    addEventListener('keydown', k);
-    return () => removeEventListener('keydown', k);
+    // Escape closes the card alone, not the drawer or the menu under it.
+    const k = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); } if (e.key === 'Tab') { e.preventDefault(); box.current.focus(); } };
+    addEventListener('keydown', k, true);
+    return () => removeEventListener('keydown', k, true);
   }, [onClose]);
   const hint = matchMedia('(pointer: coarse)').matches ? 'Tap anywhere to close' : 'Click anywhere or press Esc to close';
   const w = Math.min(scenes ? 380 : 340, innerWidth - 32);
   return (
-    <div role="dialog" aria-modal="true" aria-label={title || BRAND_NAME[brand] || 'What this does'} ref={box} tabIndex={-1} aria-describedby={textId + ' ' + hintId} onPointerDown={(e) => { e.preventDefault(); onClose(); }}
-      style={{position: 'fixed', inset: 0, top: 'calc(var(--vv-top, 0px) + var(--fbar, 0px))', zIndex: 100, background: 'rgba(0,0,0,.34)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', animation: 'peekFade .2s ease-out'}}>
+    <div popover="manual" role="dialog" aria-modal="true" aria-label={title || BRAND_NAME[brand] || 'What this does'} ref={box} tabIndex={-1} aria-describedby={textId + ' ' + hintId} onPointerDown={() => { pressed.current = true; }} onClick={(e) => { e.stopPropagation(); if (pressed.current) onClose(); }}
+      style={{position: 'fixed', inset: 0, top: 'calc(var(--vv-top, 0px) + var(--fbar, 0px))', zIndex: 100, width: 'auto', height: 'auto', margin: 0, padding: 0, border: 0, background: 'rgba(0,0,0,.34)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)', animation: 'peekFade .2s ease-out'}}>
       <style>{CSS}</style>
       <span aria-hidden="true" style={{position: 'absolute', left: at.x - 20, top: at.y - 20, width: 40, height: 40, borderRadius: '50%', border: '2px solid #7aa2ff', animation: 'peekRing .7s ease-out both', display: 'none', pointerEvents: 'none'}} />
       <div style={{position: 'absolute', left: '50%', top: '50%', width: w, marginLeft: -w / 2, transform: 'translateY(-50%)', maxHeight: 'calc(100% - 16px)', overflow: 'auto'}}>

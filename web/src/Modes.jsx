@@ -1,4 +1,4 @@
-import {useEffect, useId, useMemo, useRef, useState} from 'react';
+import {useContext, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {ChatSystemMessage, ChatMessageBubble} from '@astryxdesign/core/Chat';
@@ -9,6 +9,7 @@ import {Kbd} from '@astryxdesign/core/Kbd';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {TextInput} from '@astryxdesign/core/TextInput';
+import {ExplainContext, Tip} from './Tip.jsx';
 import {BoltIcon, ClipboardDocumentListIcon, RocketLaunchIcon} from '@heroicons/react/24/outline';
 
 // How the person wants the answer (docs/adr/0002). The page still sends mode `ask` to the server; the choice only
@@ -66,10 +67,14 @@ const SHORT = {fast: 'Quick', ask: 'Ask me', long: 'Take time'};
 
 export function AnswerBar({value, onChange}) {
   const narrow = useNarrow();
+  const {on} = useContext(ExplainContext);
   return (
     <HStack gap={3} vAlign="center" wrap="wrap">
-      <SegmentedControl size="sm" value={value} onChange={(v) => onChange(v)} label="How to answer">
-        {ANSWER_MODES.map((m) => <SegmentedControlItem key={m.id} value={m.id} label={narrow ? SHORT[m.id] : m.name} isLabelHidden={narrow && value !== m.id} aria-label={m.name} icon={<Icon icon={m.icon} size="sm" />} />)}
+      <SegmentedControl size="sm" value={value} onChange={(v) => { if (!on) onChange(v); }} label="How to answer">
+        {ANSWER_MODES.map((m) => {
+          const item = <SegmentedControlItem key={m.id} value={m.id} label={narrow ? SHORT[m.id] : m.name} isLabelHidden={narrow && value !== m.id} aria-label={m.name} icon={<Icon icon={m.icon} size="sm" />} />;
+          return on ? <Tip key={m.id} title={m.name} text={m.hint}>{item}</Tip> : item;
+        })}
       </SegmentedControl>
     </HStack>
   );
