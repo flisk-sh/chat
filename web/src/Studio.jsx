@@ -31,7 +31,7 @@ export function StudioPanel({frameRef, onClose, onReply, scheme = 'system', view
   }, [onClose, onReply]);
   return (
     <aside className="page-panel" aria-label="Studio">
-      <HStack gap={1} align="center" justify="space-between" className="page-panel-bar">
+      <HStack gap={1} align="center" justify="between" className="page-panel-bar">
         <Text weight="semibold">Studio</Text>
         <HStack gap={1}>
           <Button label="Open in a new tab" variant="ghost" size="sm" isIconOnly icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} href={'https://studio.flisk.si/#' + view} target="_blank" />

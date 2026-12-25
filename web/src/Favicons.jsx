@@ -67,7 +67,7 @@ export function FaviconsDialog({open, onClose, initialFile}) {
         <Text type="supporting" color="secondary">Generates favicon.ico, Apple touch icon, PWA icons, and site.webmanifest in your browser.</Text>
         <input ref={fileIn} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files && e.target.files[0]; if (f) void build(f); e.target.value = ''; }} />
         <HStack gap={2} wrap="wrap" align="center">
-          <Button label={setData ? 'Choose another image' : 'Choose image'} variant={setData ? 'secondary' : 'primary'} icon={<Icon icon={PhotoIcon} size="sm" />} isDisabled={busy} onClick={() => fileIn.current && fileIn.current.click()} />
+          <Button label={setData ? 'Choose another image' : 'Choose image'} variant={setData ? 'secondary' : 'primary'} icon={<Icon icon={PhotoIcon} size="sm" />} isDisabled={busy} data-autofocus onClick={() => fileIn.current && fileIn.current.click()} />
           {setData && <Button label="Download ZIP" variant="primary" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => saveUrl(setData.zipUrl, 'favicons.zip')} />}
           {setData && <Button label="favicon.ico" variant="secondary" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => saveUrl(setData.icoUrl, 'favicon.ico')} />}
           {setData && <Button label={copied ? 'Copied HTML' : 'Copy HTML tags'} variant="secondary" icon={<Icon icon={ClipboardDocumentIcon} size="sm" />} onClick={copyHtml} />}
