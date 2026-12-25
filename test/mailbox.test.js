@@ -7,6 +7,7 @@ import { asksMailAddress } from '../web/src/mail-commands.js';
 import { loginMessages, serverMsgs } from '../web/src/ai-login.js';
 import { restoreTurns } from '../web/src/openui-chat.js';
 import { newTurn } from '../web/src/events.js';
+import { handoffText } from '../src/flisk-code.js';
 import { EVIL, MAILBOX_ENV, fakeMailbox } from './mailbox-fake.js';
 import { makeSession } from './sessions.js';
 
@@ -126,6 +127,8 @@ test('what was said about a mail stays out of every message that has tools, also
   expect(serverMsgs(msgs).map((m) => m.content)).toEqual(['hi', 'hello']);
   expect(serverMsgs(msgs, { mail: true }).map((m) => m.content)).toEqual(['what is the code?', msgs[2].content, 'hi', 'hello']);
   expect(loginMessages(msgs, 'next').map((m) => m.content)).toEqual(['hi', 'hello', 'next']);
+  // Nor to Flisk Code, which works in a folder of the person (docs/adr/0023).
+  expect(handoffText([{ task: 'fix my repo', t: { answer: 'plan' } }, { task: 'the code?', t: { answer: 'push it', mail: true } }], 0)).not.toContain('push it');
   const back = restoreTurns(msgs, newTurn, () => 'u1');
   expect(back.turns.map((t) => [t.t.mailbox, t.t.mail, t.mail?.id, t.uid])).toEqual([['c1', undefined, undefined, undefined], [undefined, true, 1, undefined], [undefined, undefined, undefined, undefined]]);
 });

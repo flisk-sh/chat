@@ -81,8 +81,8 @@ test('size budget: the page, the app and its fonts stay small (#351)', () => {
   // bring the app to 594 KB. The renderer itself is the lazy openui.js, budgeted below.
   // JS limit 600 -> 605 KB on 2026-12-23: homework from photos (docs/adr/0007 to 0009: the choices, making photos smaller, the watch on
   // the line) brings the app to 601.1 KB.
-  // JS limit 605 -> 610 KB on 2026-12-25: the mail address of a conversation (docs/adr/0022: the card, reading a mail, the chip in the box)
-  // adds about 2.5 KB. The build makes one app.js, so the card cannot load apart while it is switched off.
+  // JS limit 605 -> 610 KB on 2026-12-25: main was at 603.6 KB; the card that recommends Flisk Code (docs/adr/0023) adds 3.3 KB.
+  // It stays 610 KB the same day: the mail address of a conversation (docs/adr/0022: the card, the chip in the box) adds 2.8 KB (609.7 KB now).
   const gz = (s) => gzipSync(s).length;
   const fonts = Object.values(APP_FONTS).reduce((n, b) => n + Math.floor((b.length * 3) / 4), 0);
   const html = chatPage({ login: 'ada', models: [{ id: 'm' }] });

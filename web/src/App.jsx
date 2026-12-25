@@ -9,6 +9,8 @@ import {ChatRow, useCompact} from './ChatRow.jsx';
 import {AnswerActions} from './AnswerActions.jsx';
 import {PendingCard} from './PendingCard.jsx';
 import {TurnOutputs} from './TurnOutputs.jsx';
+import {FliskCodeCard} from './FliskCodeCard.jsx';
+import {bigTurn, bigWork, isCut} from '../../src/flisk-code.js';
 import {KEYS} from './keymap.js';
 import {MAX_FILES, MAX_TOTAL_BYTES, mb, planAttach, attachNotice} from './attach.js';
 import {shrinkPicked} from './shrink-photo.js';
@@ -1424,6 +1426,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
         </SideNav>
   );
   const side = sideNav(railShut);
+  // One turn of a conversation can carry the card that recommends Flisk Code (docs/adr/0023). An embed is somebody else's page.
+  const bigAt = BOOT.embed ? -1 : bigTurn(turns, busy ? runAt : -1);
   // On phones the chats open in a drawer from the menu button in the top bar.
   const drawer = <MobileNav header="Your chats"><SideNavRenderContext value="drawer-content">{sideNav(false)}</SideNavRenderContext></MobileNav>;
 
@@ -1559,6 +1563,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                     onSend: (a) => { runnerRef.current.press(x.uid, a).catch(() => {}); },
                     onState: (n, state) => runnerRef.current.saveState(x.uid, n, state),
                     onErrors: (n, errors) => { void runnerRef.current.correct(x.uid, n, errors); }}} />
+                {i === bigAt && <FliskCodeCard key={chatId} why={bigWork(x.task, {cut: isCut(x.t), homework: !!x.t.homework})} turns={turns} at={i} chatId={chatId} />}
                 {x.long && <LongPill long={x.long} onSwitch={() => switchLong(i)} isLast={i === turns.length - 1} />}
               </ChatMessage>
             </div>

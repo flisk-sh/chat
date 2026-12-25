@@ -3,7 +3,7 @@ status: accepted
 ---
 # Chat recommends Flisk Code for big work, and the work goes along
 
-Asked for by the owner on 2026-12-25: when a task is too big for chat, chat should say so inside the conversation and recommend that the person installs Flisk Code on their own computer; and chat and Flisk Code should have parity. Nothing here is built.
+Asked for by the owner on 2026-12-25: when a task is too big for chat, chat should say so inside the conversation and recommend that the person installs Flisk Code on their own computer; and chat and Flisk Code should have parity. Steps 1 and 2 of point 7 are built; step 2 has not been tried on a real Mac yet.
 
 ## In short
 
@@ -11,7 +11,7 @@ Asked for by the owner on 2026-12-25: when a task is too big for chat, chat shou
 - **Parity means that nothing is lost on the way from one to the other.** It does not mean the same list of features in both.
 - **Chat recommends, the person decides.** One card, only when the work does not fit in chat, and never instead of the part chat can do.
 
-The owner accepted this on 2026-12-25, with this meaning of parity. Building starts after the owner has ordered the steps of point 7.
+The owner accepted this on 2026-12-25, with this meaning of parity. The same day the owner chose to start with steps 1 and 2.
 
 ## Context
 
