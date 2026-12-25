@@ -25,6 +25,9 @@ crons = ["17 * * * *"]
 binding = "CF_VERSION_METADATA"
 
 [vars]
+# Chat's part of the account's 10,000 free Workers AI neurons a day (src/ai-share.js): backup answers, voice, pictures and
+# photo reading together, so chat cannot use up what Search and Translate need. All the parts: ADR-0012 in flisk-sh/.github.
+AI_SHARE_NEURONS = "1300"
 PUBLIC_ORIGIN = "https://chat.flisk.si"
 LOGIN_PUBLIC_KEY = "g_3cGlqaMDf4mM4Bgfv8EO6js7yW_bcSW7cOUpSwLc0"
 FLEET_URL = "https://fleet.flisk.si"

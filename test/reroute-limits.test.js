@@ -120,3 +120,22 @@ test('the first Wolf reroute also says once how to skip the wait with your own k
   expect(notes).toHaveLength(1);
   expect(notes[0].text).toContain('Add my API key');
 });
+
+// chat.flisk.si, 2026-12-25: a lab report's sums failed three times with "the free AI is busy" while a short question got its answer in 4 s.
+test('a free AI that spent the whole answer thinking is asked at low effort, and stays there for the task', async () => {
+  const efforts = [];
+  const w = world();
+  const fetchImpl = async (u, init) => {
+    if (String(u) !== WOLF) return new Response('?', { status: 404 });
+    const effort = JSON.parse(init.body).reasoning_effort;
+    efforts.push(effort);
+    return effort === 'medium' ? Response.json({ choices: [{ message: { content: '' }, finish_reason: 'length' }] }) : ok('from wolf');
+  };
+  const switches = [];
+  const m = modelFrom(w.env, fetchImpl, { ai: 'wolf', free: true });
+  const o = { effort: 'medium', onReroute: (t) => switches.push(t) };
+  expect(await m(msgs, o)).toMatchObject({ text: 'from wolf', by: 'wolf' });
+  expect(await m(msgs, o)).toMatchObject({ text: 'from wolf', by: 'wolf' });
+  expect(efforts).toEqual(['medium', 'low', 'low']);
+  expect(switches).toEqual([]);
+});

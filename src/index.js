@@ -1,3 +1,4 @@
+import { sharedAI } from './ai-share.js';
 import { DRAWING_DAYS, DRAWING_PATH, drawingResponse, saveDrawings } from './drawings.js';
 import { OG_PNG } from './og.js';
 import { fence } from './safety.js';
@@ -1343,7 +1344,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       // Without a computer the steps are held until we know the task needs none; plain answers are then sent all at once.
       // Status-only events (they set the label and add no step) go out at once even with no computer, so the visitor sees "Thinking"
       // while the model works. Steps stay held: they are dropped if the task turns out to need a computer.
-      const emit = (e) => { if (!noPod && e.type === 'pod_starting') who(login).then((id) => overQuota(env, 'computer', { anon, id })).catch(() => {}); if (!noPod || EARLY_EVENTS.has(e.type)) return send(e); if (needPod) return; if (e.type === 'pod_starting') { needPod = true; buffered = []; return; } buffered.push(e); };
+      // A model switch says so at once too, as a status: a guest once saw only "Thinking" for five minutes while every model was tried.
+      const emit = (e) => { if (noPod && !needPod && e.type === 'reroute') send({ type: 'status', text: e.text }); if (!noPod && e.type === 'pod_starting') who(login).then((id) => overQuota(env, 'computer', { anon, id })).catch(() => {}); if (!noPod || EARLY_EVENTS.has(e.type)) return send(e); if (needPod) return; if (e.type === 'pod_starting') { needPod = true; buffered = []; return; } buffered.push(e); };
       const computer = noPod ? { ...fleet, noServer: true, providers: [], guest: isAnon(login), start: async () => ({ error: ['needs', 'a computer'].join(' ') }) } : { ...fleet, providers: Object.keys(connections) };
       // A button's message is model text (docs/adr/0004): that turn gets no GitHub token.
       const github = body.fromUi === true ? undefined : anon ? null : { login, ...((await loadGithubToken(env, login).catch(() => null)) || {}) };
@@ -1419,7 +1421,7 @@ export default {
   // The voice button records, so the microphone stays allowed for chat's own pages; camera and location are off.
   fetch: async (request, env, ectx) =>
     withSecurityHeaders(
-      await handle(request, env, { waitUntil: ectx?.waitUntil ? (p) => ectx.waitUntil(p) : null }).catch((e) => (console.error('chat failed', e), json(500, { error: 'chat failed' }))),
+      await handle(request, { ...env, AI: sharedAI(env, { waitUntil: (p) => ectx?.waitUntil?.(p) }) }, { waitUntil: ectx?.waitUntil ? (p) => ectx.waitUntil(p) : null }).catch((e) => (console.error('chat failed', e), json(500, { error: 'chat failed' }))),
       { permissionsPolicy: 'camera=(), microphone=(self), geolocation=()', path: new URL(request.url).pathname },
     ),
   // Hourly (wrangler.toml [triggers]): delete computers that are past their time.
