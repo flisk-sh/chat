@@ -377,6 +377,8 @@ div:has(> .ans-wrap){min-width:0;max-width:100%}
 
 /* A tap target of at least 44 px for the small buttons under messages on touch screens. */
 @media (pointer:coarse){.ans-tools button{min-width:40px;min-height:40px}}
+/* Not the rows of the menu sheet, which opens in here on a phone: the whole row (48 px) takes the tap, and a taller label stood above its icon. */
+.ans-tools dialog li button{min-height:0}
 
 .ans-user .ans-tools{justify-content:flex-end}
 .ans-user{display:flex;flex-direction:column;align-items:flex-end}
