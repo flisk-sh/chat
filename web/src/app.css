@@ -448,6 +448,8 @@ div:has(> .ans-wrap .ui-answer){width:100%}
 .flisk-code-cmd{margin:0;padding:var(--spacing-3);border-radius:var(--radius);background:color-mix(in srgb,currentColor 8%,transparent);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
 .flisk-code-text summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .flisk-code-text textarea{box-sizing:border-box;width:100%;padding:var(--spacing-3);border-radius:var(--radius);border:1px solid color-mix(in srgb,currentColor 25%,transparent);background:transparent;color:inherit;font:inherit;font-size:16px;line-height:1.5;resize:vertical}
+/* Tooltips and toasts: this token is set only on :root, so it followed the system and not the chosen look (dark words on a dark tooltip). */
+html[data-astryx-scheme=dark]{--color-background-inverted:#fff}html[data-astryx-scheme=light]{--color-background-inverted:#0a1317}
 /* Flisk Sans, from https://flisk.si/assets/fonts/flisk-sans.css (linked by the page; flisk-themes ADR 0001). Text is 400 and draws
    at normal spacing. Headlines are 450 with letter-spacing -0.016em. Labels and buttons keep the weight the theme gives them. */
 /* The theme sets its tokens inside @scope([data-astryx-theme=neutral]), so the override names that element twice to win on specificity. */

@@ -1547,7 +1547,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
               {(BOOT.embed ? hints.length > 0 : !HOMEWORK_TRY) && <ChatMessageBubble variant="ghost"><HStack className="chips" gap={2} wrap="wrap">
                 {BOOT.embed
                   ? hints.map((h) => <Button key={h} label={h} variant="secondary" size="sm" onClick={() => setValue(h)} />)
-                  : starters.map((c) => <Tip key={c.label || c.id} title={c.label} brand="flisk" text={'Tap to try: ' + (c.prompt || c.label)} more="Flisk does the work and shows you the result in this chat."><Button label={c.label} variant="secondary" size="sm" onClick={() => setValue((c.translate && window.__t?.(c.prompt)) || c.prompt || c.label)} /></Tip>)}
+                  : starters.map((c) => <Tip key={c.label || c.id} title={c.label} brand="flisk" text={'Tap to try: ' + (c.prompt || c.label)} more="Flisk does the work and shows you the result in this chat."><Button label={c.label} variant="secondary" size="sm" onClick={() => { setValue((c.translate && window.__t?.(c.prompt)) || c.prompt || c.label); if (!touch) focusComposerEnd(); }} /></Tip>)}
               </HStack></ChatMessageBubble>}
             </ChatMessage>
           )}
