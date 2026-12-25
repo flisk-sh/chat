@@ -4,7 +4,8 @@ import { asksHomework } from '../src/homework-ask.js';
 import { NO_EYES, TOO_BIG, homeworkLang, homeworkOf as homeworkOfAll, homeworkPrompt, plainMaths, runHomework } from '../src/homework.js';
 import { cleanFiles } from '../src/loop.js';
 import { FREE_BUSY, modelShown, readStream } from '../src/model.js';
-import { PHOTO_MODELS, PHOTO_WORKERS_AI, photoModel } from '../src/photo-model.js';
+import { FREE_LIMITS } from '../src/deadline.js';
+import { PHOTO_MODELS, PHOTO_USED_UP, PHOTO_WORKERS_AI, PHOTO_WORKERS_PER_DAY, photoModel } from '../src/photo-model.js';
 
 const homeworkOf = (o) => homeworkOfAll({ on: true, ...o });
 const page = (name = 'a.jpg') => ({ name, type: 'image/jpeg', b64: true, content: 'AAAA' });
@@ -204,6 +205,19 @@ describe('the free models that see', () => {
       expect(seen.includes("chat's OpenRouter key was refused")).toBe(code === 401);
     }
   });
+  test('nothing left before tomorrow is said so, and busy models are still "busy"', async () => {
+    const AI = { run: async () => { throw new Error('4006: you have used up your daily free allocation of 10,000 neurons'); } };
+    const ask = (message) => photoModel({ ...env, AI }, async () => Response.json({ error: { message, code: 429 } }, { status: 429 }), { wait: async () => {} })(messages);
+    expect(await ask('Rate limit exceeded: free-models-per-day')).toMatchObject({ error: PHOTO_USED_UP, kind: 'busy' });
+    expect(await ask('temporarily rate-limited upstream')).toMatchObject({ error: FREE_BUSY, kind: 'busy' });
+  });
+  test('the share of Workers AI is one count for everybody, not one for each data centre', async () => {
+    const rows = {}; let calls = 0;
+    const DB = { prepare: () => ({ bind: (day, scope, id) => ({ first: async () => ({ n: (rows[scope + id] = (rows[scope + id] || 0) + 1) }) }) }) };
+    const AI = { run: async () => { calls++; return { response: 'hi' }; } };
+    for (let i = 0; i < PHOTO_WORKERS_PER_DAY + 3; i++) await photoModel({ DB, AI }, fetch, { id: 'person' + i })(messages);
+    expect(calls).toBe(PHOTO_WORKERS_PER_DAY);
+  });
   test('Workers AI is the last one, and all of them failing is "busy"', async () => {
     const run = [];
     const env = { AI: { run: async (m) => { run.push(m); return { response: 'from cloudflare' }; } } };
@@ -241,6 +255,13 @@ describe('a long answer costs little to read', () => {
     expect((await read(stream([...Array(8).fill(thought), piece({ content: 'ok' })], 20), { first: 100, idle: 100 })).text).toBe('ok');
     const dead = { body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(thought)); } }) };
     await expect(read(dead, { first: 40, idle: 40 })).rejects.toThrow('went quiet');
+  });
+  test('a model that only thinks is given up when no word comes in time, and one that writes is not', async () => {
+    const thinks = stream(Array(40).fill(thought), 10);
+    await expect(read(thinks, { first: 200, idle: 200, word: 60 })).rejects.toThrow('went quiet');
+    const writes = stream([thought, ...Array(12).fill(piece({ content: 'a' }))], 10);
+    expect((await read(writes, { first: 200, idle: 200, word: 60 })).text).toBe('a'.repeat(12));
+    expect(FREE_LIMITS.word).toBeLessThan(FREE_LIMITS.whole);
   });
   test('an error inside a thinking line is still seen', async () => {
     const bad = `data: ${JSON.stringify({ error: { message: 'x' }, choices: [{ delta: { content: '', reasoning: 'a' }, finish_reason: null }] })}\n\n`;

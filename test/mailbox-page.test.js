@@ -91,6 +91,8 @@ const walk = async (browser, opts) => {
   await until(async () => (await answer.boundingBox()).y < opts.height - 100);
   await shot(5);
   // The next message has tools again, so nothing said about the mail goes with it.
+  // Chat ignores a press that comes right after the answer ended, so a person's next press is a moment later.
+  await Bun.sleep(700);
   await say('привіт');
   await until(() => sent.length === 2);
   expect(sent[1].mail).toBeUndefined();

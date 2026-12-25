@@ -1,4 +1,4 @@
-import {useState, useEffect, useMemo} from 'react';
+import {useState, useEffect, useMemo, useRef} from 'react';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Button} from '@astryxdesign/core/Button';
@@ -64,7 +64,7 @@ const priceLabel = {free: 'Free', $: 'Low cost', $$: 'Mid cost', $$$: 'Premium'}
 
 export function ModelDialogBody({
   q, onQ, chip, onChip, rows, orErr, draft, onDraft, model, onModel, keyValue, onKey, onClearMsg,
-  msg, hasKey, savedInBrowser, vaultHealthy, storageWarned, saving, onRemove, onClose, onUse, onOpenRouterLogin,
+  msg, hasKey, savedInBrowser, vaultHealthy, storageWarned, saving, onRemove, onClose, onUse, onOpenRouterLogin, keyBox,
 }) {
   const needsModelName = !draft.free && !draft.runner && !draft.model && draft.key !== 'openrouter';
   const needsOrModel = !draft.free && draft.key === 'openrouter' && !draft.model;
@@ -72,7 +72,7 @@ export function ModelDialogBody({
   const sugg = SUGG[draft.key] || [];
   const notice = modelKeyNotice({ hasKey, savedInBrowser, keyValue, vaultHealthy, storageWarned });
   return (
-    <div style={{display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0, maxHeight: 'min(82dvh, 680px)'}}>
+    <div className="model-dialog" style={{display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0, maxHeight: 'min(82dvh, 680px)'}}>
       <Heading level={3}>Choose the AI</Heading>
       <div style={{display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto', minHeight: 0, flex: 1, paddingBottom: 4}}>
       <TextInput label="Search models" isLabelHidden value={q} onChange={onQ} placeholder="Search models: name, company or word" autoComplete="off" autoCapitalize="off" hasAutoCorrect={false} enterKeyHint="search" />
@@ -102,7 +102,7 @@ export function ModelDialogBody({
       <HStack gap={2} align="center">
         <Brand name={brandOf(draft.provider)} size={28} />
         <VStack gap={0}><Text weight="semibold">{draft.name}</Text><Text type="supporting" color="secondary">{draft.free ? 'Free, no key needed' : draft.runner ? 'Uses your own ' + draft.providerName + ' account, no key needed' : 'Uses your key · you pay ' + (draft.providerName || 'the company') + ' directly'}</Text></VStack>
-        {!draft.free && <Badge label={draft.runner ? 'Your login' : 'Your key'} variant="info" />}
+        {!draft.free && <span style={{flexShrink: 0}}><Badge label={draft.runner ? 'Your login' : 'Your key'} variant="info" /></span>}
       </HStack>
       {draft.free ? (
         <Text color="secondary">The free AI has a daily limit of tasks and needs no key. Pick a model with your own key for no limit and bigger models.</Text>
@@ -116,7 +116,7 @@ export function ModelDialogBody({
               {sugg.length > 0 && <HStack gap={1} wrap="wrap">{sugg.map((s) => <Button key={s} label={s} size="sm" variant="ghost" onClick={() => onModel(s)} />)}</HStack>}
             </VStack>
           )}
-          <KeyField label={'Your ' + (draft.providerName || '') + ' API key'} value={keyValue} onChange={(v) => {onKey(v); onClearMsg();}} placeholder="Paste your API key" shape={SHAPE[draft.key]} error={msg} />
+          <div ref={keyBox}><KeyField label={'Your ' + (draft.providerName || '') + ' API key'} value={keyValue} onChange={(v) => {onKey(v); onClearMsg();}} placeholder="Paste your API key" shape={SHAPE[draft.key]} error={msg} /></div>
           {notice.savedLine && <Text type="supporting" color="secondary">{notice.savedLine}</Text>}
           {notice.sessionLine && <Text type="supporting" color="warning">{notice.sessionLine}</Text>}
           <HStack gap={2} wrap="wrap">
@@ -129,7 +129,7 @@ export function ModelDialogBody({
       )}
       </div>
       <div style={{flexShrink: 0, paddingTop: 8, borderTop: '1px solid var(--color-border-subtle, #8883)'}}>
-        <HStack gap={2} justify="end">
+        <HStack gap={2} justify="end" wrap="wrap">
           <Tip title="Cancel" text="Closes this window and keeps what you had before."><span><Button label="Cancel" variant="ghost" onClick={onClose} /></span></Tip>
           <Button label={saving ? 'Saving…' : draft.free || draft.runner ? 'Use ' + draft.name : notice.submitLabel} variant="primary" isDisabled={saving} onClick={onUse} />
         </HStack>
@@ -153,13 +153,17 @@ export function ModelDialog({open, onClose, models, value, onUse}) {
   const [saving, setSaving] = useState(false);
   const [storageWarned, setStorageWarned] = useState(false);
   const [, setPersistTick] = useState(0);
-  useEffect(() => { if (open) { setDraft(value); setQ(''); setChip(''); setMsg(''); setSaving(false); setStorageWarned(false); } }, [open]);
+  const keyBox = useRef(null);
+  // The row of the list, not the choice in use: that one has its typed model name filled in, and then the name could not be changed.
+  useEffect(() => { if (open) { setDraft((models || []).find((m) => m.id === value.id) || value); setQ(''); setChip(''); setMsg(''); setSaving(false); setStorageWarned(false); } }, [open]);
   useEffect(() => {
     if (!open || orList || (chip !== 'openrouter' && draft.key !== 'openrouter')) return;
     orCatalogue().then(setOrList, () => setOrErr('Could not load the OpenRouter list. You can still type a model name.'));
   }, [open, chip, draft.key]);
   // Key and model saved in this browser for the chosen provider.
-  useEffect(() => { if (open && !draft.free) { setKey(keyFor(draft.key)); setModel(draft.model || modelFor(draft.key)); setMsg(''); } }, [open, draft.id]);
+  useEffect(() => { if (open && !draft.free) { setModel(draft.model || modelFor(draft.key) || (draft.id === value.id && value.model) || ''); setMsg(''); } }, [open, draft.id]);
+  // Another model of the same provider uses the same key, so a key that was just pasted stays.
+  useEffect(() => { if (open && !draft.free) setKey(keyFor(draft.key)); }, [open, draft.key]);
   useEffect(() => {
     if (!open || draft.free) return;
     const savedKey = keyFor(draft.key);
@@ -186,6 +190,8 @@ export function ModelDialog({open, onClose, models, value, onUse}) {
       setMsg(res.msg);
       setPersistTick((x) => x + 1);
       if (res.close) onClose();
+      // On a small phone the key box is below the edge of the list, and the press looked as if it did nothing.
+      else requestAnimationFrame(() => keyBox.current?.scrollIntoView({block: 'nearest'}));
     } finally {
       setSaving(false);
     }
@@ -199,8 +205,8 @@ export function ModelDialog({open, onClose, models, value, onUse}) {
         keyValue={key} onKey={setKey} onClearMsg={() => setMsg('')} msg={msg}
         hasKey={!!keyFor(draft.key)} savedInBrowser={keyPersisted(draft.key)}
         vaultHealthy={vaultHealthy} storageWarned={storageWarned} saving={saving}
-        onRemove={() => { void saveSecret('chat_key_' + draft.key, ''); lsSet('chat_model_' + draft.key, ''); setKey(''); setMsg(''); setPersistTick((x) => x + 1); }}
-        onClose={onClose} onUse={useIt} onOpenRouterLogin={() => orStartLogin('')}
+        onRemove={() => { void saveSecret('chat_key_' + draft.key, ''); lsSet('chat_model_' + draft.key, ''); setKey(''); setMsg(''); setPersistTick((x) => x + 1); keyBox.current?.querySelector('input')?.focus(); }}
+        onClose={onClose} onUse={useIt} onOpenRouterLogin={() => orStartLogin('')} keyBox={keyBox}
       />
     </Dialog>
   );
@@ -213,19 +219,22 @@ export function ComputerDialog({open, onClose, connected, onConnected, picked, s
   const [keys, setKeys] = useState({});
   const [errs, setErrs] = useState({});
   const [busy, setBusy] = useState('');
+  // Set one computer's value on the latest state: a key pasted in another box while this one connects is kept.
+  const setKey = (id, v) => setKeys((all) => ({...all, [id]: v}));
+  const setErr = (id, v) => setErrs((all) => ({...all, [id]: v}));
   const connect = async (c) => {
-    if ((keys[c.id] || '').trim().length < 8) {setErrs({...errs, [c.id]: 'Paste your ' + c.label + ' key first.'}); return;}
+    if ((keys[c.id] || '').trim().length < 8) {setErr(c.id, 'Paste your ' + c.label + ' key first.'); return;}
     setBusy(c.id);
     const r = await connectComputer(c.id, keys[c.id].trim());
     setBusy('');
-    if (!r.ok) {setErrs({...errs, [c.id]: r.error || 'Could not save that key. Check it and try again.'}); return;}
-    setErrs({...errs, [c.id]: ''}); setKeys({...keys, [c.id]: ''}); onConnected(c.id);
+    if (!r.ok) {setErr(c.id, r.error || 'Could not save that key. Check it and try again.'); return;}
+    setErr(c.id, ''); setKey(c.id, ''); onConnected(c.id);
   };
   const toggle = (id) => setPicked(picked.includes(id) ? picked.filter((x) => x !== id) : [...picked, id]);
   return (
-    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={560} purpose="info">
-      <VStack gap={4}>
-        <Heading level={3}>Where your app runs</Heading>
+    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={560} purpose="info" aria-labelledby="computers-title">
+      <VStack gap={4} className="computers-dialog">
+        <Heading level={3} id="computers-title">Where your app runs</Heading>
         <HStack gap={3} align="center" wrap="wrap" className="computers-fleet-row">
           <Brand name="fleet" size={32} />
           <VStack gap={0} className="computers-fleet-text"><Text weight="semibold">Fleet auto</Text><Text type="supporting" color="secondary">Uses your cheapest connected computer first</Text></VStack>
@@ -237,11 +246,11 @@ export function ComputerDialog({open, onClose, connected, onConnected, picked, s
             <HStack gap={2} align="center">
               <Brand name={c.id} size={24} />
               <VStack gap={0}><Text weight="semibold">{c.label}</Text><Text type="supporting" color="secondary">{c.note}</Text></VStack>
-              {connected.includes(c.id) && <Badge label="Connected" variant="success" />}
+              {connected.includes(c.id) && <span style={{flexShrink: 0}}><Badge label="Connected" variant="success" /></span>}
             </HStack>
             {!connected.includes(c.id) && (
               <VStack gap={2}>
-                <KeyField label={c.label + ' key'} hideLabel value={keys[c.id] || ''} onChange={(v) => setKeys({...keys, [c.id]: v})} placeholder="Paste key" error={errs[c.id]} />
+                <KeyField label={c.label + ' key'} hideLabel value={keys[c.id] || ''} onChange={(v) => setKey(c.id, v)} placeholder="Paste key" error={errs[c.id]} />
                 <HStack gap={2} align="center" wrap="wrap">
                   <Button label={busy === c.id ? 'Connecting…' : 'Connect'} variant="primary" size="sm" isDisabled={!!busy} onClick={() => connect(c)} />
                   <Button label="Get key" variant="secondary" size="sm" href={c.url} target="_blank" />

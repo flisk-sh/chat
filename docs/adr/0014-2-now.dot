@@ -8,7 +8,7 @@ digraph now {
   subgraph cluster_chat { label="chat"; style="rounded,filled"; fillcolor="#eef3fb"; color="#4a74c9"; fontsize=15;
     node [color="#2e8b57", penwidth=2]; edge [color="#2e8b57", penwidth=1.6];
     shrink [label=<<b>Сторінка зменшує фото</b><br/><font point-size="12">до 3 МБ разом</font>>];
-    sw [label=<<b>HOMEWORK</b><br/><font point-size="12">вимкнено для людей</font>>, shape=diamond, margin="0.02,0.02"];
+    sw [label=<<b>HOMEWORK</b><br/><font point-size="12">увімкнено для всіх</font>>, shape=diamond, margin="0.02,0.02"];
     hw [label=<<b>homework.js</b><br/><font point-size="12">мова, таблиці, «—» для вимірів</font>>];
     pm [label=<<b>photo-model.js</b>: ще один порядок<br/><font point-size="12">1. Gemma 4 31B (OpenRouter)<br/>2. Gemma 4 26B (OpenRouter)<br/>3. Nemotron 3.5 VL (OpenRouter)<br/>4. Gemma 4 26B (Workers AI, 15 на день)</font>>];
     ev [label=<<b>10 сторінок із відповідями</b><br/><font point-size="12">поріг 85 %, ще не запускали</font>>];

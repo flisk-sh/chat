@@ -1,3 +1,4 @@
+import { sharedAI } from './ai-share.js';
 import { DRAWING_DAYS, DRAWING_PATH, drawingResponse, saveDrawings } from './drawings.js';
 import { OG_PNG } from './og.js';
 import { fence } from './safety.js';
@@ -920,7 +921,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   if (request.method === 'GET' && (path === '/' || path === '/ja' || path === '/zh' || path === '/hi' || path === '/de' || ['/uk', '/nl', '/ar', '/fr', '/es', '/da', '/tr'].includes(path) || path === '/next' || path === '/classic' || path === '/embed' || path === '/settings' || path === '/reviews')) {
     // The new Astryx page is the home page; the previous page stays at /classic.
     const isApp = path !== '/classic';  // /settings and /reviews are the chat with the settings dialog open over it (the page script opens it)
-    // /embed is the chat as a window inside grow.flisk.si: same app, no side bar, no Earth, and only Grow may frame it.
+    // /embed is the chat as a window inside another Flisk site: same app, no side bar, no Earth, and only the sites in embedCsp may frame it.
     const embed = path === '/embed';
     // AI logins are for a signed-in person on the full page (docs/adr/0003).
     const [models, names, logins] = await Promise.all([loadCatalog(env), loadFleetNames(env, fetchImpl), isApp && !embed && session && !anon ? loadLogins(env, session.login, inferenceOrigin(env)) : []]);
@@ -1188,6 +1189,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     }
 
     if (path === '/api/connect') {
+      // Fleet has no guests (/api/run does not ask it for them either), so a guest's key could never be saved.
+      if (anon) return json(403, { error: 'sign in with GitHub first' });
       const body = (await readJson(request)) || {};
       const card = PROVIDER_CARDS.find((c) => c.id === body?.provider);
       if (!card) return json(400, { error: 'pick one of the providers' });
@@ -1381,7 +1384,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       // Without a computer the steps are held until we know the task needs none; plain answers are then sent all at once.
       // Status-only events (they set the label and add no step) go out at once even with no computer, so the visitor sees "Thinking"
       // while the model works. Steps stay held: they are dropped if the task turns out to need a computer.
-      const emit = (e) => { if (!noPod && e.type === 'pod_starting') who(login).then((id) => overQuota(env, 'computer', { anon, id })).catch(() => {}); if (!noPod || EARLY_EVENTS.has(e.type)) return send(e); if (needPod) return; if (e.type === 'pod_starting') { needPod = true; buffered = []; return; } buffered.push(e); };
+      // A model switch says so at once too, as a status: a guest once saw only "Thinking" for five minutes while every model was tried.
+      const emit = (e) => { if (noPod && !needPod && e.type === 'reroute') send({ type: 'status', text: e.text }); if (!noPod && e.type === 'pod_starting') who(login).then((id) => overQuota(env, 'computer', { anon, id })).catch(() => {}); if (!noPod || EARLY_EVENTS.has(e.type)) return send(e); if (needPod) return; if (e.type === 'pod_starting') { needPod = true; buffered = []; return; } buffered.push(e); };
       const computer = noPod ? { ...fleet, noServer: true, providers: [], guest: isAnon(login), start: async () => ({ error: ['needs', 'a computer'].join(' ') }) } : { ...fleet, providers: Object.keys(connections) };
       // A button's message is model text (docs/adr/0004): that turn gets no GitHub token.
       const github = body.fromUi === true ? undefined : anon ? null : { login, ...((await loadGithubToken(env, login).catch(() => null)) || {}) };
@@ -1397,7 +1401,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const genui = body.genui === true ? { free: !!chosen.free, ...(tools.length ? { tools } : {}) } : null;
       const stopPing = heartbeat(() => send({ type: 'ping' }), PING_MS);
       // Homework from photos never needs a computer, so its events are not held back (docs/adr/0007).
-      const job = (homework ? runHomework({ trial: body.homework?.trial === true, homework, task, files, history: body.history, ui: body.homework?.ui, free: !!chosen.free, vision: body.ai?.vision !== false, see: chosen.free ? m.count(photoModel(env, fetchImpl, { id: whoId, trace: traceRun })) : m.ask, emit: send }) : runWithAltText(runTask, { mode: cleanMode(body.mode), ...webCalls(env, login, fetchImpl), grade: gradeReply(env), stream: true, decision, classify: imageIntent(env), task, genui, history: body.history, lang: turnLang, kind: String(body?.cat || '').slice(0, 12), memo: body?.memo, github, origin, model: m.ask, maxSteps: chosen.free ? MAX_STEPS : (github?.token ? GITHUB_STEPS : BYO_STEPS), computer, track: podTracker(env, login, fleet), fetchImpl, citable: env.CITABLE ? (u, init) => env.CITABLE.fetch(u, init) : null, maps: env.MAPS ? (u, init) => env.MAPS.fetch(u, init) : null, gateway: usesGateway(env, login) ? { env, login } : null, order, files: body.homework?.again ? [] : files, vision: !chosen.free && body.ai?.vision !== false, modelName: modelLabel(chosen), publish: (content, o) => publishSite(env, login, content, origin, o?.limit), publishShop: (spec) => publishShop(env, login, spec, origin), loadSite: (id) => ownSite(env, login, id), askShop: body?.askShop === true, shopState: ['made', 'asked'].includes(body?.shopState) ? body.shopState : '', photo: (p, o) => sitePhoto(env, login, p, o), saveImage: (pic, p) => saveImage(env, login, pic, p, origin), saveVideo: (parts, title) => saveVideo(env, login, parts, title, origin), saveDrawings: (files) => saveDrawings(env, login, files, origin), altText: (fs) => altTextForFiles(env, fs), ocrText: (fs) => ocrForFiles(env, fs, login), plugin: typeof body?.plugin === 'string' ? body.plugin.slice(0, 40) : '', emit }))
+      const job = (homework ? runHomework({ trial: body.homework?.trial === true, homework, task, files, history: body.history, ui: body.homework?.ui, free: !!chosen.free, vision: body.ai?.vision !== false, see: chosen.free ? m.count(photoModel(env, fetchImpl, { id: whoId, trace: traceRun })) : m.ask, emit: send }) : runWithAltText(runTask, { mode: cleanMode(body.mode), ...webCalls(env, login, fetchImpl), grade: gradeReply(env), stream: true, decision, classify: imageIntent(env), task, genui, history: body.history, lang: turnLang, kind: String(body?.cat || '').slice(0, 12), memo: body?.memo, github, origin, model: m.ask, maxSteps: chosen.free ? MAX_STEPS : (github?.token ? GITHUB_STEPS : BYO_STEPS), computer, track: podTracker(env, login, fleet), fetchImpl, citable: env.CITABLE ? (u, init) => env.CITABLE.fetch(u, init) : null, maps: env.MAPS ? (u, init) => env.MAPS.fetch(u, init) : null, gateway: usesGateway(env, login) ? { env, login } : null, order, files: body.homework?.again ? [] : files, vision: !chosen.free && body.ai?.vision !== false, modelName: modelLabel(chosen), publish: (content, o) => publishSite(env, login, content, origin, o?.limit), publishShop: (spec) => publishShop(env, login, spec, origin), loadSite: (id) => ownSite(env, login, id), askShop: body?.askShop === true, shopState: ['made', 'asked'].includes(body?.shopState) ? body.shopState : '', photo: (p, o) => sitePhoto(env, login, p, o), saveImage: (pic, p) => saveImage(env, login, pic, p, origin), saveVideo: (parts, title) => saveVideo(env, login, parts, title, origin), saveDrawings: (files) => saveDrawings(env, login, files, origin), altText: (fs, onUsedUp) => altTextForFiles(env, fs, onUsedUp), ocrText: (fs, onUsedUp) => ocrForFiles(env, fs, login, fetchImpl, onUsedUp), plugin: typeof body?.plugin === 'string' ? body.plugin.slice(0, 40) : '', emit }))
         .then(async (r) => {
           if (needPod) return;
           for (const e of buffered) send(e);
@@ -1457,7 +1461,7 @@ export default {
   // The voice button records, so the microphone stays allowed for chat's own pages; camera and location are off.
   fetch: async (request, env, ectx) =>
     withSecurityHeaders(
-      await handle(request, env, { waitUntil: ectx?.waitUntil ? (p) => ectx.waitUntil(p) : null }).catch((e) => (console.error('chat failed', e), json(500, { error: 'chat failed' }))),
+      await handle(request, { ...env, AI: sharedAI(env, { waitUntil: (p) => ectx?.waitUntil?.(p) }) }, { waitUntil: ectx?.waitUntil ? (p) => ectx.waitUntil(p) : null }).catch((e) => (console.error('chat failed', e), json(500, { error: 'chat failed' }))),
       { permissionsPolicy: 'camera=(), microphone=(self), geolocation=()', path: new URL(request.url).pathname },
     ),
   // Hourly (wrangler.toml [triggers]): delete computers that are past their time.

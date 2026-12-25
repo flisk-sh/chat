@@ -114,6 +114,7 @@ export async function transcribe(env, body, { hedgeMs = WHISPER_HEDGE_MS } = {})
     const lang = String(r?.transcription_info?.language || '').toLowerCase().replace(/[^a-z-]/g, '').slice(0, 8);
     return { status: 200, text: phantom(r) ? '' : String(r?.text || '').trim(), lang };
   } catch (e) {
+    if (/\b4006\b|daily free allocation/i.test(String(e?.message || e))) return { status: 429, error: 'the free voice is used up for today; it is back at 00:00 UTC' };
     return { status: 502, error: 'could not hear that, try again: ' + String(e?.message || e).slice(0, 120) };
   }
 }

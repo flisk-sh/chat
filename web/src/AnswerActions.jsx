@@ -9,6 +9,7 @@ import {Tip} from './Tip.jsx';
 import {KEYS} from './keymap.js';
 import {useCompact} from './ChatRow.jsx';
 import {plainAnswer, splitUi} from '../../src/openui-text.js';
+import {plainText} from './plain-text.js';
 import {ClipboardDocumentIcon, ArrowPathIcon, ArrowDownTrayIcon, ChatBubbleBottomCenterTextIcon, CodeBracketIcon} from '@heroicons/react/24/outline';
 
 // What the menu of one answer (or, with `raw`, of one message of the person) offers. An interface is given as its words;
@@ -16,7 +17,7 @@ import {ClipboardDocumentIcon, ArrowPathIcon, ArrowDownTrayIcon, ChatBubbleBotto
 export function answerItems({text, raw, copy, save, onAgain, onQuote, quoteLabel, QuoteIcon, againLabel, compact}) {
   const words = raw ? text : plainAnswer(text);
   const code = raw ? '' : splitUi(text).filter((p) => p.type === 'ui' && p.code.trim()).map((p) => p.code).join('\n\n');
-  const plain = raw ? text : words.replace(/[*_`#>]/g, '').replace(/\[([^\][]*)\]\((?:[^()]|\([^()]*\)){0,2000}\)/g, '$1');
+  const plain = raw ? text : plainText(words);
   const items = [
     {label: 'Copy', icon: ClipboardDocumentIcon, endContent: compact ? undefined : <Kbd keys={KEYS.copyLast} />, onClick: () => copy('Copied', plain)},
     ...(raw ? [] : [{label: 'Copy as Markdown', icon: ClipboardDocumentIcon, onClick: () => copy('Copied as Markdown', words)}, {label: 'Download as .md', icon: ArrowDownTrayIcon, onClick: () => save(words)}]),

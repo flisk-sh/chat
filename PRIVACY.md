@@ -32,7 +32,7 @@ All of it is in one database at Cloudflare. A person's rows are deleted by the b
 - `task_runs`: one row per task for finding what went wrong: the first 300 characters of the task, the first 400 of the answer, which AI answered, counts and the time. It has no login: only "guest" or "signed in". 90 days. This is the only place text you typed is kept, apart from your own pages and pictures.
 - `review_runs`: one row per pull request review you asked for: the repository, the pull request number, who asked, how it ended. 90 days.
 - `user_days`: which signed-in login used chat on which day, to count people who come back. No text. 90 days.
-- `limits`: the free allowance you used today. 2 days. A guest's is counted against a hash of the network address, not the address. After you delete your data on account.flisk.si, the number of your GitHub account stays here for up to 2 days, because chat allows only a few deletions an hour.
+- `limits`: the free allowance you used today, and one number for all of chat: how much of its free Workers AI share is used. 2 days. A guest's is counted against a hash of the network address, not the address. After you delete your data on account.flisk.si, the number of your GitHub account stays here for up to 2 days, because chat allows only a few deletions an hour.
 - `github_tokens`: your GitHub token from signing in (permission `public_repo`), sealed with a server secret, so a task's computer can open pull requests as you. Replaced at every sign-in, deleted at sign-out, and after 30 days at the latest.
 - `ai_settings`: the AI you picked for pull request reviews, and its key, sealed with a server secret. Until you delete it in Settings, or after a year without saving it again.
 - `linear_tokens`: your Linear key, sealed. Deleted at sign-out, and after a year without saving it again.
@@ -44,7 +44,7 @@ No sale of data, no advertising, no profile of you is made from any of these.
 
 ## A mail address for one chat
 
-This part is switched off for now. When it is on, a signed-in person can ask for a mail address that belongs to one chat.
+A signed-in person can ask for a mail address that belongs to one chat.
 
 - The address and the mails that come to it are kept by connectors.flisk.si, not in chat's database: sender, subject, time and the plain text. Pictures and attachments are not kept. At most 50 mails.
 - They are deleted 7 days after you press "I am done", at once when you press "Delete now", and 30 days after you got the address at the latest. Deleting the chat in your browser does not delete them earlier.
@@ -54,7 +54,7 @@ This part is switched off for now. When it is on, a signed-in person can ask for
 
 ## Who receives what you type
 
-- The AI that answers. A task goes to our gateway, inference.flisk.si, which sends it to the model it picked: Cloudflare Workers AI, OpenRouter and other model providers it lists. If you use your own key (Claude, OpenAI, OpenRouter), the task goes to that provider with your key, which chat does not write down. An AI login that you start in the page answers inside your browser and never reaches chat's server.
+- The AI that answers. A task goes to our gateway, inference.flisk.si, which sends it to the model it picked: Cloudflare Workers AI, OpenRouter and other model providers it lists. If you use your own key (Claude, OpenAI, OpenRouter), the task goes to that provider with your key, which chat does not write down. An AI login that you start in the page answers inside your browser and never reaches chat's server. Photos of homework go the same way as the task: on the free AI, to a model at OpenRouter that can see pictures.
 - A computer, when a task needs one: fleet.flisk.si, and the computer provider it starts (for example Daytona or E2B). It sees the commands and files of that task.
 - Search and facts, when a question needs them: DuckDuckGo (search words), arXiv, Open-Meteo (a place name), and for a signed-in person connectors.flisk.si for weather, maps, search, GitHub, Linear and the rest.
 - Pictures: Cloudflare Workers AI (FLUX) and, when it cannot draw, image.pollinations.ai. The text that describes the picture goes there.

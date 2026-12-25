@@ -81,6 +81,16 @@ export function historyBefore(msgs, turns, idx) {
   return at < 0 ? msgs : msgs.slice(0, at);
 }
 
+// The messages once the long answer of turn `idx` has taken the place of its quick one ("Switch to this answer"):
+// its words, and the page it published. A turn with no answer of its own (it failed or was stopped) gets one.
+export function withLongAnswer(msgs, turns, idx, answer, page = '') {
+  const before = historyBefore(msgs, turns, idx), found = before !== msgs, at = before.length;
+  if (!found && idx !== turns.length - 1) return msgs;
+  const {publishedPage: _old, ...user} = found ? msgs[at] : {role: 'user', content: turns[idx].task};
+  const rest = found ? msgs.slice(msgs[at + 1]?.role === 'assistant' ? at + 2 : at + 1) : [];
+  return [...before, {...user, ...(page ? {publishedPage: page} : {})}, ...(answer ? [answer] : []), ...rest];
+}
+
 // The turns of a reopened chat, and its messages with every interface answer linked to its turn.
 export function restoreTurns(msgs, newTurn, newId) {
   const linked = msgs.slice(), turns = [];

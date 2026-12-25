@@ -15,11 +15,12 @@ Which of the three that person met is not known: chat keeps no record of a reque
 
 ## Decision
 
-1. **Every model call has a limit** (`src/deadline.js`): one for the first word and one for a pause between words. When it passes, the next model is tried. The free AI then rests for two minutes, so the next step does not wait again. A person's own key gets longer, because reasoning models think for minutes, and is not asked again after a time-out.
+1. **Every model call has a limit** (`src/deadline.js`): one for the first sign of life and one for a pause between pieces. The free AI also has one for the first word of the answer, because a model that keeps thinking sends pieces and never a word. When it passes, the next model is tried. The free AI then rests for two minutes, so the next step does not wait again. A person's own key gets longer, because reasoning models think for minutes, and is not asked again after a time-out.
 2. **The small helper calls** (which kind of ask, is it a picture, is the reply good) have a limit of a few seconds. Without an answer chat goes on as if they were not there.
 3. **The server sends a `ping` every 10 seconds** while it works. The page gives up after 45 seconds with nothing at all, and says so.
 4. **A stream that ends without `done` is a failure.** The page keeps the words that came and shows an error with Try again.
 5. **Try again sends the photos of a homework question again.**
+6. **"Try again in a minute" is only said when that can help.** When the day's free allowance of both Wolf and Workers AI is used up, the message says the free AI may stay busy until tomorrow.
 
 ## Considered options
 

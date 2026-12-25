@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 # Chat asks for a mail address, and shows every mail that comes to it
 
@@ -27,7 +27,7 @@ connectors.flisk.si has a mailbox for this since 2026-12-24 ([connectors ADR 014
 - **An AI login of the person gets no mail**: it answers in the browser, and chat does not control its tools.
 - **The AI does not offer the address yet.** The person finds it in the + menu, or asks for it in words (English and Ukrainian).
 
-The switch is `MAILBOX` in `wrangler.toml`.
+The switch is `MAILBOX` in `wrangler.toml`. It is on for everybody who is signed in since 2026-12-25, with the owner's yes.
 
 ## Considered options
 

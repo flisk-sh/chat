@@ -10,7 +10,7 @@ import {Badge} from '@astryxdesign/core/Badge';
 import {useCompact} from './ChatRow.jsx';
 import {Tip} from './Tip.jsx';
 import {KEYS} from './keymap.js';
-import {STARTERS} from './plus-starters.js';
+import {COUNTER_ASKS, STARTERS} from './plus-starters.js';
 import {
   PhotoIcon, SpeakerWaveIcon, FilmIcon, ComputerDesktopIcon, MicrophoneIcon, KeyIcon, GlobeAltIcon, MagnifyingGlassIcon, MapPinIcon, CloudIcon,
 } from '@heroicons/react/24/outline';
@@ -18,8 +18,8 @@ import {
 // What the header lists, in the order a person cares about. The numbers are the counters /settings/data returns (the same ones the
 // gates enforce). A video is made as a free task, so it shows the free tasks left; there is no separate video or music counter.
 export const USAGE_TILES = [
-  {key: 'pictures', id: 'image', title: 'Create image', unit: 'pictures', icon: PhotoIcon, ask: 'Draw a picture of '},
-  {key: 'tasks', id: 'video', title: 'Free tasks (chat, sites, video)', unit: 'tasks', icon: FilmIcon, ask: 'Make a short video about '},
+  {key: 'pictures', id: 'image', title: 'Create image', unit: 'pictures', icon: PhotoIcon, ask: COUNTER_ASKS.image},
+  {key: 'tasks', id: 'video', title: 'Free tasks (chat, sites, video)', unit: 'tasks', icon: FilmIcon, ask: COUNTER_ASKS.video},
   {key: 'talk', id: 'talk', title: 'Voice talk', unit: 'chats', icon: SpeakerWaveIcon},
   {key: 'computer', id: 'computer', title: 'Computer tasks', unit: 'tasks', icon: ComputerDesktopIcon},
 ];
@@ -57,8 +57,10 @@ function Tile({tile, u, compact, onPick}) {
     <Icon icon={tile.icon} size="md" />
     <VStack gap={0} style={{minWidth: 0}}><Text weight="semibold">{tile.title}</Text>{!compact && <Text type="supporting" color="secondary">{sub}</Text>}</VStack>
   </HStack>;
+  // The page script translates whole known strings; it has patterns for the parts of this name, so __t joins the translated parts.
+  const name = tile.title + ': ' + left + ' of ' + u.limit + ' ' + tile.unit + ' left';
   return (
-    <button type="button" onClick={() => onPick(tile)} aria-label={tile.title + ': ' + left + ' of ' + u.limit + ' left today'}
+    <button type="button" onClick={() => onPick(tile)} aria-label={window.__t?.(name) ?? name}
       style={{all: 'unset', boxSizing: 'border-box', cursor: 'pointer', opacity: out ? 0.8 : 1, width: compact ? 'calc(50% - 4px)' : '100%', padding: '10px 12px', borderRadius: 'var(--radius, 12px)', background: compact ? 'var(--color-surface-secondary, rgba(127,127,127,.10))' : 'transparent'}}>
       {compact
         ? <VStack gap={1}>{head}<HStack gap={2} align="center"><Text weight="semibold" color={level}>{out ? '0 left' : left + ' left'}</Text><div style={{flex: 1}}>{bar}</div></HStack></VStack>

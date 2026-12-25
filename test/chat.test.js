@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { answeredModel, handle, overDailyLimit, usageOf, usedToday, publishSite, refundDailyLimit, resetHealthCache, MAX_SITE_BYTES, withStorageShim } from '../src/index.js';
 import { MAX_LAYOUT_BYTES, parseAction, runTask } from '../src/loop.js';
 import { SYSTEM } from '../src/prompt.js';
-import { modelLabel, resolveModel } from '../src/model.js';
+import { modelLabel, resetFallbacks, resolveModel } from '../src/model.js';
 import { EARTH_JS, shortCount, THREE_SRC, USERS, USERS_DATE } from '../src/earth.js';
 import { makeSession } from './sessions.js';
 import { decodeJwt } from 'jose';
@@ -148,6 +148,19 @@ describe('first-time flow', () => {
     const evs = (await res.text()).trim().split('\n').map((l) => JSON.parse(l));
     expect(evs.some((x) => x.type === 'needcomputer')).toBe(false);
     expect(evs.some((x) => x.type === 'answer')).toBe(true);
+  });
+
+  test('no computer connected: a model switch shows as a status at once, and its row still comes with the answer', async () => {
+    resetFallbacks();
+    const e = { ...env(), NO_POLLINATIONS: '1', AI: { run: async () => ({ response: '{"say":"from the backup"}' }) } };
+    const w = world({ connected: false });
+    const down = async (url, init) => (new URL(url).host === 'inf.test' ? Response.json({ error: { message: 'overloaded' } }, { status: 503 }) : w.fetchImpl(url, init));
+    const evs = await events(await post(e, { fetchImpl: down }, '/api/run', { task: 'hi' }, await authed(e)));
+    resetFallbacks();
+    const at = (type) => evs.findIndex((x) => x.type === type);
+    expect(evs[at('status')].text).toContain('switching to Mistral');
+    expect(at('status')).toBeLessThan(at('reroute'));
+    expect(evs[at('answer')].text).toBe('from the backup');
   });
 
   test('pasting a key sends it to fleet once for that login, only for known providers', async () => {

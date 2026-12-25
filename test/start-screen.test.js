@@ -22,7 +22,7 @@ test('the header buttons sit at the end of the bar, in either writing direction'
 });
 
 test('on a wide screen the header reads tools, language, then sign-in last', () => {
-  const order = ["'Explain'}", "'Look of the page: '", 'label="Settings and usage"', '<LangPill />', '<Badge', 'BOOT.anon && <Tip'];
+  const order = ["'Explain'}", "'Look of the page: '", 'label="Settings and usage"', '<LangPill onLeave', '<Badge', 'BOOT.anon && <Tip'];
   const at = order.map((mark) => desktop.indexOf(mark));
   expect(at.every((i) => i >= 0)).toBe(true);
   expect(at).toEqual([...at].sort((a, b) => a - b));

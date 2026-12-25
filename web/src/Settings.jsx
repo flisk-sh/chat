@@ -1,4 +1,4 @@
-import {useState, useEffect, useCallback} from 'react';
+import {useState, useEffect, useCallback, useRef} from 'react';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {Item} from '@astryxdesign/core/Item';
 import {Card} from '@astryxdesign/core/Card';
@@ -49,9 +49,10 @@ function Group({title, children}) {
     </VStack>
   );
 }
+// Astryx cuts a string description to one line with an ellipsis; an element wraps, so the whole sentence can be read (#593).
 const Row = ({icon, label, description, control}) => (
   <div className="srow">
-    <div className="srow-text"><Item startContent={icon ? ic(icon) : undefined} label={label} description={description} /></div>
+    <div className="srow-text"><Item startContent={icon ? ic(icon) : undefined} label={label} description={typeof description === 'string' ? <span>{description}</span> : description} /></div>
     {control && <div className="srow-ctl">{control}</div>}
   </div>
 );
@@ -244,6 +245,15 @@ export function SettingsDialog({open, onClose, section, onSection, scheme, setSc
   }, []);
   useEffect(() => { if (open) load(); }, [open, load]);
   const cur = settingsSection(section);
+  // On a phone the section list scrolls sideways: bring the chosen section into view, also when a link opened it.
+  const nav = useRef(null);
+  // Only the list moves: scrollIntoView would also scroll the dialog and cut its title on a phone held sideways.
+  useEffect(() => {
+    const at = open && nav.current?.querySelector('[aria-current]')?.getBoundingClientRect();
+    if (!at) return;
+    const box = nav.current.getBoundingClientRect();
+    nav.current.scrollBy({left: (at.left + at.right - box.left - box.right) / 2});
+  }, [open, cur]);
   const title = SECTIONS.flatMap(([, items]) => items).find((i) => i[0] === cur)[1];
   let body;
   if (failed) body = <VStack gap={3} align="start"><Text color="secondary">Could not load your settings.</Text><Button label="Try again" variant="secondary" onClick={load} /></VStack>;
@@ -264,7 +274,7 @@ export function SettingsDialog({open, onClose, section, onSection, scheme, setSc
           <Button label="Close settings" variant="ghost" isIconOnly icon={ic(XMarkIcon)} onClick={onClose} />
         </div>
         <div className="settings-body">
-          <nav className="settings-nav" aria-label="Settings sections">
+          <nav ref={nav} className="settings-nav" aria-label="Settings sections">
             {SECTIONS.map(([group, items]) => (
               <VStack key={group} gap={1}>
                 <Text type="supporting" weight="semibold" color="secondary" className="settings-gl">{group}</Text>
@@ -272,7 +282,8 @@ export function SettingsDialog({open, onClose, section, onSection, scheme, setSc
               </VStack>
             ))}
           </nav>
-          <section className="settings-pane" aria-labelledby="settings-pane-title">
+          {/* The key gives each section its own scroll position, so a new one starts at its title. */}
+          <section key={cur} className="settings-pane" aria-labelledby="settings-pane-title">
             <Heading level={3} id="settings-pane-title">{title}</Heading>
             {body}
           </section>

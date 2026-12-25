@@ -82,6 +82,31 @@ export function asksToBuild(task, history = []) {
   const said = [task, ...(Array.isArray(history) ? history.filter((h) => h?.role === 'user').map((h) => h.content) : [])];
   return said.some((t) => BUILD_WORDS.test(typeof t === 'string' ? t : JSON.stringify(t ?? '')));
 }
+// The backup AI is paid from chat's small daily share (ai-share.js), and it paid mostly for reading: 26,000 characters of rules, half of
+// them about building websites, shops and apps. A question that asks for none of that gets the rules without those parts.
+const MAKES = /\b(quiz(?:zes)?|videos?|clips?|promo|menus?|portfolios?|invitations?|games?|html|css|publish|draw|drawings?|design|generate|home ?pages?|web ?pages?|web ?shops?|calculators?)\b/i;
+const PLAIN_TYPES = ['fact', 'stats', 'weather', 'chat'];
+const ENGLISH_QUESTION = /^\s*(?:what|how|why|which|who|when|where|is|are|does|do|did)\b/i;
+// Only an ask that is surely plain: a build that lost its rules is a broken page, a question that kept them only costs more. The build
+// words are English, so without the decision model (its `type`) only an English question counts.
+export const isPlainAsk = (task, { history = [], type = '', mode = 'chat' } = {}) => {
+  const t = String(task ?? '');
+  if (['build', 'create'].includes(mode) || asksToBuild(t, history) || MAKES.test(t) || asksShowSite(t)) return false;
+  return PLAIN_TYPES.includes(type) || ((!type || type === 'other') && ENGLISH_QUESTION.test(t));
+};
+
+export const BUILD_FROM = '- To make a website that only shows things';
+export const BUILD_TO = '- Flisk is only for building an app';
+const NO_BUILD = '- If the user does ask for something to be made, use the shape above that fits, filled with plain sensible content.\n';
+export function plainRules(system, task = '') {
+  let s = String(system ?? '');
+  const from = s.indexOf(BUILD_FROM), to = s.indexOf(BUILD_TO);
+  if (from < 0 || to < from) return s; // not the task prompt
+  s = s.slice(0, from) + NO_BUILD + s.slice(to);
+  if (!asksAnalysis(task)) s = s.replace(`${ANALYSIS_STYLE}\n`, () => '');
+  return s;
+}
+
 // A show-only page for a named kind of place or event ("a one-page website for my coffee shop", "a menu page for my bakery"):
 // that is enough to make it. A small free model read it as too vague and asked "what kind of page?" (2026-12-21), so the
 // visitor got a question and no link. Apps (data that is saved) and questions are not this.
