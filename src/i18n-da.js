@@ -153,6 +153,7 @@ export const DA = {
   "Actions for this message": "Handlinger for denne besked",
   "Actions for this answer": "Handlinger for dette svar",
   "Sending the photos": "Sender billederne",
+  "Your message goes out when the photos are ready.": "Din besked bliver sendt, når billederne er klar.",
   "The AI is reading and solving": "AI’en læser og løser",
   "Asking the free AI again": "Spørger den gratis AI igen",
   "Writing the solution": "Skriver løsningen",

@@ -4,6 +4,7 @@ import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
 import {ArrowTopRightOnSquareIcon, ClipboardDocumentIcon, XMarkIcon} from '@heroicons/react/24/outline';
+import {useCopy} from './use-copy.js';
 
 // The page this chat published (/s/<id>), shown beside the conversation, as Astryx's AI chat template shows its artifact (#438).
 // The page keeps its own sandbox: the server sends `Content-Security-Policy: sandbox allow-scripts allow-forms` with every /s/<id>, so it cannot
@@ -12,7 +13,8 @@ import {ArrowTopRightOnSquareIcon, ClipboardDocumentIcon, XMarkIcon} from '@hero
 // A menu or a dialog that is open over the chat takes Escape first: it is open, or it has already used the key. A tooltip or a toast does not count.
 const LAYER = 'dialog[open], .chat-lang[open], [popover]:popover-open:not([role="tooltip"]):not(:has([data-toast-id]))';
 
-export function PagePanel({url, onClose, onCopy}) {
+export function PagePanel({url, onClose}) {
+  const copy = useCopy();
   const box = useRef(null);
   const opener = useRef(null);
   const top = useRef({});
@@ -39,7 +41,7 @@ export function PagePanel({url, onClose, onCopy}) {
       <HStack gap={1} align="center" justify="between" className="page-panel-bar">
         <Text weight="semibold">Live page</Text>
         <HStack gap={1}>
-          <Button label="Copy link" variant="ghost" size="sm" isIconOnly icon={<Icon icon={ClipboardDocumentIcon} size="sm" />} onClick={() => onCopy(url)} />
+          <Button label="Copy link" variant="ghost" size="sm" isIconOnly icon={<Icon icon={ClipboardDocumentIcon} size="sm" />} onClick={() => copy(url)} />
           <Button label="Open in a new tab" variant="ghost" size="sm" isIconOnly icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} href={url} target="_blank" />
           <Button label="Close preview" variant="ghost" size="sm" isIconOnly icon={<Icon icon={XMarkIcon} size="sm" />} onClick={onClose} />
         </HStack>

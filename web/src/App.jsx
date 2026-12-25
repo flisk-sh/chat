@@ -40,6 +40,7 @@ import {markEngaged} from './engaged.js';
 import {markOwned} from './owned.js';
 import {Widget, WorkerCard, BrowserAnswer} from './Cards.jsx';
 import {PagePanel} from './Panel.jsx';
+import {useCopy} from './use-copy.js';
 import {StudioPanel, sendToStudio} from './Studio.jsx';
 import {keepInWindow} from './embed.js';
 import {PLUGINS, PluginsDialog} from './Plugins.jsx';
@@ -91,6 +92,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 const WAIT_NOTE = 'Wait for the answer or press Stop first. Your message is still in the box.';
+const HELD_NOTE = 'Your message goes out when the photos are ready.';
 // Typing / in the box lists the three ways to answer; picking one writes /fast, /ask or /long, which readSlash already understands.
 const SLASH = [{character: '/', menuLabel: 'Answer modes', emptySearchText: 'No such command', searchSource: createStaticSource([
   {id: 'fast', label: 'fast', description: 'Quick answer'}, {id: 'ask', label: 'ask', description: 'Ask me first'}, {id: 'long', label: 'long', description: 'Take your time'}], {keywords: (i) => [i.description]}),
@@ -143,14 +145,10 @@ async function savePicture(src) {
 
 const INTERRUPTED_CHAT = 'chat_interrupted_v1';
 
-const copy = (u) => navigator.clipboard && navigator.clipboard.writeText(u).catch(() => {});
-
 // Says that the link was copied, or that it was not: the button itself does not change.
 function CopyLink({url}) {
-  const toast = useToast();
-  const done = () => toast({body: 'Copied', autoHideDuration: 2000, uniqueID: 'copied'});
-  const bad = () => toast({body: 'Could not copy. Select the text and press Ctrl or ⌘ + C.', type: 'error'});
-  return <Button label="Copy link" variant="secondary" onClick={() => { if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, bad); else bad(); }} />;
+  const copy = useCopy();
+  return <Button label="Copy link" variant="secondary" onClick={() => copy(url)} />;
 }
 
 // The line under the running turn, redrawn every second so the seconds keep moving while nothing else does (#670).
@@ -303,6 +301,7 @@ export function keepPending(task, files = [], store = globalThis.sessionStorage)
 }
 
 function LimitCard({info, task, onPick}) {
+  const copy = useCopy();
   const err = info.error ? (info.error.endsWith('.') ? info.error : info.error + '.') : 'You used all ' + (info.limit || '') + ' free tasks today.';
   const reset = resetText(info.resetsIn);
   return (
@@ -313,7 +312,7 @@ function LimitCard({info, task, onPick}) {
         {(!BOOT.login || BOOT.anon) && <VStack gap={1}><Button label="Start free with GitHub" variant="primary" size="sm" href={HERO_SIGNIN} onClick={() => keepPending(task, info.files)} /><Text type="supporting">No card. Free to start.</Text></VStack>}
         <Button label="Log in with OpenRouter, free" variant={BOOT.login && !BOOT.anon ? 'primary' : 'secondary'} size="sm" onClick={() => orStartLogin(task).catch(() => {})} />
         <Button label="Use my own key" variant="secondary" size="sm" onClick={() => onPick('setup-key')} />
-        <Button label="Copy my task" variant="ghost" size="sm" onClick={() => navigator.clipboard && navigator.clipboard.writeText(task).catch(() => {})} />
+        <Button label="Copy my task" variant="ghost" size="sm" onClick={() => copy(task)} />
         <Button label="Ask on Discord" variant="ghost" size="sm" href="https://discord.gg/flisk" target="_blank" />
       </HStack>
     </VStack></Card>
@@ -925,6 +924,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   }, [busy]);
 
   const toast = useToast();
+  const copy = useCopy();
   // The phone chat drawer. Declared before the runner below, which takes setNavOpen at render time (TDZ otherwise: blank page).
   const [navOpen, setNavOpen] = useState(false);
   // A phone turned sideways is wide enough for the sidebar, so the drawer goes away. Forget it, or it opens by itself when the phone turns back.
@@ -1238,7 +1238,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const startHomework = (way, words) => {
     if (busy) { setNotice(BUSY_NOTE); return; }
     // A press while more photos are being made smaller waits for them, as Send does: it used to go without them.
-    if (reading) { setHeldSend({chat: chatIdRef.current, had: files.length, way}); return; }
+    if (reading) { setHeldSend({chat: chatIdRef.current, had: files.length, way}); setNotice(HELD_NOTE); return; }
     const fs = files; setValue(''); setFiles([]);
     run(words || wayWords(way), {files: fs, homework: {way, files: fs}}).catch(() => {});
   };
@@ -1257,7 +1257,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (!task && !files.length) return;
     // A big photo takes a few seconds to be made smaller. The message waits for it in the box; it used to go without the photo.
     // The composer empties the box after this call, so the words are put back a moment later.
-    if (reading) { setHeldSend({chat: chatIdRef.current, had: files.length}); queueMicrotask(() => setValue(text)); return; }
+    if (reading) { setHeldSend({chat: chatIdRef.current, had: files.length}); setNotice(HELD_NOTE); queueMicrotask(() => setValue(text)); return; }
     if (toHeic(task, files)) { setValue(''); return; }
     if (toSignPdf(task, files)) { setValue(''); return; }
     if (toIcons(task, files)) { setValue(''); return; }
@@ -1298,6 +1298,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   useEffect(() => {
     if (!heldSend || reading) return;
     setHeldSend(null);
+    setNotice((n) => (n === HELD_NOTE ? '' : n));
     // Nothing was attached (the notice says why) or the person went on: the words stay in the box.
     if (heldSend.chat !== chatIdRef.current || files.length <= heldSend.had || busy) return;
     if (heldSend.way) { startHomework(heldSend.way, value.trim()); return; }
@@ -1349,7 +1350,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const pinOne = (c) => { storeEdit(c, (l) => togglePin(l, c.id)); focusRow(c.id); };
   const dupOne = (c) => { const before = loadChats(), next = duplicateChat(before, c.id); if (saveChats(next)) markOwned(before, next); showChats(next); toast({body: 'Duplicated "' + chatLabel(c) + '"'}); };
   const chatUrl = (c) => location.origin + location.pathname + '#chat=' + encodeURIComponent(c.id);
-  const linkOne = (c) => { void copy(chatUrl(c)); toast({body: 'Link copied. It opens this chat in this browser.'}); };
+  const linkOne = (c) => { copy(chatUrl(c), () => toast({body: 'Link copied. It opens this chat in this browser.'})); };
   const tabOne = (c) => { window.open(chatUrl(c), '_blank', 'noopener'); };
   const openChat = (c) => { newChat(); const back = restoreTurns(c.msgs, newTurn, newId); hist.current = back.msgs; memo.current = {text: c.memo || '', n: c.memoN || 0, busy: false}; chatIdRef.current = c.id; setChatId(c.id);
     setTurns(back.turns); };
@@ -1460,7 +1461,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     {keys: KEYS.nextChat, onPress: () => goChat(1)},
     {keys: KEYS.pin, allowInInputs: true, isDisabled: !curChat, onPress: () => curChat && pinOne(curChat)},
     {keys: KEYS.del, isDisabled: !curChat, onPress: () => curChat && dropChat(curChat)},
-    {keys: KEYS.copyLast, allowInInputs: true, onPress: () => { const t = lastText(); if (t && navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast({body: 'Copied the last answer', autoHideDuration: 2000, uniqueID: 'copied'}), () => {}); }},
+    {keys: KEYS.copyLast, allowInInputs: true, onPress: () => { const t = lastText(); if (t) copy(t, 'Copied the last answer'); }},
     {keys: KEYS.attach, allowInInputs: true, onPress: () => fileIn.current && fileIn.current.click()},
     {keys: KEYS.dictate, allowInInputs: true, onPress: dictate},
     {keys: KEYS.talk, allowInInputs: true, onPress: () => setTalk(true)},
@@ -1557,7 +1558,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       }}>
     {fileDrag && <div className="file-drop-preview" aria-hidden="true">Drop files to attach</div>}
     {explain && <div className="caption explain-note" role="status">{caption || 'Explain mode: tap any dashed control to read what it does. Nothing will run.'}</div>}
-    {notice && <Notice key={notice} onClose={closeNotice}>{notice}</Notice>}
+    {notice && <Notice key={notice} onClose={closeNotice} duration={notice === HELD_NOTE ? 60000 : undefined}>{notice}</Notice>}
     {voiceNote && <div className="caption voice-note" role="status">Tap anywhere to start talking</div>}
     <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="turn-status">{asking ? 'A few quick questions: ' + asking.task : liveText(turns, busy)}</div>
     {(turns.length > 0 || asking) && <h1 className="sr-only">{'Flisk Chat: ' + String((turns[0] || asking).task || 'files').slice(0, 80)}</h1>  /* the greeting h1 is gone once a chat has turns (#357) */}
@@ -1664,7 +1665,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       </ChatLayout>
       </div>
       {studio && <StudioPanel scheme={scheme} view={studio} frameRef={studioFrame} onClose={() => { setStudio(false); focusIfLost(); }} onReply={onStudioReply} />}
-      {panel && <PagePanel url={panel} onClose={() => setPanel('')} onCopy={copy} />}
+      {panel && <PagePanel url={panel} onClose={() => setPanel('')} />}
       </div>
     </AppShell>
     </div>

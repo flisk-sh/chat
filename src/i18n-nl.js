@@ -153,6 +153,7 @@ export const NL = {
   "Actions for this message": "Acties voor dit bericht",
   "Actions for this answer": "Acties voor dit antwoord",
   "Sending the photos": "Foto’s versturen",
+  "Your message goes out when the photos are ready.": "Je bericht wordt verstuurd zodra de foto’s klaar zijn.",
   "The AI is reading and solving": "De AI leest en lost op",
   "Asking the free AI again": "De gratis AI wordt opnieuw gevraagd",
   "Writing the solution": "De oplossing wordt geschreven",

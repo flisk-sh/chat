@@ -153,6 +153,7 @@ export const FR = {
   "Actions for this message": "Actions pour ce message",
   "Actions for this answer": "Actions pour cette réponse",
   "Sending the photos": "Envoi des photos",
+  "Your message goes out when the photos are ready.": "Ton message partira dès que les photos seront prêtes.",
   "The AI is reading and solving": "L’IA lit et résout",
   "Asking the free AI again": "Nouvelle demande à l’IA gratuite",
   "Writing the solution": "Rédaction de la solution",

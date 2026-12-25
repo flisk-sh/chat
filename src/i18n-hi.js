@@ -80,6 +80,7 @@ export const HI = {
   "Actions for this message": "इस संदेश के विकल्प",
   "Actions for this answer": "इस जवाब के विकल्प",
   "Sending the photos": "फ़ोटो भेजी जा रही हैं",
+  "Your message goes out when the photos are ready.": "फ़ोटो तैयार होते ही तुम्हारा मैसेज भेज दिया जाएगा।",
   "The AI is reading and solving": "AI पढ़ रहा है और हल कर रहा है",
   "Asking the free AI again": "मुफ़्त AI से फिर पूछा जा रहा है",
   "Writing the solution": "हल लिखा जा रहा है",

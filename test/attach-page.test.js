@@ -51,11 +51,14 @@ test.skipIf(skip)('a message sent while its photo is being read waits for the ph
     await page.keyboard.press('Enter');
     await page.waitForTimeout(300);
     expect(sent).toHaveLength(0);
+    const held = page.getByText('Your message goes out when the photos are ready.');
+    expect(await held.count()).toBe(1);
     expect(await page.locator(BOX).innerText()).toContain('What is in this picture?');
     await page.keyboard.press('Enter');
     await page.evaluate(() => window.letGo());
     await page.getByText('A picture.').first().waitFor();
     expect(sent.map((s) => [s.task, s.files.map((f) => f.name)])).toEqual([['What is in this picture?', ['photo.jpg']]]);
+    expect(await held.count()).toBe(0);
     expect((await page.locator(BOX).innerText()).trim()).toBe('');
 
     // A photo that is turned away does not send the words without it.

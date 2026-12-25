@@ -147,6 +147,7 @@ export const TR = {
   "Actions for this message": "Bu mesaj için işlemler",
   "Actions for this answer": "Bu yanıt için işlemler",
   "Sending the photos": "Fotoğraflar gönderiliyor",
+  "Your message goes out when the photos are ready.": "Fotoğraflar hazır olunca mesajın gönderilecek.",
   "The AI is reading and solving": "Yapay zekâ okuyor ve çözüyor",
   "Asking the free AI again": "Ücretsiz yapay zekâya yeniden soruluyor",
   "Writing the solution": "Çözüm yazılıyor",

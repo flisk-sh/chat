@@ -158,6 +158,7 @@ export const UK = {
   "Actions for this message": "Дії з цим повідомленням",
   "Actions for this answer": "Дії з цією відповіддю",
   "Sending the photos": "Надсилаю фото",
+  "Your message goes out when the photos are ready.": "Ваше повідомлення надішлеться, коли фото будуть готові.",
   "The AI is reading and solving": "ШІ читає сторінки й розв'язує",
   "Asking the free AI again": "Знову питаю безкоштовний ШІ",
   "Writing the solution": "Пишу розв'язок",

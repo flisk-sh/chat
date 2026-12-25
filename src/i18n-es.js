@@ -153,6 +153,7 @@ export const ES = {
   "Actions for this message": "Acciones para este mensaje",
   "Actions for this answer": "Acciones para esta respuesta",
   "Sending the photos": "Enviando las fotos",
+  "Your message goes out when the photos are ready.": "Tu mensaje se enviará cuando las fotos estén listas.",
   "The AI is reading and solving": "La IA lee y resuelve",
   "Asking the free AI again": "Preguntando de nuevo a la IA gratuita",
   "Writing the solution": "Escribiendo la solución",

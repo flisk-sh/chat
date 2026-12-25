@@ -5,6 +5,7 @@ import {Text, Heading} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
 import {ArrowDownTrayIcon, ClipboardDocumentIcon, PhotoIcon, XMarkIcon} from '@heroicons/react/24/outline';
+import {useCopy} from './use-copy.js';
 import {generateIconSet, ICON_HTML} from './favicons.js';
 
 function saveUrl(url, name) {
@@ -49,13 +50,11 @@ export function FaviconsDialog({open, onClose, initialFile}) {
     if (initialFile) void build(initialFile);
   }, [open, initialFile]);
 
-  const copyHtml = () => {
-    if (!navigator.clipboard) return;
-    navigator.clipboard.writeText(ICON_HTML).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    }, () => {});
-  };
+  const copy = useCopy();
+  const copyHtml = () => copy(ICON_HTML, () => {
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  });
 
   return (
     <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={560} purpose="form" aria-labelledby="favicons-title">
