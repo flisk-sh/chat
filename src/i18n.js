@@ -709,6 +709,7 @@ Object.assign(UK, {
   'Add my API key': 'Додати мій API-ключ',
   'Change the AI': 'Змінити ШІ',
   'Send': 'Надіслати',
+  'Stop': 'Зупинити',
   'Search models: name, company or word': 'Шукати моделі: назва, компанія чи слово',
   'All': 'Усі',
   'Free': 'Безкоштовно',

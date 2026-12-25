@@ -554,6 +554,7 @@ export const DA = {
   "Add my API key": "Tilføj min API-nøgle",
   "Change the AI": "Skift AI",
   "Send": "Send",
+  "Stop": "Stop",
   "Search models: name, company or word": "Søg efter modeller: navn, virksomhed eller ord",
   "All": "Alle",
   "Free": "Gratis",

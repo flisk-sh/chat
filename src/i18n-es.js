@@ -554,6 +554,7 @@ export const ES = {
   "Add my API key": "Añadir mi clave API",
   "Change the AI": "Cambiar la IA",
   "Send": "Enviar",
+  "Stop": "Detener",
   "Search models: name, company or word": "Buscar modelos: nombre, empresa o palabra",
   "All": "Todos",
   "Free": "Gratis",

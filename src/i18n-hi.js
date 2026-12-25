@@ -174,6 +174,7 @@ export const HI = {
   'Connect a computer': 'कंप्यूटर जोड़ें',
   'Copy': 'कॉपी',
   'Send': 'भेजें',
+  'Stop': 'रोकें',
   'Choose the AI': 'AI चुनें',
   'Search models': 'मॉडल खोजें',
   'Models': 'मॉडल',

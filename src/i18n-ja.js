@@ -200,6 +200,7 @@ export const JA = {
   'Connect a computer': 'コンピューターを接続',
   'Copy': 'コピー',
   'Send': '送信',
+  'Stop': '停止',
   // pickers
   'Choose the AI': 'AI を選ぶ',
   'Search models': 'モデルを検索',

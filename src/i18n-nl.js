@@ -554,6 +554,7 @@ export const NL = {
   "Add my API key": "Mijn API-sleutel toevoegen",
   "Change the AI": "De AI wijzigen",
   "Send": "Verzenden",
+  "Stop": "Stop",
   "Search models: name, company or word": "Modellen zoeken: naam, bedrijf of woord",
   "All": "Alle",
   "Free": "Gratis",
