@@ -42,6 +42,16 @@ test('the helper model stops at half of the share, so voice and answers still fi
   await ai.run(MISTRAL, input);
 });
 
+test('homework asked by many at once stays in the first half of the share', async () => {
+  const GEMMA = '@cf/google/gemma-4-26b-a4b-it';
+  const pages = { messages: [{ role: 'user', content: [{ type: 'image_url', image_url: { url: 'data:' } }, { type: 'text', text: 'solve' }] }], max_tokens: 8000 };
+  const { ai, DB } = share(async () => ({ response: 'x', usage: { prompt_tokens: 2000, completion_tokens: 8000 } }), 1300);
+  const asked = await Promise.allSettled(Array.from({ length: 10 }, () => ai.run(GEMMA, pages)));
+  expect(asked.filter((a) => a.status === 'fulfilled').length).toBe(2);
+  expect(DB.spent()).toBeLessThanOrEqual(650);
+  await ai.run(MISTRAL, input); // a backup answer still fits
+});
+
 test('counts the tokens an answer used, and nothing for a call that failed', async () => {
   const used = share(async () => ({ response: 'hi', usage: { prompt_tokens: 1000, completion_tokens: 100 } }), 1000);
   await used.ai.run(MISTRAL, input);

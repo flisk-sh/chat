@@ -13,6 +13,9 @@ const RATES = {
 const DEAREST = [0.06, 0.290909]; // a model without a price here is counted high, so a new one cannot overspend unseen
 const JEV = 5; // a guess: it has no public price
 const HELPER_PART = 0.5; // Jev only helps (chat has word lists for it), so it may not use the second half of the share
+// Homework from photos (photo-model.js) is the only user of this model here. One answer can be 8,000 tokens (218 neurons), so six
+// would empty the share. It keeps to the first half, and is counted at its longest: several at once cannot pass the half together.
+const HOMEWORK_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const TYPICAL_ANSWER = 300; // tokens: most answers stop well before max_tokens
 const PICTURE_TOKENS = 2000; // a guess for one picture
 const WHISPER_SECOND = 46.63 / 60;
@@ -29,7 +32,8 @@ export function aboutNeurons(model, input = {}) {
   if (/\/jev$/.test(model)) return JEV;
   const [perIn, perOut] = RATES[model] ?? DEAREST;
   const chars = (input.messages ?? []).reduce((n, m) => n + textLength(m.content), 0) + String(input.prompt ?? '').length;
-  return (chars / 3 + (input.image ? PICTURE_TOKENS : 0)) * perIn + Math.min(input.max_tokens ?? TYPICAL_ANSWER, TYPICAL_ANSWER) * perOut;
+  const answer = input.max_tokens ?? TYPICAL_ANSWER;
+  return (chars / 3 + (input.image ? PICTURE_TOKENS : 0)) * perIn + (model === HOMEWORK_MODEL ? answer : Math.min(answer, TYPICAL_ANSWER)) * perOut;
 }
 
 // What it did cost, when the answer says so.
@@ -60,6 +64,12 @@ function watchUsage(stream, report) {
   }));
 }
 
+// What the day's total must be under for this call to start.
+function ceiling(model, budget, about) {
+  if (model === HOMEWORK_MODEL) return budget * HELPER_PART - about;
+  return /\/jev$/.test(model) ? budget * HELPER_PART : budget;
+}
+
 // One row a day in `limits` (schema.sql): scope 'ai-share', id '*' (not a possible login), n = neurons. A day that has
 // reached its budget is refused, so it can end over it by about one call.
 const TAKE = "INSERT INTO limits (day, scope, id, n) VALUES (?1, 'ai-share', '*', ?2) ON CONFLICT(day, scope, id) DO UPDATE SET n = n + ?2 WHERE n < ?3 RETURNING n";
@@ -77,7 +87,7 @@ export function sharedAI(env, { waitUntil = () => {}, now = Date.now } = {}) {
     const about = Math.ceil(aboutNeurons(model, input));
     let counted = true;
     try {
-      if (!(await db.prepare(TAKE).bind(day, about, /\/jev$/.test(model) ? budget * HELPER_PART : budget).first())) throw Object.assign(new Error("chat's share of the daily free allocation of Workers AI is used up"), { full: true });
+      if (!(await db.prepare(TAKE).bind(day, about, ceiling(model, budget, about)).first())) throw Object.assign(new Error("chat's share of the daily free allocation of Workers AI is used up"), { full: true });
     } catch (e) {
       if (e.full) throw e;
       counted = false; // a counter that is down must not stop chat: Cloudflare's own limit still holds
