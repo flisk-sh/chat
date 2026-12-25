@@ -613,6 +613,7 @@ export const ZH = {
   'Skip to content': '跳到内容',
   'Side navigation': '侧边导航',
   'Collapse sidebar': '收起侧边栏',
+  'Expand sidebar': '展开侧边栏',
   'Message input': '消息输入框',
   'Message from assistant': '助手的消息',
   'Scroll to bottom': '滚动到底部',

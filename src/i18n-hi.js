@@ -222,6 +222,7 @@ export const HI = {
   'Skip to content': 'सीधे सामग्री पर जाएँ',
   'Side navigation': 'साइड नेविगेशन',
   'Collapse sidebar': 'साइडबार समेटें',
+  'Expand sidebar': 'साइडबार फैलाएँ',
   'Message input': 'संदेश लिखने की जगह',
   'Message from assistant': 'सहायक का संदेश',
   'Scroll to bottom': 'सबसे नीचे जाएँ',

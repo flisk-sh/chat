@@ -3,7 +3,18 @@ import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { AR } from '../src/i18n-ar.js';
+import { DA } from '../src/i18n-da.js';
 import { DE } from '../src/i18n-de.js';
+import { ES } from '../src/i18n-es.js';
+import { FR } from '../src/i18n-fr.js';
+import { HI } from '../src/i18n-hi.js';
+import { JA } from '../src/i18n-ja.js';
+import { NL } from '../src/i18n-nl.js';
+import { TR } from '../src/i18n-tr.js';
+import { UK } from '../src/i18n-uk.js';
+import { ZH } from '../src/i18n-zh.js';
+import { UK as UK_HOME } from '../src/i18n.js';
 
 const executablePath = process.env.CHROMIUM_PATH || chromium.executablePath();
 const asset = (name) => fileURLToPath(new URL('../web/dist/' + name, import.meta.url));
@@ -71,3 +82,23 @@ test.skipIf(skip)('the German search button fits the sidebar', () => withPage({w
   }, DE['Search your chats']);
   expect(cut).toEqual([]);
 }), 45000);
+
+test.skipIf(skip)('the phone drawer does not open by itself after the phone is turned and turned back', () => withPage({width: 390, height: 844}, async (page) => {
+  const drawer = page.locator('dialog[open] .astryx-mobile-nav-drawer');
+  await page.getByRole('button', {name: 'Open navigation'}).click();
+  await drawer.waitFor();
+  await page.setViewportSize({width: 844, height: 390});
+  await page.getByRole('button', {name: 'Collapse sidebar'}).waitFor();
+  await page.setViewportSize({width: 390, height: 844});
+  await page.getByRole('button', {name: 'Open navigation'}).waitFor();
+  await page.waitForTimeout(700);
+  expect(await drawer.count()).toBe(0);
+  await page.getByRole('button', {name: 'Open navigation'}).click();
+  await drawer.waitFor();
+}), 45000);
+
+test('the sidebar and drawer buttons have a name in every language', () => {
+  for (const [code, dict] of Object.entries({'uk at /': UK_HOME, AR, DA, DE, ES, FR, HI, JA, NL, TR, UK, ZH})) {
+    for (const name of ['Collapse sidebar', 'Expand sidebar', 'Open navigation', 'Close navigation']) expect(dict[name], `${code}: ${name}`).toBeString();
+  }
+});

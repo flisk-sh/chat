@@ -281,6 +281,7 @@ export const JA = {
   'Skip to content': 'メインコンテンツへ移動',
   'Side navigation': 'サイドナビゲーション',
   'Collapse sidebar': 'サイドバーを閉じる',
+  'Expand sidebar': 'サイドバーを開く',
   'Message input': 'メッセージ入力',
   'Message from assistant': 'アシスタントからのメッセージ',
   'Scroll to bottom': '一番下へスクロール',

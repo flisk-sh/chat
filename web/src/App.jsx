@@ -896,6 +896,13 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const toast = useToast();
   // The phone chat drawer. Declared before the runner below, which takes setNavOpen at render time (TDZ otherwise: blank page).
   const [navOpen, setNavOpen] = useState(false);
+  // A phone turned sideways is wide enough for the sidebar, so the drawer goes away. Forget it, or it opens by itself when the phone turns back.
+  useEffect(() => {
+    const wide = matchMedia('(min-width: 768px)'); // AppShell's own breakpoint, md
+    const shut = () => { if (wide.matches) setNavOpen(false); };
+    wide.addEventListener('change', shut);
+    return () => wide.removeEventListener('change', shut);
+  }, []);
   const runnerRef = useRef(null);
   const stateRef = useRef(null);
   const persist = useCallback((id) => runnerRef.current.persist(id), []);
