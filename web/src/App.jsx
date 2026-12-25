@@ -130,10 +130,12 @@ function readFile(f) {
 async function savePicture(src) {
   const give = (b, ext) => { const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'flisk-picture.' + ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
   try {
-    const b = await (await fetch(src)).blob();
+    const got = await fetch(src);
+    if (!got.ok) throw new Error('no picture');  // an error page is not a picture to save
+    const b = await got.blob();
     if (b.type.indexOf('svg') < 0) { give(b, (b.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')); return; }
     const u = URL.createObjectURL(b); const im = new Image();
-    im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 1024; c.getContext('2d').drawImage(im, 0, 0, 1024, 1024); URL.revokeObjectURL(u); c.toBlob((p) => (p ? give(p, 'png') : give(b, 'svg')), 'image/png'); };
+    im.onload = () => { const c = document.createElement('canvas'); const w = im.width || 1, h = im.height || 1, k = 1024 / Math.max(w, h); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob((p) => (p ? give(p, 'png') : give(b, 'svg')), 'image/png'); };
     im.onerror = () => give(b, 'svg'); im.src = u;
   } catch (e) { window.open(src, '_blank', 'noopener'); }
 }
@@ -141,6 +143,14 @@ async function savePicture(src) {
 const INTERRUPTED_CHAT = 'chat_interrupted_v1';
 
 const copy = (u) => navigator.clipboard && navigator.clipboard.writeText(u).catch(() => {});
+
+// Says that the link was copied, or that it was not: the button itself does not change.
+function CopyLink({url}) {
+  const toast = useToast();
+  const done = () => toast({body: 'Copied', autoHideDuration: 2000, uniqueID: 'copied'});
+  const bad = () => toast({body: 'Could not copy. Select the text and press Ctrl or ⌘ + C.', type: 'error'});
+  return <Button label="Copy link" variant="secondary" onClick={() => { if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, bad); else bad(); }} />;
+}
 
 // The line under the running turn, redrawn every second so the seconds keep moving while nothing else does (#670).
 function LiveStatus({t}) {
@@ -203,13 +213,13 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
         : <Markdown density="compact">{keepLines(ui.streaming ? stripUi(text) : text)}</Markdown>}</ChatMessageBubble></AnswerActions>}
       {t.pending && <PendingCard pending={t.pending} />}
       {t.historyResults && t.historyResults.length > 0 && onOpenChat && (
-        <HStack gap={2} wrap="wrap">
+        <HStack gap={2} wrap="wrap" className="ans-links">
           {t.historyResults.slice(0, 6).map((r) => (
             <Button key={r.id} label={'Open: ' + (r.title || 'Untitled')} variant="secondary" size="sm" onClick={() => onOpenChat(r.chat)} />
           ))}
         </HStack>
       )}
-      {pics.length > 0 && <HStack gap={2} wrap="wrap">{pics.map((src, i) => <Button key={src} label={pics.length > 1 ? 'Save picture ' + (i + 1) : 'Save picture'} variant="secondary" size="sm" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => savePicture(src)} />)}</HStack>}
+      {pics.length > 0 && <HStack gap={2} wrap="wrap" className="ans-links">{pics.map((src, i) => <Button key={src} label={pics.length > 1 ? 'Save picture ' + (i + 1) : 'Save picture'} variant="secondary" size="sm" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => savePicture(src)} />)}</HStack>}
       {t.shopAsk && (
         <Card><VStack gap={2}>
           <Text weight="semibold">{t.shopAsk.name}</Text>
@@ -234,7 +244,7 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
             <HStack gap={2} wrap="wrap">
               {page && onPreview && <Button label={openUrl === u ? 'Preview open' : 'Preview'} variant="primary" onClick={() => onPreview(u)} />}
               <Tip text="Open the real thing in a new tab."><Button label="Open" variant="primary" href={u} target="_blank" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} /></Tip>
-              <Button label="Copy link" variant="secondary" onClick={() => copy(u)} />
+              <CopyLink url={u} />
               {shop && <Tip text="Show products from a Thor store, if its project allows anonymous access."><Button label="Connect a store" variant="secondary" onClick={() => onShopStore(shop)} /></Tip>}
               {page && <Button label="Download" variant="secondary" href={u} download="index.html" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} />}
             </HStack>
@@ -246,12 +256,12 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
       {t.browser && <BrowserAnswer info={t.browser} />}
       {t.video && <VStack gap={2}>
         <video src={t.video} controls playsInline preload="metadata" style={{maxWidth: '100%', borderRadius: 12}} />
-        <HStack gap={2} wrap="wrap">
+        <HStack gap={2} wrap="wrap" className="ans-links">
           <Button label="Download mp4" variant="primary" href={t.video} download="flisk-video.mp4" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} />
-          <Button label="Copy link" variant="secondary" onClick={() => copy(t.video)} />
+          <CopyLink url={t.video} />
         </HStack>
       </VStack>}
-      {t.sources.length > 0 && <HStack gap={2} wrap="wrap">{t.sources.slice(0, 8).map((s, i) => <Button key={s.url} label={'[' + (i + 1) + '] ' + s.title} size="sm" variant="secondary" href={s.url} target="_blank" />)}</HStack>}
+      {t.sources.length > 0 && <HStack gap={2} wrap="wrap" className="ans-links">{t.sources.slice(0, 8).map((s, i) => <Button key={s.url} label={'[' + (i + 1) + '] ' + s.title} size="sm" variant="secondary" href={s.url} target="_blank" />)}</HStack>}
       {t.interrupted && <Card role="status"><VStack gap={2}>
         <Text>The answer was interrupted.</Text>
         <Button label="Try again" variant="secondary" size="sm" onClick={() => onAgain()} />

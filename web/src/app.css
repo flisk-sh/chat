@@ -489,3 +489,9 @@ h1,h2,h3,h4,h5,h6{letter-spacing:-.016em}
 .dictate-stop button,.dictate-stop button *{white-space:normal!important;line-height:1.2!important;text-align:start}
 .dictate-stop button{padding-block:2px!important}
 }
+/* The buttons under an answer that carry a title (sources, found chats) wrap a long one instead of running off a phone, and are 44px under a finger. */
+.ans-links{max-width:100%;min-width:0}
+.ans-links .astryx-button{height:auto!important;min-height:var(--size-element-md);padding-block:3px;max-width:100%}
+.ans-links .astryx-button[data-size=sm]{min-height:var(--size-element-sm)}
+.ans-links .astryx-button span{white-space:normal;overflow-wrap:anywhere;text-align:start}
+@media (pointer:coarse){.ans-links .astryx-button.astryx-button{min-height:44px}}
