@@ -61,13 +61,15 @@ const SignIn = () => <Button label="Sign in with GitHub" variant="primary" href=
 
 function Profile({scheme, setScheme, explain, onExplain, onModel, onClose, data}) {
   const named = !!data?.named;
+  const [deleting, setDeleting] = useState(false);
   const deleteMine = async () => {
     if (!window.confirm('Delete everything chat stored under your login? This cannot be undone.')) return;
+    setDeleting(true);
     try {
       const r = await fetch('/account/delete', {method: 'POST'});
       if (!r.ok) throw new Error(String(r.status));
       window.location.href = '/';
-    } catch (e) { window.alert('Could not delete your data. Try again, or open an issue at github.com/flisk-sh/chat/issues.'); }
+    } catch (e) { setDeleting(false); window.alert('Could not delete your data. Try again, or open an issue at github.com/flisk-sh/chat/issues.'); }
   };
   return (
     <VStack gap={5}>
@@ -80,13 +82,13 @@ function Profile({scheme, setScheme, explain, onExplain, onModel, onClose, data}
       </Group>
       {data?.canDelete && <Group title="Your data">
         <Row icon={TrashIcon} label="Delete my data" description={<>Deletes everything chat stored under your login (pages, pictures, videos, saved keys and settings) and signs you out. Chats kept in this browser are cleared with this site's data in your browser. <a href="https://flisk.si/privacy/">What is stored</a></>}
-          control={<Button label="Delete my data" variant="secondary" onClick={deleteMine} />} />
+          control={<Button label="Delete my data" variant="secondary" isLoading={deleting} isDisabled={deleting} onClick={deleteMine} />} />
       </Group>}
       <Group title="Appearance">
         <Row icon={SunIcon} label="Look of the page" description="Earth, light, dark, or the same as your phone."
           control={<Selector label="Look of the page" isLabelHidden options={LOOKS} value={scheme} onChange={setScheme} width={200} hasClear={false} />} />
         <Row icon={QuestionMarkCircleIcon} label="Explain mode" description="Tap anything to read what it does, without running it."
-          control={<Switch label="Explain mode" isLabelHidden value={!!explain} onChange={() => onExplain()} />} />
+          control={<Switch label="Explain mode" isLabelHidden value={!!explain} onChange={() => { if (!explain) onClose(); onExplain(); }} />} />
       </Group>
       <Group title="AI">
         <Row icon={SparklesIcon} label="AI model and keys" description="Use the free AI, or add your own key." control={<Button label="Choose the AI" variant="secondary" onClick={() => { onClose(); onModel(); }} />} />
