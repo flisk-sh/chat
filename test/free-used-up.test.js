@@ -13,7 +13,8 @@ afterAll(() => resetFallbacks());
 
 const SHARE = new Error("chat's share of the daily free allocation of Workers AI is used up");
 const fail = (message, status) => () => Response.json({ error: { message } }, { status });
-const env = (AI) => ({ INFERENCE_KEY: 'k', INFERENCE_URL: 'https://inf.test/v1', NO_POLLINATIONS: '1', AI: { run: AI } });
+const WOLF = 'https://inf.test/v1/chat/completions';
+const env = (AI) => ({ INFERENCE_KEY: 'k', INFERENCE_URL: WOLF, NO_POLLINATIONS: '1', AI: { run: AI } });
 const gone = async () => { throw SHARE; };
 const ask = (wolf, AI = gone, o) => modelFrom(env(AI), async () => wolf(), undefined, o)([{ role: 'user', content: 'hi' }]);
 
@@ -72,7 +73,7 @@ test('the picture check does not go round the limit for helpers', async () => {
 const systemSeen = async (o) => {
   let seen = '', wolf = '';
   const AI = async (_, input) => { seen = input.messages[0].content; return { response: '{"say":"ok"}' }; };
-  const fetchImpl = async (u, init) => { if (String(u).startsWith('https://inf.test')) wolf = JSON.parse(init.body).messages[0].content; return Response.json({ error: { message: 'down' } }, { status: 503 }); };
+  const fetchImpl = async (u, init) => { if (String(u) === WOLF) wolf = JSON.parse(init.body).messages[0].content; return Response.json({ error: { message: 'down' } }, { status: 503 }); };
   await runTask({ model: modelFrom(env(AI), fetchImpl), computer: {}, fetchImpl, wait: async () => {}, ...o });
   return { seen, wolf };
 };
