@@ -80,7 +80,8 @@ export function applyEv(t, ev) {
     case 'retry': return { ...t, text: '' };
     case 'reroute': return { ...step(t, { name: 'model', target: ev.text }), status: ev.text };
     case 'model': return { ...step(t, { name: 'model', target: 'Answered by ' + ev.name }), model: ev.name };
-    case 'answer': return { ...t, answer: ev.text };
+    // `cut`: the steps ran out with nothing to open (docs/adr/0023).
+    case 'answer': return { ...t, answer: ev.text, ...(ev.cut ? { cut: true } : {}) };
     case 'shopask': return ev.spec && typeof ev.spec === 'object' ? { ...t, shopAsk: ev.spec } : t;
     case 'needcomputer': return { ...t, needPod: true };
     case 'browseranswer': return { ...t, browser: ev };

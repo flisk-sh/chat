@@ -9,3 +9,13 @@ export function markEngaged(send = typeof navigator !== 'undefined' && navigator
   try { s = sessionStorage.getItem('_fa') || ''; } catch { /* no storage */ }
   try { send('https://analytics.flisk.si/e', JSON.stringify({d: host, p: '/ask', r: '', s, u: '', t: ''})); return true; } catch { return false; }
 }
+
+// Counts one thing a visitor saw or pressed, once per page load, as a pageview with a fixed name: never a word of the task.
+const counted = new Set();
+export function countView(path, send = typeof navigator !== 'undefined' && navigator.sendBeacon ? (u, b) => navigator.sendBeacon(u, b) : null, host = typeof location !== 'undefined' ? location.hostname : '') {
+  if (counted.has(path) || !send || host !== 'chat.flisk.si') return false;
+  counted.add(path);
+  let s = '';
+  try { s = sessionStorage.getItem('_fa') || ''; } catch { /* no storage */ }
+  try { send('https://analytics.flisk.si/e', JSON.stringify({d: host, p: path, r: '', s, u: '', t: ''})); return true; } catch { return false; }
+}

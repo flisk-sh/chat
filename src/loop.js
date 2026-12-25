@@ -15,6 +15,7 @@ import { cleanVideo, makeVideo } from './video.js';
 import { cleanSystem, makeSystem } from './system.js';
 import { HOUSE_NOTE, HOUSE_PROVIDER, asksHouse, cleanHouse, guardHouseAnswer, houseFacts, houseRefusal, makeHouse } from './house.js';
 import { cleanShare, KEEP_DAYS, shareApp } from './share.js';
+import { OUT_OF_STEPS } from './flisk-code.js';
 import { SHOP_ASK, cleanShop, shouldAskShop } from './shop.js';
 import { cleanSite, LAYOUTS, groundPortfolio, photoPrompt, renderSite } from './sites.js';
 import { labFor, starterAnswer, starterFor } from './starters.js';
@@ -1349,7 +1350,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
           action.text = !g0.empty ? g0.text : action.ui ? '' : '(no answer)';
         }
         // Out of steps with an action still planned: never show that raw JSON as the answer.
-        let text = action.type === 'say' ? withSources(splitPoints(noteDeadLinks(action.text, !!podId)), sources) : `I ran out of steps (${maxSteps}) before finishing. What I did is in the steps above; the computer is stopped now, so its files are gone. Ask again with a smaller first part${maxSteps < BYO_STEPS ? `, or pick a model with your own key for ${BYO_STEPS} steps` : ''}.`;
+        let text = action.type === 'say' ? withSources(splitPoints(noteDeadLinks(action.text, !!podId)), sources) : `${OUT_OF_STEPS}${maxSteps}) before finishing. What I did is in the steps above; the computer is stopped now, so its files are gone. Ask again with a smaller first part${maxSteps < BYO_STEPS ? `, or pick a model with your own key for ${BYO_STEPS} steps` : ''}.`;
         // Nothing was published after a failed try: the reply must not read as if it had been (a model claimed exactly that).
         // The same for an app whose page was written and never published: its files go with the computer.
         const lost = wantsCrm(task) && steps.some((s) => /\.html?$/i.test(s.written || '')) && !steps.some((s) => s.action.type === 'run' && /\b(git|gh)\b/.test(s.action.command));
@@ -1370,10 +1371,13 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         }
         const saved = last ? await salvagePage(action) : null;
         if (saved) stats.partial = true;
-        if (saved) text = action.type === 'say' ? `${text}\n\n${keptNote(saved)}` : `I ran out of steps (${maxSteps}) before finishing. ${keptNote(saved)}`;
+        if (saved) text = action.type === 'say' ? `${text}\n\n${keptNote(saved)}` : `${OUT_OF_STEPS}${maxSteps}) before finishing. ${keptNote(saved)}`;
         else if (nothing) text = `Nothing was published, so there is no link yet.\n\n${text}`;
         if (houseResult && action.type === 'say') text = guardHouseAnswer(text, houseResult);
-        emit({ type: 'answer', text });
+        // The steps ran out and there is nothing to open: the page may recommend Flisk Code (docs/adr/0023). A last "say" that
+        // was not about building something is an answer that came just in time.
+        const cut = last && !links.length && !kept && !saved && (action.type !== 'say' || stats.buildNow);
+        emit({ type: 'answer', text, ...(cut ? { cut: true } : {}) });
         return await finish(text);
       }
       let widget = null;

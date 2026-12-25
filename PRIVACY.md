@@ -50,7 +50,8 @@ No sale of data, no advertising, no profile of you is made from any of these.
 - Pictures: Cloudflare Workers AI (FLUX) and, when it cannot draw, image.pollinations.ai. The text that describes the picture goes there.
 - Voice: what you say is turned into text by Cloudflare Workers AI. What is read aloud goes to a speech service (Microsoft's, through the voice library chat uses).
 - Sign-in: login.flisk.si and GitHub. Chat also asks GitHub's public API for the account number and age behind a login name it already stores.
-- Counting visits: the page loads a counter from flisk.sh and sends page views to analytics.flisk.si.
+- Counting visits: the page loads a counter from flisk.sh and sends page views to analytics.flisk.si. It also counts, by a fixed name and never with your words, that the card about Flisk Code was shown and which of its buttons was pressed.
+- Flisk Code: when a task is too big for chat, a card offers to take it along. "Open in Flisk Code" hands the text to the app on your own computer and "Copy the task" puts it on your clipboard. The text does not go through a Flisk server, and you can read and change it first.
 - Fonts: the typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com, with its stylesheet from flisk.si), so GitHub receives your IP address. The code font, JetBrains Mono, loads the same way. The Flisk bar loads its fonts from flisk.si.
 - Discord: when a task fails or comes out weak, a private channel gets a line with the reason (a short label), counts, and a run number. Never the task, the answer or any of your words. Whoever has admin access can look the run up by its number in the 90 days of `task_runs`.
 - Problems are reported to traces.flisk.si as a short label with no prompt, answer or name.
