@@ -25,6 +25,8 @@ write(mark + JSON.stringify({ ...out, lines, logs }) + '\\n');
 
 /** What the files do: products, prices, the lines on the page. Null when they do not run. */
 export function outcome(files) {
+  const node = Bun.which('node');
+  if (!node) throw new Error('node is needed to run the changed code');
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'flisk-code-eval-')));
   try {
     const own = Object.fromEntries(Object.entries(files).filter(([path]) => /^src\/[\w-]+\.js$/.test(path)));
@@ -33,8 +35,7 @@ export function outcome(files) {
       writeFileSync(join(dir, path), text);
     }
     const mark = crypto.randomUUID();
-    const run = spawnSync('node', ['--experimental-permission', `--allow-fs-read=${dir}/*`, join(dir, 'probe.js'), mark], { cwd: dir, env: { PATH: process.env.PATH }, timeout: 5000, encoding: 'utf8', maxBuffer: 1e6 });
-    if (run.error?.code === 'ENOENT') throw new Error('node is needed to run the changed code');
+    const run = spawnSync(node, ['--experimental-permission', `--allow-fs-read=${dir}/*`, join(dir, 'probe.js'), mark], { cwd: dir, env: {}, timeout: 5000, encoding: 'utf8', maxBuffer: 1e6 });
     const line = String(run.stdout || '').split('\n').find((l) => l.startsWith(mark));
     return line ? JSON.parse(line.slice(mark.length)) : null;
   } finally {
