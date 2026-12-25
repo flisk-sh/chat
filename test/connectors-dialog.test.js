@@ -41,7 +41,7 @@ test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.
       expect(await connect.evaluate((el) => el.offsetHeight)).toBeGreaterThanOrEqual(44); // not boundingBox: the dialog opens with a scale
       // "Linear" stays on one line at 320px.
       expect((await dialog.getByText('Linear', { exact: true }).boundingBox()).height).toBeLessThan(30);
-      expect(await dialog.getAttribute('aria-label')).toBe('Plugins');
+      expect(await page.getByRole('dialog', { name: 'Plugins' }).count()).toBe(1);
       await page.waitForFunction(() => document.activeElement?.tagName === 'INPUT');
       await dialog.getByRole('button', { name: 'Close', exact: true }).tap();
       await dialog.waitFor({ state: 'hidden' });

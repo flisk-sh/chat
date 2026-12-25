@@ -128,7 +128,7 @@ test('a past chat can be deleted from the list, as on /classic (#355)', async ()
   expect(row).toContain("label: 'Delete'");
   expect(app).not.toContain('confirm(');
   expect(app).toContain('label="Undo"');
-  expect(app).toMatch(/setChats\(deleteChat\(c\.id\)\);\s*if \(c\.id === chatId\) newChat\(\);/);
+  expect(app).toMatch(/const left = deleteChat\(c\.id\);\s*if \(c\.id === chatId\) newChat\(\);\s*showChats\(left\);/);
   const store = {chat_history_v1: JSON.stringify([{id: 'a', title: 'A'}, {id: 'b', title: 'B'}, {id: 'c', title: 'C'}])};
   const had = globalThis.localStorage;
   globalThis.localStorage = {getItem: (k) => store[k] ?? null, setItem: (k, v) => { store[k] = String(v); }, removeItem: (k) => { delete store[k]; }};

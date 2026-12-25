@@ -984,7 +984,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     setShopMake(null);
     // The person went to another chat meanwhile: the link belongs to the chat that asked for it, never to the open one.
     if (chat !== chatIdRef.current) {
-      storeEdit((all) => all.map((c) => (c.id === chat ? withShopLink(c, r.url) : c)));
+      storeEdit({id: chat}, (all) => all.map((c) => (c.id === chat ? withShopLink(c, r.url) : c)));
       void roll();
       return;
     }
@@ -1228,7 +1228,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   // Send and Stop are one button. A press right after it changed was meant for the button before: the second half of a double press
   // stopped the answer just asked for, or sent the draft of somebody who only wanted to stop.
   const changedAt = useRef(-Infinity);
-  useLayoutEffect(() => { changedAt.current = performance.now(); }, [busy]);
+  const wasBusy = useRef(busy);
+  useLayoutEffect(() => { if (wasBusy.current !== busy) { wasBusy.current = busy; changedAt.current = performance.now(); } }, [busy]);
   const skipLatePress = (e) => { if (e.target.closest?.('.astryx-chat-send-button') && e.timeStamp - changedAt.current < 500) e.stopPropagation(); };
   const submit = async (text) => {
     let task = (text || '').trim();

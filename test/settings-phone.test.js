@@ -47,8 +47,8 @@ test.skipIf(skip)('a section starts at its title, its tab is in view and its tex
 test.skipIf(skip)('on a phone held sideways the title and the 44px close button stay in the dialog', () => withPage('/settings#computers', { width: 844, height: 390 }, async (page) => {
   await page.locator('#settings-pane-title', { hasText: 'Computers' }).waitFor();
   await inside(page, '#settings-title', 'dialog[open]');
-  const box = await page.getByRole('button', { name: 'Close settings' }).boundingBox();
-  expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  // offsetWidth, not boundingBox: the dialog opens with a scale.
+  expect(await page.getByRole('button', { name: 'Close settings' }).evaluate((el) => Math.min(el.offsetWidth, el.offsetHeight))).toBeGreaterThanOrEqual(44);
 }), 30000);
 
 test.skipIf(skip)('closing Settings opened from the More sheet puts the focus on More', () => withPage('/', { width: 390, height: 844 }, async (page) => {

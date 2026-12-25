@@ -58,7 +58,7 @@ test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.
       await dialog.getByRole('option', { name: /Claude Two/ }).tap();
       expect(await key.inputValue()).toBe('sk-ant-made-up');
       await dialog.getByRole('option', { name: /OpenAI/ }).tap();
-      expect(await key.inputValue()).toBe('');
+      await page.waitForFunction((el) => el.value === '', await key.elementHandle());
 
       // A model name that was typed can be changed when the dialog opens again.
       await button('gpt-4o').tap();
