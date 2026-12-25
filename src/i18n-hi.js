@@ -135,6 +135,7 @@ export const HI = {
   'I did not catch that. Tap the circle and try again.': 'मैं समझ नहीं पाया। गोले पर टैप करें और फिर कोशिश करें।',
   'Something went wrong. Tap the circle to try again.': 'कुछ गड़बड़ हो गई। फिर कोशिश करने के लिए गोले पर टैप करें।',
   'The microphone is blocked. Allow it for this site and try again.': 'माइक्रोफ़ोन अवरुद्ध है। इस साइट के लिए अनुमति दें और फिर कोशिश करें।',
+  'No microphone found on this device.': 'इस डिवाइस पर कोई माइक्रोफ़ोन नहीं मिला।',
   'This browser cannot record. Try Chrome, Safari, Edge or Firefox.': 'यह ब्राउज़र रिकॉर्ड नहीं कर सकता। Chrome, Safari, Edge या Firefox आज़माएँ।',
   'Something went wrong.': 'कुछ गड़बड़ हो गई।',
   'Try again': 'फिर कोशिश करें',
