@@ -5,8 +5,9 @@ import { chromium } from 'playwright';
 import { cleanSite, renderSite } from '../src/sites.js';
 
 const fixtures = [
-  { title: '東京カフェ', look: 'editorial', facts: ['スペシャルティコーヒー', '手作りの焼き菓子'] },
-  { title: 'Neighborhood Yoga', look: 'cinematic', facts: ['Classes for all levels'] },
+  { title: '東京カフェ', look: 'editorial', facts: ['スペシャルティコーヒー', '手作りの焼き菓子'], contact: { email: 'hello@cafe.example', phone: '+81 3 5555 0100' } },
+  { title: 'Neighborhood Yoga', look: 'cinematic', facts: ['Classes for all levels'], contact: { phone: '020 7946 0958' } },
+  // Without a contact there is no link to one.
   { title: 'The Corner Bakery', look: 'cinematic', facts: ['Baked fresh daily'] },
 ];
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE });
@@ -15,16 +16,16 @@ try {
   const page = await browser.newPage({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
   await page.route('https://**/*', (route) => route.abort());
   for (const fixture of fixtures) {
-    await page.setContent(renderSite(cleanSite({ layout: 'landing', about: 'Visit us today.', ...fixture })));
+    await page.setContent(renderSite({ ...cleanSite({ layout: 'landing', about: 'Visit us today.', ...fixture }), contact: fixture.contact }));
     const result = await page.evaluate(() => {
       const { scrollWidth, clientWidth } = document.documentElement;
       const tiny = [...document.querySelectorAll('a[href], button, summary')].filter((element) => {
         const { width, height } = element.getBoundingClientRect();
         return width > 0 && height > 0 && (width < 24 || height < 24);
       }).map((element) => element.textContent.trim());
-      return { overflow: scrollWidth - clientWidth, cta: document.querySelector('nav .nl').getBoundingClientRect().height, tiny };
+      return { overflow: scrollWidth - clientWidth, cta: document.querySelector('nav .nl')?.getBoundingClientRect().height, tiny };
     });
-    if (result.overflow || result.cta < 44 || result.tiny.length) failures.push({ title: fixture.title, ...result });
+    if (result.overflow || (fixture.contact ? !(result.cta >= 44) : result.cta !== undefined) || result.tiny.length) failures.push({ title: fixture.title, ...result });
   }
   assert.deepEqual(failures, []);
   const errors = [];
