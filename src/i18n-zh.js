@@ -230,6 +230,7 @@ export const ZH = {
   'You stopped this task.': '你停止了这个任务。',
   'Out of credit or rate limited': '额度用完或被限流',
   'The free AI is busy right now. Try again in a minute, or keep going free with your own OpenRouter account.': '免费 AI 现在很忙。请一分钟后重试，或用你自己的 OpenRouter 账户继续免费使用。',
+  "Today's free AI is nearly used up, so it may stay busy until tomorrow. Try again later, or keep going free with your own OpenRouter account.": "今天的免费 AI 额度快用完了，可能到明天之前都会很忙。请稍后重试，或用你自己的 OpenRouter 账户继续免费使用。",
   'You\'ve used today\'s free tasks': '你已用完今天的免费任务',
   'sign in first': '请先登录',
   'say which connector': '请说明要用哪个连接器',

@@ -231,6 +231,7 @@ export const DE = {
   "You stopped this task.": "Du hast diese Aufgabe gestoppt.",
   "Out of credit or rate limited": "Kein Guthaben mehr oder Ratenlimit erreicht",
   "The free AI is busy right now. Try again in a minute, or keep going free with your own OpenRouter account.": "Die kostenlose KI ist gerade ausgelastet. Versuch es in einer Minute erneut oder nutze sie mit deinem eigenen OpenRouter-Konto weiter kostenlos.",
+  "Today's free AI is nearly used up, so it may stay busy until tomorrow. Try again later, or keep going free with your own OpenRouter account.": "Die kostenlose KI für heute ist fast aufgebraucht und kann bis morgen ausgelastet bleiben. Versuch es später erneut oder nutze sie mit deinem eigenen OpenRouter-Konto weiter kostenlos.",
   "You've used today's free tasks": "Du hast die heutigen kostenlosen Aufgaben aufgebraucht",
   "sign in first": "Melde dich zuerst an",
   "say which connector": "Sag, welcher Connector gemeint ist",

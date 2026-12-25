@@ -2,6 +2,8 @@
 // at 00:00 UTC) and every Flisk service on it draws from the same pot: on 2026-12-25 it was empty before noon and
 // translate.flisk.si could not translate. The per-feature limits (limits.js, photo.js, photo-model.js) count requests, one
 // feature at a time; this one counts neurons, for all of chat's calls together. Each service has a share: flisk-sh/.github ADR-0012.
+// Wolf, the free AI that answers first, is not counted here: it runs in flisk-inference, which counts its neurons in its own daily budget
+// (DAILY_NEURONS there). Its answers do not say here what they cost, and counting them twice would use up this share in a few answers.
 
 // Neurons per token, [in, out], from https://developers.cloudflare.com/workers-ai/platform/pricing/
 const RATES = {

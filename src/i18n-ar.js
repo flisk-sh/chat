@@ -231,6 +231,7 @@ export const AR = {
   "You stopped this task.": "أوقفت هذه المهمة.",
   "Out of credit or rate limited": "نفد الرصيد أو بلغت حد الطلبات",
   "The free AI is busy right now. Try again in a minute, or keep going free with your own OpenRouter account.": "الذكاء الاصطناعي المجاني مشغول الآن. حاول مرة أخرى بعد دقيقة، أو واصل مجاناً عبر حساب OpenRouter الخاص بك.",
+  "Today's free AI is nearly used up, so it may stay busy until tomorrow. Try again later, or keep going free with your own OpenRouter account.": "أوشك الذكاء الاصطناعي المجاني لهذا اليوم على النفاد، وقد يبقى مشغولاً حتى الغد. حاول لاحقاً، أو واصل مجاناً عبر حساب OpenRouter الخاص بك.",
   "You've used today's free tasks": "استنفدت مهام اليوم المجانية",
   "sign in first": "سجّل الدخول أولاً",
   "say which connector": "قل أي موصل تقصد",

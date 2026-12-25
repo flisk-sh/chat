@@ -225,6 +225,7 @@ export const TR = {
   "You stopped this task.": "Bu görevi durdurdun.",
   "Out of credit or rate limited": "Kredi bitti ya da istek sınırına ulaşıldı",
   "The free AI is busy right now. Try again in a minute, or keep going free with your own OpenRouter account.": "Ücretsiz yapay zekâ şu anda meşgul. Bir dakika sonra yeniden dene ya da kendi OpenRouter hesabınla ücretsiz devam et.",
+  "Today's free AI is nearly used up, so it may stay busy until tomorrow. Try again later, or keep going free with your own OpenRouter account.": "Bugünkü ücretsiz yapay zekâ hakkı bitmek üzere, bu yüzden yarına kadar meşgul kalabilir. Daha sonra yeniden dene ya da kendi OpenRouter hesabınla ücretsiz devam et.",
   "You've used today's free tasks": "Bugünkü ücretsiz görevlerini kullandın",
   "sign in first": "önce giriş yap",
   "say which connector": "hangi bağlayıcı olduğunu söyle",

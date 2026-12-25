@@ -231,6 +231,7 @@ export const DA = {
   "You stopped this task.": "Du stoppede denne opgave.",
   "Out of credit or rate limited": "Løbet tør for kredit eller ramt af en hastighedsgrænse",
   "The free AI is busy right now. Try again in a minute, or keep going free with your own OpenRouter account.": "Den gratis AI er optaget lige nu. Prøv igen om et minut, eller fortsæt gratis med din egen OpenRouter-konto.",
+  "Today's free AI is nearly used up, so it may stay busy until tomorrow. Try again later, or keep going free with your own OpenRouter account.": "Dagens gratis AI er næsten brugt op og kan være optaget indtil i morgen. Prøv igen senere, eller fortsæt gratis med din egen OpenRouter-konto.",
   "You've used today's free tasks": "Du har brugt dagens gratis opgaver",
   "sign in first": "log ind først",
   "say which connector": "sig hvilken connector",
