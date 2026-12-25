@@ -626,7 +626,7 @@ export const FR = {
   "Everything extra lives here. The AI works out whether you want an answer, a website, a video or a picture, so there is no mode to pick.": "Tout le reste se trouve ici. L'IA détermine si tu veux une réponse, un site web, une vidéo ou une image, il n'y a donc pas de mode à choisir.",
   "Pastes the key you copied, with stray spaces and line breaks removed.": "Colle la clé que tu as copiée, en retirant les espaces et les sauts de ligne superflus.",
   "Show or hide the key so you can check it pasted right.": "Affiche ou masque la clé pour vérifier qu'elle a bien été collée.",
-  "English": "Anglais",
+  "English": "English",
   "Create image": "Créer une image",
   "Draw a picture of ": "Dessine une image de ",
   "Free tasks (chat, sites, video)": "Tâches gratuites (chat, sites, vidéo)",

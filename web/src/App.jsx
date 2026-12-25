@@ -1,7 +1,7 @@
 import {CHIPS, LAB_CHIP} from '../../src/starter-chips.js';
 import { keepComposerFocused } from './autofocus.js';
 import { Notice } from './Notice.jsx';
-import { LANG_PAGES, LANG_SHORT, langHref } from './lang-pill.js';
+import { LANG_PAGES, LANG_SHORT, keepForLang, langHref, takeFromLang } from './lang-pill.js';
 import {useState, useEffect, useRef, useCallback, useLayoutEffect} from 'react';
 import {focusComposer, focusComposerEnd, AnswerBar, AnswerMenu, AskFirst, ShortcutHints, LongPill, PLACEHOLDER, frame, readSlash, useAnswerKeys, useHeldModifier} from './Modes.jsx';
 import {Tip, ExplainContext} from './Tip.jsx';
@@ -332,7 +332,7 @@ function useNarrow(px) {
 // The language pill: a globe and the current language, no chevron. A real <details>, so the keyboard and screen readers work
 // without script. Escape, a click outside or focus leaving closes it. A row is a link to the same page in that language (or the
 // language's home page), and keeps the choice in chat_lang. The browser language never redirects.
-function LangPill() {
+function LangPill({onLeave}) {
   const ref = useRef(null);
   const cur = document.documentElement.lang || 'en';
   const short = LANG_SHORT[cur] || cur.toUpperCase();
@@ -370,7 +370,8 @@ function LangPill() {
           const current = code === cur;
           return (
             <a key={code} href={langHref(here.path, path, here.hash)} hrefLang={code} lang={code} className="chat-lang-row" aria-current={current ? 'true' : undefined}
-              onClick={() => { try { localStorage.setItem('chat_lang', code); } catch { /* private mode: the link still switches */ } }}>
+              onClick={(e) => { try { localStorage.setItem('chat_lang', code); } catch { /* private mode: the link still switches */ }
+                if (!(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) onLeave(); }}>
               <span>{name}</span>
               {current && <span className="chat-lang-check" aria-hidden="true">✓</span>}
             </a>
@@ -381,7 +382,7 @@ function LangPill() {
   );
 }
 
-function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
+function HeaderEnd({explain, onExplain, scheme, onLook, onSettings, onLang}) {
   const {isMobile} = useAppShellMobile();
   const guest = BOOT.login && BOOT.anon;
   const signIn = !BOOT.login || BOOT.anon;
@@ -395,7 +396,7 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
       <HStack gap={1} align="center" className="chat-head-end">
         {signIn && !tiny && <Button label="Start free with GitHub" size="sm" variant="primary" href={HERO_SIGNIN} className={guest ? 'next-cta' : undefined} data-next-cta={guest ? '' : undefined} />}
         {BOOT.login && !BOOT.anon && !tiny && <Badge label={userLabel()} />}
-        <LangPill />
+        <LangPill onLeave={onLang} />
         <MoreMenu label="More: explain, look, AI model" size="sm" presentation="adaptive" alignment="end" items={[
           ...(guest ? [{label: 'You are a guest', description: wraps('Sign in with GitHub to keep your chats and get more free tasks'), isDisabled: true}, {type: 'divider'}] : []),
           ...(signIn && tiny ? [{label: 'Start free with GitHub', description: wraps('No card. Keep your chats and get more free tasks'), icon: KeyIcon, onClick: () => { location.href = HERO_SIGNIN; }}] : []),
@@ -413,7 +414,7 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
       <Tip passThrough keys={KEYS.explain} text="Explain mode: tap anything to read what it does, without running it. Needed on phones, which have no hover."><Button label={explain ? 'Leave explain mode' : 'Explain'} variant={explain ? 'primary' : 'ghost'} size="sm" isIconOnly={!explain} icon={<Icon icon={QuestionMarkCircleIcon} size="sm" />} onClick={onExplain} /></Tip>
       <Tip title="Look of the page" keys={KEYS.look} text="Look: tap to switch between Earth, light, dark and the same as your phone."><Button label={'Look of the page: ' + scheme} variant="ghost" size="sm" isIconOnly icon={<Icon icon={SunIcon} size="sm" />} onClick={onLook} /></Tip>
       <Tip title="Settings and usage" scene="model" keys={KEYS.settings} text="See how many free tasks you have left today, and choose the AI or add your own keys."><Button label="Settings and usage" variant="ghost" size="sm" isIconOnly icon={<Icon icon={Cog6ToothIcon} size="sm" />} onClick={onSettings} /></Tip>
-      <LangPill />
+      <LangPill onLeave={onLang} />
       {BOOT.login ? <Tip text="Free tasks run on the free AI. The count resets every day."><span hidden={guest}><Badge label={userLabel()} /></span></Tip> : <Button label="Start free with GitHub" size="sm" variant="primary" href={HERO_SIGNIN} />}
       {BOOT.anon && <Tip text="No card. Sign in with GitHub to keep your chats and get more free tasks."><Button label="Start free with GitHub" size="sm" variant="primary" className="next-cta" data-next-cta="" href={HERO_SIGNIN} /></Tip>}
     </HStack>
@@ -1345,10 +1346,12 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       sessionStorage.removeItem(INTERRUPTED_CHAT);
     } catch { /* storage blocked */ }
     const m = /^#chat=(.+)$/.exec(location.hash);
-    const id = m ? decodeURIComponent(m[1]) : interrupted;
-    if (!id) return;
-    const c = loadChats().find((x) => x.id === id);
+    const moved = takeFromLang();
+    const id = moved ? moved.chat : m ? decodeURIComponent(m[1]) : interrupted;
+    const c = id && loadChats().find((x) => x.id === id);
     if (c) openChat(c);
+    if (moved?.text) setValue(moved.text);
+    if (moved?.files.length) setFiles(moved.files);
   }, []);
 
   // Back from OpenRouter login: the key is saved, so run the task the visitor had typed.
@@ -1537,7 +1540,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       topNav={BOOT.embed ? undefined : 
       <HStack gap={2} align="center" justify="space-between" wrap="wrap" className="chat-head" style={{padding: 'var(--spacing-2) var(--spacing-3)'}}>
         <HStack gap={1} align="center"><MobileNavToggle /></HStack>
-        <HeaderEnd explain={explain} onExplain={() => { setExplain((e) => !e); setCaption(''); }} scheme={scheme} onLook={() => setScheme(nextLook(scheme))} onSettings={() => openSettings('usage')} />
+        <HeaderEnd explain={explain} onExplain={() => { setExplain((e) => !e); setCaption(''); }} scheme={scheme} onLook={() => setScheme(nextLook(scheme))} onSettings={() => openSettings('usage')} onLang={() => keepForLang({chat: chatIdRef.current, text: value, files})} />
       </HStack>
       }
       sideNav={BOOT.embed ? undefined : side}>

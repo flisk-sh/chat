@@ -9,7 +9,7 @@ const css = readFileSync(new URL('../web/src/app.css', import.meta.url), 'utf8')
 const page = readFileSync(new URL('../src/app-page.js', import.meta.url), 'utf8');
 const index = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
 
-const pill = app.slice(app.indexOf('function LangPill()'), app.indexOf('function HeaderEnd('));
+const pill = app.slice(app.indexOf('function LangPill('), app.indexOf('function HeaderEnd('));
 const served = page.match(/const LANGS = \[([^\]]+)\]/)[1].match(/'([a-z]{2})'/g).map((s) => s.replace(/'/g, ''));
 
 // Behaviour of the row links, run for real (lang-pill.js has no DOM or React imports).
@@ -67,7 +67,7 @@ test('the pill never redirects by browser language', () => {
 
 test('the pill sits in the header at every width: desktop and the phone bar beside More', () => {
   const head = app.slice(app.indexOf('function HeaderEnd('), app.indexOf('export default function App('));
-  expect(head.match(/<LangPill \/>/g).length).toBe(2);
+  expect(head.match(/<LangPill onLeave={onLang} \/>/g).length).toBe(2);
   expect(head).not.toContain('langItems');
   expect(app).not.toContain("'Language: '");
 });

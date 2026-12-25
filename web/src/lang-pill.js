@@ -19,3 +19,19 @@ const HOME = new Set(LANG_PAGES.map(([, , path]) => normPath(path)));
 export function langHref(pathname, path, hash) {
   return HOME.has(normPath(pathname)) ? path + (hash || '') : path;
 }
+
+// A row loads a new page. What was open and typed waits in this tab for that page, which takes it once: the chat (none on the first
+// screen), the text and the files. Files that do not fit in the tab's storage are left out, so the text always moves.
+const MOVE = 'chat_lang_move';
+export function keepForLang({chat, text, files = []}, store = globalThis.sessionStorage) {
+  const put = (f) => { try { store.setItem(MOVE, JSON.stringify({chat: chat || '', text: text || '', files: f})); return true; } catch { return false; } };
+  return put(files) || put([]);
+}
+
+export function takeFromLang(store = globalThis.sessionStorage) {
+  try {
+    const kept = store.getItem(MOVE);
+    store.removeItem(MOVE);
+    return kept ? JSON.parse(kept) : null;
+  } catch { return null; }
+}

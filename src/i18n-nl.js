@@ -626,7 +626,7 @@ export const NL = {
   "Everything extra lives here. The AI works out whether you want an answer, a website, a video or a picture, so there is no mode to pick.": "Alles extra staat hier. De AI bepaalt of je een antwoord, een website, een video of een afbeelding wilt, dus er is geen modus om uit te kiezen.",
   "Pastes the key you copied, with stray spaces and line breaks removed.": "Plakt de gekopieerde sleutel, zonder overbodige spaties en regeleinden.",
   "Show or hide the key so you can check it pasted right.": "Toon of verberg de sleutel, zodat je kunt controleren of hij goed is geplakt.",
-  "English": "Engels",
+  "English": "English",
   "Create image": "Afbeelding maken",
   "Draw a picture of ": "Teken een afbeelding van ",
   "Free tasks (chat, sites, video)": "Gratis taken (chat, sites, video)",
