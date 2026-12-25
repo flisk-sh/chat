@@ -1,5 +1,6 @@
 // A phone photo is 3 to 6 MB, so a few pages of homework did not fit. Big photos are made smaller here, before they are attached
 // (docs/adr/0008).
+import {MAX_TOTAL_BYTES} from './attach.js';
 import {isHeicFile} from './heic.js';
 
 export const PHOTO_MAX_BYTES = 900_000; // one photo; the server shows a model nothing above about 1 MB
@@ -51,7 +52,7 @@ export async function shrinkPhoto(file, max) {
 
 // Every photo of a pick made to fit. `have` is what is attached, `slots` how many files a message takes. Other files stay as they are.
 export async function shrinkPicked(have, picked, slots) {
-  const taken = picked.slice(0, Math.max(0, slots - have.length));
+  const taken = picked.filter((f) => canShrink(f) || f.size <= MAX_TOTAL_BYTES).slice(0, Math.max(0, slots - have.length));
   const photos = taken.filter(canShrink);
   const used = have.reduce((n, f) => n + (/^image\//.test(f.type || '') ? f.size || 0 : 0), 0);
   const max = photoShare({used, picking: photos.length, free: slots - have.length - taken.length});

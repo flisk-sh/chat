@@ -789,6 +789,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [files, updateFiles] = useState([]);
   const currentFiles = useRef([]);
   const attachmentQueue = useRef(Promise.resolve());
+  const [reading, setReading] = useState(0); // picks still being read or made smaller
+  const [heldSend, setHeldSend] = useState(null); // {chat, had}: a message sent while its files were still being read
   const setFiles = (next) => {
     currentFiles.current = next;
     updateFiles(next);
@@ -1203,11 +1205,14 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   };
 
   // A photo of homework is called by its place: IMG_2043.jpeg says nothing and leaves room for two of ten.
-  const fileTokens = (pages) => files.map((f, i) => <Tip key={f.name + i} title="Attached file" scene="attach" text={'Sent with your message: ' + f.name + '.'}><span><Token label={pages && isPage(f) ? pageName(i + 1) : f.name} onRemove={() => { setFiles(currentFiles.current.filter((_, j) => j !== i)); setTimeout(focusComposer, 0); }} /></span></Tip>);
+  const fileTokens = (pages) => files.map((f, i) => <Tip key={f.name + i} title="Attached file" scene="attach" text={'Sent with your message: ' + f.name + '.'}><span className="file-chip"><Token label={pages && isPage(f) ? pageName(i + 1) : f.name} onRemove={() => { setFiles(currentFiles.current.filter((_, j) => j !== i)); setTimeout(focusComposer, 0); }} /></span></Tip>);
 
   const submit = async (text) => {
     let task = (text || '').trim();
     if (!task && !files.length) return;
+    // A big photo takes a few seconds to be made smaller. The message waits for it in the box; it used to go without the photo.
+    // The composer empties the box after this call, so the words are put back a moment later.
+    if (reading) { setHeldSend({chat: chatIdRef.current, had: files.length}); queueMicrotask(() => setValue(text)); return; }
     if (toHeic(task, files)) { setValue(''); return; }
     if (toSignPdf(task, files)) { setValue(''); return; }
     if (toIcons(task, files)) { setValue(''); return; }
@@ -1237,6 +1242,14 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (picked1 === 'ask') { setAsking({task: words, files: fs}); return; }
     run(words, {files: fs, send: picked1 === 'long' ? undefined : frame(words, picked1), fast: picked1 === 'fast', long: picked1 === 'long'}).catch(() => {});
   };
+  useEffect(() => {
+    if (!heldSend || reading) return;
+    setHeldSend(null);
+    // Nothing was attached (the notice says why) or the person went on: the words stay in the box.
+    if (heldSend.chat !== chatIdRef.current || files.length <= heldSend.had || busy || !value.trim()) return;
+    setValue('');
+    void submit(value);
+  }, [heldSend, reading]);
   const startAsked = (answers) => { const a = asking; setAsking(null); if (a) run(a.task, {files: a.files, send: frame(a.task, 'ask', answers)}).catch(() => {}); };
   const skipAsked = () => startAsked([]);
 
@@ -1312,6 +1325,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const attach = (list) => {
     const chosen = Array.from(list);
     const at = chatIdRef.current;
+    setReading((n) => n + 1);
     attachmentQueue.current = attachmentQueue.current.then(async () => {
       if (at !== chatIdRef.current) return;
       const picked = await shrinkPicked(currentFiles.current, chosen, MAX_FILES); // big photos are made smaller first (docs/adr/0008)
@@ -1328,7 +1342,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       if (got.length) setFiles([...currentFiles.current, ...got]);
     }).catch(() => {
       if (at === chatIdRef.current) setNotice('Could not read the selected files.');
-    });
+    }).finally(() => setReading((n) => n - 1));
   };
   // A guest (most visitors) sees what they get and three things to ask for, not six category names (the 74% bounce of 2026-11-22).
   const guestHome = !!BOOT.login && !!BOOT.anon;
