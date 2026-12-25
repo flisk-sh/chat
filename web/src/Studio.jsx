@@ -21,10 +21,13 @@ export function StudioPanel({frameRef, onClose, onReply, scheme = 'system', view
   const mode = studioMode(scheme);
   useEffect(() => { sendToStudio(frameRef.current, {type: 'mode', mode}); }, [mode]);
   useEffect(() => {
-    const k = (e) => { if (e.key === 'Escape') onClose(); };
+    // Escape that closes a menu or a dialog over the chat must not close Studio too: the photo in it would be lost. Asked before that menu closes.
+    let over = false;
+    const c = (e) => { if (e.key === 'Escape') over = !!document.querySelector('dialog[open], [popover]:popover-open:not([role="tooltip"]), .chat-lang[open]'); };
+    const k = (e) => { if (e.key === 'Escape' && !over && !e.defaultPrevented) onClose(); };
     const m = (e) => { if (e.origin === STUDIO_ORIGIN && e.data && e.data.flisk === 'studio' && e.data.type === 'reply') onReply(e.data); };
-    document.addEventListener('keydown', k); window.addEventListener('message', m);
-    return () => { document.removeEventListener('keydown', k); window.removeEventListener('message', m); };
+    document.addEventListener('keydown', c, true); document.addEventListener('keydown', k); window.addEventListener('message', m);
+    return () => { document.removeEventListener('keydown', c, true); document.removeEventListener('keydown', k); window.removeEventListener('message', m); };
   }, [onClose, onReply]);
   return (
     <aside className="page-panel" aria-label="Studio">
