@@ -131,6 +131,6 @@ test('what was said about a mail stays out of every message that has tools, also
 });
 
 test('the ask for an address is the whole message', () => {
-  for (const s of ['Give me a mail address for this', 'create a temporary email address', 'I need an email address for this site.', 'Дай мені адресу пошти для цього', 'дай тимчасову поштову адресу', 'мені потрібна пошта для реєстрації']) expect([s, asksMailAddress(s)]).toEqual([s, true]);
+  for (const s of ['Give me a mail address for this', 'create a temporary email address', 'I need an email address for this site.', 'Дай мені адресу пошти для цього', 'дай тимчасову поштову адресу', 'мені потрібна пошта для реєстрації', 'Please give me a mail address', 'будь ласка, дай мені адресу пошти для цього сайту', 'дай адресу пошти, будь ласка']) expect([s, asksMailAddress(s)]).toEqual([s, true]);
   for (const s of ['write an email address validator', 'make a mail address form for my site in React', 'give me an email for my boss saying I am ill', 'make an email', 'напиши лист', 'зроби сайт пошти', 'дай пошту директора школи']) expect([s, asksMailAddress(s)]).toEqual([s, false]);
 });
