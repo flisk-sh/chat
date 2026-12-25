@@ -16,13 +16,13 @@ The owner accepted the design in flisk-sh/connectors: [0159](https://github.com/
 5. **"Save to GitHub" and "Do not save"** are the only two answers. No word in the chat and no code of the model can give them.
 6. **When no answer comes back after the press**, the card says that it is not known whether the change was saved, and has no second button.
 7. **The answer stays plain text**, and goes only to later messages about the same repository. An AI login does not see it.
-8. **Signing out of chat ends the GitHub connection** at connectors. It is the one exception to connectors ADR 0128, because this key can write. An outside agent of the same person that reads GitHub through connectors loses it too.
+8. **Signing out of chat ends the GitHub connection** at connectors. It ends **for chat only** (`only: "app"`), because this key can write. An outside agent of the same person that reads GitHub through connectors goes on, so connectors ADR 0128 needs no exception. This needs [connectors 442](https://github.com/flisk-sh/connectors/pull/442): an older connectors does not know `only` and ends the connection for the agents too.
 9. **No old GitHub key from this window.** An ordinary message from a project that has a repository starts its computer without the key.
 
 ## Two steps of the switch
 
 - "1": the line, and buttons for what is not connected (step 1 of 0159). No new right.
-- "2": everything above. Needs the github connector to be on, and the privacy page to say what happens, with the owner's yes.
+- "2": everything above. Needs connectors 442 to be live, the github connector to be on, and the privacy page to say what happens, with the owner's yes.
 
 ## Considered options
 

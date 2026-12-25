@@ -175,13 +175,13 @@ describe('the server', () => {
     expect((await approve(REPO_ENV, 'ann', 'abc', github.fetchImpl)).status).toBe(410);
     expect(github.saved).toEqual([]);
   });
-  test('signing out ends the GitHub connection only when the switch is on', async () => {
-    for (const [level, ended] of [['2', ['github']], ['0', []]]) {
+  test('signing out ends the GitHub connection, for chat only, and only when the switch is on', async () => {
+    for (const [level, ended] of [['2', [['github', 'app']]], ['0', []]]) {
       const e = { ...env, REPO_CODING: level }, github = fakeGithub();
       const cookie = (await makeSession(e, 'ann')).split(';')[0];
       const res = await handle(new Request('https://chat.test/auth/signout', { headers: { cookie } }), e, { fetchImpl: github.fetchImpl });
       expect(res.status).toBe(303);
-      expect(github.calls.filter((c) => c.path === '/api/revoke').map((c) => c.connector)).toEqual(ended);
+      expect(github.calls.filter((c) => c.path === '/api/revoke').map((c) => [c.connector, c.only])).toEqual(ended);
     }
   });
 });

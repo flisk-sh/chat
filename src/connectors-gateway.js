@@ -8,6 +8,8 @@ const TOKEN_TTL_S = 120;
 const TIMEOUT_MS = 12000;
 // An approved change to code is several calls to GitHub, one after the other. Cut off early, it could be saved while the page says it failed.
 const APPROVE_TIMEOUT_MS = 60000;
+// Asking for a change to code reads the repository and works out every changed line, before the person sees the card.
+const PREPARE_TIMEOUT_MS = 30000;
 const SCOPE_NAMES = ['read', 'write', 'spend', 'approve', 'manage'];
 const LOGIN = /^[A-Za-z0-9-]{1,39}$/;
 
@@ -92,7 +94,7 @@ export async function connections(env, login, fetchImpl = fetch, now = Date.now(
 // One action of one connector. Reads answer at once; write and spend answer 202 with a pending id the user approves.
 export async function call(env, login, connector, action, args, fetchImpl = fetch, now = Date.now()) {
   if (!gatewayOn(env)) return OFF;
-  return request(env, login, ['read', 'write', 'spend'], 'POST', '/api/call', { connector, action, args: args ?? {} }, fetchImpl, now);
+  return request(env, login, ['read', 'write', 'spend'], 'POST', '/api/call', { connector, action, args: args ?? {} }, fetchImpl, now, connector === 'github' && action === 'save_change' ? PREPARE_TIMEOUT_MS : TIMEOUT_MS);
 }
 
 // One read (scope read only) of one connector action, for a signed-in login or a guest. Reads answer 200 with {result: {untrusted, source, data}}.
@@ -105,6 +107,13 @@ export async function readAction(env, login, connector, action, args, fetchImpl 
 export async function revoke(env, login, connector, fetchImpl = fetch, now = Date.now()) {
   if (!gatewayOn(env)) return OFF;
   return request(env, login, ['manage'], 'POST', '/api/revoke', { connector }, fetchImpl, now);
+}
+
+// Sign-out: ends one connection for chat only, and an outside agent of the person that uses it goes on (connectors ADR 0160). A connectors
+// from before that (its pull request 442) does not know `only` and ends the connection for everybody, so no access is ever left open here.
+export async function closeForChat(env, login, connector, fetchImpl = fetch, now = Date.now()) {
+  if (!gatewayOn(env)) return OFF;
+  return request(env, login, ['manage'], 'POST', '/api/revoke', { connector, only: 'app' }, fetchImpl, now);
 }
 
 // True when connectors.flisk.si lists this connector as connected for the login; false on any failure.

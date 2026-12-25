@@ -64,7 +64,7 @@ import { madeNothing, SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, li
 import { claimName, fillPeople, ownsName } from './people.js';
 import { thorGatewayStart, thorGatewayStores } from './connect-thor.js';
 import { forgetAllConnectorGrants } from './connector-grants.js';
-import { approve as gatewayApprove, call as gatewayCall, pendingOf, refuse as gatewayRefuse, connections as gatewayConnections, gatewayOn, isConnected as gatewayIsConnected, revoke as gatewayRevoke, revokeAll as gatewayRevokeAll, usesGateway } from './connectors-gateway.js';
+import { approve as gatewayApprove, call as gatewayCall, closeForChat, pendingOf, refuse as gatewayRefuse, connections as gatewayConnections, gatewayOn, isConnected as gatewayIsConnected, revoke as gatewayRevoke, revokeAll as gatewayRevokeAll, usesGateway } from './connectors-gateway.js';
 import { connectGatewayPage } from './connect-generic.js';
 import { gatewayLookup, gatewayRead, gatewaySearchChat, viaGateway } from './web-search-gateway.js';
 import { trimSlashes } from './trim-slashes.js';
@@ -851,8 +851,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (request.headers.get('sec-fetch-site') === 'cross-site') return redirect('/');
     const was = await readSession(env, request);
     if (was && !isAnon(was.login)) { await Promise.resolve(forgetGithubToken(env, was.login)).catch(() => {}); await forgetLinearKey(env, was.login); await forgetAllConnectorGrants(env, was.login); }
-    // One exception to the rule below: this key can write to code (docs/adr/0028). Signing out never waits on it, nor fails with it.
-    if (was && !isAnon(was.login) && repoLevel(env) === 2) await gatewayRevoke(env, was.login, 'github', fetchImpl).catch(() => {});
+    // GitHub ends here, for chat only: this key can write to code (docs/adr/0028). Signing out never waits on it, nor fails with it.
+    if (was && !isAnon(was.login) && repoLevel(env) === 2) await closeForChat(env, was.login, 'github', fetchImpl).catch(() => {});
     // Signing out of chat no longer revokes connectors.flisk.si connections (ADR 0128, changing 0007): an outside agent signed in
     // by the same person would stop working without a word. The person ends connections on account.flisk.si.
     const res = redirect('/');
