@@ -23,6 +23,15 @@ export function useCompact() {
 const key = (k, compact) => (k && !compact ? <Kbd keys={k} /> : undefined);
 const ago = (t) => { if (!t) return ''; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : new Date(t).toLocaleDateString(); };
 
+// A row that is renamed, pinned or deleted is drawn anew and the focus falls to the page. Put it on the row with this id.
+export function focusRow(id) {
+  setTimeout(() => {
+    if (document.activeElement && document.activeElement !== document.body) return;
+    const row = [...document.querySelectorAll('.chat-row')].find((el) => el.dataset.id === id && el.offsetParent);
+    row?.querySelector('button')?.focus();
+  }, 50);
+}
+
 // One past chat in the sidebar. Click opens it. Hover or focus shows pin, rename and delete (each with a tooltip and its key);
 // right-click, the context-menu key or a long press shows the full menu, every item with its key. F2 renames, Delete removes
 // (with Undo). Rename happens in place: Enter saves, Esc and clicking away cancel.
@@ -40,7 +49,7 @@ export function ChatRow({chat, selected, nameMatch, onOpen, onRename, onPin, onD
     return (
       <div ref={box} style={{padding: '2px 8px'}}>
         <TextInput label="Chat name" isLabelHidden size="sm" value={draft}
-          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEditing(false); } }}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); save(); focusRow(chat.id); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEditing(false); focusRow(chat.id); } }}
           onChange={setDraft} onBlur={() => setEditing(false)} placeholder="Name this chat (Enter saves, Esc cancels)" />
       </div>
     );
@@ -65,7 +74,7 @@ export function ChatRow({chat, selected, nameMatch, onOpen, onRename, onPin, onD
 
   return (
     <ContextMenu label={'Actions for chat: ' + label} items={items}>
-      <div className="chat-row" data-selected={selected ? '' : undefined} data-name-match={nameMatch ? '' : undefined} title={ago(chat.at)}>
+      <div className="chat-row" data-id={chat.id} data-selected={selected ? '' : undefined} data-name-match={nameMatch ? '' : undefined} title={ago(chat.at)}>
         <SideNavItem label={label} icon={chat.pinned ? MapPinIcon : ChatBubbleLeftIcon} isSelected={selected} onClick={() => onOpen(chat)}
           onKeyDown={(e) => {
             if (e.key === 'F2') { e.preventDefault(); start(); }

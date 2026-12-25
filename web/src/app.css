@@ -373,6 +373,7 @@ div:has(> .ans-wrap){min-width:0;max-width:100%}
 .chat-row .row-actions{opacity:0;transition:opacity .12s ease}
 .chat-row:hover .row-actions,.chat-row:focus-within .row-actions,.chat-row[data-selected] .row-actions{opacity:1}
 @media (hover:none){.chat-row .row-actions{opacity:1}}
+@media (pointer:coarse){.chat-row button,[data-toast-id] button{min-height:44px;min-width:44px}}
 @media (prefers-reduced-motion:reduce){.chat-row .row-actions{transition:none}}
 
 /* A tap target of at least 44 px for the small buttons under messages on touch screens. */
