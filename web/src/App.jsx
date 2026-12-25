@@ -961,18 +961,30 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
 
   // The answer to chat's question before a shop is built. The shop is made on the server from the spec chat showed (never from the
   // page's own words), already attached to a public store, or as a preview. The link goes into the chat history so chat does not ask again.
-  const shopMade = (turn, r) => {
+  // Added to the answer that asked about the store: a reopened chat shows one answer for each question.
+  const withShopLink = (c, url) => {
+    const at = c.msgs.findLastIndex((m) => m.role === 'assistant'), link = 'Your shop: ' + url;
+    return {...c, msgs: at < 0 ? [...c.msgs, {role: 'assistant', content: link}] : c.msgs.map((m, i) => (i === at ? {...m, content: m.content + '\n\n' + link} : m))};
+  };
+  const shopMade = (turn, r, chat) => {
     setShopMake(null);
+    // The person went to another chat meanwhile: the link belongs to the chat that asked for it, never to the open one.
+    if (chat !== chatIdRef.current) {
+      storeEdit((all) => all.map((c) => (c.id === chat ? withShopLink(c, r.url) : c)));
+      void roll();
+      return;
+    }
     setTurns((all) => all.map((x, i) => (i === turn ? {...x, t: {...x.t, shopAsk: null, answer: '', link: r.url, shopMade: r.source}} : x)));
     hist.current.push({role: 'assistant', content: 'Your shop: ' + r.url});
     persist(chatIdRef.current); void roll();
   };
   const shopAnswer = async (turn, spec, how) => {
-    if (how === 'connect') { setShopMake({turn, spec}); return; }
+    const chat = chatIdRef.current;
+    if (how === 'connect') { setShopMake({turn, spec, chat}); return; }
     setShopBusy(true);
     const r = await createShop(spec, null);
     setShopBusy(false);
-    if (r.ok) shopMade(turn, r); else setNotice(r.error);
+    if (r.ok) shopMade(turn, r, chat); else setNotice(r.error);
   };
 
   const [dictating, setDictating] = useState(false);
@@ -1237,6 +1249,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   pick.free = sel.free;
 
   const newChat = () => { setAsking(null); return runnerRef.current.newChat(); };
+  // The button and its shortcut also put the cursor in the message box, so paste and Enter work at once. A phone would open its keyboard.
+  const startNewChat = () => { newChat(); if (!touch) focusComposerEnd(); };
   // Delete one past chat from this browser (#355). Deleting the open chat starts a new one.
   // No confirm box: the chat goes at once and a toast offers Undo for a few seconds.
   const dropChat = (c) => {
@@ -1343,7 +1357,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   // One place for every shortcut (keymap.js). ⌘ or Ctrl chords also work while typing in the box; plain Alt+arrows and
   // the delete chord do not, so they never eat text editing.
   useHotkeys([
-    {keys: KEYS.newChat, allowInInputs: true, onPress: newChat},
+    {keys: KEYS.newChat, allowInInputs: true, onPress: startNewChat},
     {keys: KEYS.search, allowInInputs: true, onPress: toggleSearch},
     {keys: KEYS.prevChat, onPress: () => goChat(-1)},
     {keys: KEYS.nextChat, onPress: () => goChat(1)},
@@ -1378,7 +1392,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const sideNav = (shut) => (
         <SideNav collapsible={{isCollapsed: shut, onCollapsedChange: setRailShut}}
           header={shut ? <Brand name="wolf" size={28} /> : <HStack gap={2} align="center"><Brand name="wolf" size={28} /><Text type="emphasized">Flisk Chat</Text></HStack>}
-          topContent={<VStack gap={2} hAlign={shut ? 'center' : undefined}><Tip title="New chat" scene="model" keys={KEYS.newChat} text="Start a fresh chat. Your old chats stay in the list."><Button label="New chat" variant="secondary" icon={<Icon icon={PlusIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || compact ? undefined : <Kbd keys={KEYS.newChat} />} onClick={newChat} /></Tip>
+          topContent={<VStack gap={2} hAlign={shut ? 'center' : undefined}><Tip title="New chat" scene="model" keys={KEYS.newChat} text="Start a fresh chat. Your old chats stay in the list."><Button label="New chat" className="new-chat" variant="secondary" icon={<Icon icon={PlusIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || compact ? undefined : <Kbd keys={KEYS.newChat} />} onClick={startNewChat} /></Tip>
             <Tip text="Find an older chat by a word you remember." keys={KEYS.search}><Button label={searchOpen && !shut ? 'Close search' : 'Search your chats'} variant="ghost" icon={<Icon icon={MagnifyingGlassIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || searchOpen || compact ? undefined : <Kbd keys={KEYS.search} />} onClick={toggleSearch} /></Tip>
             {searchOpen && !shut && <div className="chat-search" role="search" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); toggleSearch(); } }}><TextInput label="Search your chats" isLabelHidden size="sm" autoFocus value={filter} onChange={setFilter} placeholder="Type a word. Esc closes." /></div>}</VStack>}
           footer={
@@ -1556,7 +1570,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       <SettingsDialog open={setOpen} onClose={closeSettings} section={setSec} onSection={setSetSec} scheme={scheme} setScheme={setScheme} explain={explain} onExplain={() => { setExplain((e) => !e); setCaption(''); }} onModel={() => setMdlOpen(true)} />
       <PluginsDialog open={plugOpen} startTab={plugTab} onClose={() => setPlugOpen(false)} onStudio={setStudio} onSay={(t) => { setValue(t); focusComposerEnd(); }} onAltText={(p) => { if (files.some(isPhoto)) toChatPlugin(p.voice[0], files); else { setValue(p.voice[0]); setNotice('Attach a photo first (+ -> Attach files), then send.'); fileIn.current && fileIn.current.click(); } }} onHistorySearch={() => { if (value.trim()) { const q = value.trim(); setValue(''); runHistorySearch(q); } else runHistorySearch(''); }} onReadAloud={readResult} onVoiceCommands={() => setTalk(true)} onSignPdf={() => openSignPdf(files)} onIcons={() => openIcons(files)} onHeic={() => openHeic(files)} onOcr={(p) => { if (!toOcr(p.voice[0], files)) { setValue(p.voice[0]); setNotice('Attach a photo or PDF first (+ -> Attach files), then send.'); fileIn.current && fileIn.current.click(); } }} />
       <SignPdfDialog open={signPdfOpen} onClose={() => { setSignPdfOpen(false); setSignPdfFile(null); }} initialFile={signPdfFile} />
-      <ShopStoreDialog key={shopMake ? 'ask' + shopMake.turn : 'ask-closed'} open={!!shopMake} spec={shopMake ? shopMake.spec : null} onCreated={(r) => shopMake && shopMade(shopMake.turn, r)} onClose={() => setShopMake(null)} />
+      <ShopStoreDialog key={shopMake ? 'ask' + shopMake.turn : 'ask-closed'} open={!!shopMake} spec={shopMake ? shopMake.spec : null} onCreated={(r) => shopMake && shopMade(shopMake.turn, r, shopMake.chat)} onClose={() => setShopMake(null)} />
       <ShopStoreDialog key={shopStore} open={!!shopStore} shop={shopStore} onClose={() => setShopStore('')} />
       <HeicDialog open={heicOpen} onClose={() => { setHeicOpen(false); setHeicFiles([]); }} initialFiles={heicFiles} />
       <FaviconsDialog open={iconsOpen} onClose={() => { setIconsOpen(false); setIconsFile(null); }} initialFile={iconsFile} />

@@ -15,7 +15,7 @@ const KEY_NAMES = {mod: MAC ? '⌘' : 'Ctrl', shift: MAC ? '⇧' : 'Shift', alt:
 export function TipKeys({keys}) {
   // Physical shortcut order stays LTR on RTL pages (same rule as .astryx-kbd in app.css).
   return <span dir="ltr" style={{display: 'inline-flex', gap: 4, unicodeBidi: 'isolate'}}>{keys.split('+').map((k) => (
-    <kbd key={k} style={{font: 'inherit', fontSize: 12, lineHeight: 1, minWidth: 20, padding: '3px 6px', textAlign: 'center', borderRadius: 'var(--radius)', background: '#eee', color: '#111', border: '1px solid #c8c8c8'}}>{KEY_NAMES[k] || k.toUpperCase()}</kbd>))}</span>;
+    <kbd key={k} style={{font: 'inherit', fontSize: 12, lineHeight: 1, minWidth: 20, flexShrink: 0, whiteSpace: 'nowrap', padding: '3px 6px', textAlign: 'center', borderRadius: 'var(--radius)', background: '#eee', color: '#111', border: '1px solid #c8c8c8'}}>{KEY_NAMES[k] || k.toUpperCase()}</kbd>))}</span>;
 }
 
 // Hover = small tooltip. Press and hold (finger or mouse) = a peek card that grows from the control, like iPhone's touch-and-hold
