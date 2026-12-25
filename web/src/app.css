@@ -371,6 +371,8 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 .plug-row:not(:disabled):hover, .plug-row:focus-visible { background: var(--color-background-secondary, #8882); }
 /* A touch screen has no Escape key and a tap outside does not close this dialog, so its Close button, tabs and Connect buttons are 44px. */
 @media (pointer:coarse){.plugins-dialog button,.plugins-dialog a{min-height:44px;min-width:44px}}
+/* Sign a PDF: the same, and its text and page fields too. */
+@media (pointer:coarse){.sign-pdf-dialog button,.sign-pdf-dialog input,.sign-pdf-dialog .astryx-text-input{min-height:44px;min-width:44px}}
 .plug-line { display: flex; align-items: center; gap: 8px; }
 .plug-line > .plug-row { flex: 1; min-width: 0; }
 /* A phone: Connect and Disconnect stand under the words. Beside them they left 45px, and "Linear" was broken in two. */
