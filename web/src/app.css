@@ -473,3 +473,11 @@ div:has(> .ans-wrap .ui-answer){width:100%}
    light computer), and then the ring is dark on dark. Name it again here, so it takes the accent of the page. */
 [data-astryx-theme][data-astryx-theme]{--focus-outline-color:var(--color-accent)}
 h1,h2,h3,h4,h5,h6{letter-spacing:-.016em}
+/* Dictating on a phone: + and "Stop and write what I said" get their own row, so Send and the answer choices stay inside the box. A long label takes two lines. */
+@media (max-width:600px){
+.one-row > div:has(.dictate-stop) > div:first-child{grid-column:1/-1;justify-content:flex-start}
+.one-row > div:has(.dictate-stop) > div:last-child > div{grid-row:3}
+.one-row :has(> .dictate-stop),.dictate-stop,.dictate-stop button{min-width:0;max-width:100%}
+.dictate-stop button,.dictate-stop button *{white-space:normal!important;line-height:1.2!important;text-align:start}
+.dictate-stop button{padding-block:2px!important}
+}

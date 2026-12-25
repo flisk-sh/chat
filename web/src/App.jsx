@@ -1159,7 +1159,11 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (!navigator.mediaDevices || !window.MediaRecorder) { setNotice('This browser cannot record. Try Chrome, Safari, Edge or Firefox.'); return; }
     if (!rdr.isSpeaking()) rdr.unlock();
     let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); } catch (e) { setNotice('The microphone is blocked. Allow it for this site and try again.'); return; }
+    // Taken before the browser asks for the microphone: a second press while it asks must not start a second recording nobody can stop.
+    dict.current = {stop: () => {}};
+    try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); }
+    catch (e) { setNotice(e?.name === 'NotFoundError' ? 'No microphone found on this device.' : 'The microphone is blocked. Allow it for this site and try again.'); return; }
+    finally { dict.current = null; }
     const chunks = [];
     const r = new MediaRecorder(stream);
     const timer = setTimeout(() => { if (r.state !== 'inactive') r.stop(); }, 120000);
@@ -1186,7 +1190,11 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
         else if (text && toReadAloud(text)) { /* readResult sets notice */ }
         else if (text && toChatPlugin(text, filesRef.current, {fromVoice: true})) {}
         else if (vc) runVoiceCommand(vc);
-        else if (text) setValue((v) => (v ? v + ' ' : '') + text);
+        else if (text) {
+          setValue((v) => (v ? v + ' ' : '') + text);
+          // The Stop button is gone, so what is typed next goes after the words. A phone keeps its keyboard shut.
+          if (!touch && (document.activeElement === document.body || document.activeElement?.closest('.one-row'))) focusComposerEnd();
+        }
         else setNotice('I did not catch that. Try again.');
       } catch (e) { setNotice(String(e.message || e).slice(0, 160)); }
     };
@@ -1538,7 +1546,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                     {label: 'Connectors', description: <span>GitHub, Linear, web search, maps and more</span>, icon: LinkIcon, onClick: () => { setPlugTab('connect'); setPlugOpen(true); }},
                   ]} /></span></Tip>
                 {!(HOMEWORK_ON && files.some(isPage)) && fileTokens(false)}
-                {dictating && <Tip title="Listening" scene="dictate" text="Stops listening and writes what you said into the box."><span><Button label="Stop and write what I said" variant="primary" size="sm" icon={<Icon icon={MicrophoneIcon} size="sm" />} onClick={dictate} /></span></Tip>}
+                {dictating && <Tip title="Listening" scene="dictate" text="Stops listening and writes what you said into the box."><span className="dictate-stop"><Button label="Stop and write what I said" variant="primary" size="sm" icon={<Icon icon={MicrophoneIcon} size="sm" />} onClick={dictate} /></span></Tip>}
               </HStack>
             }
             footerActions={
