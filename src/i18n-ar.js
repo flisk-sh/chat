@@ -153,6 +153,7 @@ export const AR = {
   "Actions for this message": "إجراءات هذه الرسالة",
   "Actions for this answer": "إجراءات هذه الإجابة",
   "Sending the photos": "جارٍ إرسال الصور",
+  "Your message goes out when the photos are ready.": "ستُرسل رسالتك عندما تصبح الصور جاهزة.",
   "The AI is reading and solving": "الذكاء الاصطناعي يقرأ ويحل",
   "Asking the free AI again": "نسأل الذكاء الاصطناعي المجاني من جديد",
   "Writing the solution": "جارٍ كتابة الحل",

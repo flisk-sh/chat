@@ -16,6 +16,7 @@ import {
   ClockIcon, KeyIcon, ArrowTopRightOnSquareIcon, ClipboardDocumentIcon, LinkIcon, MagnifyingGlassIcon, MapPinIcon, CloudIcon, TrashIcon,
 } from '@heroicons/react/24/outline';
 import {BOOT} from './api.js';
+import {useCopy} from './use-copy.js';
 import {SETUP_FREE_CONNECTORS, SOON_CONNECTORS} from './connector-commands.js';
 
 // The settings dialog, built like the Astryx "settings-dialog" template: a modal with a grouped section list on the left and, on
@@ -170,7 +171,8 @@ function GitHub() {
   const appUrl = BOOT.appUrl || 'https://github.com/apps/flisk-chat';
   const [copied, setCopied] = useState('');
   const timer = useRef(0);
-  const copy = async (c) => { try { await navigator.clipboard.writeText(c); setCopied(c); clearTimeout(timer.current); timer.current = setTimeout(() => setCopied(''), 1500); } catch (_) {} };
+  const copyText = useCopy();
+  const copy = (c) => copyText(c, () => { setCopied(c); clearTimeout(timer.current); timer.current = setTimeout(() => setCopied(''), 1500); });
   return (
     <VStack gap={5}>
       <Text color="secondary">Chat reads your pull request and writes a review on GitHub: a summary, comments on the exact lines, one-click fixes and a verdict. You ask for it by writing a comment.</Text>

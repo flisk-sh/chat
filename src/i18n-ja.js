@@ -94,6 +94,7 @@ export const JA = {
   "Actions for this message": "このメッセージの操作",
   "Actions for this answer": "この回答の操作",
   "Sending the photos": "写真を送信しています",
+  "Your message goes out when the photos are ready.": "写真の準備ができたら、メッセージを送信します。",
   "The AI is reading and solving": "AI が読んで解いています",
   "Asking the free AI again": "無料の AI にもう一度聞いています",
   "Writing the solution": "解答を書いています",

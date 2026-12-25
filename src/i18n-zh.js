@@ -152,6 +152,7 @@ export const ZH = {
   "Actions for this message": "此消息的操作",
   "Actions for this answer": "此回答的操作",
   "Sending the photos": "正在发送照片",
+  "Your message goes out when the photos are ready.": "照片准备好后，你的消息就会发送。",
   "The AI is reading and solving": "AI 正在阅读和解题",
   "Asking the free AI again": "正在再次询问免费 AI",
   "Writing the solution": "正在写解答",
