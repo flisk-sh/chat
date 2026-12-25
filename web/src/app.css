@@ -9,6 +9,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size
 .notice{position:fixed;z-index:50;left:8px;right:8px;top:calc(var(--vv-top,0px) + var(--fbar,0px) + 56px);padding:10px 14px;border-radius:12px;background:#1d3a8a;color:#fff;font-size:15px;line-height:1.35;box-shadow:0 6px 24px #0006;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .notice button{color:#fff;flex-shrink:0}
 
+/* Earth is dark on a light computer too. Without this the tooltip took its light-page colour: dark words on a dark bubble. */
+html[data-scheme=earth]{--color-background-inverted:#fff}
 html[data-scheme=earth] body{background:#000}
 html[data-scheme=earth] body::before{content:"";position:fixed;z-index:0;pointer-events:none;width:80vh;height:80vh;left:calc(90vw - 40vh);top:21vh;border-radius:50%;background:radial-gradient(circle at 72% 28%,rgba(255,255,255,.16),rgba(255,255,255,0) 38%),radial-gradient(circle at 70% 30%,rgba(0,0,0,0) 34%,rgba(0,0,0,.94) 74%),url(https://unpkg.com/three-globe@2.45.6/example/img/earth-blue-marble.jpg) 30% 50%/auto 100%,radial-gradient(circle at 68% 32%,#2a5f96,#0d2a4a 55%,#02060d);box-shadow:0 0 70px rgba(110,160,255,.22)}
 @media (max-width:860px){html[data-scheme=earth] body::before{width:68vh;height:68vh;left:calc(50vw - 34vh);top:65vh}}
@@ -370,6 +372,7 @@ div:has(> .ans-wrap){min-width:0;max-width:100%}
 
 /* Chat rows: the pin, rename and delete icons show on hover or keyboard focus, and on the open chat; always on touch screens. */
 .chat-row[data-name-match]{outline:1px solid currentColor;outline-offset:-1px}
+@media (pointer:coarse){.chat-search-button,.chat-search .astryx-text-input{min-height:44px!important}}
 .chat-row .row-actions{opacity:0;transition:opacity .12s ease}
 .chat-row:hover .row-actions,.chat-row:focus-within .row-actions,.chat-row[data-selected] .row-actions{opacity:1}
 @media (hover:none){.chat-row .row-actions{opacity:1}}

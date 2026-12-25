@@ -14,7 +14,7 @@ const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator
 const KEY_NAMES = {mod: MAC ? '⌘' : 'Ctrl', shift: MAC ? '⇧' : 'Shift', alt: MAC ? '⌥' : 'Alt', up: '↑', down: '↓', escape: 'Esc', backspace: '⌫', enter: '↵'};
 export function TipKeys({keys}) {
   // Physical shortcut order stays LTR on RTL pages (same rule as .astryx-kbd in app.css).
-  return <span dir="ltr" style={{display: 'inline-flex', gap: 4, unicodeBidi: 'isolate'}}>{keys.split('+').map((k) => (
+  return <span dir="ltr" style={{display: 'inline-flex', flexShrink: 0, gap: 4, unicodeBidi: 'isolate'}}>{keys.split('+').map((k) => (
     <kbd key={k} style={{font: 'inherit', fontSize: 12, lineHeight: 1, minWidth: 20, padding: '3px 6px', textAlign: 'center', borderRadius: 'var(--radius)', background: '#eee', color: '#111', border: '1px solid #c8c8c8'}}>{KEY_NAMES[k] || k.toUpperCase()}</kbd>))}</span>;
 }
 
@@ -60,9 +60,10 @@ export function Tip({text, title, brand, more, scene, scenes, passThrough, keys,
     cancel();
     if (held.current && e.timeStamp - downAt.current < HOLD_MS) { held.current = false; setPeek(null); }
   };
+  // No tooltip on a tap: it stayed open over the control above and took its taps. Press and hold explains on a touch screen.
   return (
     <>
-      <Tooltip content={keys ? <span style={{display: 'inline-flex', gap: 8, alignItems: 'center'}}>{text}<TipKeys keys={keys} /></span> : text} placement={placement}>
+      <Tooltip content={keys ? <span style={{display: 'inline-flex', gap: 8, alignItems: 'center'}}>{text}<TipKeys keys={keys} /></span> : text} placement={placement} touchTrigger="none">
         <span ref={el} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onPointerLeave={cancel}
           onContextMenu={(e) => e.preventDefault()}
           onClickCapture={(e) => {if (held.current) {e.preventDefault(); e.stopPropagation(); held.current = false;}}}
