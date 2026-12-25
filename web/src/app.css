@@ -358,6 +358,8 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 .cmdk-empty { padding: var(--spacing-3); }
 .plug-row { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 8px; background: transparent; color: inherit; border: 0; border-radius: var(--radius); }
 .plug-row:not(:disabled):hover, .plug-row:focus-visible { background: var(--color-background-secondary, #8882); }
+/* A touch screen has no Escape key and a tap outside does not close this dialog, so its Close button, tabs and Connect buttons are 44px. */
+@media (pointer:coarse){.plugins-dialog button,.plugins-dialog a{min-height:44px;min-width:44px}}
 /* A phone: the four tabs drop their icons and take the width their words need, so none is cut to "A." (the row scrolls if it must). */
 @media (max-width:480px){.plug-tabs{overflow-x:auto;flex-shrink:0}.plug-tabs .astryx-segmented-control-item{flex:1 0 auto!important;padding-inline:6px!important}.plug-tabs .astryx-segmented-control-item span:has(> svg){display:none}}
 

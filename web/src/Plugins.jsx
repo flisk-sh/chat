@@ -11,7 +11,7 @@ import {
   ScissorsIcon, ArrowsPointingInIcon, ArrowPathIcon, SunIcon, ArrowsPointingOutIcon, LanguageIcon, PhotoIcon, DocumentDuplicateIcon,
   DocumentArrowDownIcon, DocumentTextIcon, ArrowUturnLeftIcon, ArrowDownTrayIcon, CommandLineIcon, WrenchScrewdriverIcon, GlobeAltIcon,
   ChartBarIcon, MagnifyingGlassIcon, MegaphoneIcon, CpuChipIcon, SparklesIcon, PuzzlePieceIcon, MicrophoneIcon, ChatBubbleLeftRightIcon,
-  LinkIcon, ServerStackIcon, PencilSquareIcon, Squares2X2Icon, FilmIcon, FaceSmileIcon, RocketLaunchIcon,
+  LinkIcon, ServerStackIcon, PencilSquareIcon, Squares2X2Icon, FilmIcon, FaceSmileIcon, RocketLaunchIcon, XMarkIcon,
 } from '@heroicons/react/24/outline';
 import catalog from '../../plugins/catalog.json';
 import {countPlugins, pluginStatus} from './plugin-status.js';
@@ -100,13 +100,16 @@ export function PluginsDialog({open, startTab = 'all', onClose, ...on}) {
   }, [q, tab]);
   const counts = countPlugins(rows);
   return (
-    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={600} purpose="form">
-      <div style={{display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0, maxHeight: 'min(82dvh, 680px)'}}>
-        <VStack gap={1}>
-          <Heading level={3}>Plugins</Heading>
-          <Text type="supporting" color="secondary">Say what you want in the chat, or tap a ready one.</Text>
-        </VStack>
-        <TextInput label="Search plugins" isLabelHidden value={q} onChange={setQ} startIcon={MagnifyingGlassIcon} placeholder="Search by name or what you would say" autoComplete="off" autoCapitalize="off" hasAutoCorrect={false} enterKeyHint="search" />
+    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={600} purpose="form" aria-labelledby="plugins-title">
+      <div className="plugins-dialog" style={{display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0, maxHeight: 'min(82dvh, 680px)'}}>
+        <div style={{display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8}}>
+          <VStack gap={1}>
+            <Heading level={3} id="plugins-title">Plugins</Heading>
+            <Text type="supporting" color="secondary">Say what you want in the chat, or tap a ready one.</Text>
+          </VStack>
+          <Button label="Close" variant="ghost" size="sm" isIconOnly icon={<Icon icon={XMarkIcon} size="sm" />} onClick={onClose} />
+        </div>
+        <TextInput label="Search plugins" isLabelHidden hasAutoFocus value={q} onChange={setQ} startIcon={MagnifyingGlassIcon} placeholder="Search by name or what you would say" autoComplete="off" autoCapitalize="off" hasAutoCorrect={false} enterKeyHint="search" />
         <SegmentedControl size="sm" className="plug-tabs" value={tab} onChange={setTab} aria-label="Show plugins">
           {TABS.map((t) => <SegmentedControlItem key={t.id} value={t.id} label={t.label} icon={<Icon icon={t.icon} size="sm" />} />)}
         </SegmentedControl>
