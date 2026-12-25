@@ -206,7 +206,7 @@ async function runStream(TransformCtor, bytes) {
   return new Uint8Array(await new Response(tr.readable).arrayBuffer());
 }
 
-async function inflateBytes(bytes) {
+export async function inflateBytes(bytes) {
   if (typeof DecompressionStream !== 'undefined') return runStream(DecompressionStream, bytes);
   throw new Error('This browser cannot decompress compressed PDF streams.');
 }

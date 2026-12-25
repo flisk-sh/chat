@@ -172,7 +172,8 @@ function PodProgress({startedAt}) {
 
 // A page someone just made is theirs to keep: one button, no account. Before it: how long the link lasts. After it: that it stays.
 // asked: the person's own words. When they name a day after the page ends, the line under the button says so (docs/adr/0024).
-function KeepPage({id, asked = ''}) {
+function KeepPage({id, asked = '', at = 0}) {
+  const [made] = useState(() => at || Date.now());
   const [kept, setKept] = useState(() => keptPage(id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -188,7 +189,7 @@ function KeepPage({id, asked = ''}) {
   const dayText = (d) => new Date(d).toLocaleDateString(document.documentElement.lang || undefined, {day: 'numeric', month: 'long', year: 'numeric'});
   const date = kept && kept.until ? dayText(kept.until) : '';
   const day = useMemo(() => eventDay(asked), [asked]);
-  const early = endsBefore(day, kept ? kept.until && Date.parse(kept.until) : Date.now() + PAGE_DAYS * 86400_000);
+  const early = endsBefore(day, kept ? kept.until && Date.parse(kept.until) : made + PAGE_DAYS * 86400_000);
   return (
     <VStack gap={1}>
       <HStack ref={row} gap={2} wrap="wrap" align="center" role="status">
@@ -252,7 +253,7 @@ export function Answer({t, asked = '', running = false, onAgain, onPick, onPrevi
           <Card key={u} className="live-card"><VStack gap={2}>
             <HStack gap={2} align="center"><Badge label={t.linkError ? 'Script error' : shop ? 'Shop' : 'Live'} variant={t.linkError ? 'error' : shop ? 'neutral' : 'success'} /><Text type="supporting" color="secondary">{shop ? (t.shopMade === 'thor' ? 'Saved with your Thor store ids. Products and prices come from Thor if the store is public. A protected store shows the preview; a wrong id shows an error instead of products.' : 'Sample products until a public Thor store is connected. Connecting works on your own shops only.') : page ? 'Real link' : t.kept && t.kept.days ? 'Kept ' + t.kept.days + ' days' : 'Real link'}</Text></HStack>
             <Text weight="semibold" style={{wordBreak: 'break-all'}}>{u}</Text>
-            {page && pageIdOf(u) && <KeepPage key={u} id={pageIdOf(u)} asked={asked} />}
+            {page && pageIdOf(u) && <KeepPage key={u} id={pageIdOf(u)} asked={asked} at={t.linkAt} />}
             <HStack gap={2} wrap="wrap">
               {page && onPreview && <Button label={openUrl === u ? 'Preview open' : 'Preview'} variant="primary" onClick={() => onPreview(u)} />}
               <Tip text="Open the real thing in a new tab."><Button label="Open" variant="primary" href={u} target="_blank" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} /></Tip>
@@ -714,7 +715,7 @@ export function createChatRunner(deps) {
       if (kept && hasResult) hist.current = before.slice();
       const hadFiles = sendFiles.length > 0 || before.some((x) => x.hadFiles);
       const at = modelPosition(hist.current, pending);
-      if (!kept || hasResult) hist.current.splice(at, 0, {role: 'user', content: task, ...(ctx ? {ctx} : {}), ...sentAs, ...(hadFiles ? {hadFiles} : {}), ...(publishedPage ? {publishedPage} : {}), ...mailed, ...own});
+      if (!kept || hasResult) hist.current.splice(at, 0, {role: 'user', content: task, ...(ctx ? {ctx} : {}), ...sentAs, ...(hadFiles ? {hadFiles} : {}), ...(publishedPage ? {publishedPage, publishedAt: Date.now()} : {}), ...mailed, ...own});
       if (reply) hist.current.splice(at + 1, 0, {role: 'assistant', content: capAnswer(reply), ...(!mail && hasUi(reply) ? {uid} : {}), ...mailed, ...own});
     }
     if (pendingTurn === pending) pendingTurn = null;

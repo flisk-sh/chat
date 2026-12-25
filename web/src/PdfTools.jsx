@@ -32,8 +32,19 @@ function save(bytes, name, type = 'application/pdf') {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
 }
 
+// A phone writes "turn me" into its photos, and this way of reading them follows it in every browser.
+async function decodeTurned(blob, file) {
+  if (/jpe?g/i.test(blob.type) && typeof createImageBitmap === 'function') {
+    try {
+      const bmp = await createImageBitmap(blob, {imageOrientation: 'from-image'});
+      return {width: bmp.width, height: bmp.height, draw: (ctx, w, h) => ctx.drawImage(bmp, 0, 0, w, h), close: () => bmp.close()};
+    } catch { /* the other ways below */ }
+  }
+  return decodeImage(blob, file);
+}
+
 async function photoOf(file) {
-  const decoded = await decodeImage(sourceToBlob(file), file);
+  const decoded = await decodeTurned(sourceToBlob(file), file);
   try {
     const k = Math.min(1, PHOTO_SIDE / Math.max(decoded.width, decoded.height));
     const {blob, bytes, width, height} = await encodeCanvasJpeg({draw: decoded.draw, width: Math.round(decoded.width * k), height: Math.round(decoded.height * k)}, 0.88);

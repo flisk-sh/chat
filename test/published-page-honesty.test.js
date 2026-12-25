@@ -15,7 +15,7 @@ describe('the day of the event', () => {
     }
   });
   test('a past day, a day far away without a year, and a date that can be read two ways are not used', () => {
-    for (const t of ['built 3 March 2020', 'open since 5 October', '12/05/2027', 'version 1.2.2026', 'the December 2026 menu', '31 February 2027', '']) expect(eventDay(t, NOW), t).toBeNull();
+    for (const t of ['built 3 March 2020', 'born 3 March 1990', 'May 5, 1987', 'open since 5 October', '12/05/2027', 'version 1.2.2026', 'the December 2026 menu', '31 February 2027', '']) expect(eventDay(t, NOW), t).toBeNull();
   });
   test('a page that ends on or after the day needs no word', () => {
     const day = new Date(2026, 11, 20), at = (d) => new Date(2026, 11, d, 12).getTime();

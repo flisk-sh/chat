@@ -26,8 +26,8 @@ function months() {
   const any = names.map(([n]) => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
   table = {
     of: new Map(names),
-    dayFirst: new RegExp(`(?<![\\d.:])(\\d{1,2})(?:st|nd|rd|th|er|\\.|º)?\\s+(?:(?:of|de|من)\\s+)?(${any})(?![\\p{L}\\p{M}])\\.?,?(?:\\s+(?:de\\s+)?(20\\d\\d))?`, 'giu'),
-    monthFirst: new RegExp(`(?<![\\p{L}\\p{M}])(${any})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?![\\d:])(?:,?\\s+(20\\d\\d))?`, 'giu'),
+    dayFirst: new RegExp(`(?<![\\d.:])(\\d{1,2})(?:st|nd|rd|th|er|\\.|º)?\\s+(?:(?:of|de|من)\\s+)?(${any})(?![\\p{L}\\p{M}])\\.?,?(?:\\s+(?:de\\s+)?(\\d{4}))?`, 'giu'),
+    monthFirst: new RegExp(`(?<![\\p{L}\\p{M}])(${any})\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?![\\d:])(?:,?\\s+(\\d{4}))?`, 'giu'),
   };
   return table;
 }

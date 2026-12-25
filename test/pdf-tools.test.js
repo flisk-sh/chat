@@ -113,3 +113,28 @@ describe('words that open the tools', () => {
     }
   });
 });
+
+test('pictures and answers of a page that goes do not stay behind through a shared list, and a reused object number is found', async () => {
+  const bodies = [
+    '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [8 0 R] >> >>',
+    '<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 50 60] /Resources << /XObject << /Im#31 6 0 R /Im2 7 0 R >> >> >>',
+    '<< /Type /Page /Parent 2 0 R /Contents 5 1 R /Annots [9 0 R] >>',
+    '<< /Type /Page /Parent 2 0 R /Annots [11 0 R] >>',
+    stream('/Im1 Do'),
+    '<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /Length 4 >>\nstream\nSHOW\nendstream',
+    '<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /Length 4 >>\nstream\nHIDE\nendstream',
+    '<< /T (top) /Kids [9 0 R 10 0 R] >>',
+    '<< /Subtype /Widget /Parent 8 0 R /V (mine) >>',
+    '<< /T (other) /Parent 8 0 R /V (PRIVATE) /Kids [11 0 R] >>',
+    '<< /Subtype /Widget /Parent 10 0 R >>',
+  ];
+  const file = bin(text(pdf(bodies)).replace('5 0 obj', '5 1 obj').replace(/(xref\n0 12\n(?:.{19}\n){5}\d{10}) 00000/, '$1 00001'));
+  const s = text(await pickPages(file, [1]));
+  expect(s).toContain('SHOW');
+  expect(s).not.toContain('HIDE');
+  expect(s).toContain('(mine)');
+  expect(s).not.toContain('PRIVATE');
+  expect(s).toContain('5 1 obj');
+  expect(s).toMatch(/\d{10} 00001 n /);
+  expect((await inspectPdf(bin(s))).pageCount).toBe(1);
+});
