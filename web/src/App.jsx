@@ -1,5 +1,5 @@
 import {CHIPS, LAB_CHIP} from '../../src/starter-chips.js';
-import { keepComposerFocused } from './autofocus.js';
+import { focusIfLost, keepComposerFocused } from './autofocus.js';
 import { Notice } from './Notice.jsx';
 import { LANG_PAGES, LANG_SHORT, keepForLang, langHref, takeFromLang } from './lang-pill.js';
 import {useState, useEffect, useRef, useCallback, useLayoutEffect} from 'react';
@@ -1007,6 +1007,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     setTurns((all) => all.map((x, i) => (i === turn ? {...x, t: {...x.t, shopAsk: null, answer: '', link: r.url, shopMade: r.source}} : x)));
     hist.current.push({role: 'assistant', content: 'Your shop: ' + r.url});
     persist(chatIdRef.current); void roll();
+    // The pressed button left with the question: go on at the shop's own card.
+    focusIfLost(() => [...document.querySelectorAll('.live-card a')].find((a) => a.href === r.url), 20);
   };
   const shopAnswer = async (turn, spec, how) => {
     const chat = chatIdRef.current;
@@ -1495,7 +1497,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
             <Tip text="Find an older chat by a word you remember." keys={KEYS.search}><Button className="chat-search-button" label={searchOpen && !shut ? 'Close search' : 'Search your chats'} variant="ghost" icon={<Icon icon={MagnifyingGlassIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || searchOpen || compact ? undefined : <Kbd keys={KEYS.search} />} onClick={toggleSearch} /></Tip>
             {searchOpen && !shut && <div className="chat-search" role="search" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); toggleSearch(); } }}><TextInput label="Search your chats" isLabelHidden size="sm" autoFocus value={filter} onChange={setFilter} placeholder={compact ? 'Search your chats' : 'Type a word. Esc closes.'} /></div>}</VStack>}
           footer={
-            <HStack gap={2} align="center" justify={shut ? 'center' : 'space-between'} style={{width: '100%'}}>
+            <HStack gap={2} align="center" justify={shut ? 'center' : 'between'} style={{width: '100%'}}>
               <HStack gap={2} align="center">
                 <Avatar name={userLabel()} size="sm" tooltip={false} aria-hidden="true" />
                 {!shut && <Text type="supporting">{userLabel()}</Text>}
@@ -1564,7 +1566,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     {/* A custom top bar gets no automatic menu button, so it is placed here: without it phones cannot reach New chat or the chat list. */}
     <AppShell height="fill" mobileNav={{hasToggle: false, isOpen: navOpen, onOpenChange: setNavOpen, content: drawer}}
       topNav={BOOT.embed ? undefined : 
-      <HStack gap={2} align="center" justify="space-between" wrap="wrap" className="chat-head" style={{padding: 'var(--spacing-2) var(--spacing-3)'}}>
+      <HStack gap={2} align="center" justify="between" wrap="wrap" className="chat-head" style={{padding: 'var(--spacing-2) var(--spacing-3)'}}>
         <HStack gap={1} align="center"><MobileNavToggle /></HStack>
         <HeaderEnd explain={explain} onExplain={() => { setExplain((e) => !e); setCaption(''); }} scheme={scheme} onLook={() => setScheme(nextLook(scheme))} onSettings={() => openSettings('usage')} onLang={() => keepForLang({chat: chatIdRef.current, text: value, files})} />
       </HStack>
@@ -1646,7 +1648,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
               <ChatMessage sender="user"><AnswerActions raw text={x.task} quoteLabel="Edit and resend" QuoteIcon={PencilSquareIcon} againLabel="Send again" onQuote={(txt) => { setValue(txt); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})}><ChatMessageBubble>{x.task}{x.files && x.files.length ? '\n📎 ' + (x.files.length > 2 ? x.files.length : x.files.join(', ')) : ''}</ChatMessageBubble></AnswerActions></ChatMessage>
               <ChatMessage sender="assistant" className="turn-ai" avatar={<Brand name="wolf" size={32} />}>
                 {busy && i === runAt && <LiveStatus t={x.t} />}
-                <Answer t={x.t} running={busy && i === runAt} openUrl={panel} onPreview={setPanel} onOpenChat={openChat} onShopStore={setShopStore} onShopAsk={(how) => { if (x.t.shopAsk) shopAnswer(i, x.t.shopAsk, how).catch(() => {}); }} shopBusy={shopBusy} onQuote={(txt) => { setValue((v) => quoteText(txt) + v); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})} onPick={pick}
+                <Answer t={x.t} running={busy && i === runAt} openUrl={panel} onPreview={setPanel} onOpenChat={(c) => { openChat(c); focusIfLost(); }} onShopStore={setShopStore} onShopAsk={(how) => { if (x.t.shopAsk) shopAnswer(i, x.t.shopAsk, how).catch(() => {}); }} shopBusy={shopBusy} onQuote={(txt) => { setValue((v) => quoteText(txt) + v); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})} onPick={pick}
                   ui={{id: x.uid || chatId + ':' + i, streaming: busy && i === runAt, previous: x.previous, state: x.ui, tools: !x.own,
                     onSend: (a) => { runnerRef.current.press(x.uid, a).catch(() => {}); },
                     onState: (n, state) => runnerRef.current.saveState(x.uid, n, state),
@@ -1661,7 +1663,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
         </ChatMessageList>
       </ChatLayout>
       </div>
-      {studio && <StudioPanel scheme={scheme} view={studio} frameRef={studioFrame} onClose={() => setStudio(false)} onReply={onStudioReply} />}
+      {studio && <StudioPanel scheme={scheme} view={studio} frameRef={studioFrame} onClose={() => { setStudio(false); focusIfLost(); }} onReply={onStudioReply} />}
       {panel && <PagePanel url={panel} onClose={() => setPanel('')} onCopy={copy} />}
       </div>
     </AppShell>
@@ -1671,8 +1673,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       <SignPdfDialog open={signPdfOpen} onClose={() => { setSignPdfOpen(false); setSignPdfFile(null); }} initialFile={signPdfFile} />
       <ShopStoreDialog key={shopMake ? 'ask' + shopMake.turn : 'ask-closed'} open={!!shopMake} spec={shopMake ? shopMake.spec : null} onCreated={(r) => shopMake && shopMade(shopMake.turn, r, shopMake.chat)} onClose={() => setShopMake(null)} />
       <ShopStoreDialog key={shopStore} open={!!shopStore} shop={shopStore} onClose={() => setShopStore('')} />
-      <HeicDialog open={heicOpen} onClose={() => { setHeicOpen(false); setHeicFiles([]); }} initialFiles={heicFiles} />
-      <FaviconsDialog open={iconsOpen} onClose={() => { setIconsOpen(false); setIconsFile(null); }} initialFile={iconsFile} />
+      <HeicDialog open={heicOpen} onClose={() => { setHeicOpen(false); setHeicFiles([]); focusIfLost(); }} initialFiles={heicFiles} />
+      <FaviconsDialog open={iconsOpen} onClose={() => { setIconsOpen(false); setIconsFile(null); focusIfLost(); }} initialFile={iconsFile} />
       <ModelDialog open={mdlOpen} onClose={() => { setMdlOpen(false); document.addEventListener('close', focusHeader, {capture: true, once: true}); }} models={BOOT.models || []} value={sel} onUse={setSel} />
       <Oracle open={talk && !sel.runner} onClose={() => setTalk(false)} aiBlock={aiBlock}
         onBuild={(t) => { run(t).catch(() => {}); }}

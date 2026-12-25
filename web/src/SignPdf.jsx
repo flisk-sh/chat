@@ -276,7 +276,7 @@ export function SignPdfDialog({open, onClose, initialFile}) {
           />
         </div>
 
-        <HStack gap={2} wrap="wrap" align="center" justify="space-between">
+        <HStack gap={2} wrap="wrap" align="center" justify="between">
           <HStack gap={1} align="center">
             {[['#111827', 'Black'], ['#1e3a8a', 'Navy']].map(([hex, label]) => (
               <Button key={hex} label={label} size="sm" variant={inkColor === hex ? 'primary' : 'secondary'} onClick={() => pickInk(hex)} />

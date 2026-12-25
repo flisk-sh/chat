@@ -16,6 +16,7 @@ import {
   ClockIcon, KeyIcon, ArrowTopRightOnSquareIcon, ClipboardDocumentIcon, LinkIcon, MagnifyingGlassIcon, MapPinIcon, CloudIcon, TrashIcon,
 } from '@heroicons/react/24/outline';
 import {BOOT} from './api.js';
+import {focusIfLost} from './autofocus.js';
 import {SETUP_FREE_CONNECTORS, SOON_CONNECTORS} from './connector-commands.js';
 
 // The settings dialog, built like the Astryx "settings-dialog" template: a modal with a grouped section list on the left and, on
@@ -127,6 +128,8 @@ function Reviews({data, reload}) {
   // The answer stands by the button that was pressed: at the top of the section a phone had scrolled it away.
   const note = useRef(null);
   useEffect(() => { if (msg.text) note.current?.scrollIntoView({block: 'nearest'}); }, [msg]);
+  // The delete button goes away with the key: the focus moves to the answer beside it.
+  useEffect(() => { if (msg.text && !data?.saved) focusIfLost(() => note.current); }, [data?.saved]);
   const post = useCallback(async (path, body) => {
     setBusy(true); setMsg({text: '', bad: false});
     try {
@@ -160,7 +163,7 @@ function Reviews({data, reload}) {
             </VStack>
           </form>
         : <Text color="secondary">Saving a key is not switched on yet.</Text>}
-      {msg.text && <div ref={note}><Text role={msg.bad ? 'alert' : 'status'} color={msg.bad ? 'error' : 'secondary'}>{msg.text}</Text></div>}
+      {msg.text && <div ref={note} tabIndex={-1}><Text role={msg.bad ? 'alert' : 'status'} color={msg.bad ? 'error' : 'secondary'}>{msg.text}</Text></div>}
       {data.saved && <Group><Row icon={KeyIcon} label="Delete my saved key" description="Deleting the key puts reviews back on the free AI." control={<Button label="Delete my saved key" variant="secondary" isDisabled={busy} onClick={() => post('/reviews/delete', new FormData())} />} /></Group>}
     </VStack>
   );
