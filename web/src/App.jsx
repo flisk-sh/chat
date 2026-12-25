@@ -45,6 +45,7 @@ import {keepInWindow} from './embed.js';
 import {PLUGINS, PluginsDialog} from './Plugins.jsx';
 import {countPlugins} from './plugin-status.js';
 import {PlusHeader, PlusFooter, plusParts, useUsage} from './PlusMenu.jsx';
+import {withStarter} from './plus-starters.js';
 import {FaviconsDialog} from './Favicons.jsx';
 import {parseIconCommand} from './favicons.js';
 import {HeicDialog} from './Heic.jsx';
@@ -1558,7 +1559,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                   button={{label: 'More: model, computers, voice, attach', variant: 'ghost', size: 'sm', isIconOnly: true, icon: <Icon icon={PlusIcon} size="sm" />}}
                   isMenuOpen={plusOpen} onOpenChange={setPlusOpen} menuWidth={380} menuMaxHeight={640} presentation="adaptive"
                   {...plusParts(plusCompact,
-                    <PlusHeader usage={plusUsage} named={!!BOOT.login && !BOOT.anon} onAsk={(t) => { setPlusOpen(false); setValue(t); focusComposerEnd(); }} onPick={(t) => { setPlusOpen(false); if (t.id === 'talk') setTalk(true); else if (t.id === 'computer') setPcOpen(true); else { setValue(t.ask); focusComposerEnd(); } }} />,
+                    <PlusHeader usage={plusUsage} named={!!BOOT.login && !BOOT.anon} onAsk={(t) => { setPlusOpen(false); setValue((v) => withStarter(t, v)); focusComposerEnd(); }} onPick={(t) => { setPlusOpen(false); if (t.id === 'talk') setTalk(true); else if (t.id === 'computer') setPcOpen(true); else { setValue((v) => withStarter(t.ask, v)); focusComposerEnd(); } }} />,
                     <PlusFooter free={brandOf(sel.provider) === 'wolf'} onDictate={() => { setPlusOpen(false); dictate().catch(() => {}); }} onComputers={() => { setPlusOpen(false); setPcOpen(true); }} onModel={() => { setPlusOpen(false); setMdlOpen(true); }} />)}
                   items={[
                     {label: 'Attach files', description: <span>Up to 10 files, 5 MB in all</span>, icon: PaperClipIcon, endContent: kd(KEYS.attach, <Demo kind="attach" />), onClick: () => fileIn.current && fileIn.current.click()},

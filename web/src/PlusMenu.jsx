@@ -10,7 +10,7 @@ import {Badge} from '@astryxdesign/core/Badge';
 import {useCompact} from './ChatRow.jsx';
 import {Tip} from './Tip.jsx';
 import {KEYS} from './keymap.js';
-import {STARTERS} from './plus-starters.js';
+import {COUNTER_ASKS, STARTERS} from './plus-starters.js';
 import {
   PhotoIcon, SpeakerWaveIcon, FilmIcon, ComputerDesktopIcon, MicrophoneIcon, KeyIcon, GlobeAltIcon, MagnifyingGlassIcon, MapPinIcon, CloudIcon,
 } from '@heroicons/react/24/outline';
@@ -18,8 +18,8 @@ import {
 // What the header lists, in the order a person cares about. The numbers are the counters /settings/data returns (the same ones the
 // gates enforce). A video is made as a free task, so it shows the free tasks left; there is no separate video or music counter.
 export const USAGE_TILES = [
-  {key: 'pictures', id: 'image', title: 'Create image', unit: 'pictures', icon: PhotoIcon, ask: 'Draw a picture of '},
-  {key: 'tasks', id: 'video', title: 'Free tasks (chat, sites, video)', unit: 'tasks', icon: FilmIcon, ask: 'Make a short video about '},
+  {key: 'pictures', id: 'image', title: 'Create image', unit: 'pictures', icon: PhotoIcon, ask: COUNTER_ASKS.image},
+  {key: 'tasks', id: 'video', title: 'Free tasks (chat, sites, video)', unit: 'tasks', icon: FilmIcon, ask: COUNTER_ASKS.video},
   {key: 'talk', id: 'talk', title: 'Voice talk', unit: 'chats', icon: SpeakerWaveIcon},
   {key: 'computer', id: 'computer', title: 'Computer tasks', unit: 'tasks', icon: ComputerDesktopIcon},
 ];
