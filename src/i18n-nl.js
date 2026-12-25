@@ -160,6 +160,7 @@ export const NL = {
   "The files are too big to send together. Attach fewer or smaller ones.": "De bestanden zijn samen te groot. Voeg er minder of kleinere toe.",
   "Write what to do with the photos, or press a choice above the box.": "Schrijf wat er met de foto’s moet gebeuren, of kies een optie boven het vak.",
   "The answer stopped before it was finished. Press Try again.": "Het antwoord stopte voordat het klaar was. Probeer het opnieuw.",
+  "The free AI has read all the photos it can for today. Come back tomorrow, or keep going free with your own OpenRouter account.": "De gratis AI heeft voor vandaag alle foto's gelezen die hij kan lezen. Kom morgen terug, of ga gratis verder met je eigen OpenRouter-account.",
   "The AI you chose cannot see photos. Choose the free AI, or a model that can see images.": "De gekozen AI kan geen foto’s zien. Kies de gratis AI of een model dat beelden ziet.",
   "The photos are too big to read. Attach them again as smaller JPEG photos.": "De foto’s zijn te groot om te lezen. Voeg ze opnieuw toe als kleinere JPEG’s.",
   "Fleet picks the computer": "Fleet kiest de computer",

@@ -154,6 +154,7 @@ export const TR = {
   "The files are too big to send together. Attach fewer or smaller ones.": "Dosyalar birlikte çok büyük. Daha az ya da daha küçük dosya ekle.",
   "Write what to do with the photos, or press a choice above the box.": "Fotoğraflarla ne yapılacağını yaz ya da kutunun üstünden bir seçenek seç.",
   "The answer stopped before it was finished. Press Try again.": "Yanıt bitmeden durdu. Tekrar dene.",
+  "The free AI has read all the photos it can for today. Come back tomorrow, or keep going free with your own OpenRouter account.": "Ücretsiz yapay zekâ bugün okuyabileceği tüm fotoğrafları okudu. Yarın yine gel ya da kendi OpenRouter hesabınla ücretsiz devam et.",
   "The AI you chose cannot see photos. Choose the free AI, or a model that can see images.": "Seçtiğin yapay zekâ fotoğrafları göremiyor. Ücretsiz yapay zekâyı ya da görselleri görebilen bir model seç.",
   "The photos are too big to read. Attach them again as smaller JPEG photos.": "Fotoğraflar okunamayacak kadar büyük. Daha küçük JPEG olarak yeniden ekle.",
   "Fleet picks the computer": "Bilgisayarı Fleet seçer",

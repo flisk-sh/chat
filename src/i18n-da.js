@@ -160,6 +160,7 @@ export const DA = {
   "The files are too big to send together. Attach fewer or smaller ones.": "Filerne er for store tilsammen. Vedhæft færre eller mindre filer.",
   "Write what to do with the photos, or press a choice above the box.": "Skriv, hvad der skal ske med billederne, eller vælg en mulighed over feltet.",
   "The answer stopped before it was finished. Press Try again.": "Svaret stoppede, før det var færdigt. Prøv igen.",
+  "The free AI has read all the photos it can for today. Come back tomorrow, or keep going free with your own OpenRouter account.": "Den gratis AI har læst alle de billeder, den kan i dag. Kom tilbage i morgen, eller fortsæt gratis med din egen OpenRouter-konto.",
   "The AI you chose cannot see photos. Choose the free AI, or a model that can see images.": "Den valgte AI kan ikke se billeder. Vælg den gratis AI eller en model, der kan se billeder.",
   "The photos are too big to read. Attach them again as smaller JPEG photos.": "Billederne er for store til at læse. Vedhæft dem igen som mindre JPEG-billeder.",
   "Fleet picks the computer": "Fleet vælger computeren",
