@@ -1,3 +1,4 @@
+import { DRAWING_DAYS, DRAWING_PATH, drawingResponse, saveDrawings } from './drawings.js';
 import { OG_PNG } from './og.js';
 import { fence } from './safety.js';
 import { TOUCH_PNG_BASE64 } from './icon.js';
@@ -391,7 +392,7 @@ export const GITHUB_TOKEN_DAYS = 30;
 export const SAVED_SETTINGS_DAYS = 365;
 
 export async function cleanExpired(env, nowMs = Date.now(), batchLimit = 200) {
-  if (!env?.DB) return { sites: 0, videos: 0, images: 0, site_photos: 0, task_runs: 0, review_runs: 0, user_days: 0, limits: 0, run_done: 0, github_tokens: 0, saved_settings: 0 };
+  if (!env?.DB) return { sites: 0, videos: 0, drawings: 0, images: 0, site_photos: 0, task_runs: 0, review_runs: 0, user_days: 0, limits: 0, run_done: 0, github_tokens: 0, saved_settings: 0 };
   const siteCutoff = new Date(nowMs - SITE_DAYS * 86400_000).toISOString();
   const imageCutoff = new Date(nowMs - IMAGE_DAYS * 86400_000).toISOString();
   const analyticsCutoff = new Date(nowMs - ANALYTICS_DAYS * 86400_000).toISOString();
@@ -413,6 +414,7 @@ export async function cleanExpired(env, nowMs = Date.now(), batchLimit = 200) {
   return {
     sites: oldSites?.meta?.changes ?? 0,
     videos: await del('videos', 'created', siteCutoff),
+    drawings: await del('drawings', 'created', new Date(nowMs - DRAWING_DAYS * 86400_000).toISOString()),
     images: await del('images', 'created', imageCutoff),
     site_photos: await del('site_photos', 'day', dayCutoff),
     task_runs: await del('task_runs', 'created', analyticsCutoff),
@@ -740,6 +742,10 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const notFound = html(notFoundPage('Video not found', 'This video expired or never existed.'), 404);
     return request.method === 'HEAD' ? new Response(null, { status: notFound.status, headers: notFound.headers }) : notFound;
   }
+
+  // The files of a house drawing (src/drawings.js): a fixed list of names, an unguessable id, seven days.
+  const dm = DRAWING_PATH.exec(path);
+  if (dm && (request.method === 'GET' || request.method === 'HEAD')) return drawingResponse(env, dm[1], dm[2], request);
 
   // connectors.flisk.si runs the connect (a form POST with a fresh manage token). CONNECTORS_GATEWAY off: no such route.
   if (request.method === 'GET' && path === '/connect/thor/start' && gatewayOn(env)) {
@@ -1338,7 +1344,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       // Status-only events (they set the label and add no step) go out at once even with no computer, so the visitor sees "Thinking"
       // while the model works. Steps stay held: they are dropped if the task turns out to need a computer.
       const emit = (e) => { if (!noPod && e.type === 'pod_starting') who(login).then((id) => overQuota(env, 'computer', { anon, id })).catch(() => {}); if (!noPod || EARLY_EVENTS.has(e.type)) return send(e); if (needPod) return; if (e.type === 'pod_starting') { needPod = true; buffered = []; return; } buffered.push(e); };
-      const computer = noPod ? { ...fleet, noServer: true, start: async () => ({ error: ['needs', 'a computer'].join(' ') }) } : fleet;
+      const computer = noPod ? { ...fleet, noServer: true, providers: [], guest: isAnon(login), start: async () => ({ error: ['needs', 'a computer'].join(' ') }) } : { ...fleet, providers: Object.keys(connections) };
       // A button's message is model text (docs/adr/0004): that turn gets no GitHub token.
       const github = body.fromUi === true ? undefined : anon ? null : { login, ...((await loadGithubToken(env, login).catch(() => null)) || {}) };
       const heuristicLang = resolveLang({ text: task, sticky: String(body?.lang || '').slice(0, 8), ui: body?.ui });
@@ -1353,7 +1359,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const genui = body.genui === true ? { free: !!chosen.free, ...(tools.length ? { tools } : {}) } : null;
       const stopPing = heartbeat(() => send({ type: 'ping' }), PING_MS);
       // Homework from photos never needs a computer, so its events are not held back (docs/adr/0007).
-      const job = (homework ? runHomework({ trial: body.homework?.trial === true, homework, task, files, history: body.history, ui: body.homework?.ui, free: !!chosen.free, vision: body.ai?.vision !== false, see: chosen.free ? m.count(photoModel(env, fetchImpl, { id: whoId, trace: traceRun })) : m.ask, emit: send }) : runWithAltText(runTask, { mode: cleanMode(body.mode), ...webCalls(env, login, fetchImpl), grade: gradeReply(env), stream: true, decision, classify: imageIntent(env), task, genui, history: body.history, lang: turnLang, kind: String(body?.cat || '').slice(0, 12), memo: body?.memo, github, origin, model: m.ask, maxSteps: chosen.free ? MAX_STEPS : (github?.token ? GITHUB_STEPS : BYO_STEPS), computer, track: podTracker(env, login, fleet), fetchImpl, citable: env.CITABLE ? (u, init) => env.CITABLE.fetch(u, init) : null, maps: env.MAPS ? (u, init) => env.MAPS.fetch(u, init) : null, gateway: usesGateway(env, login) ? { env, login } : null, order, files: body.homework?.again ? [] : files, vision: !chosen.free && body.ai?.vision !== false, modelName: modelLabel(chosen), publish: (content, o) => publishSite(env, login, content, origin, o?.limit), publishShop: (spec) => publishShop(env, login, spec, origin), loadSite: (id) => ownSite(env, login, id), askShop: body?.askShop === true, shopState: ['made', 'asked'].includes(body?.shopState) ? body.shopState : '', photo: (p, o) => sitePhoto(env, login, p, o), saveImage: (pic, p) => saveImage(env, login, pic, p, origin), saveVideo: (parts, title) => saveVideo(env, login, parts, title, origin), altText: (fs) => altTextForFiles(env, fs), ocrText: (fs) => ocrForFiles(env, fs, login), plugin: typeof body?.plugin === 'string' ? body.plugin.slice(0, 40) : '', emit }))
+      const job = (homework ? runHomework({ trial: body.homework?.trial === true, homework, task, files, history: body.history, ui: body.homework?.ui, free: !!chosen.free, vision: body.ai?.vision !== false, see: chosen.free ? m.count(photoModel(env, fetchImpl, { id: whoId, trace: traceRun })) : m.ask, emit: send }) : runWithAltText(runTask, { mode: cleanMode(body.mode), ...webCalls(env, login, fetchImpl), grade: gradeReply(env), stream: true, decision, classify: imageIntent(env), task, genui, history: body.history, lang: turnLang, kind: String(body?.cat || '').slice(0, 12), memo: body?.memo, github, origin, model: m.ask, maxSteps: chosen.free ? MAX_STEPS : (github?.token ? GITHUB_STEPS : BYO_STEPS), computer, track: podTracker(env, login, fleet), fetchImpl, citable: env.CITABLE ? (u, init) => env.CITABLE.fetch(u, init) : null, maps: env.MAPS ? (u, init) => env.MAPS.fetch(u, init) : null, gateway: usesGateway(env, login) ? { env, login } : null, order, files: body.homework?.again ? [] : files, vision: !chosen.free && body.ai?.vision !== false, modelName: modelLabel(chosen), publish: (content, o) => publishSite(env, login, content, origin, o?.limit), publishShop: (spec) => publishShop(env, login, spec, origin), loadSite: (id) => ownSite(env, login, id), askShop: body?.askShop === true, shopState: ['made', 'asked'].includes(body?.shopState) ? body.shopState : '', photo: (p, o) => sitePhoto(env, login, p, o), saveImage: (pic, p) => saveImage(env, login, pic, p, origin), saveVideo: (parts, title) => saveVideo(env, login, parts, title, origin), saveDrawings: (files) => saveDrawings(env, login, files, origin), altText: (fs) => altTextForFiles(env, fs), ocrText: (fs) => ocrForFiles(env, fs, login), plugin: typeof body?.plugin === 'string' ? body.plugin.slice(0, 40) : '', emit }))
         .then(async (r) => {
           if (needPod) return;
           for (const e of buffered) send(e);
@@ -1392,7 +1398,7 @@ const JSON_METHOD_ROUTES = new Set(['/voice', '/settings/data', '/health', '/ale
 
 function allowedMethods(path, env) {
   if (GET_ROUTES.has(path) || path.startsWith('/logo/') || (path.startsWith('/_app/') && appAsset(path))
-    || /^\/s\/[a-f0-9]{16}$/.test(path) || /^\/i\/[a-f0-9]{16}\.(jpg|png|webp|svg)$/.test(path) || /^\/v\/[a-f0-9]{16}\.mp4$/.test(path)
+    || /^\/s\/[a-f0-9]{16}$/.test(path) || /^\/i\/[a-f0-9]{16}\.(jpg|png|webp|svg)$/.test(path) || /^\/v\/[a-f0-9]{16}\.mp4$/.test(path) || DRAWING_PATH.test(path)
     || (gatewayOn(env) && /^\/connect\/(?:[a-z0-9-]{1,40}|thor\/(?:start|stores))$/.test(path))) {
     return ['GET', 'HEAD'];
   }

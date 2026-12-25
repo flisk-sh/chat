@@ -78,6 +78,7 @@ describe('cleanExpired', () => {
       saved_settings: 4,
       sites: 1,
       videos: 1,
+      drawings: 0,
       images: 1,
       site_photos: 1,
       task_runs: 1,

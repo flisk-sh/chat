@@ -8,6 +8,7 @@ export const PERSONAL_TABLES = [
   ['kept_sites', 'login'],
   ['site_photos', 'login'], // the row for everybody (login '*') is not theirs and stays
   ['videos', 'login'],
+  ['drawings', 'login'],
   ['images', 'login'],
   ['ai_settings', 'login'],
   ['auto_repos', 'login'],

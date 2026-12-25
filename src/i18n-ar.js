@@ -874,6 +874,18 @@ export const AR = {
   "Show real products from a public Thor store. No token needed.": "اعرض منتجات حقيقية من متجر Thor عام. لا حاجة إلى رمز مميز.",
   "Saved. The shop will use this store if it is public. Open the shop link to check: if the store is protected or an id is wrong, you will still see the preview.": "تم الحفظ. سيستخدم المتجر هذا المتجر إذا كان عاماً. افتح رابط المتجر للتحقق: إذا كان المتجر محمياً أو كان المعرّف خاطئاً، سترى المعاينة في كل الأحوال.",
   "Connected store:": "المتجر المتصل:",
+  "Checking the description of the house": "أتحقق من وصف المنزل",
+  "Getting the drawing program onto the computer": "أحمّل برنامج الرسم على الحاسوب",
+  "Installing the drawing program (about a minute the first time)": "أثبّت برنامج الرسم (نحو دقيقة في المرة الأولى)",
+  "Drawing again with the fixed description": "أرسم من جديد بالوصف المصحَّح",
+  "Model made: drawing the plan, four views and the exploded view": "النموذج جاهز: أرسم المخطط وأربعة مناظر والمنظر المفكَّك",
+  "The program found a mistake in the description: the AI fixes it": "وجد البرنامج خطأً في الوصف: الذكاء الاصطناعي يصحّحه",
+  "Reading the drawings back": "أقرأ الرسومات من الحاسوب",
+  "Saving the drawings": "أحفظ الرسومات",
+  "Drawings of a house are made on a computer you connect yourself. Sign in with GitHub and connect Daytona, then ask again.": "تُنجَز رسومات المنزل على حاسوب تربطه بنفسك. سجّل الدخول عبر GitHub واربط Daytona ثم اسأل مرة أخرى.",
+  "Drawings of a house are made on a Daytona computer. Connect Daytona (it has free credit), then ask again.": "تُنجَز رسومات المنزل على حاسوب Daytona. اربط Daytona (فيه رصيد مجاني) ثم اسأل مرة أخرى.",
+  "The drawing program could not draw this house in two tries.": "لم يتمكن برنامج الرسم من رسم هذا المنزل في محاولتين.",
+  "drawings are not set up here": "الرسومات غير مُعدّة هنا",
 };
 
 export const AR_PATTERNS = [

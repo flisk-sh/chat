@@ -26,7 +26,7 @@ export function TipKeys({keys}) {
 export function Tip({text, title, brand, more, scene, scenes, passThrough, keys, placement = 'above', children}) {
   const {on, show} = useContext(ExplainContext);
   const [peek, setPeek] = useState(null);
-  const timer = useRef(0), start = useRef(null), held = useRef(false), el = useRef(null);
+  const timer = useRef(0), start = useRef(null), held = useRef(false), el = useRef(null), downAt = useRef(0);
   const cancel = () => clearTimeout(timer.current);
   const open = () => {
     const r = el.current.getBoundingClientRect();
@@ -47,16 +47,23 @@ export function Tip({text, title, brand, more, scene, scenes, passThrough, keys,
   const down = (e) => {
     held.current = false;
     start.current = [e.clientX, e.clientY];
+    downAt.current = e.timeStamp;
     cancel();
     timer.current = setTimeout(() => { held.current = true; open(); }, HOLD_MS);
   };
   const move = (e) => {
     if (start.current && Math.hypot(e.clientX - start.current[0], e.clientY - start.current[1]) > 8) cancel();
   };
+  // A slow phone can run the 600 ms timer before it handles a finger that was lifted sooner. The events carry their own times:
+  // a finger that was down for less than HOLD_MS is a tap, so the card closes and the click goes through to the control.
+  const up = (e) => {
+    cancel();
+    if (held.current && e.timeStamp - downAt.current < HOLD_MS) { held.current = false; setPeek(null); }
+  };
   return (
     <>
       <Tooltip content={keys ? <span style={{display: 'inline-flex', gap: 8, alignItems: 'center'}}>{text}<TipKeys keys={keys} /></span> : text} placement={placement}>
-        <span ref={el} onPointerDown={down} onPointerMove={move} onPointerUp={cancel} onPointerCancel={cancel} onPointerLeave={cancel}
+        <span ref={el} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onPointerLeave={cancel}
           onContextMenu={(e) => e.preventDefault()}
           onClickCapture={(e) => {if (held.current) {e.preventDefault(); e.stopPropagation(); held.current = false;}}}
           style={{display: 'inline-flex', flexShrink: 0, WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none'}}>
