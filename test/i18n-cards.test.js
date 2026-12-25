@@ -27,6 +27,7 @@ const SENTENCES = [
   'Copied as Markdown', 'Copied interface code', 'Preview open', 'Pin chat: 42', 'Unpin chat: 42', 'Rename chat: 42', 'Signed', 'ready', '· 2 account connectors', 'Use The free AI', 'Free allowance today', 'Dismiss notification', 'Loading',
   'Edit photos and PDFs, and more: 29 plugins', 'This chat is not in this browser. A chat opens only in the browser it was made in.',
   'Type a request and chat answers it straight from the service, without the model.',
+  'This page ends before 20 December 2026. Keep it, or the link will not work on that day.', 'This page ends before 20 December 2026. Download it, so that you can put it online again.',
   // Photo to PDF, split and reorder (web/src/PdfTools.jsx).
   'Puts your photos into one PDF, a page for each. Nothing is uploaded.',
   'Type the pages you want, or get every page as its own file. Nothing is uploaded.',

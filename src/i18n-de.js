@@ -1031,6 +1031,8 @@ export const DE = {
 };
 
 export const DE_PATTERNS = [
+  [/^This page ends before (.+)\. Keep it, or the link will not work on that day\.$/, (m) => `Diese Seite endet vor dem ${m[1]}. Behalte sie, sonst funktioniert der Link an dem Tag nicht.`],
+  [/^This page ends before (.+)\. Download it, so that you can put it online again\.$/, (m) => `Diese Seite endet vor dem ${m[1]}. Lade sie herunter, damit du sie wieder online stellen kannst.`],
   [/^Page (\d+)$/, (m) => `Seite ${m[1]}`],
   [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': 'Nach oben: ', 'Move down': 'Nach unten: ', Remove: 'Entfernen: ' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'Seite ')],
   [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `Seitenzahlen von 1 bis ${m[1]}, zum Beispiel 2-4, 7.`],

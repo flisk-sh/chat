@@ -1031,6 +1031,8 @@ export const TR = {
 };
 
 export const TR_PATTERNS = [
+  [/^This page ends before (.+)\. Keep it, or the link will not work on that day\.$/, (m) => `Bu sayfa ${m[1]} gününden önce sona eriyor. Sakla, yoksa bağlantı o gün çalışmaz.`],
+  [/^This page ends before (.+)\. Download it, so that you can put it online again\.$/, (m) => `Bu sayfa ${m[1]} gününden önce sona eriyor. Yeniden yayımlayabilmek için indir.`],
   [/^Page (\d+)$/, (m) => `Sayfa ${m[1]}`],
   [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': 'Yukarı taşı: ', 'Move down': 'Aşağı taşı: ', Remove: 'Çıkar: ' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'Sayfa ')],
   [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `1 ile ${m[1]} arasında sayfa numaraları yaz, örneğin 2-4, 7.`],

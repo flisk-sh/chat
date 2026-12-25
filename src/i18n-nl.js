@@ -1031,6 +1031,8 @@ export const NL = {
 };
 
 export const NL_PATTERNS = [
+  [/^This page ends before (.+)\. Keep it, or the link will not work on that day\.$/, (m) => `Deze pagina stopt vóór ${m[1]}. Bewaar haar, anders werkt de link die dag niet.`],
+  [/^This page ends before (.+)\. Download it, so that you can put it online again\.$/, (m) => `Deze pagina stopt vóór ${m[1]}. Download haar, zodat je haar opnieuw online kunt zetten.`],
   [/^Page (\d+)$/, (m) => `Pagina ${m[1]}`],
   [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': 'Omhoog: ', 'Move down': 'Omlaag: ', Remove: 'Verwijderen: ' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'Pagina ')],
   [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `Gebruik paginanummers van 1 tot ${m[1]}, bijvoorbeeld 2-4, 7.`],

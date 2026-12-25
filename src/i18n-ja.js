@@ -549,6 +549,8 @@ export const JA = {
 
 // Messages the app builds from a number or a name: the Japanese is rebuilt from the English shape.
 export const JA_PATTERNS = [
+  [/^This page ends before (.+)\. Keep it, or the link will not work on that day\.$/, (m) => `このページは${m[1]}より前に終わります。残しておかないと、その日にリンクが開けません。`],
+  [/^This page ends before (.+)\. Download it, so that you can put it online again\.$/, (m) => `このページは${m[1]}より前に終わります。もう一度公開できるように、ダウンロードしておいてください。`],
   [/^Page (\d+)$/, (m) => `ページ ${m[1]}`],
   [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': '上へ:', 'Move down': '下へ:', Remove: '取り除く:' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'ページ ')],
   [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `1から${m[1]}までのページ番号を入力してください。例:2-4, 7`],

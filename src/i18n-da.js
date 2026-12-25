@@ -1031,6 +1031,8 @@ export const DA = {
 };
 
 export const DA_PATTERNS = [
+  [/^This page ends before (.+)\. Keep it, or the link will not work on that day\.$/, (m) => `Siden slutter før ${m[1]}. Behold den, ellers virker linket ikke den dag.`],
+  [/^This page ends before (.+)\. Download it, so that you can put it online again\.$/, (m) => `Siden slutter før ${m[1]}. Download den, så du kan lægge den online igen.`],
   [/^Page (\d+)$/, (m) => `Side ${m[1]}`],
   [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': 'Flyt op: ', 'Move down': 'Flyt ned: ', Remove: 'Fjern: ' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'Side ')],
   [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `Brug sidetal fra 1 til ${m[1]}, for eksempel 2-4, 7.`],

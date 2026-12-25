@@ -1031,6 +1031,8 @@ export const AR = {
 };
 
 export const AR_PATTERNS = [
+  [/^This page ends before (.+)\. Keep it, or the link will not work on that day\.$/, (m) => `تنتهي هذه الصفحة قبل ${m[1]}. احتفظ بها، وإلا فلن يعمل الرابط في ذلك اليوم.`],
+  [/^This page ends before (.+)\. Download it, so that you can put it online again\.$/, (m) => `تنتهي هذه الصفحة قبل ${m[1]}. نزّلها لتتمكن من نشرها من جديد.`],
   [/^Page (\d+)$/, (m) => `صفحة ${m[1]}`],
   [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': 'نقل لأعلى: ', 'Move down': 'نقل لأسفل: ', Remove: 'إزالة: ' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'صفحة ')],
   [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `استخدم أرقام صفحات من 1 إلى ${m[1]}، مثل 2-4, 7.`],

@@ -1074,6 +1074,8 @@ const part = (s) => (typeof window !== 'undefined' && window.__t ? window.__t(s)
 
 export const ZH_HELPERS = { dur, part };
 export const ZH_PATTERNS = [
+  [/^This page ends before (.+)\. Keep it, or the link will not work on that day\.$/, (m) => `此页面会在${m[1]}之前失效。请保留它，否则当天链接将无法打开。`],
+  [/^This page ends before (.+)\. Download it, so that you can put it online again\.$/, (m) => `此页面会在${m[1]}之前失效。请下载它，以便之后重新发布。`],
   [/^Page (\d+)$/, (m) => `页面 ${m[1]}`],
   [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': '上移：', 'Move down': '下移：', Remove: '移除：' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, '页面 ')],
   [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `请输入 1 到 ${m[1]} 之间的页码，例如 2-4, 7。`],

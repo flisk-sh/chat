@@ -606,6 +606,8 @@ export const HI = {
 };
 
 export const HI_PATTERNS = [
+  [/^This page ends before (.+)\. Keep it, or the link will not work on that day\.$/, (m) => `यह पेज ${m[1]} से पहले बंद हो जाएगा। इसे रखें, नहीं तो उस दिन लिंक नहीं चलेगा।`],
+  [/^This page ends before (.+)\. Download it, so that you can put it online again\.$/, (m) => `यह पेज ${m[1]} से पहले बंद हो जाएगा। इसे डाउनलोड करें, ताकि फिर से ऑनलाइन रख सकें।`],
   [/^Page (\d+)$/, (m) => `पन्ना ${m[1]}`],
   [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': 'ऊपर करें: ', 'Move down': 'नीचे करें: ', Remove: 'हटाएँ: ' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'पन्ना ')],
   [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `1 से ${m[1]} तक के पन्ना नंबर लिखें, जैसे 2-4, 7।`],

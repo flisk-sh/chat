@@ -3,7 +3,7 @@ import { focusIfLost, keepComposerFocused } from './autofocus.js';
 import { Notice } from './Notice.jsx';
 import { errorText, reach, refusalText } from './error-text.js';
 import { LANG_PAGES, LANG_SHORT, keepForLang, langHref, takeFromLang } from './lang-pill.js';
-import {useState, useEffect, useRef, useCallback, useLayoutEffect} from 'react';
+import {useState, useEffect, useRef, useCallback, useLayoutEffect, useMemo} from 'react';
 import {focusComposer, focusComposerEnd, AnswerBar, AnswerMenu, AskFirst, ShortcutHints, LongPill, PLACEHOLDER, frame, readSlash, useAnswerKeys, useHeldModifier, useDoubleClickGuard} from './Modes.jsx';
 import {Tip, ExplainContext} from './Tip.jsx';
 import {ChatRow, focusRow, useCompact} from './ChatRow.jsx';
@@ -37,6 +37,7 @@ import {loadOpenUI} from './openui-loader.js';
 import {hasUi, stripUi, plainAnswer, capAnswer} from '../../src/openui-text.js';
 import {buttonTurn, buttonSend, previousProgram, mergeAnswer, programAt, replaceBlock, fixable, fixRequest, programFromReply, plainChat, restoreTurns, historyBefore, withLongAnswer, typedTask} from './openui-chat.js';
 import {keepPage, keptPage, pageIdOf} from './keep.js';
+import {PAGE_DAYS, endsBefore, eventDay} from './event-day.js';
 import {AI_NOTICE} from './ai-notice.js';
 import {BOOT, runTask, podOk, getPod, runInBrowser, keyFor, modelFor, lsGet, orStartLogin, orFinishLogin, loadChats, saveChats, deleteChat, vaultReady, fixUi} from './api.js';
 import {markEngaged} from './engaged.js';
@@ -170,7 +171,8 @@ function PodProgress({startedAt}) {
 }
 
 // A page someone just made is theirs to keep: one button, no account. Before it: how long the link lasts. After it: that it stays.
-function KeepPage({id}) {
+// asked: the person's own words. When they name a day after the page ends, the line under the button says so (docs/adr/0024).
+function KeepPage({id, asked = ''}) {
   const [kept, setKept] = useState(() => keptPage(id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -183,7 +185,10 @@ function KeepPage({id}) {
     setBusy(false);
     if (r.ok) { refocus.current = !!row.current?.contains(document.activeElement); setKept(r.kept ? {until: r.until} : null); } else setError(r.error);
   };
-  const date = kept && kept.until ? new Date(kept.until).toLocaleDateString(document.documentElement.lang || undefined, {day: 'numeric', month: 'long', year: 'numeric'}) : '';
+  const dayText = (d) => new Date(d).toLocaleDateString(document.documentElement.lang || undefined, {day: 'numeric', month: 'long', year: 'numeric'});
+  const date = kept && kept.until ? dayText(kept.until) : '';
+  const day = useMemo(() => eventDay(asked), [asked]);
+  const early = endsBefore(day, kept ? kept.until && Date.parse(kept.until) : Date.now() + PAGE_DAYS * 86400_000);
   return (
     <VStack gap={1}>
       <HStack ref={row} gap={2} wrap="wrap" align="center" role="status">
@@ -194,12 +199,13 @@ function KeepPage({id}) {
           ? <Tip text="The link then works for 7 more days."><Button label="Stop keeping" variant="ghost" size="sm" isDisabled={busy} onClick={() => press(false)} /></Tip>
           : <Button label="Keep this page" variant="primary" size="sm" isDisabled={busy} onClick={() => press(true)} />}
       </HStack>
+      {early && <Text type="supporting">{kept ? `This page ends before ${dayText(early)}. Download it, so that you can put it online again.` : `This page ends before ${dayText(early)}. Keep it, or the link will not work on that day.`}</Text>}
       {error && <Text type="supporting" role="alert">{error}</Text>}
     </VStack>
   );
 }
 
-export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl, onOpenChat, onQuote, onShopStore, onShopAsk, shopBusy, ui = {}}) {
+export function Answer({t, asked = '', running = false, onAgain, onPick, onPreview, openUrl, onOpenChat, onQuote, onShopStore, onShopAsk, shopBusy, ui = {}}) {
   const owner = !!BOOT.login && !BOOT.anon;
   const text = shownText(t);
   const links = t.link ? [t.link] : [];
@@ -246,7 +252,7 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
           <Card key={u} className="live-card"><VStack gap={2}>
             <HStack gap={2} align="center"><Badge label={t.linkError ? 'Script error' : shop ? 'Shop' : 'Live'} variant={t.linkError ? 'error' : shop ? 'neutral' : 'success'} /><Text type="supporting" color="secondary">{shop ? (t.shopMade === 'thor' ? 'Saved with your Thor store ids. Products and prices come from Thor if the store is public. A protected store shows the preview; a wrong id shows an error instead of products.' : 'Sample products until a public Thor store is connected. Connecting works on your own shops only.') : page ? 'Real link' : t.kept && t.kept.days ? 'Kept ' + t.kept.days + ' days' : 'Real link'}</Text></HStack>
             <Text weight="semibold" style={{wordBreak: 'break-all'}}>{u}</Text>
-            {page && pageIdOf(u) && <KeepPage key={u} id={pageIdOf(u)} />}
+            {page && pageIdOf(u) && <KeepPage key={u} id={pageIdOf(u)} asked={asked} />}
             <HStack gap={2} wrap="wrap">
               {page && onPreview && <Button label={openUrl === u ? 'Preview open' : 'Preview'} variant="primary" onClick={() => onPreview(u)} />}
               <Tip text="Open the real thing in a new tab."><Button label="Open" variant="primary" href={u} target="_blank" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} /></Tip>
@@ -1747,7 +1753,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
               <ChatMessage sender="assistant" className="turn-ai" avatar={<Brand name="wolf" size={32} />}>
                 {busy && i === runAt && <LiveStatus t={x.t} />}
                 {x.t.mailbox && <MailCard task={x.t.mailbox} onCopy={copy} onUse={(m) => { setMailPick({...m, chat: chatId}); setTimeout(focusComposer, 0); }} />}
-                <Answer t={x.t} running={busy && i === runAt} openUrl={panel} onPreview={setPanel} onOpenChat={(c) => { openChat(c); focusIfLost(); }} onShopStore={setShopStore} onShopAsk={(how) => { if (x.t.shopAsk) shopAnswer(i, x.t.shopAsk, how).catch(() => {}); }} shopBusy={shopBusy} onQuote={(txt) => { setValue((v) => quoteText(txt) + v); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})} onPick={pick}
+                <Answer t={x.t} asked={x.t.link ? turns.slice(0, i + 1).map((y) => y.task).join('\n') : ''} running={busy && i === runAt} openUrl={panel} onPreview={setPanel} onOpenChat={(c) => { openChat(c); focusIfLost(); }} onShopStore={setShopStore} onShopAsk={(how) => { if (x.t.shopAsk) shopAnswer(i, x.t.shopAsk, how).catch(() => {}); }} shopBusy={shopBusy} onQuote={(txt) => { setValue((v) => quoteText(txt) + v); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})} onPick={pick}
                   ui={{id: x.uid || chatId + ':' + i, streaming: busy && i === runAt, previous: x.previous, state: x.ui, tools: !x.own,
                     onSend: (a) => { runnerRef.current.press(x.uid, a).catch(() => {}); },
                     onState: (n, state) => runnerRef.current.saveState(x.uid, n, state),

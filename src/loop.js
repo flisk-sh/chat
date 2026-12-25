@@ -23,6 +23,7 @@ import { describeEdit, quickEdit } from './quick-edit.js';
 import { appShape, blueprint, matchBlueprint } from './app-site.js';
 import { withLook } from './kit.js';
 import { withPageLang } from './lang.js';
+import { pretendFormError, withFormNote } from './form-note.js';
 import { scrub, setupGithub } from './github.js';
 import { searchWords, sourcesNote, splitPoints, wantsLookup, withSources } from './lookup.js';
 import { PHOTO_USED_UP } from './photo-model.js';
@@ -1059,11 +1060,14 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       stats.scriptRefused = (stats.scriptRefused || 0) + 1;
       return { error: `the page's JavaScript does not parse, so nothing on it would work: ${broken}. Fix that file, then publish again` };
     }
+    // A form that sends nothing says so (docs/adr/0024). The model fixes it once, while it has the actions left; else chat writes the note.
+    const pretends = canRetry && !stats.formRefused && maxSteps - stats.step >= 3 ? await pretendFormError(page.html) : '';
+    if (pretends) { stats.formRefused = true; return { error: pretends }; }
     // Only while the model can still fix it: a salvaged page with a missing picture beats no page at all.
     const external = canRetry ? externalAssets(page.html) : [];
     if (external.length) return { error: `the page loads external resources blocked by its CSP (${external.slice(0, 3).join(', ')}): replace external images, fonts, stylesheets and scripts with inline SVG, CSS gradients, data: URIs or inline <style>/<script>, then publish again` };
     // A page that carries its pictures is bigger than a plain one: it gets the room a layout page with a photo has.
-    const made = await publish(withLook(withPageLang(page.html, lang)), page.pictures ? { limit: MAX_LAYOUT_BYTES } : undefined);
+    const made = await publish(withLook(await withFormNote(withPageLang(page.html, lang), lang)), page.pictures ? { limit: MAX_LAYOUT_BYTES } : undefined);
     if (made.error) return { error: made.error };
     links.push(made.url);
     return { ...publicationOutput(made), ...(broken ? { scriptError: broken } : {}) };

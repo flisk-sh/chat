@@ -534,6 +534,8 @@ export const UK = {
 
 // Strings with a number or a name in them.
 export const UK_PATTERNS = [
+  [/^This page ends before (.+)\. Keep it, or the link will not work on that day\.$/, (m) => `Ця сторінка зникне до дня ${m[1]}. Залиште її, інакше того дня посилання не працюватиме.`],
+  [/^This page ends before (.+)\. Download it, so that you can put it online again\.$/, (m) => `Ця сторінка зникне до дня ${m[1]}. Завантажте її, щоб потім викласти знову.`],
   [/^Page (\d+)$/, (m) => `Сторінка ${m[1]}`],
   [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': 'Вище: ', 'Move down': 'Нижче: ', Remove: 'Прибрати: ' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'Сторінка ')],
   [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `Номери сторінок від 1 до ${m[1]}, наприклад 2-4, 7.`],
