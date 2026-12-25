@@ -15,7 +15,7 @@ export async function readPages(input) {
 // "2-4, 7" -> [2, 3, 4, 7]. null when it is not a list of pages of this document.
 export function pageList(text, count) {
   const out = [];
-  for (const part of String(text || '').trim().split(/\s*[,;]\s*/).filter(Boolean)) {
+  for (const part of String(text || '').split(/[,;]/).map((x) => x.trim()).filter(Boolean)) {
     const m = part.match(/^(\d{1,6})(?:\s*[-–]\s*(\d{1,6}))?$/);
     const from = m && Number(m[1]), to = m && Number(m[2] || m[1]);
     if (!m || from < 1 || to < from || to > count) return null;
@@ -28,15 +28,16 @@ export function pageList(text, count) {
 function refsIn(bytes) {
   const refs = [];
   let nums = [];
-  for (let i = skipWs(bytes, 0); i < bytes.length; i = skipWs(bytes, i)) {
+  let i = skipWs(bytes, 0);
+  while (i < bytes.length) {
     const b = bytes[i];
-    if (b === 91 || b === 93 || (b === 60 && bytes[i + 1] === 60) || (b === 62 && bytes[i + 1] === 62)) { i += b === 91 || b === 93 ? 1 : 2; nums = []; continue; }
+    if (b === 91 || b === 93 || (b === 60 && bytes[i + 1] === 60) || (b === 62 && bytes[i + 1] === 62)) { i = skipWs(bytes, i + (b === 91 || b === 93 ? 1 : 2)); nums = []; continue; }
     const end = readTokenEnd(bytes, i);
-    if (end <= i) { i++; nums = []; continue; }
+    if (end <= i) { i = skipWs(bytes, i + 1); nums = []; continue; }
     const word = b >= 48 && b <= 57 || b === 82 ? ascii(bytes.subarray(i, end)) : '';
     if (word === 'R' && nums.length >= 2) refs.push(nums.at(-2));
     nums = /^\d+$/.test(word) ? [...nums.slice(-1), Number(word)] : [];
-    i = end;
+    i = skipWs(bytes, end);
   }
   return refs;
 }
@@ -123,7 +124,7 @@ async function usedOnly(info, resources, contents) {
   if (!pictures?.dict) return resources;
   const text = contents ? await drawn(info, contents) : '';
   if (text === null) return resources;
-  const plain = (s) => s.replace(/#([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16)));
+  const plain = (s) => s.replace(/#([0-9a-f]{2})/gi, (_, h) => String.fromCharCode(Number.parseInt(h, 16)));
   const names = new Set([...text.matchAll(/\/([^\s()<>[\]{}/%]+)/g)].map((m) => plain(m[1])));
   const kept = pictures.dict.entries.filter((e) => names.has(plain(e.key)));
   // A drawing without a list of its own uses the page's list, by names that stand inside the drawing.

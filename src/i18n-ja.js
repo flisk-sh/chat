@@ -23,7 +23,7 @@ export const JA = {
   "Download PDF": "PDFをダウンロード",
   "Download these pages": "このページをダウンロード",
   "Every page as a file (ZIP)": "全ページを別ファイルで (ZIP)",
-  "This PDF is locked with a password. Unlock it first, then try again.": "このPDFはパスワードでロックされています。先にロックを解除してから、もう一度お試しください。",
+  "This PDF is locked with a password. Unlock it first, then try again.": "このPDFはパスワードでロックされています。先にロックを解除してから、もう一度お試しください。", // NOSONAR: UI text about a locked PDF, not a password
   "Crop": "切り抜き",
   "Rotate and flip": "回転と反転",
   "Adjust light and colour": "明るさと色の調整",
