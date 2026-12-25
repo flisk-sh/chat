@@ -93,13 +93,16 @@ Canonical: https://chat.flisk.si/.well-known/security.txt
 
 const LLMS_TXT = `# Flisk Chat
 
-> AI chat assistant, fast, minimal, built for developers.
+> Describe a website or app, get a live link. No account is needed to start.
 
-Ask for a task or a website. Flisk Chat gets a real computer and does it.
+Flisk Chat answers questions, makes websites and small apps with a live link, and solves homework from photos. For work that needs one, it uses a real computer. The page comes in 12 languages, on phones and computers.
+
+Published pages (https://chat.flisk.si/s/...) belong to the people who made them. They are kept for 7 days unless their maker keeps them, and are not for search engines.
 
 ## Key Links
 
-- [Home](https://chat.flisk.si/): Web interface for Flisk Chat
+- [Home](https://chat.flisk.si/): Ask for something and get the answer
+- [Privacy](https://chat.flisk.si/privacy): What is kept, and for how long
 - [GitHub](https://github.com/flisk-sh/chat): Open-source repository, issues, and discussions
 - [Flisk](https://flisk.sh/): Flisk CLI and local developer runtime
 `;

@@ -113,7 +113,7 @@ export function PluginsDialog({open, startTab = 'all', onClose, ...on}) {
           <Button label="Close" variant="ghost" size="sm" isIconOnly icon={<Icon icon={XMarkIcon} size="sm" />} onClick={onClose} />
         </div>
         <TextInput label="Search plugins" isLabelHidden hasAutoFocus value={q} onChange={setQ} startIcon={MagnifyingGlassIcon} placeholder="Search by name or what you would say" autoComplete="off" autoCapitalize="off" hasAutoCorrect={false} enterKeyHint="search" />
-        <SegmentedControl size="sm" className="plug-tabs" value={tab} onChange={setTab} aria-label="Show plugins">
+        <SegmentedControl size="sm" className="plug-tabs" value={tab} onChange={setTab} label="Show plugins">
           {TABS.map((t) => <SegmentedControlItem key={t.id} value={t.id} label={t.label} icon={<Icon icon={t.icon} size="sm" />} />)}
         </SegmentedControl>
         <Text type="caption" color="secondary">{counts.ready} ready{counts.account > 0 && ` · ${counts.account} account connectors`} · {counts.soon} coming soon</Text>

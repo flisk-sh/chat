@@ -15,6 +15,7 @@ test('GET on unknown path returns 404 with lightweight body under 4 KB', async (
   expect(html).toContain('href="/"');
   expect(html).toContain('Back to chat');
   expect(html).not.toContain('data:image/');
+  for (const [, name] of html.matchAll(/var\((--[\w-]+)\)/g)) expect(html).toContain(`${name}:`); // an undefined one made the button square (#622)
 });
 
 test('wrong method on existing routes returns 405 with Allow header, OPTIONS returns 204 (#714)', async () => {

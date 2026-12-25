@@ -644,7 +644,7 @@ export const messagePage = (title, text) =>
   shell(`${title} · chat`, `<main id="main" class="col" style="padding-top:14vh;overflow:auto;flex:1;min-height:0;width:100%">${LOGO}<h1 style="font:450 32px/1.2 var(--sans);letter-spacing:-.016em;margin:28px 0 8px">${esc(title)}</h1><p style="color:var(--dim)">${esc(text)}</p><a class="btn" href="/">Back to chat</a></main>`);
 
 const NOT_FOUND_CSS = `
-:root{--bg:#F7F6F2;--ink:#1B1B18;--dim:#6B6960;--line2:#D3D0C5;--green:#2F7D4A;--sans:'Flisk Sans',-apple-system-body,ui-sans-serif,-apple-system,system-ui,'Segoe UI',Helvetica,Arial,sans-serif}
+:root{--bg:#F7F6F2;--ink:#1B1B18;--dim:#6B6960;--line2:#D3D0C5;--green:#2F7D4A;--sans:'Flisk Sans',-apple-system-body,ui-sans-serif,-apple-system,system-ui,'Segoe UI',Helvetica,Arial,sans-serif;--radius:4px}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 var(--sans);min-height:100vh;display:flex;flex-direction:column}
 .col{max-width:780px;margin:0 auto;padding:14vh 24px 24px;width:100%}
 h1{font:450 32px/1.2 var(--sans);letter-spacing:-.016em;margin:28px 0 8px}p{color:var(--dim);margin:8px 0 20px}

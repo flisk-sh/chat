@@ -16,4 +16,5 @@ test('it provides a summary and key links', async () => {
   expect(text).toContain('https://chat.flisk.si/');
   expect(text).toContain('https://github.com/flisk-sh/chat');
   expect(text).toContain('https://flisk.sh/');
+  expect(text).not.toContain('for developers'); // the page is for everybody (#630)
 });
