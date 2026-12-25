@@ -75,6 +75,12 @@ async function request(env, login, scopes, method, path, payload, fetchImpl, now
 
 const OFF = { status: 404, body: { error: 'not found' } };
 
+// The mailbox of one conversation (src/mailbox.js, connectors ADR 0147): one scope, and a path under /api/mailbox that the caller checked.
+export async function mailboxRequest(env, login, scope, method, path, payload, fetchImpl = fetch, now = Date.now()) {
+  if (!gatewayOn(env)) return OFF;
+  return request(env, login, [scope], method, `/api/mailbox${path}`, payload, fetchImpl, now);
+}
+
 // The connections this login has, as connectors.flisk.si lists them.
 export async function connections(env, login, fetchImpl = fetch, now = Date.now()) {
   if (!gatewayOn(env)) return OFF;

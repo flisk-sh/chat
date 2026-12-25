@@ -48,6 +48,7 @@ import { auth, clearGuest, forgetCookies, GUEST_PENDING, guestCookie, isAnon, ne
 import { speakStream, MAX_SPEAK } from './tts.js';
 import { speakViaGateway } from './connectors-studio.js';
 import { sentenceSplitter, splitReply } from './talk-stream.js';
+import { MAIL_PATH, mailAction, mailForModel, mailboxOn, offline, runMail } from './mailbox.js';
 import { COGITO_TYPE, cogitoStream, wantsCogito } from './cogito.js';
 const EARLY_EVENTS = new Set(['delta', 'retry', 'thinking', 'sources']);
 import { placeFrom, warmWeather, weatherNote } from './weather.js';
@@ -865,7 +866,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     '/api/memo',
     '/api/ui-tool',
     '/api/ui-fix',
-  ]).has(path) || /^\/api\/connectors\/pending\/[A-Za-z0-9_-]{1,64}\/approve$/.test(path);
+  ]).has(path) || /^\/api\/connectors\/pending\/[A-Za-z0-9_-]{1,64}\/approve$/.test(path) || MAIL_PATH.test(path);
 
   if (apiPath && !knownApiPath) return json(404, { error: 'not found' });
 
@@ -873,6 +874,32 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     return new Response(null, { status: 204 });
   }
   const session = await readSession(env, request);
+  // POST /api/run with a mail the person chose. No row and no trace: nothing of a mail is kept by chat's server.
+  const answerMail = async (body, task) => {
+    if (!mailboxOn(env)) return json(404, { error: 'not found' });
+    if (anon) return json(403, { error: 'sign in with GitHub first' });
+    const chosen = resolveModel(body.ai);
+    if (chosen.error) return json(400, { error: chosen.error, kind: chosen.kind });
+    const mail = await mailForModel(env, session.login, body.mail, fetchImpl);
+    if (!mail.text) return json(mail.status, mail.body);
+    const admitted = await admitTask(session.login, offline(chosen), '');
+    if (admitted.refuse) return json(429, admitted.refuse);
+    const { readable, writable } = new TransformStream();
+    const w = writable.getWriter();
+    const enc = new TextEncoder();
+    const tr = wantsCogito(request) ? cogitoStream() : null;
+    const put = (s) => { w.write(enc.encode(s)).catch(() => {}); };
+    if (tr) put(tr.hello());
+    const send = (e) => put(tr ? tr.encode(e) : JSON.stringify(e) + '\n');
+    const stopPing = heartbeat(() => send({ type: 'ping' }), PING_MS);
+    const t0 = Date.now();
+    const job = runMail({ task, mail: mail.text, history: body.history, ask: admitted.m.ask, emit: send })
+      .then(() => send({ type: 'done', ms: Date.now() - t0 }))
+      .catch(() => send({ type: 'error', error: 'chat failed', kind: 'other' }))
+      .finally(async () => { stopPing(); await admitted.refund(); await w.close().catch(() => {}); });
+    if (waitUntil) waitUntil(job);
+    return new Response(readable, { headers: { 'content-type': tr ? COGITO_TYPE : 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no', ...(tr ? { vary: 'Accept' } : {}) } });
+  };
   // Signing in with GitHub is optional: a visitor with no session gets a private anonymous one on the home page.
   const anon = !!session && isAnon(session.login);
   const who = async (login) => (isAnon(login) ? `ip-${[...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(request.headers.get('cf-connecting-ip') || 'unknown')))].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('')}` : login);
@@ -913,7 +940,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const page = (opts) => {
       const inf = inferenceOrigin(env);
       const csp = withFrame(cspWithPod(pod, origin), inf);
-      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', models: [...models, ...logins], theme: embed ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), lang: path === '/ja' ? 'ja' : path === '/zh' ? 'zh' : path === '/hi' ? 'hi' : path === '/de' ? 'de' : ['uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'].find((c) => path === '/' + c) || 'en', geo, acceptLanguage: request.headers.get('accept-language') || '' })), 200, { 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
+      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), models: [...models, ...logins], theme: embed ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), lang: path === '/ja' ? 'ja' : path === '/zh' ? 'zh' : path === '/hi' ? 'hi' : path === '/de' ? 'de' : ['uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'].find((c) => path === '/' + c) || 'en', geo, acceptLanguage: request.headers.get('accept-language') || '' })), 200, { 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
       let body = appPage({ ...opts, models, theme, here, pod, inf, names });
       if (geo === 'UA') body = body.replace('<head>', `<head><script>window.__GEO="UA"</script>`);
       // /classic is the previous page at its own address: it is not for search (#629).
@@ -1081,6 +1108,15 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       if (anon) return json(403, { error: 'sign in with GitHub first' });
       const r = await gatewayApprove(env, login, pendingApprove[1], fetchImpl);
       return json(r.status, r.body);
+    }
+
+    // The mail address of one conversation and its mails (docs/adr/0022). Off until MAILBOX=1.
+    const mailPath = path.match(MAIL_PATH);
+    if (mailPath) {
+      if (!mailboxOn(env)) return json(404, { error: 'not found' });
+      if (anon) return json(403, { error: 'sign in with GitHub first' });
+      const r = await mailAction(env, login, mailPath[1], await readJson(request), fetchImpl);
+      return json(r.status, r.body, { 'cache-control': 'no-store' });
     }
 
     // "Keep this page": the maker's own session, guest or signed in, is the proof (src/keep.js).
@@ -1298,6 +1334,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const task = String(body?.task || '').trim();
       if (!task) return json(400, { error: 'type a task' });
       if (task.length > MAX_TASK) return json(400, { error: `keep the task under ${MAX_TASK} characters` });
+      // A message that carries a mail leaves here: it never reaches the code that has a computer, a token or a connector (docs/adr/0022).
+      if (body.mail !== undefined) return answerMail(body, task);
       // A signed-out guest has no GitHub login to sign for, so fleet is not asked: no computer is connected.
       const connections = isAnon(login) ? {} : await fleet.connections().catch(() => null);
       if (connections === null) return json(502, { error: 'chat could not reach fleet, try again in a minute' });

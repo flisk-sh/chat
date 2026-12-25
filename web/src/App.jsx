@@ -16,6 +16,8 @@ import {KEYS} from './keymap.js';
 import {MAX_FILES, MAX_TOTAL_BYTES, mb, planAttach, attachNotice} from './attach.js';
 import {shrinkPicked} from './shrink-photo.js';
 import {BUSY_NOTE, HomeworkBar, HomeworkStart, KEPT_LABEL, isPage, pageName, wayWords} from './Homework.jsx';
+import {ASK_WORDS, MAIL_FIRST, MailCard, NO_FILES, NO_LOGIN, SIGN_IN, mailCall} from './Mailbox.jsx';
+import {asksMailAddress} from './mail-commands.js';
 import {asksHomework} from '../../src/homework-ask.js';
 import {HOMEWORK_ON, HOMEWORK_TRY} from './homework-try.js';
 import {useHotkeys} from '@astryxdesign/core/hooks';
@@ -89,7 +91,7 @@ import {
 } from '@astryxdesign/core/Chat';
 import {
   PlusIcon, PencilSquareIcon, MicrophoneIcon, ArrowDownTrayIcon, GlobeAltIcon, ChatBubbleLeftIcon, ComputerDesktopIcon, ArrowTopRightOnSquareIcon, PaperClipIcon, FilmIcon, PhotoIcon,
-  CloudIcon, ChartBarIcon, ServerStackIcon, LinkIcon, SpeakerWaveIcon, Cog6ToothIcon, MagnifyingGlassIcon, SunIcon, KeyIcon, TrashIcon,
+  CloudIcon, ChartBarIcon, ServerStackIcon, LinkIcon, SpeakerWaveIcon, Cog6ToothIcon, MagnifyingGlassIcon, SunIcon, KeyIcon, TrashIcon, EnvelopeIcon,
 } from '@heroicons/react/24/outline';
 
 const WAIT_NOTE = 'Wait for the answer or press Stop first. Your message is still in the box.';
@@ -203,7 +205,8 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
   const links = t.link ? [t.link] : [];
   // Which model answered means nothing to a student (docs/DESIGN.md).
   const steps = t.homework ? t.steps.filter((s) => s.name !== 'model') : t.steps;
-  const pics = pictures(text);
+  // Words the AI wrote about a stranger's mail stay plain text: no link, no picture, no interface (docs/adr/0022).
+  const pics = t.mail ? [] : pictures(text);
   return (
     <>
       {steps.length > 0 && (
@@ -211,7 +214,7 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
       )}
       <TurnOutputs outputs={t.outs} />
       {running && t.podStarted > 0 && <PodProgress startedAt={t.podStarted} />}
-      {text && <AnswerActions text={text} onAgain={onAgain} onQuote={onQuote}><ChatMessageBubble variant="ghost">{hasUi(text)
+      {text && <AnswerActions text={text} onAgain={onAgain} onQuote={onQuote}><ChatMessageBubble variant="ghost">{t.mail ? <pre className="mail-raw mail-answer" dir="auto">{text}</pre> : hasUi(text)
         ? <UiAnswer key={ui.id} text={text} streaming={!!ui.streaming} previous={ui.previous || ''} state={ui.state} tools={ui.tools !== false} onSend={ui.onSend} onState={ui.onState} onErrors={ui.onErrors} />
         : <Markdown density="compact">{keepLines(ui.streaming ? stripUi(text) : text)}</Markdown>}</ChatMessageBubble></AnswerActions>}
       {t.pending && <PendingCard pending={t.pending} />}
@@ -573,6 +576,9 @@ export function createChatRunner(deps) {
     const askedAt = opts.reuse ? turns[Number.isInteger(opts.at) ? opts.at : turns.length - 1] : null;
     // Homework from photos (docs/adr/0007): {way, files, again}. The turn keeps the photos, so Try again and the next question have them.
     const homework = opts.homework || askedAt?.homework || null;
+    // One mail the person chose (docs/adr/0022): {task, id, subject}. Its text is not here: the server reads it from connectors.
+    const mail = opts.mail || askedAt?.mail || null;
+    if (mail && sel.runner) { setNotice(NO_LOGIN); return; }
     const sendFiles = opts.files || (homework && !homework.again ? homework.files : []);
     const allFiles = homework ? homework.files : sendFiles;
     // Try again / Send again names the turn it was clicked on (opts.at); without one it means the newest turn.
@@ -587,7 +593,7 @@ export function createChatRunner(deps) {
       setValue(task);
       if (sendFiles.length) setFiles(sendFiles);
     };
-    let t = homework ? {...newTurn(task), homework: true, status: 'Sending the photos'} : newTurn(task);
+    let t = homework ? {...newTurn(task), homework: true, status: 'Sending the photos'} : mail ? {...newTurn(task), mail: true} : newTurn(task);
     // A button turn stays one when it is sent again: its words are still model text.
     const prior = opts.reuse ? turns[idx] : null;
     const ctx = opts.ctx || prior?.ctx || '';
@@ -595,13 +601,13 @@ export function createChatRunner(deps) {
     const uid = newId();
     // A retry is asked with the chat as it was before that turn: the rejected answer is not the interface to change.
     const before = opts.reuse ? historyBefore(hist.current, turns, idx) : hist.current;
-    const seen = serverMsgs(before);
-    const previous = previousProgram(sel.runner ? before.filter((m) => !m.connector).slice(-20) : seen.slice(-6));
+    const seen = serverMsgs(before, {mail: !!mail});
+    const previous = mail ? '' : previousProgram(sel.runner ? before.filter((m) => !m.connector && !m.mail).slice(-20) : seen.slice(-6));
     // Sent again, a turn keeps the way it was first sent: its answer choice, and the words with the "Ask me first" answers.
     const how = prior ? prior.how : opts.long ? 'long' : opts.fast ? 'fast' : '';
     const send = prior ? prior.send : opts.send;
     const sentAs = {...(how ? {how} : {}), ...(send && send !== task && !ctx ? {send} : {})};
-    const meta = {uid, previous, live: true, homework: homework || undefined, ...(fromUi ? {ctx, fromUi} : {}), ...sentAs};
+    const meta = {uid, previous, live: true, homework: homework || undefined, mail: mail || undefined, ...(fromUi ? {ctx, fromUi} : {}), ...sentAs};
     const ac = new AbortController();
     // #587: while the task runs, the chat is already in the sidebar. Only the list on screen shows it; nothing is saved until the answer
     // is there, so a stopped or refused task leaves no entry. When the wait ends, the list is read back from storage.
@@ -621,18 +627,19 @@ export function createChatRunner(deps) {
     setTurns((all) => (opts.reuse ? all.map((x, i) => (i === idx && x.task === task ? {...x, ...meta, ...(sel.runner ? {own: true} : {}), ui: undefined, fixed: false, ...(x.long?.switched ? {long: undefined} : {})} : x)) : [...all.map((x) => (x.t && x.t.shopAsk ? {...x, t: {...x.t, shopAsk: null}} : x)), {task, files: sendFiles.map((f) => f.name), t, ...meta, ...(sel.runner ? {own: true} : {})}]));
     setLimit(null); setRunAt(idx); setBusy(true);
     ctl.current = ac;
+    const mailed = mail ? {mail} : {};
     const pending = pendingTurn = opts.reuse ? null : {
       id: runChatId, controller: ac, following: [],
       message: {role: 'user', content: task, interrupted: true, ...(ctx ? {ctx} : {}), ...sentAs,
-        ...(sendFiles.length > 0 || before.some((x) => x.hadFiles) ? {hadFiles: true} : {}), ...(sel.runner ? {own: true} : {})},
+        ...(sendFiles.length > 0 || before.some((x) => x.hadFiles) ? {hadFiles: true} : {}), ...mailed, ...(sel.runner ? {own: true} : {})},
     };
     if (pending && runChatId === chatIdRef.current) {
       const msgs = hist.current.filter((m) => !m.connectorPending).concat(pending.message);
       listed = true;
       setChats(fitChats(withSaved(loadChats(), {id: runChatId, at: Date.now(), title: chatTitle(msgs), msgs: msgs.slice(-40), memo: memo.current.text, memoN: memo.current.n})).slice(0, 30));
     }
-    const payload = {genui: true, ...(fromUi ? {fromUi: true} : {}), mode: how === 'fast' && m === 'chat' ? 'fast' : m, pod: !!opts.pod, cat, task: send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: allFiles, ai: aiBlock(), ...(homework ? {homework: {way: homework.way, again: !!homework.again, ui: window.__LANG || '', ...(HOMEWORK_TRY ? {trial: true} : {})}} : {}), ...(opts.plugin ? {plugin: opts.plugin} : {})};
-    const rid = how === 'long' && !sel.runner ? crypto.randomUUID() : '';
+    const payload = mail ? {task, mail: {task: mail.task, id: mail.id}, history: seen.slice(-6), ai: aiBlock()} : {genui: true, ...(fromUi ? {fromUi: true} : {}), mode: how === 'fast' && m === 'chat' ? 'fast' : m, pod: !!opts.pod, cat, task: send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: allFiles, ai: aiBlock(), ...(homework ? {homework: {way: homework.way, again: !!homework.again, ui: window.__LANG || '', ...(HOMEWORK_TRY ? {trial: true} : {})}} : {}), ...(opts.plugin ? {plugin: opts.plugin} : {})};
+    const rid = how === 'long' && !mail && !sel.runner ? crypto.randomUUID() : '';
     if (rid) startLong(idx, payload, rid);
     let res;
     const onEv = (ev) => put(applyEv(t, ev));
@@ -701,8 +708,8 @@ export function createChatRunner(deps) {
       if (kept && hasResult) hist.current = before.slice();
       const hadFiles = sendFiles.length > 0 || before.some((x) => x.hadFiles);
       const at = modelPosition(hist.current, pending);
-      if (!kept || hasResult) hist.current.splice(at, 0, {role: 'user', content: task, ...(ctx ? {ctx} : {}), ...sentAs, ...(hadFiles ? {hadFiles} : {}), ...(publishedPage ? {publishedPage} : {}), ...own});
-      if (reply) hist.current.splice(at + 1, 0, {role: 'assistant', content: capAnswer(reply), ...(hasUi(reply) ? {uid} : {}), ...own});
+      if (!kept || hasResult) hist.current.splice(at, 0, {role: 'user', content: task, ...(ctx ? {ctx} : {}), ...sentAs, ...(hadFiles ? {hadFiles} : {}), ...(publishedPage ? {publishedPage} : {}), ...mailed, ...own});
+      if (reply) hist.current.splice(at + 1, 0, {role: 'assistant', content: capAnswer(reply), ...(!mail && hasUi(reply) ? {uid} : {}), ...mailed, ...own});
     }
     if (pendingTurn === pending) pendingTurn = null;
     persist(runChatId); roll();
@@ -1135,6 +1142,22 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     }
     return true;
   };
+  // "Give me a mail address for this" (docs/adr/0022): the card stands in the conversation, and the address belongs to its id.
+  const [mailPick, setMailPick] = useState(null);
+  const pickedMail = mailPick?.chat === chatId ? mailPick : null;
+  const toMailbox = async (words) => {
+    if (!BOOT.login || BOOT.anon) { setNotice(SIGN_IN); return; }
+    if (busy) { setNotice(BUSY_NOTE); return; }
+    const shown = document.querySelector('.mail-card[data-live]');
+    if (shown) { shown.scrollIntoView({block: 'center'}); return; }
+    const id = chatIdRef.current;
+    const r = await mailCall('open', {task: id});
+    if (id !== chatIdRef.current) return;
+    if (r.error) { setNotice(r.error); return; }
+    hist.current.push({role: 'user', content: words, connector: true, mailbox: id});
+    setTurns((all) => [...all, {task: words, files: [], t: {...newTurn(words), mailbox: id, status: 'Done'}}]);
+    persist(id);
+  };
   const toPluginPhrase = (text) => {
     const c = !sel.runner && parsePluginPhrase(text, {studio});
     if (!c) return false;
@@ -1241,6 +1264,14 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
 
   // Homework from photos (docs/adr/0007). The photos of the last question stay for the next one until the person drops them.
   const lastTurn = turns[turns.length - 1];
+  // "Use this mail" was pressed in the middle of the card, and the list only follows a person who is at its end: go there once.
+  const mailTurn = lastTurn?.mail && lastTurn.live ? lastTurn.uid : '';
+  useEffect(() => {
+    if (!mailTurn) return;
+    let box = [...document.querySelectorAll('.turn-ai')].at(-1);
+    while (box && !(box.scrollHeight > box.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    if (box) box.scrollTop = box.scrollHeight;
+  }, [mailTurn]);
   const [droppedPhotos, setDroppedPhotos] = useState('');
   const keptPhotos = lastTurn?.homework && lastTurn.uid !== droppedPhotos ? lastTurn.homework : null;
   const startHomework = (way, words) => {
@@ -1266,6 +1297,16 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     // A big photo takes a few seconds to be made smaller. The message waits for it in the box; it used to go without the photo.
     // The composer empties the box after this call, so the words are put back a moment later.
     if (reading) { setHeldSend({chat: chatIdRef.current, had: files.length}); setNotice(HELD_NOTE); queueMicrotask(() => setValue(text)); return; }
+    if (pickedMail) {
+      if (!task) { setNotice(MAIL_FIRST); return; }
+      if (files.length) { setNotice(NO_FILES); return; }
+      if (sel.runner) { setNotice(NO_LOGIN); return; }
+      if (busy) { setNotice(BUSY_NOTE); return; }
+      const {task: box, id, subject} = pickedMail;
+      setValue(''); setMailPick(null);
+      run(task, {mail: {task: box, id, subject}}).catch(() => {}); return;
+    }
+    if (BOOT.mailbox && !files.length && asksMailAddress(task)) { setValue(''); void toMailbox(task); return; }
     if (toHeic(task, files)) { setValue(''); return; }
     if (toSignPdf(task, files)) { setValue(''); return; }
     if (toIcons(task, files)) { setValue(''); return; }
@@ -1597,6 +1638,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
             {id: 'settings', label: 'Settings and usage', run: () => openSettings('usage')},
           ]} /></ChatComposerDrawer>
               : held ? <ChatComposerDrawer label="Shortcuts"><ShortcutHints /></ChatComposerDrawer>
+              : pickedMail ? <ChatComposerDrawer label="Mail"><VStack gap={1}><Text type="supporting" color="secondary">Goes with your next message:</Text><Token label={'✉ ' + (pickedMail.subject || '–')} onRemove={() => { setMailPick(null); setTimeout(focusComposer, 0); }} /></VStack></ChatComposerDrawer>
               : HOMEWORK_ON && files.some(isPage) ? <ChatComposerDrawer label="Homework"><HomeworkBar tokens={fileTokens(true)} isTry={HOMEWORK_TRY} onPick={(way) => startHomework(way, value.trim())} /></ChatComposerDrawer>
               : keptPhotos && !files.length ? <ChatComposerDrawer label="Homework"><Token label={KEPT_LABEL} onRemove={() => { setDroppedPhotos(lastTurn.uid); setTimeout(focusComposer, 0); }} /></ChatComposerDrawer> : undefined} value={value} onChange={setValue} onSubmit={submit} onStop={() => ctl.current && ctl.current.abort()} isStopShown={busy} isDisabled={false}
             placeholder={PLACEHOLDER[answer] || 'Ask or build…'} {...(BOOT.embed && hints.length ? {placeholder: hints[hintAt % hints.length]} : {})}
@@ -1621,6 +1663,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                     {label: 'Attach files', description: <span>Up to 10 files, 5 MB in all</span>, icon: PaperClipIcon, endContent: kd(KEYS.attach, <Demo kind="attach" />), onClick: () => fileIn.current && fileIn.current.click()},
                     {label: 'Plugins', description: <span>{`Edit photos and PDFs, and more: ${PLUGINS.length} plugins, ${pluginReady} ready`}</span>, icon: PhotoIcon, endContent: kd(KEYS.plugins), onClick: () => { setPlugTab('all'); setPlugOpen(true); }},
                     {label: 'Connectors', description: <span>GitHub, Linear, web search, maps and more</span>, icon: LinkIcon, onClick: () => { setPlugTab('connect'); setPlugOpen(true); }},
+                    ...(BOOT.mailbox && !BOOT.embed ? [{label: 'Mail address', description: <span>For a code or a link from a site</span>, icon: EnvelopeIcon, onClick: () => { setPlusOpen(false); void toMailbox(window.__t?.(ASK_WORDS) || ASK_WORDS); }}] : []),
                   ]} /></span></Tip>
                 {!(HOMEWORK_ON && files.some(isPage)) && fileTokens(false)}
                 {dictating && <Tip title="Listening" scene="dictate" text="Stops listening and writes what you said into the box."><span className="dictate-stop"><Button label="Stop and write what I said" variant="primary" size="sm" icon={<Icon icon={MicrophoneIcon} size="sm" />} onClick={dictate} /></span></Tip>}
@@ -1654,9 +1697,10 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
           )}
           {turns.map((x, i) => (
             <div key={i}>
-              <ChatMessage sender="user"><AnswerActions raw text={x.task} quoteLabel="Edit and resend" QuoteIcon={PencilSquareIcon} againLabel="Send again" onQuote={(txt) => { setValue(txt); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})}><ChatMessageBubble>{x.task}{x.files && x.files.length ? '\n📎 ' + (x.files.length > 2 ? x.files.length : x.files.join(', ')) : ''}</ChatMessageBubble></AnswerActions></ChatMessage>
+              <ChatMessage sender="user"><AnswerActions raw text={x.task} quoteLabel="Edit and resend" QuoteIcon={PencilSquareIcon} againLabel="Send again" onQuote={(txt) => { setValue(txt); setTimeout(focusComposer, 0); }} onAgain={(pod) => { if (x.t.mailbox) void toMailbox(x.task); else run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {}); }}><ChatMessageBubble>{x.task}{x.files && x.files.length ? '\n📎 ' + (x.files.length > 2 ? x.files.length : x.files.join(', ')) : ''}{x.mail ? '\n✉ ' + (x.mail.subject || '–') : ''}</ChatMessageBubble></AnswerActions></ChatMessage>
               <ChatMessage sender="assistant" className="turn-ai" avatar={<Brand name="wolf" size={32} />}>
                 {busy && i === runAt && <LiveStatus t={x.t} />}
+                {x.t.mailbox && <MailCard task={x.t.mailbox} onCopy={copy} onUse={(m) => { setMailPick({...m, chat: chatId}); setTimeout(focusComposer, 0); }} />}
                 <Answer t={x.t} running={busy && i === runAt} openUrl={panel} onPreview={setPanel} onOpenChat={(c) => { openChat(c); focusIfLost(); }} onShopStore={setShopStore} onShopAsk={(how) => { if (x.t.shopAsk) shopAnswer(i, x.t.shopAsk, how).catch(() => {}); }} shopBusy={shopBusy} onQuote={(txt) => { setValue((v) => quoteText(txt) + v); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})} onPick={pick}
                   ui={{id: x.uid || chatId + ':' + i, streaming: busy && i === runAt, previous: x.previous, state: x.ui, tools: !x.own,
                     onSend: (a) => { runnerRef.current.press(x.uid, a).catch(() => {}); },

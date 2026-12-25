@@ -521,6 +521,23 @@ h1,h2,h3,h4,h5,h6{letter-spacing:-.016em}
 .dictate-stop button,.dictate-stop button *{white-space:normal!important;line-height:1.2!important;text-align:start}
 .dictate-stop button{padding-block:2px!important}
 }
+
+/* The mail address of a conversation (docs/adr/0022). Words of a mail are plain text at the size of an answer. */
+.mail-card { display: grid; gap: 12px; min-width: 0; width: 100%; box-sizing: border-box; padding: 16px; border: 1px solid var(--color-border, #8883); border-radius: 12px; }
+.mail-card button { min-height: 44px; }
+.mail-raw { margin: 0; font: inherit; color: inherit; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.mail-address { font-size: 17px; font-weight: 600; user-select: all; -webkit-user-select: all; }
+.mail-status:empty { display: none; }
+.mail-list { list-style: none; margin: 0; padding: 0; display: grid; }
+.mail-item { border-top: 1px solid var(--color-border, #8883); min-width: 0; }
+.mail-row { all: unset; box-sizing: border-box; width: 100%; cursor: pointer; padding: 12px 0; display: grid; gap: 2px; font-size: 16px; line-height: 1.4; }
+.mail-row:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
+.mail-subject { font-weight: 600; }
+.mail-from, .mail-time { opacity: .75; }
+.mail-open { padding: 0 0 16px; }
+.mail-text { font-size: 17px; line-height: 1.5; }
+.mail-answer { font-size: 17px; line-height: 1.5; }
+
 /* The buttons under an answer that carry a title (sources, found chats) wrap a long one instead of running off a phone, and are 44px under a finger. */
 .ans-links{max-width:100%;min-width:0}
 .ans-links .astryx-button{height:auto!important;min-height:var(--size-element-md);padding-block:3px;max-width:100%}

@@ -42,6 +42,16 @@ All of it is in one database at Cloudflare. A person's rows are deleted by the b
 
 No sale of data, no advertising, no profile of you is made from any of these.
 
+## A mail address for one chat
+
+A signed-in person can ask for a mail address that belongs to one chat.
+
+- The address and the mails that come to it are kept by connectors.flisk.si, not in chat's database: sender, subject, time and the plain text. Pictures and attachments are not kept. At most 50 mails.
+- They are deleted 7 days after you press "I am done", at once when you press "Delete now", and 30 days after you got the address at the latest. Deleting the chat in your browser does not delete them earlier.
+- No AI reads a mail until you press "Use this mail" and send a message. Then that one mail goes to the AI that answers, together with your message. The answer stays in this browser with the rest of the chat.
+- Chat's server writes nothing of a mail, and nothing of a message that carries one, to its database or to its reports of problems.
+- Anyone who knows the address can send to it. Do not use it for an account you want to keep: after it is deleted you can no longer get a mail there.
+
 ## Who receives what you type
 
 - The AI that answers. A task goes to our gateway, inference.flisk.si, which sends it to the model it picked: Cloudflare Workers AI, OpenRouter and other model providers it lists. If you use your own key (Claude, OpenAI, OpenRouter), the task goes to that provider with your key, which chat does not write down. An AI login that you start in the page answers inside your browser and never reaches chat's server. Photos of homework go the same way as the task: on the free AI, to a model at OpenRouter that can see pictures.
