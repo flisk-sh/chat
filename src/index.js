@@ -893,7 +893,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   if (request.method === 'GET' && (path === '/' || path === '/ja' || path === '/zh' || path === '/hi' || path === '/de' || ['/uk', '/nl', '/ar', '/fr', '/es', '/da', '/tr'].includes(path) || path === '/next' || path === '/classic' || path === '/embed' || path === '/settings' || path === '/reviews')) {
     // The new Astryx page is the home page; the previous page stays at /classic.
     const isApp = path !== '/classic';  // /settings and /reviews are the chat with the settings dialog open over it (the page script opens it)
-    // /embed is the chat as a window inside grow.flisk.si: same app, no side bar, no Earth, and only Grow may frame it.
+    // /embed is the chat as a window inside another Flisk site: same app, no side bar, no Earth, and only the sites in embedCsp may frame it.
     const embed = path === '/embed';
     // AI logins are for a signed-in person on the full page (docs/adr/0003).
     const [models, names, logins] = await Promise.all([loadCatalog(env), loadFleetNames(env, fetchImpl), isApp && !embed && session && !anon ? loadLogins(env, session.login, inferenceOrigin(env)) : []]);
