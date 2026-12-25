@@ -273,9 +273,14 @@ function findStartXref(bytes) {
 }
 
 function parseClassicXref(bytes, offset) {
-  const text = dec.decode(bytes.subarray(offset, Math.min(bytes.length, offset + 65536)));
-  if (!/^xref\b/.test(text.trimStart())) return null;
-  const trailerIdx = text.indexOf('trailer');
+  if (!/^\s*xref\b/.test(dec.decode(bytes.subarray(offset, offset + 64)))) return null;
+  // The table is 20 bytes per object, so a long document needs far more than one 64 KB window.
+  let text, trailerIdx, span = 65536;
+  do {
+    text = dec.decode(bytes.subarray(offset, offset + span));
+    trailerIdx = text.indexOf('trailer');
+    span *= 4;
+  } while (trailerIdx < 0 && offset + text.length < bytes.length);
   if (trailerIdx < 0) return null;
   const map = new Map();
   const lines = text.slice(0, trailerIdx).split(/\r?\n/);
@@ -438,7 +443,7 @@ export async function inspectPdf(input) {
   if (!pagesId) throw new Error('PDF is missing its pages tree.');
 
   const pages = [];
-  async function walk(nodeId, inheritedBox, inheritedRes) {
+  async function walk(nodeId, inheritedBox, inheritedRes, inheritedRotate) {
     const obj = await readObjectDict(nodeId);
     if (!obj) return;
     const {dict, sourceBytes} = obj;
@@ -448,13 +453,14 @@ export async function inspectPdf(input) {
     const mediaBox = mbE ? parseNumArray(sourceBytes, mbE.valStart, mbE.valEnd) : inheritedBox;
     const cropBox = cbE ? parseNumArray(sourceBytes, cbE.valStart, cbE.valEnd) : null;
     const resources = resE ? {entry: resE, sourceBytes} : inheritedRes;
+    const rotate = Number(entryOf(dict, 'Rotate')?.raw.trim() ?? inheritedRotate) || 0;
     const type = entryOf(dict, 'Type')?.raw.trim();
     const kidsE = entryOf(dict, 'Kids');
     if (type === '/Pages' || kidsE) {
       const kids = kidsE ? parseArrayItems(sourceBytes, kidsE.valStart, kidsE.valEnd) : [];
       for (const k of kids || []) {
         const kidId = parseRef(k);
-        if (kidId) await walk(kidId, mediaBox, resources);
+        if (kidId) await walk(kidId, mediaBox, resources, rotate);
       }
       return;
     }
@@ -464,11 +470,12 @@ export async function inspectPdf(input) {
       sourceBytes,
       mediaBox: (mediaBox && mediaBox.length === 4 ? mediaBox : [0, 0, 612, 792]),
       cropBox: (cropBox && cropBox.length === 4 ? cropBox : null),
+      rotate: ((rotate % 360) + 360) % 360,
       inheritedResources: resources,
     });
   }
 
-  await walk(pagesId, [0, 0, 612, 792], null);
+  await walk(pagesId, [0, 0, 612, 792], null, 0);
   if (!pages.length) throw new Error('This PDF has no pages.');
 
   return {
@@ -545,6 +552,7 @@ export async function signPdf(input, {
   yPct = 0.85,
   widthPt = 140,
   label = '',
+  labelImage = null, // {width, height, rgba}: the label drawn by the browser, for letters Helvetica cannot show
 } = {}) {
   if (!signature || !signature.width || !signature.height || !signature.rgba) {
     throw new Error('Draw, type, or upload your signature first.');
@@ -556,36 +564,27 @@ export async function signPdf(input, {
   const target = info.pages[idx];
   const box = target.cropBox || target.mediaBox;
   const [mb0, mb1, mb2, mb3] = box;
-  const pageW = Math.max(72, mb2 - mb0);
-  const pageH = Math.max(72, mb3 - mb1);
+  // Lay out on the page as a reader shows it (origin bottom left), then turn that onto the stored page.
+  const sideways = target.rotate === 90 || target.rotate === 270;
+  const pageW = Math.max(72, sideways ? mb3 - mb1 : mb2 - mb0);
+  const pageH = Math.max(72, sideways ? mb2 - mb0 : mb3 - mb1);
+  const toPage = {90: [0, 1, -1, 0, mb2, mb1], 180: [-1, 0, 0, -1, mb2, mb3], 270: [0, -1, 1, 0, mb0, mb3]}[target.rotate]
+    || [1, 0, 0, 1, mb0, mb1];
 
   const cleanLabel = String(label || '').trim().slice(0, 80);
   const drawW = Math.max(36, Math.min(Number(widthPt) || 140, pageW * 0.65));
   const drawH = Math.max(12, drawW * (signature.height / signature.width));
-  const cx = mb0 + Math.max(0, Math.min(1, Number(xPct))) * pageW;
-  const cy = mb3 - Math.max(0, Math.min(1, Number(yPct))) * pageH;
-  const drawX = Math.max(mb0 + 12, Math.min(mb2 - drawW - 12, cx - drawW / 2));
-  const minY = mb1 + (cleanLabel ? 22 : 12);
-  const drawY = Math.max(minY, Math.min(mb3 - drawH - 12, cy - drawH / 2));
-
-  // Split RGBA into RGB + Alpha SMask for crisp transparent signature rendering.
-  const pxCount = signature.width * signature.height;
-  const rgbRaw = new Uint8Array(pxCount * 3);
-  const alphaRaw = new Uint8Array(pxCount);
-  for (let i = 0; i < pxCount; i++) {
-    rgbRaw[i * 3] = signature.rgba[i * 4];
-    rgbRaw[i * 3 + 1] = signature.rgba[i * 4 + 1];
-    rgbRaw[i * 3 + 2] = signature.rgba[i * 4 + 2];
-    alphaRaw[i] = signature.rgba[i * 4 + 3];
-  }
-  const rgbComp = await deflateBytes(rgbRaw);
-  const alphaComp = await deflateBytes(alphaRaw);
+  const cx = Math.max(0, Math.min(1, Number(xPct))) * pageW;
+  const cy = pageH - Math.max(0, Math.min(1, Number(yPct))) * pageH;
+  const drawX = Math.max(12, Math.min(pageW - drawW - 12, cx - drawW / 2));
+  const drawY = Math.max(cleanLabel ? 22 : 12, Math.min(pageH - drawH - 12, cy - drawH / 2));
 
   let nextId = info.size;
-  const smaskId = nextId++;
   const imgId = nextId++;
   const contentId = nextId++;
-  const fontId = cleanLabel ? nextId++ : null;
+  const saveId = nextId++;
+  const fontId = cleanLabel && !labelImage ? nextId++ : null;
+  const labelImgId = cleanLabel && labelImage ? nextId++ : null;
 
   const chunks = [];
   const orig = info.rawBytes;
@@ -609,33 +608,48 @@ export async function signPdf(input, {
     return out;
   };
 
-  const alphaFilter = alphaComp.compressed ? ' /Filter /FlateDecode' : '';
-  pushObj(
-    smaskId,
-    makeStreamObj(
-      smaskId,
-      `<< /Type /XObject /Subtype /Image /Width ${signature.width} /Height ${signature.height} /ColorSpace /DeviceGray /BitsPerComponent 8${alphaFilter} /Length ${alphaComp.bytes.length} >>`,
-      alphaComp.bytes,
-    ),
-  );
+  // Split RGBA into RGB + Alpha SMask for crisp transparent rendering.
+  const pushImage = async (id, img) => {
+    const pxCount = img.width * img.height;
+    const rgbRaw = new Uint8Array(pxCount * 3);
+    const alphaRaw = new Uint8Array(pxCount);
+    for (let i = 0; i < pxCount; i++) {
+      rgbRaw[i * 3] = img.rgba[i * 4];
+      rgbRaw[i * 3 + 1] = img.rgba[i * 4 + 1];
+      rgbRaw[i * 3 + 2] = img.rgba[i * 4 + 2];
+      alphaRaw[i] = img.rgba[i * 4 + 3];
+    }
+    const smaskId = nextId++;
+    const pushPlane = async (planeId, space, raw) => {
+      const comp = await deflateBytes(raw);
+      pushObj(planeId, makeStreamObj(
+        planeId,
+        `<< /Type /XObject /Subtype /Image /Width ${img.width} /Height ${img.height} /ColorSpace ${space} /BitsPerComponent 8${comp.compressed ? ' /Filter /FlateDecode' : ''} /Length ${comp.bytes.length} >>`,
+        comp.bytes,
+      ));
+    };
+    await pushPlane(smaskId, '/DeviceGray', alphaRaw);
+    await pushPlane(id, `/DeviceRGB /SMask ${smaskId} 0 R`, rgbRaw);
+  };
+  await pushImage(imgId, signature);
+  if (labelImgId !== null) await pushImage(labelImgId, labelImage);
 
-  const rgbFilter = rgbComp.compressed ? ' /Filter /FlateDecode' : '';
-  pushObj(
-    imgId,
-    makeStreamObj(
-      imgId,
-      `<< /Type /XObject /Subtype /Image /Width ${signature.width} /Height ${signature.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /SMask ${smaskId} 0 R${rgbFilter} /Length ${rgbComp.bytes.length} >>`,
-      rgbComp.bytes,
-    ),
-  );
-
+  // The page's own content may leave its scale and flip switched on (every PDF that Chrome prints does),
+  // so it runs between the q of saveId and this first Q.
   const drawOps = [
+    'Q',
+    'q',
+    `${toPage.join(' ')} cm`,
     'q',
     `${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${drawX.toFixed(2)} ${drawY.toFixed(2)} cm`,
     '/FliskSig Do',
     'Q',
   ];
-  if (cleanLabel) {
+  if (labelImgId !== null) {
+    const h = 11;
+    const w = Math.min(pageW - drawX - 12, h * (labelImage.width / labelImage.height));
+    drawOps.push('q', `${w.toFixed(2)} 0 0 ${h} ${drawX.toFixed(2)} ${(drawY - 14).toFixed(2)} cm`, '/FliskLabel Do', 'Q');
+  } else if (cleanLabel) {
     drawOps.push(
       'q',
       'BT',
@@ -647,8 +661,10 @@ export async function signPdf(input, {
       'Q',
     );
   }
+  drawOps.push('Q');
   const contentBytes = enc.encode(drawOps.join('\n') + '\n');
   pushObj(contentId, makeStreamObj(contentId, `<< /Length ${contentBytes.length} >>`, contentBytes));
+  pushObj(saveId, makeStreamObj(saveId, '<< /Length 2 >>', enc.encode('q\n')));
 
   if (fontId !== null) {
     pushObj(fontId, enc.encode(`${fontId} 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n`));
@@ -665,7 +681,10 @@ export async function signPdf(input, {
     info.readObjectDict,
   );
   const extraRes = {
-    XObject: buildSubDictString(existingXObj, {FliskSig: `${imgId} 0 R`}),
+    XObject: buildSubDictString(existingXObj, {
+      FliskSig: `${imgId} 0 R`,
+      ...(labelImgId !== null && {FliskLabel: `${labelImgId} 0 R`}),
+    }),
   };
   if (fontId !== null) {
     const existingFont = await resolveSubDict(
@@ -678,14 +697,14 @@ export async function signPdf(input, {
   const newResourcesRaw = buildSubDictString(resEntries, extraRes);
 
   const contentsE = entryOf(target.dict, 'Contents');
-  let newContentsRaw = `[${contentId} 0 R]`;
+  let newContentsRaw = `[${saveId} 0 R ${contentId} 0 R]`;
   if (contentsE) {
     const trimmed = contentsE.raw.trim();
     if (trimmed.startsWith('[')) {
       const items = parseArrayItems(target.sourceBytes, contentsE.valStart, contentsE.valEnd) || [];
-      newContentsRaw = `[${[...items, `${contentId} 0 R`].join(' ')}]`;
+      newContentsRaw = `[${[`${saveId} 0 R`, ...items, `${contentId} 0 R`].join(' ')}]`;
     } else {
-      newContentsRaw = `[${trimmed} ${contentId} 0 R]`;
+      newContentsRaw = `[${saveId} 0 R ${trimmed} ${contentId} 0 R]`;
     }
   }
 
