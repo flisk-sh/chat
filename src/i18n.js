@@ -674,6 +674,8 @@ Object.assign(UK, {
   'Stops listening and closes the voice chat with the Flisk Oracle.': 'Припиняє слухати й закриває голосовий чат з Flisk Oracle.',
   'I did not catch that. Try again.': 'Я не розчув. Спробуйте ще раз.',
   'I did not catch that. Tap the circle and try again.': 'Я не розчув. Торкніться кола й спробуйте ще раз.',
+  "OpenRouter login failed. Try again in a minute.": "Не вдалося увійти через OpenRouter. Спробуйте ще раз за хвилину.",
+  "That did not work. Try again in a minute.": "Це не спрацювало. Спробуйте за хвилину.",
   'Something went wrong. Tap the circle to try again.': 'Щось пішло не так. Торкніться кола, щоб спробувати ще раз.',
   'The microphone is blocked. Allow it for this site and try again.': 'Мікрофон заблоковано. Дозвольте його для цього сайту й спробуйте ще раз.',
   'The microphone is blocked. Allow it for this site, then tap the circle.': 'Мікрофон заблоковано. Дозвольте його для цього сайту, потім торкніться кола.',

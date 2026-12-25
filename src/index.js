@@ -1423,7 +1423,7 @@ export default {
   // The voice button records, so the microphone stays allowed for chat's own pages; camera and location are off.
   fetch: async (request, env, ectx) =>
     withSecurityHeaders(
-      await handle(request, { ...env, AI: sharedAI(env, { waitUntil: (p) => ectx?.waitUntil?.(p) }) }, { waitUntil: ectx?.waitUntil ? (p) => ectx.waitUntil(p) : null }).catch((e) => (console.error('chat failed', e), json(500, { error: 'chat failed' }))),
+      await handle(request, { ...env, AI: sharedAI(env, { waitUntil: (p) => ectx?.waitUntil?.(p) }) }, { waitUntil: ectx?.waitUntil ? (p) => ectx.waitUntil(p) : null }).catch((e) => (console.error('chat failed', e), json(500, { error: 'That did not work. Try again in a minute.' }))),
       { permissionsPolicy: 'camera=(), microphone=(self), geolocation=()', path: new URL(request.url).pathname },
     ),
   // Hourly (wrangler.toml [triggers]): delete computers that are past their time.

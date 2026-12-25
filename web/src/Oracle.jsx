@@ -5,8 +5,10 @@ import {useState, useEffect, useRef} from 'react';
 import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {BOOT} from './api.js';
+import {errorText, reach, refusalText} from './error-text.js';
 import {Tip} from './Tip.jsx';
 
+const FAILED = 'Something went wrong. Tap the circle to try again.';
 const b64 = (blob) => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(blob); });
 const sentences = (t) => (String(t).match(/[^.!?…\n]+[.!?…]*\s*/g) || [String(t)]).reduce((a, s) => { const l = a[a.length - 1]; if (l && l.length + s.length < 180) a[a.length - 1] = l + s; else a.push(s); return a; }, []).map((s) => s.trim()).filter(Boolean);
 const SILENT = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=';
@@ -68,12 +70,12 @@ export function Oracle({open, onClose, aiBlock, onKeep, onBuild}) {
       o('thinking', 'Thinking…');
       let j;
       try {
-        const res = await fetch('/api/talk', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({genui: true, audio: await b64(blob), type: blob.type, lang: L.lang, memo: '', ui: '', history: L.turns, ai: aiBlock()})});
+        const res = await reach('/api/talk', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({genui: true, audio: await b64(blob), type: blob.type, lang: L.lang, memo: '', ui: '', history: L.turns, ai: aiBlock()})});
         j = await res.json().catch(() => ({}));
         if (!on()) return;
         if (res.status === 401) { o('idle', 'Sign in with GitHub to talk.'); return; }
-        if (!res.ok) throw new Error(j.error || 'Voice talk answered ' + res.status);
-      } catch (e) { if (on()) o('idle', String(e.message || e).slice(0, 160)); return; }
+        if (!res.ok) throw new Error(refusalText(res, j, FAILED));
+      } catch (e) { if (on()) o('idle', errorText(e, FAILED).slice(0, 160)); return; }
       const heard = String(j.heard || '').trim();
       if (!heard) { o('idle', 'I did not catch that. Tap the circle and try again.'); return; }
       if (j.lang) L.lang = j.lang;
@@ -88,7 +90,7 @@ export function Oracle({open, onClose, aiBlock, onKeep, onBuild}) {
 
   const start = () => {
     const L = live.current; const run = L.run; L.on = true;
-    loop().catch(() => { if (L.run === run) o('idle', 'Something went wrong. Tap the circle to try again.'); });
+    loop().catch(() => { if (L.run === run) o('idle', FAILED); });
   };
 
   const close = () => {
@@ -107,7 +109,8 @@ export function Oracle({open, onClose, aiBlock, onKeep, onBuild}) {
     if (n === 'NotFoundError' || n === 'OverconstrainedError') return 'No microphone found on this device.';
     if (n === 'NotReadableError' || n === 'AbortError') return 'Another app is using the microphone. Close it, then tap the circle.';
     if (n === 'NotAllowedError' || n === 'SecurityError') return 'The microphone is blocked. Allow it for this site, then tap the circle.';
-    return 'Could not open the microphone: ' + (e && e.message || e);
+    console.error(e);
+    return FAILED;
   };
 
   const requestMic = () => {

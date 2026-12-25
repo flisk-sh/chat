@@ -67,7 +67,7 @@ export async function approvePending(id, fetchImpl = fetch) {
     }
     if (res.status === 410) return { ok: false, text: 'This request expired or was already used. Ask again if you still want it.' };
     // The sentence the service sent says more than its code.
-    const why = typeof j?.message === 'string' && j.message ? j.message.slice(0, 200) : APPROVE_ERRORS[j?.error] || j?.error;
+    const why = typeof j?.message === 'string' && j.message ? j.message.slice(0, 200) : APPROVE_ERRORS[j?.error] || (/\s/.test(j?.error || '') ? j.error : null); // a bare code ("rate_limited") tells a person nothing
     return typeof why === 'string' ? { ok: false, text: `Not approved: ${why}` } : { ok: false, retry: true, text: 'That did not work. Try again in a minute.' };
   } catch {
     return { ok: false, retry: true, text: 'Could not reach chat. Check your connection and try again.' };

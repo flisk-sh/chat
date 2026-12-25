@@ -1,3 +1,4 @@
+import {errorText} from './error-text.js';
 import {useState, useEffect, useRef} from 'react';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
@@ -52,7 +53,7 @@ export function HeicDialog({open, onClose, initialFiles = []}) {
       try {
         next.push(await convertToJpeg(src, {quality: Number(qStr)}));
       } catch (e) {
-        errors.push((src.name || 'image') + ': ' + String((e && e.message) || e));
+        errors.push((src.name || 'image') + ': ' + errorText(e, 'Could not read that image. Try a HEIC, PNG, WebP, or JPEG file.'));
       }
     }
     if (mine !== run.current) { next.forEach((x) => x.dispose()); return; }

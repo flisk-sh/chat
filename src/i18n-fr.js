@@ -519,6 +519,7 @@ export const FR = {
   "Stops listening and closes the voice chat with the Flisk Oracle.": "Arrête l'écoute et ferme la conversation vocale avec l'Oracle Flisk.",
   "I did not catch that. Try again.": "Je n'ai pas compris. Réessaie.",
   "I did not catch that. Tap the circle and try again.": "Je n'ai pas compris. Touche le cercle et réessaie.",
+  "OpenRouter login failed. Try again in a minute.": "La connexion à OpenRouter a échoué. Réessayez dans une minute.",
   "Something went wrong. Tap the circle to try again.": "Une erreur s'est produite. Touche le cercle pour réessayer.",
   "The microphone is blocked. Allow it for this site and try again.": "Le micro est bloqué. Autorise-le pour ce site et réessaie.",
   "The microphone is blocked. Allow it for this site, then tap the circle.": "Le micro est bloqué. Autorise-le pour ce site, puis touche le cercle.",
