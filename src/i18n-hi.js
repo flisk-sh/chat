@@ -87,6 +87,7 @@ export const HI = {
   "The files are too big to send together. Attach fewer or smaller ones.": "फ़ाइलें मिलकर बहुत बड़ी हैं। कम या छोटी फ़ाइलें जोड़ें।",
   "Write what to do with the photos, or press a choice above the box.": "लिखो कि फ़ोटो का क्या करना है, या बॉक्स के ऊपर कोई विकल्प दबाओ।",
   "The answer stopped before it was finished. Press Try again.": "जवाब पूरा होने से पहले रुक गया। फिर कोशिश करो।",
+  "The free AI has read all the photos it can for today. Come back tomorrow, or keep going free with your own OpenRouter account.": "मुफ़्त AI आज जितनी फ़ोटो पढ़ सकता था, पढ़ चुका है। कल फिर आओ, या अपने OpenRouter अकाउंट से मुफ़्त जारी रखो।",
   "The AI you chose cannot see photos. Choose the free AI, or a model that can see images.": "चुना हुआ AI फ़ोटो नहीं देख सकता। मुफ़्त AI या तस्वीरें देखने वाला मॉडल चुनो।",
   "The photos are too big to read. Attach them again as smaller JPEG photos.": "फ़ोटो पढ़ने के लिए बहुत बड़ी हैं। छोटी JPEG बनाकर फिर जोड़ो।",
   'Drop up to 10 files, 5 MB in all.': 'कुल 5 MB तक की 10 फ़ाइलें छोड़ें।',

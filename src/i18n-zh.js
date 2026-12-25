@@ -159,6 +159,7 @@ export const ZH = {
   "The files are too big to send together. Attach fewer or smaller ones.": "文件加起来太大。请减少附件或换小一点的。",
   "Write what to do with the photos, or press a choice above the box.": "写下要对照片做什么，或点击输入框上方的选项。",
   "The answer stopped before it was finished. Press Try again.": "回答在完成前中断了。请重试。",
+  "The free AI has read all the photos it can for today. Come back tomorrow, or keep going free with your own OpenRouter account.": "免费 AI 今天能读的照片已经读完了。请明天再来，或用你自己的 OpenRouter 账户继续免费使用。",
   "The AI you chose cannot see photos. Choose the free AI, or a model that can see images.": "你选择的 AI 看不到照片。请选择免费 AI 或能看图的模型。",
   "The photos are too big to read. Attach them again as smaller JPEG photos.": "照片太大，无法读取。请换成较小的 JPEG 重新添加。",
   'Fleet picks the computer': 'Fleet 选择电脑',

@@ -101,6 +101,7 @@ export const JA = {
   "The files are too big to send together. Attach fewer or smaller ones.": "ファイルの合計が大きすぎます。数を減らすか、小さいものを添付してください。",
   "Write what to do with the photos, or press a choice above the box.": "写真をどうするか書くか、入力欄の上の選択肢を押してください。",
   "The answer stopped before it was finished. Press Try again.": "回答が途中で止まりました。もう一度お試しください。",
+  "The free AI has read all the photos it can for today. Come back tomorrow, or keep going free with your own OpenRouter account.": "無料AIが今日読める写真はここまでです。明日もう一度お試しいただくか、ご自身の OpenRouter アカウントで無料のまま続けてください。",
   "The AI you chose cannot see photos. Choose the free AI, or a model that can see images.": "選んだ AI は写真を見られません。無料の AI か、画像を見られるモデルを選んでください。",
   "The photos are too big to read. Attach them again as smaller JPEG photos.": "写真が大きすぎて読めません。小さい JPEG にして添付し直してください。",
   'Drop up to 10 files, 5 MB in all.': '最大 10 ファイル、合計 5 MB までドロップできます。',

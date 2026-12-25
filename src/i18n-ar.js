@@ -160,6 +160,7 @@ export const AR = {
   "The files are too big to send together. Attach fewer or smaller ones.": "الملفات كبيرة جدًا معًا. أرفق عددًا أقل أو ملفات أصغر.",
   "Write what to do with the photos, or press a choice above the box.": "اكتب ما تريد فعله بالصور، أو اختر خيارًا فوق المربع.",
   "The answer stopped before it was finished. Press Try again.": "توقفت الإجابة قبل أن تكتمل. حاول مرة أخرى.",
+  "The free AI has read all the photos it can for today. Come back tomorrow, or keep going free with your own OpenRouter account.": "قرأ الذكاء الاصطناعي المجاني كل الصور المتاحة له اليوم. عُد غداً، أو واصل مجاناً عبر حساب OpenRouter الخاص بك.",
   "The AI you chose cannot see photos. Choose the free AI, or a model that can see images.": "الذكاء الاصطناعي الذي اخترته لا يرى الصور. اختر المجاني أو نموذجًا يرى الصور.",
   "The photos are too big to read. Attach them again as smaller JPEG photos.": "الصور أكبر من أن تُقرأ. أرفقها مجددًا بصيغة JPEG أصغر.",
   "Fleet picks the computer": "يختار Fleet الجهاز",

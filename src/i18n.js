@@ -165,6 +165,7 @@ export const UK = {
   "The files are too big to send together. Attach fewer or smaller ones.": "Файли завеликі, щоб надіслати їх разом. Прикріпіть менше файлів або менші.",
   "Write what to do with the photos, or press a choice above the box.": "Напишіть, що зробити з фото, або натисніть варіант над полем.",
   "The answer stopped before it was finished. Press Try again.": "Відповідь обірвалася на середині. Спробуйте ще раз.",
+  "The free AI has read all the photos it can for today. Come back tomorrow, or keep going free with your own OpenRouter account.": "Безкоштовний ШІ на сьогодні вже прочитав усі фото, які міг. Поверніться завтра або продовжте безкоштовно зі своїм акаунтом OpenRouter.",
   "The AI you chose cannot see photos. Choose the free AI, or a model that can see images.": "Обраний AI не бачить фото. Оберіть безкоштовний AI або модель, яка бачить зображення.",
   "The photos are too big to read. Attach them again as smaller JPEG photos.": "Фото завеликі, щоб їх прочитати. Додайте їх ще раз як менші JPEG.",
   'Fleet picks the computer': 'Fleet обирає комп’ютер',

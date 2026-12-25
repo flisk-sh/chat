@@ -16,7 +16,10 @@ const EXTRA = { 'particle-ai/particle-1:free': { maxTokens: 24_000, reasoning: {
 // times more. 20 s in all was too little: on 2026-12-24 a question that got "busy" was often answered a minute later.
 export const PHOTO_WAITS = [5000, 15000, 30_000, 30_000];
 // "Later", and not "no more today": the account's daily share of free answers does not come back in seconds.
-const askAgain = (r) => !r.timedOut && !/per.?day|daily/i.test(r.error) && (r.kind === 'limit' || r.kind === 'provider');
+const usedUp = (r) => /per.?day|daily|for today/i.test(r.error);
+const askAgain = (r) => !r.timedOut && !usedUp(r) && (r.kind === 'limit' || r.kind === 'provider');
+// "Try again in a minute" is wrong when no model has anything left before tomorrow.
+export const PHOTO_USED_UP = 'The free AI has read all the photos it can for today. Come back tomorrow, or keep going free with your own OpenRouter account.';
 export const PHOTO_WORKERS_AI = '@cf/google/gemma-4-26b-a4b-it';
 export const PHOTO_TOKENS = 8000; // several pages with every step written out
 // The account's free Workers AI allowance is shared by all of Flisk, and one long answer costs far more than a chat reply.
@@ -27,8 +30,8 @@ export const PHOTO_WORKERS_MS = 240_000;
 
 export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
   const viaOpenRouter = (model) => oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model, key: env.OPENROUTER_KEY, referer: true, maxTokens: PHOTO_TOKENS, ...EXTRA[model] });
-  const workersFull = async () => (await overDailyLimit(id || 'nobody', { cache: env.LIMIT_CACHE, limit: PHOTO_WORKERS_PER_PERSON, scope: 'photo-ai-person' }))
-    || overDailyLimit('everyone', { cache: env.LIMIT_CACHE, limit: PHOTO_WORKERS_PER_DAY, scope: 'photo-ai' });
+  const workersFull = async () => (await overDailyLimit(id || 'nobody', { cache: env.LIMIT_CACHE, db: env.DB, limit: PHOTO_WORKERS_PER_PERSON, scope: 'photo-ai-person' }))
+    || overDailyLimit('everyone', { cache: env.LIMIT_CACHE, db: env.DB, limit: PHOTO_WORKERS_PER_DAY, scope: 'photo-ai' });
   const viaWorkers = async (messages, onDelta) => {
     if (!env.AI) return { error: 'no Workers AI binding', kind: 'provider' };
     if (await workersFull()) return { error: 'the photo share of Workers AI is used up for today', kind: 'limit' };
@@ -92,6 +95,6 @@ export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {}, 
     const said = [...tried].map(([m, r]) => `${shortModel(m)}: ${r.error}`).join('; ');
     trace({ kind: 'error', why: 'no free model read the photos', expected: 'photo', actual: 'none', detail: said.slice(0, 300) });
     // detail: why each model said no. The task set reads it; a person only sees "busy".
-    return { error: FREE_BUSY, kind: 'busy', detail: said.slice(0, 1200) };
+    return { error: [...tried.values()].every(usedUp) ? PHOTO_USED_UP : FREE_BUSY, kind: 'busy', detail: said.slice(0, 1200) };
   };
 }

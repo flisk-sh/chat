@@ -160,6 +160,7 @@ export const FR = {
   "The files are too big to send together. Attach fewer or smaller ones.": "Les fichiers sont trop lourds ensemble. Joins-en moins ou de plus petits.",
   "Write what to do with the photos, or press a choice above the box.": "Écris quoi faire des photos, ou choisis une option au-dessus du champ.",
   "The answer stopped before it was finished. Press Try again.": "La réponse s’est arrêtée avant la fin. Réessaie.",
+  "The free AI has read all the photos it can for today. Come back tomorrow, or keep going free with your own OpenRouter account.": "L'IA gratuite a lu toutes les photos qu'elle peut lire aujourd'hui. Reviens demain, ou continue gratuitement avec ton propre compte OpenRouter.",
   "The AI you chose cannot see photos. Choose the free AI, or a model that can see images.": "L’IA choisie ne voit pas les photos. Choisis l’IA gratuite ou un modèle qui voit les images.",
   "The photos are too big to read. Attach them again as smaller JPEG photos.": "Les photos sont trop lourdes. Ajoute-les à nouveau en JPEG plus petit.",
   "Fleet picks the computer": "Fleet choisit l'ordinateur",

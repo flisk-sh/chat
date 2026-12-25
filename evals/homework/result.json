@@ -1,0 +1,137 @@
+{
+  "date": "2026-12-25",
+  "url": "https://chat.flisk.si",
+  "models": [
+    "particle-1 (OpenRouter, free)"
+  ],
+  "pass": true,
+  "right": 137,
+  "of": 141,
+  "share": 0.972,
+  "why": [],
+  "pages": [
+    {
+      "id": "pendulum",
+      "right": 5,
+      "of": 5,
+      "missed": [],
+      "invented": false,
+      "language": true,
+      "model": "particle-1 (OpenRouter, free)"
+    },
+    {
+      "id": "physics",
+      "right": 5,
+      "of": 5,
+      "missed": [],
+      "invented": false,
+      "language": true,
+      "model": "particle-1 (OpenRouter, free)"
+    },
+    {
+      "id": "pendulum-measured",
+      "right": 6,
+      "of": 6,
+      "missed": [],
+      "invented": false,
+      "language": true,
+      "model": "particle-1 (OpenRouter, free)"
+    },
+    {
+      "id": "algebra",
+      "right": 6,
+      "of": 6,
+      "missed": [],
+      "invented": false,
+      "language": true,
+      "model": "particle-1 (OpenRouter, free)"
+    },
+    {
+      "id": "geometry",
+      "right": 4,
+      "of": 4,
+      "missed": [],
+      "invented": false,
+      "language": true,
+      "model": "particle-1 (OpenRouter, free)"
+    },
+    {
+      "id": "chemistry",
+      "right": 6,
+      "of": 6,
+      "missed": [],
+      "invented": false,
+      "language": true,
+      "model": "particle-1 (OpenRouter, free)"
+    },
+    {
+      "id": "ukrainian",
+      "right": 13,
+      "of": 14,
+      "missed": [
+        "цвях"
+      ],
+      "invented": false,
+      "language": true,
+      "model": "particle-1 (OpenRouter, free)"
+    },
+    {
+      "id": "dark",
+      "right": 5,
+      "of": 5,
+      "missed": [],
+      "invented": false,
+      "language": true,
+      "model": "particle-1 (OpenRouter, free)"
+    },
+    {
+      "id": "sheets",
+      "right": 7,
+      "of": 7,
+      "missed": [],
+      "invented": false,
+      "language": true,
+      "model": "particle-1 (OpenRouter, free)"
+    },
+    {
+      "id": "english",
+      "right": 4,
+      "of": 4,
+      "missed": [],
+      "invented": false,
+      "language": true,
+      "model": "particle-1 (OpenRouter, free)"
+    },
+    {
+      "id": "resistance",
+      "right": 5,
+      "of": 5,
+      "missed": [],
+      "invented": false,
+      "language": true,
+      "model": "particle-1 (OpenRouter, free)"
+    },
+    {
+      "id": "university-lab",
+      "right": 13,
+      "of": 13,
+      "missed": [],
+      "invented": false,
+      "language": true,
+      "model": "particle-1 (OpenRouter, free)"
+    },
+    {
+      "id": "all ten at once",
+      "right": 58,
+      "of": 61,
+      "missed": [
+        "ukrainian: цвях",
+        "ukrainian: прибути",
+        "ukrainian: приміський"
+      ],
+      "invented": false,
+      "language": true,
+      "model": "particle-1 (OpenRouter, free)"
+    }
+  ]
+}

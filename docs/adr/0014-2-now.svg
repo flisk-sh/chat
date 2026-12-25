@@ -47,7 +47,7 @@
 <title>sw</title>
 <path fill="white" stroke="#2e8b57" stroke-width="2" d="M552.65,-138.12C552.65,-138.12 453.88,-114.76 453.88,-114.76 448.04,-113.38 448.04,-110.62 453.88,-109.24 453.88,-109.24 552.65,-85.88 552.65,-85.88 558.49,-84.5 570.17,-84.5 576.01,-85.88 576.01,-85.88 674.78,-109.24 674.78,-109.24 680.62,-110.62 680.62,-113.38 674.78,-114.76 674.78,-114.76 576.01,-138.12 576.01,-138.12 570.17,-139.5 558.49,-139.5 552.65,-138.12"/>
 <text xml:space="preserve" text-anchor="start" x="521.2" y="-112.7" font-family="Helvetica,sans-Serif" font-weight="bold" font-size="14.00">HOMEWORK</text>
-<text xml:space="preserve" text-anchor="start" x="504.7" y="-100.6" font-family="Helvetica,sans-Serif" font-size="12.00">вимкнено для людей</text>
+<text xml:space="preserve" text-anchor="start" x="504.7" y="-100.6" font-family="Helvetica,sans-Serif" font-size="12.00">увімкнено для всіх</text>
 </g>
 <!-- shrink&#45;&gt;sw -->
 <g id="edge2" class="edge">
