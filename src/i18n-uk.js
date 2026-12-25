@@ -786,6 +786,7 @@ export const UK = {
   "Create video": "Створити відео",
   "Showing the long answer": "Показуємо довгу відповідь",
   "Long answer is ready": "Довга відповідь готова",
+  "Switch to this answer": "Перейти на цю відповідь",
   "The long answer did not finish": "Довга відповідь не завершилася",
   "Long answer": "Довга відповідь",
   "It did not finish": "Не завершилося",

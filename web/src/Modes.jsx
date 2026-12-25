@@ -213,17 +213,22 @@ export const longPreview = (t) => {
 
 // "Take your time": under the quick answer, a pill shows the long run. Hover or focus opens a card; when it is ready the card
 // opens by itself and Switch (or Option+Enter on the latest one) replaces the quick answer with it.
-export function LongPill({long, onSwitch, isLast}) {
+// While the quick answer is still being written (`waiting`), a long one that came first is not offered: the quick one would overwrite it.
+const TOUCH = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+export function LongPill({long, onSwitch, isLast, waiting = false}) {
   const [hover, setHover] = useState(false);
-  const {state, switched, limit} = long;
+  const pill = useRef(null);
+  const {switched, limit} = long;
+  const state = waiting && long.state === 'done' ? 'cook' : long.state;
   const done = state === 'done' && !switched;
   const [pinned, setPinned] = useState(false);
   useEffect(() => { setPinned(done); }, [done]);
   useEffect(() => {
     if (!done || !isLast) return;
-    const h = (e) => { if (e.altKey && e.key === 'Enter') { e.preventDefault(); onSwitch(); } };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
+    const h = (e) => { if (e.altKey && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onSwitch(); } };
+    // Before the message box sees the key, or it sends the draft in it.
+    window.addEventListener('keydown', h, true);
+    return () => window.removeEventListener('keydown', h, true);
   }, [done, isLast, onSwitch]);
   const text = longPreview(long.t);
   const limitMsg = limit ? [limit.error, limit.resetsIn ? 'Resets in ' + resetText(limit.resetsIn) + '.' : ''].filter(Boolean).join(' ') : '';
@@ -237,12 +242,12 @@ export function LongPill({long, onSwitch, isLast}) {
             <VStack gap={2}>
               <Text weight="semibold">{state === 'done' ? 'Long answer' : state === 'error' ? (limit ? 'Daily limit reached' : 'It did not finish') : long.t.status || 'Working'}</Text>
               {(limitMsg || text) && <Text size="xsm" color="secondary">{limitMsg || text}</Text>}
-              {done && <HStack gap={2}><Button label={'Switch to this answer  \u2325\u21b5'} size="sm" variant="primary" onClick={onSwitch} /></HStack>}
+              {done && <HStack gap={2}><Button label="Switch to this answer" endContent={TOUCH ? undefined : <span aria-hidden="true">{'\u2325\u21b5'}</span>} size="sm" variant="primary" onClick={() => { onSwitch(); pill.current?.focus(); }} /></HStack>}
             </VStack>
           </Card>
         </ChatMessageBubble>
       )}
-      <div onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)} onClick={() => setPinned((p) => !p)} role="button" tabIndex={0} aria-live="polite" aria-label={label}
+      <div ref={pill} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)} onClick={() => setPinned((p) => !p)} role="button" tabIndex={0} aria-live="polite" aria-label={label}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPinned((p) => !p); } }} style={{cursor: 'pointer', alignSelf: 'flex-start'}}>
         <ChatSystemMessage icon={busy ? <Spinner size="sm" /> : undefined}>{label}</ChatSystemMessage>
       </div>

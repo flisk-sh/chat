@@ -786,6 +786,7 @@ export const FR = {
   "Create video": "Créer une vidéo",
   "Showing the long answer": "Affichage de la réponse détaillée",
   "Long answer is ready": "La réponse détaillée est prête",
+  "Switch to this answer": "Passer à cette réponse",
   "The long answer did not finish": "La réponse détaillée ne s'est pas terminée",
   "Long answer": "Réponse détaillée",
   "It did not finish": "Ça ne s'est pas terminé",

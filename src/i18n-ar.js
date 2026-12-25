@@ -786,6 +786,7 @@ export const AR = {
   "Create video": "أنشئ فيديو",
   "Showing the long answer": "عرض الإجابة الطويلة",
   "Long answer is ready": "الإجابة الطويلة جاهزة",
+  "Switch to this answer": "انتقل إلى هذه الإجابة",
   "The long answer did not finish": "لم تكتمل الإجابة الطويلة",
   "Long answer": "إجابة طويلة",
   "It did not finish": "لم يكتمل",

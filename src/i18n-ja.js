@@ -820,6 +820,7 @@ Object.assign(JA, {
   [`Works longer and does the whole job.`]: `時間をかけて、最後まで仕上げます。`,
   [`Showing the long answer`]: `長い回答を表示中`,
   [`Long answer is ready`]: `長い回答の準備ができました`,
+  [`Switch to this answer`]: `この回答に切り替える`,
   [`The long answer did not finish`]: `長い回答は完了しませんでした`,
   [`Long answer`]: `長い回答`,
   [`It did not finish`]: `完了しませんでした`,

@@ -786,6 +786,7 @@ export const DA = {
   "Create video": "Opret video",
   "Showing the long answer": "Viser det lange svar",
   "Long answer is ready": "Det lange svar er klar",
+  "Switch to this answer": "Skift til dette svar",
   "The long answer did not finish": "Det lange svar blev ikke færdigt",
   "Long answer": "Langt svar",
   "It did not finish": "Det blev ikke færdigt",
