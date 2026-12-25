@@ -237,6 +237,7 @@ export const UK = {
   'You stopped this task.': 'Ви зупинили це завдання.',
   'Out of credit or rate limited': 'Кредит вичерпано або перевищено ліміт запитів',
   'The free AI is busy right now. Try again in a minute, or keep going free with your own OpenRouter account.': 'Безкоштовний ШІ зараз зайнятий. Спробуйте за хвилину або продовжте безкоштовно зі своїм акаунтом OpenRouter.',
+  "Today's free AI is nearly used up, so it may stay busy until tomorrow. Try again later, or keep going free with your own OpenRouter account.": "Безкоштовний ШІ на сьогодні майже вичерпано, тож він може бути зайнятий до завтра. Спробуйте пізніше або продовжте безкоштовно зі своїм акаунтом OpenRouter.",
   "You've used today's free tasks": 'Ви використали безкоштовні завдання на сьогодні',
   'sign in first': 'спершу увійдіть',
   'say which connector': 'скажіть, який конектор',

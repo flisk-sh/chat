@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
-import { FREE_BUSY, freeOpenRouterModels, modelFrom, OPENROUTER_REST_MS, OPENROUTER_URL, POLLINATIONS_TEXT_URL, modelShown, resetFallbacks, WORKERS_AI_FALLBACK } from '../src/model.js';
+import { FREE_BUSY, FREE_NEARLY_GONE, freeOpenRouterModels, modelFrom, OPENROUTER_REST_MS, OPENROUTER_URL, POLLINATIONS_TEXT_URL, modelShown, resetFallbacks, WORKERS_AI_FALLBACK } from '../src/model.js';
 
 const WOLF = 'https://inf.test/v1/chat/completions';
 const msgs = [{ role: 'user', content: 'hi' }];
@@ -66,7 +66,7 @@ test('the Workers AI step keeps to its daily cap', async () => {
   const w = world();
   delete w.env.OPENROUTER_KEY;
   const r = await modelFrom(w.env, w.fetchImpl, undefined, { overLimit: async () => true })(msgs);
-  expect(r).toEqual({ error: FREE_BUSY, kind: 'busy' });
+  expect(r).toEqual({ error: FREE_NEARLY_GONE, kind: 'busy' });
   expect(w.aiCalls).toEqual([]);
 });
 

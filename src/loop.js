@@ -8,8 +8,8 @@ import { fence } from './safety.js';
 import { sayStreamer } from './say-stream.js';
 import { joinAnswer, lastProgram, plainAnswer, splitUi, takeReplyUi, uiToText } from './openui-text.js';
 import { uiSection } from './openui-prompt.js';
-import { BAD_REPLIES, modelShown, SUBREQUESTS_RE, SUBREQUESTS_USED } from './model.js';
-import { MAX_STEPS, asksShowSite, asksToBuild, githubSourceIn, isBigApp, taskPrompt, wantsCrm } from './prompt.js';
+import { BAD_REPLIES, FREE_NEARLY_GONE, modelShown, SUBREQUESTS_RE, SUBREQUESTS_USED } from './model.js';
+import { MAX_STEPS, asksShowSite, asksToBuild, githubSourceIn, isBigApp, isPlainAsk, plainRules, taskPrompt, wantsCrm } from './prompt.js';
 import { parseWidget } from './widgets.js';
 import { cleanVideo, makeVideo } from './video.js';
 import { cleanSystem, makeSystem } from './system.js';
@@ -25,6 +25,7 @@ import { withLook } from './kit.js';
 import { withPageLang } from './lang.js';
 import { scrub, setupGithub } from './github.js';
 import { searchWords, sourcesNote, splitPoints, wantsLookup, withSources } from './lookup.js';
+import { PHOTO_USED_UP } from './photo-model.js';
 import { answerFromWeb, cleanQuery, formatResults, modeNote, searchWeb } from './search.js';
 import { isPdfFile } from './ocr.js';
 import { parseOcrCommand } from 'flisk-connectors/client/ocr.js';
@@ -836,6 +837,8 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   const building = asksToBuild(task, history);
   // With no server to run an app on, an ask the registry has a blueprint for is drawn from it (app-site.js).
   const bp = computer?.offline || computer?.noServer ? (before ? blueprint(before.blueprint) : building ? matchBlueprint(task) : null) : null;
+  // For the backup AI only: a plain question goes to it without the rules for building things.
+  const shorten = !picked && !kind && !siteId && isPlainAsk(task, { history, type: decision?.type, mode }) ? (s) => plainRules(s, task) : null;
   const analysis = asksAnalysis(task);
   // Only what needs no tool: the live weather, or a plain question about the world. A question about the person's own things,
   // a place, or today's facts keeps the ordinary loop, which has the connectors and the web (#987).
@@ -931,7 +934,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   const drawImage = async (spec) => {
     emit({ type: 'image_start', prompt: spec.prompt });
     let pic = await Promise.resolve(photo(spec.prompt)).catch(() => '');
-    let busy = false;
+    let busy = false, usedUp = false;
     if (!pic) {
       // The chat model writes the picture as SVG. A busy free model is short-lived, so it is asked again after the same waits as the main loop.
       for (let attempt = 0; !pic && attempt <= BUSY_WAITS.length; attempt++) {
@@ -939,13 +942,14 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         const svg = cleanSvg(r?.text);
         if (svg) { pic = svgDataUrl(svg); break; }
         busy = r?.kind === 'busy';
+        usedUp = r?.error === FREE_NEARLY_GONE;
         if (r) console.warn('svg picture not usable:', r.kind || 'no svg in the reply', `${String(r.text || '').length} chars, ends`, String(r.error || r.text || '').slice(-100).replace(/\s+/g, ' '));
         if (!busy || attempt === BUSY_WAITS.length) break;
         emit({ type: 'reroute', text: `Every free model is busy, trying again in ${Math.round(BUSY_WAITS[attempt] / 1000)} s` });
         await wait(BUSY_WAITS[attempt]);
       }
     }
-    if (!pic) return { error: busy ? 'every free model is busy right now, so the picture could not be drawn. Try again in a minute' : 'the picture could not be drawn right now. Try again in a minute' };
+    if (!pic) return { error: usedUp ? 'the free AI is nearly used up for today, so the picture could not be drawn. Try again later or tomorrow' : busy ? 'every free model is busy right now, so the picture could not be drawn. Try again in a minute' : 'the picture could not be drawn right now. Try again in a minute' };
     const saved = saveImage ? await Promise.resolve(saveImage(pic, spec.prompt)).catch((e) => ({ error: String(e?.message || e) })) : { url: pic };
     if (saved?.error || !saved?.url) return { error: saved?.error || 'the picture could not be saved' };
     links.push(saved.url);
@@ -965,7 +969,8 @@ export async function runTask({ grade = null, stream = false, decision = null, c
     return await finish(text);
   }
   if (wantsOcr) {
-    const text = ocrText ? await Promise.resolve(ocrText(files)).catch(() => '') : '';
+    let usedUp = false;
+    const text = ocrText ? await Promise.resolve(ocrText(files, () => { usedUp = true; })).catch(() => '') : '';
     if (text) {
       stats.firstAction = 'ocr';
       emit({ type: 'note', target: 'Reading text from the attached file' });
@@ -973,7 +978,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       return await finish(text);
     }
     if (!pics.length && !files.some(isPdfFile)) {
-      const msg = 'Sorry, I could not read the text from that photo right now. Try again in a minute, or choose a model that can see images in Settings.';
+      const msg = usedUp ? PHOTO_USED_UP : 'Sorry, I could not read the text from that photo right now. Try again in a minute, or choose a model that can see images in Settings.';
       emit({ type: 'answer', text: msg });
       return await finish(msg);
     }
@@ -1126,7 +1131,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       // Words go out as the model writes them (Workers AI streams); the finished answer then replaces them on the page.
       const say = stream ? sayStreamer(emit) : null;
       if (say) say.proseOnly = !genui;
-      const reply = await model(messages, { ...(lang ? { lang } : {}), ...(say ? { onDelta: say } : {}), onReroute: (text) => { if (say?.sent()) { say.reset(); emit({ type: 'retry' }); } reroute(text); } });
+      const reply = await model(messages, { ...(lang ? { lang } : {}), ...(shorten ? { shorten } : {}), ...(say ? { onDelta: say } : {}), onReroute: (text) => { if (say?.sent()) { say.reset(); emit({ type: 'retry' }); } reroute(text); } });
       // A backup model answered: the page names it once, so the person knows who wrote the answer.
       const byName = reply.error ? '' : modelShown(reply.by);
       if (byName && byName !== shownModel) { shownModel = byName; emit({ type: 'model', name: byName }); }
@@ -1174,7 +1179,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
           if (results?.length) emit({ type: 'websources', query: q, results });
         }
         if (askedWeb && results?.length) {
-          const text = answerFromWeb(results);
+          const text = answerFromWeb(results, reply.error === FREE_NEARLY_GONE);
           emit({ type: 'answer', text });
           // The tab can write a better answer from these same sources, with a model inference serves (see docs/ai-via-inference.md).
           emit({ type: 'browseranswer', question: String(task).slice(0, 400), results: results.slice(0, 5).map((r) => ({ title: String(r.title).slice(0, 120), snippet: String(r.snippet || '').slice(0, 400) })) });
