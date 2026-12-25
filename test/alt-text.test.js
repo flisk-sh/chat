@@ -85,7 +85,7 @@ describe('altTextForFiles and runTask alt-text execution', () => {
         run: async (model) => {
           calls++;
           if (model === VISION_MODELS[0]) return { response: '' };
-          return { description: 'A red mug on a wooden desk.' };
+          return { response: 'A red mug on a wooden desk.' };
         },
       },
     };
@@ -98,6 +98,22 @@ describe('altTextForFiles and runTask alt-text execution', () => {
     expect(out).toBe('**a.png:** A red mug on a wooden desk.\n\n**b.png:** A red mug on a wooden desk.');
     expect(await altTextForFiles({}, files)).toBe('');
     expect(await altTextForFiles(env, [])).toBe('');
+  });
+
+  test('the backup vision model gets the photo inside a chat message, and its thinking is not shown', async () => {
+    const seen = [];
+    const env = { AI: { run: async (model, input) => {
+      if (model === VISION_MODELS[0]) throw new Error('5028: this model was deprecated');
+      seen.push({ model, input });
+      return { choices: [{ message: { content: '<think>a mug?</think>A red mug.' } }] };
+    } } };
+    const files = cleanFiles([{ name: 'a.png', type: 'image/png', content: PNG_1PX, b64: true }]);
+    expect(await altTextForFiles(env, files)).toBe('A red mug.');
+    const [text, picture] = seen[0].input.messages[0].content;
+    expect(text.text).toBe(ALT_TEXT_PROMPT);
+    expect(picture.image_url.url).toBe(`data:image/png;base64,${PNG_1PX}`);
+    expect(seen[0].input.max_tokens).toBeGreaterThan(1000);
+    expect(VISION_MODELS).not.toContain('@cf/llava-hf/llava-1.5-7b-hf'); // withdrawn by Cloudflare on 2026-11-20
   });
 
   test('runTask handles chat.alt-text without calling the text model or starting a computer', async () => {
