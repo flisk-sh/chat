@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test';
 import catalog from '../plugins/catalog.json';
-import { CONNECTORS, SOON_CONNECTORS, connectorReply, parseConnectorCommand, runLiveConnector } from '../web/src/connector-commands.js';
+import { CONNECTORS, connectorReply, parseConnectorCommand, runLiveConnector } from '../web/src/connector-commands.js';
 
 describe('connector commands', () => {
   it('every connector in the catalog answers its own voice phrases', () => {
@@ -9,7 +9,7 @@ describe('connector commands', () => {
   });
 
   it('GitHub, Linear, web search and maps are live; Slack, Drive and Notion are not connected yet', () => {
-    expect(SOON_CONNECTORS.map((p) => p.id).sort()).toEqual(['commerce', 'google-drive', 'notion', 'slack']);
+    expect(CONNECTORS.filter((p) => p.status === 'soon').map((p) => p.id).sort()).toEqual(['commerce', 'google-drive', 'notion', 'slack']);
     for (const id of ['github', 'linear', 'search', 'maps', 'weather']) expect(catalog.plugins.find((p) => p.id === id).status).toBe('ready');
     expect(parseConnectorCommand('my issues')).toMatchObject({ id: 'linear', live: true, args: { cmd: 'my-issues' } });
     expect(parseConnectorCommand('search the web for Cheap Flights')).toMatchObject({ id: 'search', live: true, args: { cmd: 'web-search', query: 'Cheap Flights' } });
