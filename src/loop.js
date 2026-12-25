@@ -389,6 +389,7 @@ export function isProbe(command) {
   if (!PROBE_START.test(c) || /[<>;&`\n]|\$\(/.test(c) || WRITES.test(c)) return false;
   return c.split('|').slice(1).every((part) => PIPE_OK.test(part));
 }
+const PARALLEL = /^\{\s*"parallel"\s*:\s*\[/;
 export function parseBatch(text) {
   const s = unwrapName(String(text ?? '').trim());
   if (takeReplyUi(s).programs.length) return null; // an answer with an interface: its braces are not actions
@@ -401,7 +402,10 @@ export function parseBatch(text) {
   } catch { /* several objects, or not a batch at all */ }
   if (!objs) {
     objs = [];
-    for (let at = start; at >= 0 && objs.length <= MAX_PARALLEL; at = s.indexOf('{', at)) {
+    // A batch whose own last brackets are missing or wrong still holds whole actions: read those.
+    const from = PARALLEL.test(s.slice(start, start + 40)) ? s.indexOf('{', start + 1) : start;
+    if (from < 0) return null;
+    for (let at = from; at >= 0 && objs.length <= MAX_PARALLEL; at = s.indexOf('{', at)) {
       const o = firstObject(s, at);
       if (!o) return null;
       try { objs.push(JSON.parse(o)); } catch { return null; }
@@ -469,6 +473,15 @@ function parseOne(text) {
     if (!a?.house) return { type: 'bad', text: s, why: 'The "house" action is not valid JSON. Send {"house": {...}} again, the whole description, as one JSON object.' };
     const spec = cleanHouse(a.house);
     return spec.error ? { type: 'bad', text: s, why: `${spec.error}. Send the "house" action again.` } : { type: 'house', spec };
+  }
+  // A batch that parseBatch refused (one action in it, a write among them, more than four, broken brackets): do its first action,
+  // the loop asks for the next. Never an answer: a person once got the raw {"parallel": [{"run": "ls ..."}]. as theirs.
+  if (start >= 0 && PARALLEL.test(s.slice(start, start + 40))) {
+    const at = s.indexOf('{', start + 1);
+    const first = at < 0 ? '' : firstObject(s, at);
+    const a = first && !PARALLEL.test(first) ? parseOne(first) : null;
+    if (a && a.type !== 'say') return a;
+    return { type: 'bad', text: s, why: 'That "parallel" reply has no action to run. Send ONE action as a JSON object, or {"say": "..."} to answer.' };
   }
   if (start >= 0 && end > start) {
     try {
@@ -563,7 +576,7 @@ function parseOne(text) {
 
 // The last guard before a person reads an answer. Cuts model plumbing out of the text: a leftover {"say": ...} wrapper (also two of
 // them, or one nested in another), other action JSON (no words in it), and tool tags. Returns { text, changed, empty }.
-const PLUMBING_START = /^\s*(?:```(?:json)?\s*)?\{\s*"(say|run|write|read|publish|worker|image|site|shop|video|system|share|search|widget)(?:"|\s*:\s*[{["])/;
+const PLUMBING_START = /^\s*(?:```(?:json)?\s*)?\{\s*"(say|run|write|read|publish|worker|image|site|shop|video|system|share|search|widget|parallel)(?:"|\s*:\s*[{["])/;
 const TOOL_BLOCK = /<\|DSML\|>[\s\S]*?<\|\/DSML\|>/gi;
 const TOOL_TAG = /<\/?(?:invoke|parameter|tool_call|function_call)[^>]*>|<\|[^|]+\|>/gi;
 const TOOL_TAGS = new RegExp(`${TOOL_BLOCK.source}|${TOOL_TAG.source}`, 'gi');
