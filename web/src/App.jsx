@@ -1,11 +1,11 @@
 import {CHIPS, LAB_CHIP} from '../../src/starter-chips.js';
 import { keepComposerFocused } from './autofocus.js';
 import { Notice } from './Notice.jsx';
-import { LANG_PAGES, LANG_SHORT, langHref } from './lang-pill.js';
-import {useState, useEffect, useRef, useCallback} from 'react';
+import { LANG_PAGES, LANG_SHORT, keepForLang, langHref, takeFromLang } from './lang-pill.js';
+import {useState, useEffect, useRef, useCallback, useLayoutEffect} from 'react';
 import {focusComposer, focusComposerEnd, AnswerBar, AnswerMenu, AskFirst, ShortcutHints, LongPill, PLACEHOLDER, frame, readSlash, useAnswerKeys, useHeldModifier} from './Modes.jsx';
 import {Tip, ExplainContext} from './Tip.jsx';
-import {ChatRow, useCompact} from './ChatRow.jsx';
+import {ChatRow, focusRow, useCompact} from './ChatRow.jsx';
 import {AnswerActions} from './AnswerActions.jsx';
 import {PendingCard} from './PendingCard.jsx';
 import {TurnOutputs} from './TurnOutputs.jsx';
@@ -21,7 +21,7 @@ import {useHotkeys} from '@astryxdesign/core/hooks';
 import {Kbd} from '@astryxdesign/core/Kbd';
 import {createStaticSource} from '@astryxdesign/core/Typeahead';
 import {TextInput} from '@astryxdesign/core/TextInput';
-import {chatLabel, groupChats, quoteText, withSaved, fitChats, cleanState, renameChat, togglePin, duplicateChat, restoreChat, publishedPageLink} from './chat-store.js';
+import {chatLabel, groupChats, quoteText, withSaved, fitChats, cleanState, renameChat, togglePin, duplicateChat, restoreChat, sortChats, publishedPageLink} from './chat-store.js';
 import {useToast} from '@astryxdesign/core/Toast';
 import {Brand} from './Brand.jsx';
 import {Oracle} from './Oracle.jsx';
@@ -32,7 +32,7 @@ import {runWithLogin, serverMsgs, loginGone, loginMessages, LOGIN_NO} from './ai
 import UiAnswer from './UiAnswer.jsx';
 import {loadOpenUI} from './openui-loader.js';
 import {hasUi, stripUi, plainAnswer, capAnswer} from '../../src/openui-text.js';
-import {buttonTurn, buttonSend, previousProgram, mergeAnswer, programAt, replaceBlock, fixable, fixRequest, programFromReply, plainChat, restoreTurns, historyBefore, typedTask} from './openui-chat.js';
+import {buttonTurn, buttonSend, previousProgram, mergeAnswer, programAt, replaceBlock, fixable, fixRequest, programFromReply, plainChat, restoreTurns, historyBefore, withLongAnswer, typedTask} from './openui-chat.js';
 import {keepPage, keptPage, pageIdOf} from './keep.js';
 import {AI_NOTICE} from './ai-notice.js';
 import {BOOT, runTask, podOk, getPod, runInBrowser, keyFor, modelFor, lsGet, orStartLogin, orFinishLogin, loadChats, saveChats, deleteChat, vaultReady, fixUi} from './api.js';
@@ -45,6 +45,7 @@ import {keepInWindow} from './embed.js';
 import {PLUGINS, PluginsDialog} from './Plugins.jsx';
 import {countPlugins} from './plugin-status.js';
 import {PlusHeader, PlusFooter, plusParts, useUsage} from './PlusMenu.jsx';
+import {withStarter} from './plus-starters.js';
 import {FaviconsDialog} from './Favicons.jsx';
 import {parseIconCommand} from './favicons.js';
 import {HeicDialog} from './Heic.jsx';
@@ -255,20 +256,21 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
         <Text>The answer was interrupted.</Text>
         <Button label="Try again" variant="secondary" size="sm" onClick={() => onAgain()} />
       </VStack></Card>}
-      {t.error && <ErrorCard t={t} onPick={onPick} />}
+      {t.error && <ErrorCard t={t} onPick={onPick} onAgain={onAgain} />}
       {t.needPod && <Card><VStack gap={2}><Text>This task needs a computer, and this browser cannot start one. Connect your own.</Text>
         <HStack gap={2}><Button label="Connect my own" variant="primary" onClick={() => onPick('connect-computer')} /></HStack></VStack></Card>}
     </>
   );
 }
 
-function ErrorCard({t, onPick}) {
+// Try again belongs to the turn that failed, also when newer turns follow it.
+function ErrorCard({t, onPick, onAgain}) {
   const choices = nextSteps(t.error.kind, onPick.free);
   const label = {'setup-key': 'Add my API key', 'choose-model': 'Choose another model', wolf: 'Use the free AI', 'change-provider': 'Change the AI', 'connect-computer': 'Connect a computer', retry: 'Try again', openrouter: 'Log in with OpenRouter, free', discord: 'Ask on Discord', 'change-model': 'Change the AI'};
   return (
     <Card role="alert"><VStack gap={2}>
       <Text weight="semibold">{t.error.message}</Text>
-      <HStack gap={2} wrap="wrap">{choices.map((c, i) => <Button key={c} label={label[c]} variant={i === 0 ? 'primary' : 'secondary'} size="sm" onClick={() => onPick(c)} />)}</HStack>
+      <HStack gap={2} wrap="wrap">{choices.map((c, i) => <Button key={c} label={label[c]} variant={i === 0 ? 'primary' : 'secondary'} size="sm" onClick={() => (c === 'retry' ? onAgain() : onPick(c))} />)}</HStack>
     </VStack></Card>
   );
 }
@@ -330,7 +332,7 @@ function useNarrow(px) {
 // The language pill: a globe and the current language, no chevron. A real <details>, so the keyboard and screen readers work
 // without script. Escape, a click outside or focus leaving closes it. A row is a link to the same page in that language (or the
 // language's home page), and keeps the choice in chat_lang. The browser language never redirects.
-function LangPill() {
+function LangPill({onLeave}) {
   const ref = useRef(null);
   const cur = document.documentElement.lang || 'en';
   const short = LANG_SHORT[cur] || cur.toUpperCase();
@@ -368,7 +370,8 @@ function LangPill() {
           const current = code === cur;
           return (
             <a key={code} href={langHref(here.path, path, here.hash)} hrefLang={code} lang={code} className="chat-lang-row" aria-current={current ? 'true' : undefined}
-              onClick={() => { try { localStorage.setItem('chat_lang', code); } catch { /* private mode: the link still switches */ } }}>
+              onClick={(e) => { try { localStorage.setItem('chat_lang', code); } catch { /* private mode: the link still switches */ }
+                if (!(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) onLeave(); }}>
               <span>{name}</span>
               {current && <span className="chat-lang-check" aria-hidden="true">✓</span>}
             </a>
@@ -379,7 +382,7 @@ function LangPill() {
   );
 }
 
-function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
+function HeaderEnd({explain, onExplain, scheme, onLook, onSettings, onLang}) {
   const {isMobile} = useAppShellMobile();
   const guest = BOOT.login && BOOT.anon;
   const signIn = !BOOT.login || BOOT.anon;
@@ -393,12 +396,13 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
       <HStack gap={1} align="center" className="chat-head-end">
         {signIn && !tiny && <Button label="Start free with GitHub" size="sm" variant="primary" href={HERO_SIGNIN} className={guest ? 'next-cta' : undefined} data-next-cta={guest ? '' : undefined} />}
         {BOOT.login && !BOOT.anon && !tiny && <Badge label={userLabel()} />}
-        <LangPill />
+        <LangPill onLeave={onLang} />
         <MoreMenu label="More: explain, look, AI model" size="sm" presentation="adaptive" alignment="end" items={[
           ...(guest ? [{label: 'You are a guest', description: wraps('Sign in with GitHub to keep your chats and get more free tasks'), isDisabled: true}, {type: 'divider'}] : []),
           ...(signIn && tiny ? [{label: 'Start free with GitHub', description: wraps('No card. Keep your chats and get more free tasks'), icon: KeyIcon, onClick: () => { location.href = HERO_SIGNIN; }}] : []),
           {label: explain ? 'Leave explain mode' : 'Explain', description: wraps('Tap anything to read what it does, without running it'), icon: QuestionMarkCircleIcon, onClick: onExplain},
-          {label: 'Look: ' + (LOOKS[scheme] || scheme), description: wraps('Tap to switch to ' + LOOKS[nextLook(scheme)]), icon: SunIcon, onClick: onLook},
+          // The words and the look are two pieces of text, because the page translates one whole piece at a time.
+          {label: <>{'Look: '}{LOOKS[scheme] || scheme}</>, description: wraps(<>{'Tap to switch to '}{LOOKS[nextLook(scheme)]}</>), icon: SunIcon, onClick: onLook},
           {type: 'divider'},
           {label: 'Settings and usage', description: wraps('Free tasks left today, your account, the AI model and keys'), icon: Cog6ToothIcon, onClick: onSettings},
         ]} />
@@ -410,7 +414,7 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings}) {
       <Tip passThrough keys={KEYS.explain} text="Explain mode: tap anything to read what it does, without running it. Needed on phones, which have no hover."><Button label={explain ? 'Leave explain mode' : 'Explain'} variant={explain ? 'primary' : 'ghost'} size="sm" isIconOnly={!explain} icon={<Icon icon={QuestionMarkCircleIcon} size="sm" />} onClick={onExplain} /></Tip>
       <Tip title="Look of the page" keys={KEYS.look} text="Look: tap to switch between Earth, light, dark and the same as your phone."><Button label={'Look of the page: ' + scheme} variant="ghost" size="sm" isIconOnly icon={<Icon icon={SunIcon} size="sm" />} onClick={onLook} /></Tip>
       <Tip title="Settings and usage" scene="model" keys={KEYS.settings} text="See how many free tasks you have left today, and choose the AI or add your own keys."><Button label="Settings and usage" variant="ghost" size="sm" isIconOnly icon={<Icon icon={Cog6ToothIcon} size="sm" />} onClick={onSettings} /></Tip>
-      <LangPill />
+      <LangPill onLeave={onLang} />
       {BOOT.login ? <Tip text="Free tasks run on the free AI. The count resets every day."><span hidden={guest}><Badge label={userLabel()} /></span></Tip> : <Button label="Start free with GitHub" size="sm" variant="primary" href={HERO_SIGNIN} />}
       {BOOT.anon && <Tip text="No card. Sign in with GitHub to keep your chats and get more free tasks."><Button label="Start free with GitHub" size="sm" variant="primary" className="next-cta" data-next-cta="" href={HERO_SIGNIN} /></Tip>}
     </HStack>
@@ -596,7 +600,7 @@ export function createChatRunner(deps) {
       setTurns((all) => { const c = all.slice(); if (!c[idx] || c[idx].task !== task) return all; c[idx] = {...c[idx], task, files: sendFiles.map((f) => f.name), t}; return c; });
     };
     // A new message answers an open shop question by itself (typed 'preview', 'yes'): the old buttons go away.
-    setTurns((all) => (opts.reuse ? all.map((x, i) => (i === idx && x.task === task ? {...x, ...meta, ...(sel.runner ? {own: true} : {}), ui: undefined, fixed: false} : x)) : [...all.map((x) => (x.t && x.t.shopAsk ? {...x, t: {...x.t, shopAsk: null}} : x)), {task, files: sendFiles.map((f) => f.name), t, ...meta, ...(sel.runner ? {own: true} : {})}]));
+    setTurns((all) => (opts.reuse ? all.map((x, i) => (i === idx && x.task === task ? {...x, ...meta, ...(sel.runner ? {own: true} : {}), ui: undefined, fixed: false, ...(x.long?.switched ? {long: undefined} : {})} : x)) : [...all.map((x) => (x.t && x.t.shopAsk ? {...x, t: {...x.t, shopAsk: null}} : x)), {task, files: sendFiles.map((f) => f.name), t, ...meta, ...(sel.runner ? {own: true} : {})}]));
     setLimit(null); setRunAt(idx); setBusy(true);
     ctl.current = ac;
     const pending = pendingTurn = opts.reuse ? null : {
@@ -630,6 +634,7 @@ export function createChatRunner(deps) {
     unlist();
     if (isStale()) return;
     if (res.status === -1 || t.error) halt();
+    if (res.status === -1) return; // the turn already says that Chat could not be reached
     if (res.status === 401) {
       // Keep the task (and its files) so it runs on its own once the visitor is back from GitHub sign-in, as on /classic.
       // Plain text we read back into the composer: control characters are dropped first, so only text lands in storage.
@@ -766,7 +771,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [setOpen, setSetOpen] = useState(() => /^\/(settings|reviews)$/.test(location.pathname));
   const [setSec, setSetSec] = useState(() => { const q = new URLSearchParams(location.search), h = location.hash.slice(1); return location.pathname === '/reviews' && !q.get('ok') && !h ? 'github' : q.get('ok') ? 'ai' : settingsSection(h === 'account' ? 'profile' : h || q.get('section')); });
   const openSettings = (sec) => { if (sec) setSetSec(sec); setSetOpen(true); };
-  const closeSettings = () => { setSetOpen(false); if (/^\/(settings|reviews)$/.test(location.pathname)) { try { history.replaceState(null, '', '/'); } catch (_) {} } };
+  // On a phone the More sheet that opened Settings is gone by now, so focus would fall to the page: give it to the More button.
+  const closeSettings = () => { setSetOpen(false); setTimeout(() => { if (document.activeElement === document.body) document.querySelector('.chat-head-end > button:last-of-type')?.focus({preventScroll: true}); }, 0); if (/^\/(settings|reviews)$/.test(location.pathname)) { try { history.replaceState(null, '', '/'); } catch (_) {} } };
   // The settings dialog (outside React) asks for the AI picker with this event.
   useEffect(() => { const open = () => setMdlOpen(true); window.addEventListener('flisk:model', open); return () => window.removeEventListener('flisk:model', open); }, []);
   const [pcOpen, setPcOpen] = useState(false);
@@ -787,6 +793,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [files, updateFiles] = useState([]);
   const currentFiles = useRef([]);
   const attachmentQueue = useRef(Promise.resolve());
+  const [reading, setReading] = useState(0); // picks still being read or made smaller
+  const [heldSend, setHeldSend] = useState(null); // {chat, had}: a message sent while its files were still being read
   const setFiles = (next) => {
     currentFiles.current = next;
     updateFiles(next);
@@ -798,6 +806,13 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [plugTab, setPlugTab] = useState('all');
   const [plusOpen, setPlusOpen] = useState(false);
   const plusUsage = useUsage(plusOpen);
+  const plusPress = useRef(null); // the last press on + itself: {t, x, y}
+  // The second tap of a double tap on + lands on whatever the opening menu put under the finger (it started Voice talk), so it does nothing.
+  const dropDoubleTap = (e) => {
+    const p = plusPress.current;
+    if (!e.target.closest('dialog,[popover]')) plusPress.current = {t: Date.now(), x: e.clientX, y: e.clientY};
+    else if (e.detail && p && Date.now() - p.t < 400 && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 30) { e.preventDefault(); e.stopPropagation(); }
+  };
   const plusCompact = useCompact();
   const [iconsOpen, setIconsOpen] = useState(false);
   const [iconsFile, setIconsFile] = useState(null);
@@ -896,6 +911,13 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const toast = useToast();
   // The phone chat drawer. Declared before the runner below, which takes setNavOpen at render time (TDZ otherwise: blank page).
   const [navOpen, setNavOpen] = useState(false);
+  // A phone turned sideways is wide enough for the sidebar, so the drawer goes away. Forget it, or it opens by itself when the phone turns back.
+  useEffect(() => {
+    const wide = matchMedia('(min-width: 768px)'); // AppShell's own breakpoint, md
+    const shut = () => { if (wide.matches) setNavOpen(false); };
+    wide.addEventListener('change', shut);
+    return () => wide.removeEventListener('change', shut);
+  }, []);
   const runnerRef = useRef(null);
   const stateRef = useRef(null);
   const persist = useCallback((id) => runnerRef.current.persist(id), []);
@@ -932,17 +954,16 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       .then(async (res) => {
         const answer = await runnerRef.current.settle(shownText(lt), previousProgram(payload.history));
         if (answer !== shownText(lt)) lt = {...lt, answer};
-        if (!ac.signal.aborted) putL(lt, (res.status && res.status !== 200) || (res.cut && lt.answer === null) ? 'error' : 'done', res.status === 429 ? limitInfo(res.body, payload.task) : undefined);
+        if (!ac.signal.aborted) putL(lt, (res.status && res.status !== 200) || lt.error || (lt.answer === null && (res.cut || lt.needPod)) ? 'error' : 'done', res.status === 429 ? limitInfo(res.body, payload.task) : undefined);
       })
       .catch(() => { if (!ac.signal.aborted) putL(lt, 'error'); });
   }, []);
   const switchLong = (i) => {
     setTurns((all) => { const c = all.slice(); const x = c[i]; if (x && x.long && x.long.state === 'done') c[i] = {...x, t: x.long.t, ui: undefined, long: {...x.long, switched: true}}; return c; });
-    const x = turns[i], reply = x && x.long ? shownText(x.long.t) : '';
-    if (reply && i === turns.length - 1 && hist.current.length && hist.current[hist.current.length - 1].role === 'assistant') {
-      const {ui: _old, uid: _uid, ...last} = hist.current[hist.current.length - 1];
-      hist.current[hist.current.length - 1] = {...last, content: capAnswer(reply), ...(hasUi(reply) && x.uid ? {uid: x.uid} : {})};
-    }
+    const x = turns[i], reply = x && x.long ? shownText(x.long.t) : '', page = x && x.long ? publishedPageLink(x.long.t.link) : '';
+    if (!reply && !page) return;
+    hist.current = withLongAnswer(hist.current, turns, i, reply ? {role: 'assistant', content: capAnswer(reply), ...(hasUi(reply) && x.uid ? {uid: x.uid} : {})} : null, page);
+    persist(chatIdRef.current);
   };
   stateRef.current = {busy, mode, turns, value, files, picked, sel, startLong, roll, aiBlock};
   runnerRef.current ||= createChatRunner({
@@ -954,18 +975,30 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
 
   // The answer to chat's question before a shop is built. The shop is made on the server from the spec chat showed (never from the
   // page's own words), already attached to a public store, or as a preview. The link goes into the chat history so chat does not ask again.
-  const shopMade = (turn, r) => {
+  // Added to the answer that asked about the store: a reopened chat shows one answer for each question.
+  const withShopLink = (c, url) => {
+    const at = c.msgs.findLastIndex((m) => m.role === 'assistant'), link = 'Your shop: ' + url;
+    return {...c, msgs: at < 0 ? [...c.msgs, {role: 'assistant', content: link}] : c.msgs.map((m, i) => (i === at ? {...m, content: m.content + '\n\n' + link} : m))};
+  };
+  const shopMade = (turn, r, chat) => {
     setShopMake(null);
+    // The person went to another chat meanwhile: the link belongs to the chat that asked for it, never to the open one.
+    if (chat !== chatIdRef.current) {
+      storeEdit({id: chat}, (all) => all.map((c) => (c.id === chat ? withShopLink(c, r.url) : c)));
+      void roll();
+      return;
+    }
     setTurns((all) => all.map((x, i) => (i === turn ? {...x, t: {...x.t, shopAsk: null, answer: '', link: r.url, shopMade: r.source}} : x)));
     hist.current.push({role: 'assistant', content: 'Your shop: ' + r.url});
     persist(chatIdRef.current); void roll();
   };
   const shopAnswer = async (turn, spec, how) => {
-    if (how === 'connect') { setShopMake({turn, spec}); return; }
+    const chat = chatIdRef.current;
+    if (how === 'connect') { setShopMake({turn, spec, chat}); return; }
     setShopBusy(true);
     const r = await createShop(spec, null);
     setShopBusy(false);
-    if (r.ok) shopMade(turn, r); else setNotice(r.error);
+    if (r.ok) shopMade(turn, r, chat); else setNotice(r.error);
   };
 
   const [dictating, setDictating] = useState(false);
@@ -1136,7 +1169,11 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (!navigator.mediaDevices || !window.MediaRecorder) { setNotice('This browser cannot record. Try Chrome, Safari, Edge or Firefox.'); return; }
     if (!rdr.isSpeaking()) rdr.unlock();
     let stream;
-    try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); } catch (e) { setNotice('The microphone is blocked. Allow it for this site and try again.'); return; }
+    // Taken before the browser asks for the microphone: a second press while it asks must not start a second recording nobody can stop.
+    dict.current = {stop: () => {}};
+    try { stream = await navigator.mediaDevices.getUserMedia({audio: {echoCancellation: true, noiseSuppression: true}}); }
+    catch (e) { setNotice(e?.name === 'NotFoundError' ? 'No microphone found on this device.' : 'The microphone is blocked. Allow it for this site and try again.'); return; }
+    finally { dict.current = null; }
     const chunks = [];
     const r = new MediaRecorder(stream);
     const timer = setTimeout(() => { if (r.state !== 'inactive') r.stop(); }, 120000);
@@ -1163,7 +1200,11 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
         else if (text && toReadAloud(text)) { /* readResult sets notice */ }
         else if (text && toChatPlugin(text, filesRef.current, {fromVoice: true})) {}
         else if (vc) runVoiceCommand(vc);
-        else if (text) setValue((v) => (v ? v + ' ' : '') + text);
+        else if (text) {
+          setValue((v) => (v ? v + ' ' : '') + text);
+          // The Stop button is gone, so what is typed next goes after the words. A phone keeps its keyboard shut.
+          if (!touch && (document.activeElement === document.body || document.activeElement?.closest('.one-row'))) focusComposerEnd();
+        }
         else setNotice('I did not catch that. Try again.');
       } catch (e) { setNotice(String(e.message || e).slice(0, 160)); }
     };
@@ -1182,11 +1223,20 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   };
 
   // A photo of homework is called by its place: IMG_2043.jpeg says nothing and leaves room for two of ten.
-  const fileTokens = (pages) => files.map((f, i) => <Tip key={f.name + i} title="Attached file" scene="attach" text={'Sent with your message: ' + f.name + '.'}><span><Token label={pages && isPage(f) ? pageName(i + 1) : f.name} onRemove={() => { setFiles(currentFiles.current.filter((_, j) => j !== i)); setTimeout(focusComposer, 0); }} /></span></Tip>);
+  const fileTokens = (pages) => files.map((f, i) => <Tip key={f.name + i} title="Attached file" scene="attach" text={'Sent with your message: ' + f.name + '.'}><span className="file-chip"><Token label={pages && isPage(f) ? pageName(i + 1) : f.name} onRemove={() => { setFiles(currentFiles.current.filter((_, j) => j !== i)); setTimeout(focusComposer, 0); }} /></span></Tip>);
 
+  // Send and Stop are one button. A press right after it changed was meant for the button before: the second half of a double press
+  // stopped the answer just asked for, or sent the draft of somebody who only wanted to stop.
+  const changedAt = useRef(-Infinity);
+  const wasBusy = useRef(busy);
+  useLayoutEffect(() => { if (wasBusy.current !== busy) { wasBusy.current = busy; changedAt.current = performance.now(); } }, [busy]);
+  const skipLatePress = (e) => { if (e.target.closest?.('.astryx-chat-send-button') && e.timeStamp - changedAt.current < 500) e.stopPropagation(); };
   const submit = async (text) => {
     let task = (text || '').trim();
     if (!task && !files.length) return;
+    // A big photo takes a few seconds to be made smaller. The message waits for it in the box; it used to go without the photo.
+    // The composer empties the box after this call, so the words are put back a moment later.
+    if (reading) { setHeldSend({chat: chatIdRef.current, had: files.length}); queueMicrotask(() => setValue(text)); return; }
     if (toHeic(task, files)) { setValue(''); return; }
     if (toSignPdf(task, files)) { setValue(''); return; }
     if (toIcons(task, files)) { setValue(''); return; }
@@ -1213,9 +1263,25 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (slash) setAnswer(slash.answer);
     if (!words && !files.length) { setValue(''); return; }
     const fs = files; setValue(''); setFiles([]);
-    if (picked1 === 'ask') { setAsking({task: words, files: fs}); return; }
+    if (picked1 === 'ask') {
+      // A second message while the questions are open adds to the waiting task; it must not replace it.
+      const had = asking || {task: '', files: []};
+      const {take, left, rejected} = planAttach(had.files, fs);
+      const note = attachNotice({kept: take.map((f) => f.name), left, rejected});
+      if (note) setNotice(note);
+      setAsking({task: [had.task, words].filter(Boolean).join('\n\n'), files: [...had.files, ...take]});
+      return;
+    }
     run(words, {files: fs, send: picked1 === 'long' ? undefined : frame(words, picked1), fast: picked1 === 'fast', long: picked1 === 'long'}).catch(() => {});
   };
+  useEffect(() => {
+    if (!heldSend || reading) return;
+    setHeldSend(null);
+    // Nothing was attached (the notice says why) or the person went on: the words stay in the box.
+    if (heldSend.chat !== chatIdRef.current || files.length <= heldSend.had || busy || !value.trim()) return;
+    setValue('');
+    void submit(value);
+  }, [heldSend, reading]);
   const startAsked = (answers) => { const a = asking; setAsking(null); if (a) run(a.task, {files: a.files, send: frame(a.task, 'ask', answers)}).catch(() => {}); };
   const skipAsked = () => startAsked([]);
 
@@ -1230,25 +1296,42 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   pick.free = sel.free;
 
   const newChat = () => { setAsking(null); return runnerRef.current.newChat(); };
+  // The button and its shortcut also put the cursor in the message box, so paste and Enter work at once. A phone would open its keyboard.
+  const startNewChat = () => { newChat(); if (!touch) focusComposerEnd(); };
+  // The stored list, plus the open chat while its first answer runs: that one is not stored yet (#587).
+  const showChats = (next) => {
+    const id = chatIdRef.current;
+    setChats((shownNow) => {
+      const live = next.some((c) => c.id === id) ? null : shownNow.find((c) => c.id === id);
+      return (live ? sortChats([live, ...next]) : next).slice(0, 30);
+    });
+  };
   // Delete one past chat from this browser (#355). Deleting the open chat starts a new one.
   // No confirm box: the chat goes at once and a toast offers Undo for a few seconds.
   const dropChat = (c) => {
     const before = loadChats();
     const at = before.findIndex((x) => x.id === c.id);
-    setChats(deleteChat(c.id));
+    const left = deleteChat(c.id);
     if (c.id === chatId) newChat();
+    showChats(left);
+    // The open drawer of a phone makes the rest of the page inert, so Undo could be seen there but not pressed.
+    setNavOpen(false);
+    if (!phone) { const i = flat.findIndex((x) => x.id === c.id); focusRow((flat[i + 1] || flat[i - 1])?.id); }
     toast({body: 'Deleted "' + chatLabel(c) + '"', autoHideDuration: 8000, uniqueID: 'del-' + c.id,
-      endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => { const back = restoreChat(loadChats(), before[at] || c, at); saveChats(back); setChats(back.slice(0, 30)); }} />});
+      endContent: <Button label="Undo" size="sm" variant="ghost" onClick={() => { const back = restoreChat(loadChats(), before[at] || c, at); saveChats(back); showChats(back); }} />});
   };
-  const storeEdit = (fn) => { const next = fn(loadChats()); saveChats(next); setChats(next.slice(0, 30)); };
-  const renameOne = (c, name) => storeEdit((l) => renameChat(l, c.id, name));
-  const pinOne = (c) => storeEdit((l) => togglePin(l, c.id));
-  const dupOne = (c) => { const before = loadChats(), next = duplicateChat(before, c.id); if (saveChats(next)) markOwned(before, next); setChats(next.slice(0, 30)); toast({body: 'Duplicated "' + chatLabel(c) + '"'}); };
+  // Naming or pinning a chat whose first answer still runs stores it first: until then it is only in the list on screen.
+  const storeEdit = (c, fn) => { if (c.id === chatIdRef.current) runnerRef.current.saveOnLeave(); const next = fn(loadChats()); saveChats(next); showChats(next); };
+  const renameOne = (c, name) => storeEdit(c, (l) => renameChat(l, c.id, name));
+  const pinOne = (c) => { storeEdit(c, (l) => togglePin(l, c.id)); focusRow(c.id); };
+  const dupOne = (c) => { const before = loadChats(), next = duplicateChat(before, c.id); if (saveChats(next)) markOwned(before, next); showChats(next); toast({body: 'Duplicated "' + chatLabel(c) + '"'}); };
   const chatUrl = (c) => location.origin + location.pathname + '#chat=' + encodeURIComponent(c.id);
   const linkOne = (c) => { void copy(chatUrl(c)); toast({body: 'Link copied. It opens this chat in this browser.'}); };
   const tabOne = (c) => { window.open(chatUrl(c), '_blank', 'noopener'); };
   const openChat = (c) => { newChat(); const back = restoreTurns(c.msgs, newTurn, newId); hist.current = back.msgs; memo.current = {text: c.memo || '', n: c.memoN || 0, busy: false}; chatIdRef.current = c.id; setChatId(c.id);
     setTurns(back.turns); };
+  // The chat that is already open stays as it is: opening it again would stop its running answer.
+  const openRow = (c) => { if (c.id === chatIdRef.current) setNavOpen(false); else openChat(c); };
   useEffect(() => {
     const out = () => {
       const id = runnerRef.current.saveOnLeave();
@@ -1264,10 +1347,12 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       sessionStorage.removeItem(INTERRUPTED_CHAT);
     } catch { /* storage blocked */ }
     const m = /^#chat=(.+)$/.exec(location.hash);
-    const id = m ? decodeURIComponent(m[1]) : interrupted;
-    if (!id) return;
-    const c = loadChats().find((x) => x.id === id);
+    const moved = takeFromLang();
+    const id = moved ? moved.chat : m ? decodeURIComponent(m[1]) : interrupted;
+    const c = id && loadChats().find((x) => x.id === id);
     if (c) openChat(c);
+    if (moved?.text) setValue(moved.text);
+    if (moved?.files.length) setFiles(moved.files);
   }, []);
 
   // Back from OpenRouter login: the key is saved, so run the task the visitor had typed.
@@ -1289,6 +1374,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const attach = (list) => {
     const chosen = Array.from(list);
     const at = chatIdRef.current;
+    setReading((n) => n + 1);
     attachmentQueue.current = attachmentQueue.current.then(async () => {
       if (at !== chatIdRef.current) return;
       const picked = await shrinkPicked(currentFiles.current, chosen, MAX_FILES); // big photos are made smaller first (docs/adr/0008)
@@ -1305,7 +1391,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       if (got.length) setFiles([...currentFiles.current, ...got]);
     }).catch(() => {
       if (at === chatIdRef.current) setNotice('Could not read the selected files.');
-    });
+    }).finally(() => setReading((n) => n - 1));
   };
   // A guest (most visitors) sees what they get and three things to ask for, not six category names (the 74% bounce of 2026-11-22).
   const guestHome = !!BOOT.login && !!BOOT.anon;
@@ -1322,21 +1408,30 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   // Search is an inline box, not a browser prompt: it opens with the button or the key and closes with Esc.
   const [searching, setSearching] = useState(false);
   const searchOpen = searching || !!filter;
-  useEffect(() => { if (searching) setTimeout(() => { const el = document.querySelector('.chat-search input'); if (el) el.focus(); }, 0); }, [searching]);
+  // Counts every opening: a search that was still open when the sidebar closed needs the focus again too, or the word goes to the message box.
+  const [searchAsked, setSearchAsked] = useState(0);
+  useEffect(() => { if (searchAsked) setTimeout(() => { const el = document.querySelector('.chat-search input'); if (el) el.focus(); }, 0); }, [searchAsked]);
   // The sidebar can be closed to a narrow strip. Search needs room, so it opens the sidebar again.
   const [railShut, setRailShut] = useState(false);
-  const toggleSearch = () => { if (railShut) { setRailShut(false); setSearching(true); } else if (searchOpen) { setSearching(false); setFilter(''); } else setSearching(true); };
+  // Under 768px (the breakpoint of AppShell) the sidebar is the drawer, so the key opens the drawer first.
+  const inDrawer = useNarrow(767);
+  const toggleSearch = () => {
+    const hidden = inDrawer ? !navOpen : railShut;
+    if (searchOpen && !hidden) { setSearching(false); setFilter(''); return; }
+    if (inDrawer) setNavOpen(true); else setRailShut(false);
+    setSearching(true); setSearchAsked((n) => n + 1);
+  };
   const curChat = chats.find((c) => c.id === chatId);
   const goChat = (d) => {
     if (!flat.length) return;
     const at = flat.findIndex((c) => c.id === chatId);
-    openChat(flat[Math.max(0, Math.min(flat.length - 1, (at < 0 ? (d > 0 ? -1 : flat.length) : at) + d))]);
+    openRow(flat[Math.max(0, Math.min(flat.length - 1, (at < 0 ? (d > 0 ? -1 : flat.length) : at) + d))]);
   };
   const lastText = () => { const x = turns[turns.length - 1]; return x && x.t ? plainAnswer(shownText(x.t)) : ''; };
   // One place for every shortcut (keymap.js). ⌘ or Ctrl chords also work while typing in the box; plain Alt+arrows and
   // the delete chord do not, so they never eat text editing.
   useHotkeys([
-    {keys: KEYS.newChat, allowInInputs: true, onPress: newChat},
+    {keys: KEYS.newChat, allowInInputs: true, onPress: startNewChat},
     {keys: KEYS.search, allowInInputs: true, onPress: toggleSearch},
     {keys: KEYS.prevChat, onPress: () => goChat(-1)},
     {keys: KEYS.nextChat, onPress: () => goChat(1)},
@@ -1371,9 +1466,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const sideNav = (shut) => (
         <SideNav collapsible={{isCollapsed: shut, onCollapsedChange: setRailShut}}
           header={shut ? <Brand name="wolf" size={28} /> : <HStack gap={2} align="center"><Brand name="wolf" size={28} /><Text type="emphasized">Flisk Chat</Text></HStack>}
-          topContent={<VStack gap={2} hAlign={shut ? 'center' : undefined}><Tip title="New chat" scene="model" keys={KEYS.newChat} text="Start a fresh chat. Your old chats stay in the list."><Button label="New chat" variant="secondary" icon={<Icon icon={PlusIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || compact ? undefined : <Kbd keys={KEYS.newChat} />} onClick={newChat} /></Tip>
-            <Tip text="Find an older chat by a word you remember." keys={KEYS.search}><Button label={searchOpen && !shut ? 'Close search' : 'Search your chats'} variant="ghost" icon={<Icon icon={MagnifyingGlassIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || searchOpen || compact ? undefined : <Kbd keys={KEYS.search} />} onClick={toggleSearch} /></Tip>
-            {searchOpen && !shut && <div className="chat-search" role="search" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); toggleSearch(); } }}><TextInput label="Search your chats" isLabelHidden size="sm" autoFocus value={filter} onChange={setFilter} placeholder="Type a word. Esc closes." /></div>}</VStack>}
+          topContent={<VStack gap={2} hAlign={shut ? 'center' : undefined}><Tip title="New chat" scene="model" keys={KEYS.newChat} text="Start a fresh chat. Your old chats stay in the list."><Button label="New chat" className="new-chat" variant="secondary" icon={<Icon icon={PlusIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || compact ? undefined : <Kbd keys={KEYS.newChat} />} onClick={startNewChat} /></Tip>
+            <Tip text="Find an older chat by a word you remember." keys={KEYS.search}><Button className="chat-search-button" label={searchOpen && !shut ? 'Close search' : 'Search your chats'} variant="ghost" icon={<Icon icon={MagnifyingGlassIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || searchOpen || compact ? undefined : <Kbd keys={KEYS.search} />} onClick={toggleSearch} /></Tip>
+            {searchOpen && !shut && <div className="chat-search" role="search" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); toggleSearch(); } }}><TextInput label="Search your chats" isLabelHidden size="sm" autoFocus value={filter} onChange={setFilter} placeholder={compact ? 'Search your chats' : 'Type a word. Esc closes.'} /></div>}</VStack>}
           footer={
             <HStack gap={2} align="center" justify={shut ? 'center' : 'space-between'} style={{width: '100%'}}>
               <HStack gap={2} align="center">
@@ -1386,7 +1481,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
           {!shut && <>
           {groups.map((g) => (
             <SideNavSection key={g.id} title={g.title}>
-              {g.chats.map((c) => <ChatRow key={c.id} chat={c} selected={c.id === chatId} nameMatch={!!nameQuery && String(c.name || '').toLowerCase().includes(nameQuery)} onOpen={openChat} onRename={renameOne} onPin={pinOne} onDuplicate={dupOne} onDelete={dropChat} onCopyLink={linkOne} onNewTab={tabOne} />)}
+              {g.chats.map((c) => <ChatRow key={c.id} chat={c} selected={c.id === chatId} nameMatch={!!nameQuery && String(c.name || '').toLowerCase().includes(nameQuery)} onOpen={openRow} onRename={renameOne} onPin={pinOne} onDuplicate={dupOne} onDelete={dropChat} onCopyLink={linkOne} onNewTab={tabOne} />)}
             </SideNavSection>
           ))}
           <SideNavSection title={shown.length ? undefined : 'Your chats'}>
@@ -1434,7 +1529,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
         void attach(e.clipboardData.files);
       }}>
     {fileDrag && <div className="file-drop-preview" aria-hidden="true">Drop files to attach</div>}
-    {explain && <div className="caption" role="status">{caption || 'Explain mode: tap any dashed control to read what it does. Nothing will run.'}</div>}
+    {explain && <div className="caption explain-note" role="status">{caption || 'Explain mode: tap any dashed control to read what it does. Nothing will run.'}</div>}
     {notice && <Notice key={notice} onClose={() => { readerRef.current?.stop(); setNotice(''); }}>{notice}</Notice>}
     {voiceNote && <div className="caption voice-note" role="status">Tap anywhere to start talking</div>}
     <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="turn-status">{asking ? 'A few quick questions: ' + asking.task : liveText(turns, busy)}</div>
@@ -1446,7 +1541,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       topNav={BOOT.embed ? undefined : 
       <HStack gap={2} align="center" justify="space-between" wrap="wrap" className="chat-head" style={{padding: 'var(--spacing-2) var(--spacing-3)'}}>
         <HStack gap={1} align="center"><MobileNavToggle /></HStack>
-        <HeaderEnd explain={explain} onExplain={() => { setExplain((e) => !e); setCaption(''); }} scheme={scheme} onLook={() => setScheme(nextLook(scheme))} onSettings={() => openSettings('usage')} />
+        <HeaderEnd explain={explain} onExplain={() => { setExplain((e) => !e); setCaption(''); }} scheme={scheme} onLook={() => setScheme(nextLook(scheme))} onSettings={() => openSettings('usage')} onLang={() => keepForLang({chat: chatIdRef.current, text: value, files})} />
       </HStack>
       }
       sideNav={BOOT.embed ? undefined : side}>
@@ -1454,7 +1549,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       <div className={'earth-content' + (turns.length || asking || limit ? '' : ' empty') + (HOMEWORK_ON && files.some(isPage) ? ' has-pages' : '')} style={{display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, flex: 1, minWidth: 0}}>
       <ChatLayout style={{flex: 1, minHeight: 0}} density="spacious"
         composer={<>
-          <ChatComposer className="one-row" drawer={asking ? <ChatComposerDrawer label="Questions"><AskFirst task={asking.task} onDone={startAsked} onSkip={skipAsked} /></ChatComposerDrawer>
+          <ChatComposer className="one-row" onClickCapture={skipLatePress} drawer={asking ? <ChatComposerDrawer label="Questions"><AskFirst task={asking.task} onDone={startAsked} onSkip={skipAsked} /></ChatComposerDrawer>
               : palette ? <ChatComposerDrawer label="Commands"><AnswerMenu onClose={closePalette} onPick={setAnswer} actions={[
             {id: 'new', label: 'New chat', run: newChat},
             {id: 'plugins', label: 'Plugins', run: () => setPlugOpen(true)},
@@ -1480,11 +1575,11 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                   {kind: 'talk', label: 'Voice talk', text: 'Talk out loud with the Flisk Oracle.'},
                   {kind: 'attach', label: 'Attach files', text: 'Drop up to 10 files, 5 MB in all.'},
                   {kind: 'computers', label: 'Choose computers', text: 'Pick which of your computers may run it.'},
-                  {kind: 'model', label: 'Choose AI model', text: 'Use the free AI, or use your own key.'}]}><span><DropdownMenu
+                  {kind: 'model', label: 'Choose AI model', text: 'Use the free AI, or use your own key.'}]}><span onClickCapture={dropDoubleTap}><DropdownMenu
                   button={{label: 'More: model, computers, voice, attach', variant: 'ghost', size: 'sm', isIconOnly: true, icon: <Icon icon={PlusIcon} size="sm" />}}
                   isMenuOpen={plusOpen} onOpenChange={setPlusOpen} menuWidth={380} menuMaxHeight={640} presentation="adaptive"
                   {...plusParts(plusCompact,
-                    <PlusHeader usage={plusUsage} named={!!BOOT.login && !BOOT.anon} onAsk={(t) => { setPlusOpen(false); setValue(t); focusComposerEnd(); }} onPick={(t) => { setPlusOpen(false); if (t.id === 'talk') setTalk(true); else if (t.id === 'computer') setPcOpen(true); else { setValue(t.ask); setTimeout(focusComposer, 0); } }} />,
+                    <PlusHeader usage={plusUsage} named={!!BOOT.login && !BOOT.anon} onAsk={(t) => { setPlusOpen(false); setValue((v) => withStarter(t, v)); focusComposerEnd(); }} onPick={(t) => { setPlusOpen(false); if (t.id === 'talk') setTalk(true); else if (t.id === 'computer') setPcOpen(true); else { setValue((v) => withStarter(t.ask, v)); focusComposerEnd(); } }} />,
                     <PlusFooter free={brandOf(sel.provider) === 'wolf'} onDictate={() => { setPlusOpen(false); dictate().catch(() => {}); }} onComputers={() => { setPlusOpen(false); setPcOpen(true); }} onModel={() => { setPlusOpen(false); setMdlOpen(true); }} />)}
                   items={[
                     {label: 'Attach files', description: <span>Up to 10 files, 5 MB in all</span>, icon: PaperClipIcon, endContent: kd(KEYS.attach, <Demo kind="attach" />), onClick: () => fileIn.current && fileIn.current.click()},
@@ -1492,13 +1587,13 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                     {label: 'Connectors', description: <span>GitHub, Linear, web search, maps and more</span>, icon: LinkIcon, onClick: () => { setPlugTab('connect'); setPlugOpen(true); }},
                   ]} /></span></Tip>
                 {!(HOMEWORK_ON && files.some(isPage)) && fileTokens(false)}
-                {dictating && <Tip title="Listening" scene="dictate" text="Stops listening and writes what you said into the box."><span><Button label="Stop and write what I said" variant="primary" size="sm" icon={<Icon icon={MicrophoneIcon} size="sm" />} onClick={dictate} /></span></Tip>}
+                {dictating && <Tip title="Listening" scene="dictate" text="Stops listening and writes what you said into the box."><span className="dictate-stop"><Button label="Stop and write what I said" variant="primary" size="sm" icon={<Icon icon={MicrophoneIcon} size="sm" />} onClick={dictate} /></span></Tip>}
               </HStack>
             }
             footerActions={
               <HStack gap={1} align="center" wrap="wrap">
                 <AnswerBar value={answer} onChange={setAnswer} />
-                {brandOf(sel.provider) !== 'wolf' && <Tip brand={brandOf(sel.provider)} keys={KEYS.model} title="Which AI answers" scene="model" text={sel.runner ? 'Which AI answers: your own ' + sel.providerName + ' account.' : 'Which AI answers. The free AI costs nothing; your own key is sent per request and never stored.'} more="Tap to switch, paste your key, or pick a model. Claude and OpenAI use your own key, so you pay them directly."><span><Button label={sel.name} variant="ghost" size="sm" icon={<Brand name={brandOf(sel.provider)} />} onClick={() => setMdlOpen(true)} /></span></Tip>}
+                {brandOf(sel.provider) !== 'wolf' && <Tip brand={brandOf(sel.provider)} keys={KEYS.model} title="Which AI answers" scene="model" text={sel.runner ? 'Which AI answers: your own ' + sel.providerName + ' account.' : 'Which AI answers. The free AI costs nothing; your own key is sent per request and never stored.'} more="Tap to switch, paste your key, or pick a model. Claude and OpenAI use your own key, so you pay them directly."><span className="model-chip"><Button label={sel.name} variant="ghost" size="sm" icon={<Brand name={brandOf(sel.provider)} />} onClick={() => setMdlOpen(true)} /></span></Tip>}
                 {picked.length > 0 && <Tip brand="fleet" title="Where your app runs" scene="computers" text="Where your app runs. Fleet picks the cheapest of your connected computers." more="Tap to connect Daytona, Upstash, E2B or Isorun with a key."><span><Button label={pcLabel} variant="ghost" size="sm" icon={<Brand name={picked[0] || 'fleet'} />} onClick={() => setPcOpen(true)} /></span></Tip>}
               </HStack>
             }
@@ -1517,7 +1612,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
               {(BOOT.embed ? hints.length > 0 : !HOMEWORK_TRY) && <ChatMessageBubble variant="ghost"><HStack className="chips" gap={2} wrap="wrap">
                 {BOOT.embed
                   ? hints.map((h) => <Button key={h} label={h} variant="secondary" size="sm" onClick={() => setValue(h)} />)
-                  : starters.map((c) => <Tip key={c.label || c.id} title={c.label} brand="flisk" text={'Tap to try: ' + (c.prompt || c.label)} more="Flisk does the work and shows you the result in this chat."><Button label={c.label} variant="secondary" size="sm" onClick={() => setValue((c.translate && window.__t?.(c.prompt)) || c.prompt || c.label)} /></Tip>)}
+                  : starters.map((c) => <Tip key={c.label || c.id} title={c.label} brand="flisk" text={'Tap to try: ' + (c.prompt || c.label)} more="Flisk does the work and shows you the result in this chat."><Button label={c.label} variant="secondary" size="sm" onClick={() => { setValue((c.translate && window.__t?.(c.prompt)) || c.prompt || c.label); if (!touch) focusComposerEnd(); }} /></Tip>)}
               </HStack></ChatMessageBubble>}
             </ChatMessage>
           )}
@@ -1532,7 +1627,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                     onState: (n, state) => runnerRef.current.saveState(x.uid, n, state),
                     onErrors: (n, errors) => { void runnerRef.current.correct(x.uid, n, errors); }}} />
                 {i === bigAt && <FliskCodeCard key={chatId} why={bigWork(x.task, {cut: isCut(x.t), homework: !!x.t.homework})} turns={turns} at={i} chatId={chatId} />}
-                {x.long && <LongPill long={x.long} onSwitch={() => switchLong(i)} isLast={i === turns.length - 1} />}
+                {x.long && <LongPill long={x.long} waiting={busy && i === runAt} onSwitch={() => switchLong(i)} isLast={i === turns.length - 1} />}
               </ChatMessage>
             </div>
           ))}
@@ -1547,9 +1642,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     </AppShell>
     </div>
       <SettingsDialog open={setOpen} onClose={closeSettings} section={setSec} onSection={setSetSec} scheme={scheme} setScheme={setScheme} explain={explain} onExplain={() => { setExplain((e) => !e); setCaption(''); }} onModel={() => setMdlOpen(true)} />
-      <PluginsDialog open={plugOpen} startTab={plugTab} onClose={() => setPlugOpen(false)} onStudio={setStudio} onSay={(t) => { setValue(t); focusComposerEnd(); }} onAltText={(p) => { if (files.some(isPhoto)) toChatPlugin(p.voice[0], files); else { setValue(p.voice[0]); setNotice('Attach a photo first (+ -> Attach files), then send.'); fileIn.current && fileIn.current.click(); } }} onHistorySearch={() => { if (value.trim()) { const q = value.trim(); setValue(''); runHistorySearch(q); } else runHistorySearch(''); }} onReadAloud={readResult} onVoiceCommands={() => setTalk(true)} onSignPdf={() => openSignPdf(files)} onIcons={() => openIcons(files)} onHeic={() => openHeic(files)} onOcr={(p) => { if (!toOcr(p.voice[0], files)) { setValue(p.voice[0]); setNotice('Attach a photo or PDF first (+ -> Attach files), then send.'); fileIn.current && fileIn.current.click(); } }} />
+      <PluginsDialog open={plugOpen} startTab={plugTab} onClose={() => { setPlugOpen(false); setPlugTab('all'); }} onStudio={setStudio} onSay={(t) => { setValue(t); focusComposerEnd(); }} onAltText={(p) => { if (files.some(isPhoto)) toChatPlugin(p.voice[0], files); else { setValue(p.voice[0]); setNotice('Attach a photo first (+ -> Attach files), then send.'); fileIn.current && fileIn.current.click(); } }} onHistorySearch={() => { if (value.trim()) { const q = value.trim(); setValue(''); runHistorySearch(q); } else runHistorySearch(''); }} onReadAloud={readResult} onVoiceCommands={() => setTalk(true)} onSignPdf={() => openSignPdf(files)} onIcons={() => openIcons(files)} onHeic={() => openHeic(files)} onOcr={(p) => { if (!toOcr(p.voice[0], files)) { setValue(p.voice[0]); setNotice('Attach a photo or PDF first (+ -> Attach files), then send.'); fileIn.current && fileIn.current.click(); } }} />
       <SignPdfDialog open={signPdfOpen} onClose={() => { setSignPdfOpen(false); setSignPdfFile(null); }} initialFile={signPdfFile} />
-      <ShopStoreDialog key={shopMake ? 'ask' + shopMake.turn : 'ask-closed'} open={!!shopMake} spec={shopMake ? shopMake.spec : null} onCreated={(r) => shopMake && shopMade(shopMake.turn, r)} onClose={() => setShopMake(null)} />
+      <ShopStoreDialog key={shopMake ? 'ask' + shopMake.turn : 'ask-closed'} open={!!shopMake} spec={shopMake ? shopMake.spec : null} onCreated={(r) => shopMake && shopMade(shopMake.turn, r, shopMake.chat)} onClose={() => setShopMake(null)} />
       <ShopStoreDialog key={shopStore} open={!!shopStore} shop={shopStore} onClose={() => setShopStore('')} />
       <HeicDialog open={heicOpen} onClose={() => { setHeicOpen(false); setHeicFiles([]); }} initialFiles={heicFiles} />
       <FaviconsDialog open={iconsOpen} onClose={() => { setIconsOpen(false); setIconsFile(null); }} initialFile={iconsFile} />

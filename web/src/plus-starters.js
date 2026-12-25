@@ -8,3 +8,14 @@ export const STARTERS = {
   maps: 'Find place ',
   weather: "What's the weather in ",
 };
+
+// The sentences of the counters above the chips.
+export const COUNTER_ASKS = {image: 'Draw a picture of ', video: 'Make a short video about '};
+
+// What the box holds after a chip is pressed: the starter, then the words the person had already typed. Another chip changes the
+// starter and keeps the words.
+export const withStarter = (starter, typed = '') => {
+  const words = typed.trimStart();
+  const had = [...Object.values(STARTERS), ...Object.values(COUNTER_ASKS)].find((s) => (words + ' ').startsWith(s));
+  return starter + (had ? words.slice(had.length) : words);
+};

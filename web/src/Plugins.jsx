@@ -11,7 +11,7 @@ import {
   ScissorsIcon, ArrowsPointingInIcon, ArrowPathIcon, SunIcon, ArrowsPointingOutIcon, LanguageIcon, PhotoIcon, DocumentDuplicateIcon,
   DocumentArrowDownIcon, DocumentTextIcon, ArrowUturnLeftIcon, ArrowDownTrayIcon, CommandLineIcon, WrenchScrewdriverIcon, GlobeAltIcon,
   ChartBarIcon, MagnifyingGlassIcon, MegaphoneIcon, CpuChipIcon, SparklesIcon, PuzzlePieceIcon, MicrophoneIcon, ChatBubbleLeftRightIcon,
-  LinkIcon, ServerStackIcon, PencilSquareIcon, Squares2X2Icon, FilmIcon, FaceSmileIcon, RocketLaunchIcon,
+  LinkIcon, ServerStackIcon, PencilSquareIcon, Squares2X2Icon, FilmIcon, FaceSmileIcon, RocketLaunchIcon, XMarkIcon,
 } from '@heroicons/react/24/outline';
 import catalog from '../../plugins/catalog.json';
 import {countPlugins, pluginStatus} from './plugin-status.js';
@@ -77,19 +77,22 @@ export function PluginsDialog({open, startTab = 'all', onClose, ...on}) {
   // GitHub and Linear are the connectors that hold a sign-in, so their rows show Connect or Disconnect.
   const [acct, setAcct] = useState(null);
   const [busy, setBusy] = useState('');
-  const loadAcct = () => fetch('/settings/data', {headers: {accept: 'application/json'}}).then((r) => r.json()).then(setAcct).catch(() => setAcct(null));
-  useEffect(() => { if (open) loadAcct().catch(() => {}); }, [open]);
+  const [problem, setProblem] = useState(''); // 'load': who is connected is not known; 'disconnect': the last Disconnect did not work
+  // An error reply is JSON too: read as an account, it told a signed-in person to sign in.
+  const loadAcct = () => fetch('/settings/data', {headers: {accept: 'application/json'}}).then((r) => (r.ok ? r.json() : Promise.reject(new Error('settings ' + r.status))))
+    .then((d) => { setAcct(d); setProblem(''); }, () => { setAcct(null); setProblem('load'); });
+  useEffect(() => { if (open) { setProblem(''); void loadAcct(); } }, [open]);
   const disconnect = async (id) => {
     setBusy(id);
-    await fetch('/api/connector-key', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id, delete: true})}).catch(() => {});
-    await loadAcct();
+    const done = await fetch('/api/connector-key', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({id, delete: true})}).then((r) => r.ok, () => false);
+    if (done) await loadAcct(); else setProblem('disconnect');
     setBusy('');
   };
   const account = (p) => {
     if (pluginStatus(p) !== 'account' || !acct) return null;
     const on = p.id === 'github' ? acct.github : acct.linear;
     if (on) return {on, label: 'Disconnect ' + p.title};
-    const href = !acct.named ? '/auth/start' : p.id === 'github' ? '/auth/start?again=1' : acct.linearOauth ? '/connect/linear/start' : '';
+    const href = !acct.named ? '/auth/start' : p.id === 'github' ? '/auth/start?again=1' : acct.linearOauth ? '/connect/linear/start' : '/settings?section=connectors';
     return {on, label: 'Connect ' + p.title, href};
   };
   const rows = useMemo(() => {
@@ -100,22 +103,29 @@ export function PluginsDialog({open, startTab = 'all', onClose, ...on}) {
   }, [q, tab]);
   const counts = countPlugins(rows);
   return (
-    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={600} purpose="form">
-      <div style={{display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0, maxHeight: 'min(82dvh, 680px)'}}>
-        <VStack gap={1}>
-          <Heading level={3}>Plugins</Heading>
-          <Text type="supporting" color="secondary">Say what you want in the chat, or tap a ready one.</Text>
-        </VStack>
-        <TextInput label="Search plugins" isLabelHidden value={q} onChange={setQ} startIcon={MagnifyingGlassIcon} placeholder="Search by name or what you would say" autoComplete="off" autoCapitalize="off" hasAutoCorrect={false} enterKeyHint="search" />
+    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={600} purpose="form" aria-labelledby="plugins-title">
+      <div className="plugins-dialog" style={{display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0, maxHeight: 'min(82dvh, 680px)'}}>
+        <div style={{display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8}}>
+          <VStack gap={1}>
+            <Heading level={3} id="plugins-title">Plugins</Heading>
+            <Text type="supporting" color="secondary">Say what you want in the chat, or tap a ready one.</Text>
+          </VStack>
+          <Button label="Close" variant="ghost" size="sm" isIconOnly icon={<Icon icon={XMarkIcon} size="sm" />} onClick={onClose} />
+        </div>
+        <TextInput label="Search plugins" isLabelHidden hasAutoFocus value={q} onChange={setQ} startIcon={MagnifyingGlassIcon} placeholder="Search by name or what you would say" autoComplete="off" autoCapitalize="off" hasAutoCorrect={false} enterKeyHint="search" />
         <SegmentedControl size="sm" className="plug-tabs" value={tab} onChange={setTab} aria-label="Show plugins">
           {TABS.map((t) => <SegmentedControlItem key={t.id} value={t.id} label={t.label} icon={<Icon icon={t.icon} size="sm" />} />)}
         </SegmentedControl>
         <Text type="caption" color="secondary">{counts.ready} ready{counts.account > 0 && ` · ${counts.account} account connectors`} · {counts.soon} coming soon</Text>
+        {problem && tab !== 'studio' && tab !== 'flisk' && <HStack gap={2} align="center" wrap="wrap">
+          <Text role="alert" color="error">{problem === 'load' ? 'Could not load your settings.' : 'That did not work. Try again in a minute.'}</Text>
+          {problem === 'load' && <Button label="Try again" variant="secondary" size="sm" onClick={loadAcct} />}
+        </HStack>}
         <div role="list" aria-label="Plugins" style={{overflowY: 'auto', minHeight: 0, flex: 1}}>
           {rows.map((p) => (
             <div role="listitem" key={p.id} style={{opacity: p.status === 'ready' ? 1 : 0.55}}>
-              <div style={{display: 'flex', alignItems: 'center', gap: 8}}>
-                <button type="button" className="plug-row" disabled={p.status !== 'ready'} onClick={() => pickPlugin(p, {...on, onClose})} style={{cursor: p.status === 'ready' ? 'pointer' : 'default', flex: 1, minWidth: 0}}>
+              <div className="plug-line">
+                <button type="button" className="plug-row" disabled={p.status !== 'ready'} onClick={() => pickPlugin(p, {...on, onClose})} style={{cursor: p.status === 'ready' ? 'pointer' : 'default'}}>
                   <Tile p={p} />
                   <span style={{flex: 1, minWidth: 0}}>
                     <Text weight="semibold" style={{display: 'block'}}>{p.title}</Text>
@@ -125,9 +135,7 @@ export function PluginsDialog({open, startTab = 'all', onClose, ...on}) {
                 </button>
                 {account(p) && (account(p).on
                   ? <Button label={account(p).label} variant="secondary" size="sm" isDisabled={busy === p.id} onClick={() => disconnect(p.id)} />
-                  : account(p).href
-                    ? <Button label={account(p).label} variant="primary" size="sm" href={account(p).href} />
-                    : <Button label={account(p).label} variant="secondary" size="sm" href="/settings" />)}
+                  : <Button label={account(p).label} variant="primary" size="sm" href={account(p).href} />)}
               </div>
             </div>
           ))}

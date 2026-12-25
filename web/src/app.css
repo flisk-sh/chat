@@ -6,9 +6,17 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none;-webkit-text-size
 :root[data-keyboard="closed"] .vv-root{padding-bottom:env(safe-area-inset-bottom)}
 :root[data-keyboard="open"] .vv-root{padding-bottom:0}
 .caption{position:fixed;z-index:50;left:8px;right:8px;top:calc(var(--vv-top,0px) + 8px);padding:12px 14px;border-radius:12px;background:#1d3a8a;color:#fff;font-size:15px;line-height:1.35;box-shadow:0 6px 24px #0006}
+/* In the page flow: over the top bar it hid the only button of a phone that leaves Explain mode. */
+.vv-root>.explain-note{position:static;flex:none;margin:8px}
 .notice{position:fixed;z-index:50;left:8px;right:8px;top:calc(var(--vv-top,0px) + var(--fbar,0px) + 56px);padding:10px 14px;border-radius:12px;background:#1d3a8a;color:#fff;font-size:15px;line-height:1.35;box-shadow:0 6px 24px #0006;display:flex;align-items:center;justify-content:space-between;gap:12px}
 .notice button{color:#fff;flex-shrink:0}
 
+/* The build turns light-dark() into variables that follow the device, not the look the person chose. On a light device every tooltip in Earth
+   and dark was dark text on a dark box. A color-scheme written here moves those variables too. */
+html[data-scheme=earth],html[data-scheme=dark]{color-scheme:dark}
+html[data-scheme=light]{color-scheme:light}
+/* New chat is a finger target on a touch screen, in the drawer of a phone and in the sidebar of a tablet. */
+@media (pointer:coarse){.new-chat{min-height:44px!important}}
 html[data-scheme=earth] body{background:#000}
 html[data-scheme=earth] body::before{content:"";position:fixed;z-index:0;pointer-events:none;width:80vh;height:80vh;left:calc(90vw - 40vh);top:21vh;border-radius:50%;background:radial-gradient(circle at 72% 28%,rgba(255,255,255,.16),rgba(255,255,255,0) 38%),radial-gradient(circle at 70% 30%,rgba(0,0,0,0) 34%,rgba(0,0,0,.94) 74%),url(https://unpkg.com/three-globe@2.45.6/example/img/earth-blue-marble.jpg) 30% 50%/auto 100%,radial-gradient(circle at 68% 32%,#2a5f96,#0d2a4a 55%,#02060d);box-shadow:0 0 70px rgba(110,160,255,.22)}
 @media (max-width:860px){html[data-scheme=earth] body::before{width:68vh;height:68vh;left:calc(50vw - 34vh);top:65vh}}
@@ -60,6 +68,9 @@ html[data-scheme=earth] [role=menu],html[data-scheme=earth] [role=listbox]{backg
 body:has(dialog[open] .astryx-bottom-sheet) .astryx-tooltip{display:none!important}
 /* A touch screen has no ⌘U, and the keys took the room of the words. */
 @media (pointer:coarse),(max-width:600px){dialog .row-keys{display:none!important}}
+/* The same for the keys beside Start and Skip: they cut both words at 320px. */
+@media (pointer:coarse),(max-width:600px){.ask-first .ask-keys{display:none!important}}
+@media (pointer:coarse) and (min-height:500px),(max-width:600px) and (min-height:500px){.ask-first .astryx-text-input{min-height:44px}}
 /* On a phone the language link at the bottom covered the send button; the top bar has the same choice. */
 @media (max-width:600px){#langsw{display:none!important}}
 
@@ -83,7 +94,7 @@ body:has(dialog[open] .astryx-bottom-sheet) .astryx-tooltip{display:none!importa
 .chat-lang>summary svg{width:1rem;height:1rem;flex:none}
 html[data-scheme=earth] .chat-lang>summary,html[data-scheme=dark] .chat-lang>summary{color:#fff;border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.05)}
 html[data-scheme=earth] .chat-lang>summary:hover,html[data-scheme=earth] .chat-lang[open]>summary,html[data-scheme=dark] .chat-lang>summary:hover,html[data-scheme=dark] .chat-lang[open]>summary{background:rgba(255,255,255,.1)}
-.chat-lang-menu{position:absolute;right:0;top:calc(100% + .25rem);z-index:60;display:flex;flex-direction:column;min-width:11rem;padding:.35rem;border:1px solid var(--color-border,#8884);border-radius:12px;background:var(--color-background-surface,#fff);color:inherit;box-shadow:0 12px 32px rgba(0,0,0,.25)}
+.chat-lang-menu{position:absolute;right:0;top:calc(100% + .25rem);box-sizing:border-box;max-height:calc(var(--vv-h,100dvh) - var(--fbar,0px) - 72px);overflow-y:auto;overscroll-behavior:contain;z-index:60;display:flex;flex-direction:column;min-width:11rem;padding:.35rem;border:1px solid var(--color-border,#8884);border-radius:12px;background:var(--color-background-surface,#fff);color:inherit;box-shadow:0 12px 32px rgba(0,0,0,.25)}
 html[data-scheme=earth] .chat-lang-menu,html[data-scheme=dark] .chat-lang-menu{background:#0b0b0c;color:#EDEDEE;border-color:rgba(255,255,255,.12)}
 .chat-lang[data-edge=start] .chat-lang-menu{left:0;right:auto}
 .chat-lang-row{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:.45rem .6rem;border-radius:8px;color:inherit;text-decoration:none;white-space:nowrap;font-size:.9rem}
@@ -273,6 +284,7 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 /* Choose computers dialog: the Fleet auto button wraps under its text instead of being cut to "Fleet a…" on a phone. */
 .computers-fleet-row{flex-wrap:wrap}
 .computers-fleet-text{flex:1 1 160px;min-width:0}
+@media (pointer:coarse),(max-width:600px){.computers-dialog button,.computers-dialog a{min-height:44px!important}}
 
 /* The placeholder is absolutely placed at the input's top edge, 5px above the real text line and caret. Pin it to the same 5px inset so the text sits level with the + and send. */
 .one-row .astryx-chat-composer-input{position:relative}
@@ -294,6 +306,10 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 .page-panel-frame{flex:1;width:100%;border:0;background:#fff;min-height:0}
 @media (max-width:767px){.page-panel{position:fixed;inset:0;top:calc(var(--vv-top,0px) + var(--fbar,0px));z-index:60;width:100%;min-width:0}}
 
+/* The AI in use stands between + and send (156px with the edges): a long name is shortened, it never lies over them. */
+.one-row .model-chip{display:flex;min-width:0;max-width:min(calc(100vw - 156px),320px)}
+/* Choose the AI dialog: every button is 44px high under a finger. */
+@media (pointer:coarse){.model-dialog button,.model-dialog a{min-height:44px;min-width:44px}}
 /* Settings dialog (the Astryx settings-dialog template): section list on the left, the chosen section on the right. */
 .settings-dialog{display:flex;flex-direction:column;gap:var(--spacing-4);max-height:min(86dvh,720px);min-height:0}
 .settings-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--spacing-3)}.settings-head>:first-child{flex:1;min-width:0}
@@ -302,6 +318,7 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 .settings-gl{padding:0 var(--spacing-2)}
 .settings-pane{display:flex;flex-direction:column;gap:var(--spacing-4);overflow-y:auto;min-width:0;padding:0 2px 8px 0}
 @media (max-width:760px){.settings-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.settings-nav{flex-direction:row;overflow-x:auto;gap:var(--spacing-2)}.settings-nav>div{flex-direction:row}.settings-gl{display:none}}
+@media (pointer:coarse){.settings-head button{min-width:44px;min-height:44px}.settings-nav>div>:not(.settings-gl){min-height:44px}}
 .srow{display:flex;align-items:center;gap:var(--spacing-2);flex-wrap:wrap}.srow-text{flex:1 1 240px;min-width:0}.srow-ctl{flex:0 0 auto;padding-inline-end:var(--spacing-3);padding-block:var(--spacing-1)}
 @media (max-width:760px){.srow-ctl{flex:1 1 100%;padding:0 var(--spacing-3) var(--spacing-3)}.srow-ctl>*{max-width:100%}}
 
@@ -330,6 +347,8 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 .astryx-chat-composer.one-row > .astryx-chat-composer-drawer { display: block !important; padding: 12px 16px 40px !important; /* Astryx's own: the bottom 40px sit under the row */ }
 .astryx-chat-composer.one-row > .astryx-chat-composer-drawer > div, .astryx-chat-composer.one-row > .astryx-chat-composer-drawer > div > div { display: block !important; min-height: 0 !important; grid-column: auto !important; grid-row: auto !important; align-self: auto !important; justify-self: stretch !important; margin-inline: 0 !important; }
 /* Held ⌘: the shortcut list is a row inside the composer's own drawer; items wrap, nothing is clipped (docs/adr/0002). */
+/* A long file name is cut inside its chip: the chip shares its row with the answer modes and Send, and pushed them off a phone. */
+.file-chip .astryx-token{max-width:min(320px,40vw)}
 /* The pages of a homework question: one row that scrolls sideways. */
 .homework-files { display: flex; gap: var(--spacing-1); max-width: 100%; min-width: 0; overflow-x: auto; }
 .homework-files > * { flex: none; }
@@ -349,6 +368,12 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 .cmdk-empty { padding: var(--spacing-3); }
 .plug-row { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 8px; background: transparent; color: inherit; border: 0; border-radius: var(--radius); }
 .plug-row:not(:disabled):hover, .plug-row:focus-visible { background: var(--color-background-secondary, #8882); }
+/* A touch screen has no Escape key and a tap outside does not close this dialog, so its Close button, tabs and Connect buttons are 44px. */
+@media (pointer:coarse){.plugins-dialog button,.plugins-dialog a{min-height:44px;min-width:44px}}
+.plug-line { display: flex; align-items: center; gap: 8px; }
+.plug-line > .plug-row { flex: 1; min-width: 0; }
+/* A phone: Connect and Disconnect stand under the words. Beside them they left 45px, and "Linear" was broken in two. */
+@media (max-width:480px){.plug-line{flex-wrap:wrap}.plug-line>.plug-row{flex:1 0 100%}.plug-line>.plug-row~*{margin-inline-start:56px}}
 /* A phone: the four tabs drop their icons and take the width their words need, so none is cut to "A." (the row scrolls if it must). */
 @media (max-width:480px){.plug-tabs{overflow-x:auto;flex-shrink:0}.plug-tabs .astryx-segmented-control-item{flex:1 0 auto!important;padding-inline:6px!important}.plug-tabs .astryx-segmented-control-item span:has(> svg){display:none}}
 
@@ -370,13 +395,19 @@ div:has(> .ans-wrap){min-width:0;max-width:100%}
 
 /* Chat rows: the pin, rename and delete icons show on hover or keyboard focus, and on the open chat; always on touch screens. */
 .chat-row[data-name-match]{outline:1px solid currentColor;outline-offset:-1px}
+@media (pointer:coarse){.chat-search-button,.chat-search .astryx-text-input{min-height:44px!important}}
 .chat-row .row-actions{opacity:0;transition:opacity .12s ease}
 .chat-row:hover .row-actions,.chat-row:focus-within .row-actions,.chat-row[data-selected] .row-actions{opacity:1}
 @media (hover:none){.chat-row .row-actions{opacity:1}}
+@media (pointer:coarse){.chat-row button,[data-toast-id] button{min-height:44px;min-width:44px}}
 @media (prefers-reduced-motion:reduce){.chat-row .row-actions{transition:none}}
 
 /* A tap target of at least 44 px for the small buttons under messages on touch screens. */
 @media (pointer:coarse){.ans-tools button{min-width:40px;min-height:40px}}
+/* Not in the sheet ⋯ opens, which lies inside .ans-tools: there it pushed each label above its icon. The library acts only on a tap on the
+   button around the label, so that button covers its whole row, icon and edges too. */
+.ans-tools dialog li button{min-width:0;min-height:0}
+.ans-tools dialog li button::after{content:"";position:absolute;inset:0}
 
 .ans-user .ans-tools{justify-content:flex-end}
 .ans-user{display:flex;flex-direction:column;align-items:flex-end}
@@ -446,4 +477,15 @@ div:has(> .ans-wrap .ui-answer){width:100%}
 /* The theme sets its tokens inside @scope([data-astryx-theme=neutral]), so the override names that element twice to win on specificity. */
 [data-astryx-theme][data-astryx-theme]{--font-family-body:"Flisk Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;--font-family-heading:var(--font-family-body);
 --text-display-1-weight:450;--text-display-2-weight:450;--text-display-3-weight:450;--text-heading-1-weight:450;--text-heading-2-weight:450;--text-heading-3-weight:450;--text-heading-4-weight:450;--text-heading-5-weight:450;--text-heading-6-weight:450}
+/* The theme resolves the focus ring's color on :root, from the look of the device. The page can have the other look (the earth is dark on a
+   light computer), and then the ring is dark on dark. Name it again here, so it takes the accent of the page. */
+[data-astryx-theme][data-astryx-theme]{--focus-outline-color:var(--color-accent)}
 h1,h2,h3,h4,h5,h6{letter-spacing:-.016em}
+/* Dictating on a phone: + and "Stop and write what I said" get their own row, so Send and the answer choices stay inside the box. A long label takes two lines. */
+@media (max-width:600px){
+.one-row > div:has(.dictate-stop) > div:first-child{grid-column:1/-1;justify-content:flex-start}
+.one-row > div:has(.dictate-stop) > div:last-child > div{grid-row:3}
+.one-row :has(> .dictate-stop),.dictate-stop,.dictate-stop button{min-width:0;max-width:100%}
+.dictate-stop button,.dictate-stop button *{white-space:normal!important;line-height:1.2!important;text-align:start}
+.dictate-stop button{padding-block:2px!important}
+}

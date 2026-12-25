@@ -1,4 +1,4 @@
-import {useEffect, useId, useMemo, useRef, useState} from 'react';
+import {useContext, useEffect, useId, useMemo, useRef, useState} from 'react';
 import {Text} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {ChatSystemMessage, ChatMessageBubble} from '@astryxdesign/core/Chat';
@@ -9,6 +9,7 @@ import {Kbd} from '@astryxdesign/core/Kbd';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {TextInput} from '@astryxdesign/core/TextInput';
+import {ExplainContext, Tip} from './Tip.jsx';
 import {BoltIcon, ClipboardDocumentListIcon, RocketLaunchIcon} from '@heroicons/react/24/outline';
 
 // How the person wants the answer (docs/adr/0002). The page still sends mode `ask` to the server; the choice only
@@ -66,10 +67,14 @@ const SHORT = {fast: 'Quick', ask: 'Ask me', long: 'Take time'};
 
 export function AnswerBar({value, onChange}) {
   const narrow = useNarrow();
+  const {on} = useContext(ExplainContext);
   return (
     <HStack gap={3} vAlign="center" wrap="wrap">
-      <SegmentedControl size="sm" value={value} onChange={(v) => onChange(v)} label="How to answer">
-        {ANSWER_MODES.map((m) => <SegmentedControlItem key={m.id} value={m.id} label={narrow ? SHORT[m.id] : m.name} isLabelHidden={narrow && value !== m.id} aria-label={m.name} icon={<Icon icon={m.icon} size="sm" />} />)}
+      <SegmentedControl size="sm" value={value} onChange={(v) => { if (!on) onChange(v); }} label="How to answer">
+        {ANSWER_MODES.map((m) => {
+          const item = <SegmentedControlItem key={m.id} value={m.id} label={narrow ? SHORT[m.id] : m.name} isLabelHidden={narrow && value !== m.id} aria-label={m.name} icon={<Icon icon={m.icon} size="sm" />} />;
+          return on ? <Tip key={m.id} title={m.name} text={m.hint}>{item}</Tip> : item;
+        })}
       </SegmentedControl>
     </HStack>
   );
@@ -110,10 +115,13 @@ export function caretToEnd(el, doc = typeof document === 'undefined' ? null : do
 }
 
 // Focus the message box with the cursor at the end. The box takes the new text on the next render, so it is placed twice.
+// On a phone the + menu is a modal sheet: until it has slid away nothing behind it takes focus, and then it gives focus to the + button.
+// So the box takes focus once more when the sheet has closed.
 export function focusComposerEnd() {
   const go = () => { focusComposer(); caretToEnd(document.querySelector('.astryx-chat-composer-input [contenteditable], .astryx-chat-composer-input textarea')); };
   setTimeout(go, 0);
   setTimeout(go, 80);
+  document.querySelector('dialog:modal')?.addEventListener('close', () => setTimeout(go, 0), {once: true});
 }
 
 // ⌘K: the composer grows upward (its drawer). A filter box, then "How to answer" and "Chat" choices as a listbox.
@@ -181,12 +189,12 @@ export function AskFirst({task, onDone, onSkip}) {
   const [a, setA] = useState(['', '', '']);
   const set = (i, v) => setA((all) => all.map((x, j) => (j === i ? v : x)));
   useEffect(() => {
-    const h = (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); onDone(a); } else if (e.key === 'Escape') onSkip(); };
+    const h = (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); onDone(a); } else if (e.key === 'Escape' && panel.current?.contains(e.target)) onSkip(); }; // Escape that closes a menu or a dialog must not send the task
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [a, onDone, onSkip]);
   return (
-    <div ref={panel} style={{padding: 'var(--spacing-3)'}}>
+    <div ref={panel} className="ask-first" style={{padding: 'var(--spacing-3)'}}>
       <VStack gap={2}>
         <HStack gap={2} vAlign="center" hAlign="between">
           <Text weight="semibold">A few quick questions</Text>
@@ -198,7 +206,7 @@ export function AskFirst({task, onDone, onSkip}) {
         <HStack gap={2} vAlign="center">
           <Button label="Start" variant="primary" size="sm" onClick={() => onDone(a)} />
           <Button label="Skip" variant="ghost" size="sm" onClick={onSkip} />
-          <HStack gap={1} vAlign="center"><Kbd keys="mod+enter" /><Text type="caption" color="secondary">to start</Text></HStack>
+          <HStack gap={1} vAlign="center" className="ask-keys"><Kbd keys="mod+enter" /><Text type="caption" color="secondary">to start</Text></HStack>
         </HStack>
       </VStack>
     </div>
@@ -213,17 +221,22 @@ export const longPreview = (t) => {
 
 // "Take your time": under the quick answer, a pill shows the long run. Hover or focus opens a card; when it is ready the card
 // opens by itself and Switch (or Option+Enter on the latest one) replaces the quick answer with it.
-export function LongPill({long, onSwitch, isLast}) {
+// While the quick answer is still being written (`waiting`), a long one that came first is not offered: the quick one would overwrite it.
+const TOUCH = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+export function LongPill({long, onSwitch, isLast, waiting = false}) {
   const [hover, setHover] = useState(false);
-  const {state, switched, limit} = long;
+  const pill = useRef(null);
+  const {switched, limit} = long;
+  const state = waiting && long.state === 'done' ? 'cook' : long.state;
   const done = state === 'done' && !switched;
   const [pinned, setPinned] = useState(false);
   useEffect(() => { setPinned(done); }, [done]);
   useEffect(() => {
     if (!done || !isLast) return;
-    const h = (e) => { if (e.altKey && e.key === 'Enter') { e.preventDefault(); onSwitch(); } };
-    window.addEventListener('keydown', h);
-    return () => window.removeEventListener('keydown', h);
+    const h = (e) => { if (e.altKey && e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); onSwitch(); } };
+    // Before the message box sees the key, or it sends the draft in it.
+    window.addEventListener('keydown', h, true);
+    return () => window.removeEventListener('keydown', h, true);
   }, [done, isLast, onSwitch]);
   const text = longPreview(long.t);
   const limitMsg = limit ? [limit.error, limit.resetsIn ? 'Resets in ' + resetText(limit.resetsIn) + '.' : ''].filter(Boolean).join(' ') : '';
@@ -237,12 +250,12 @@ export function LongPill({long, onSwitch, isLast}) {
             <VStack gap={2}>
               <Text weight="semibold">{state === 'done' ? 'Long answer' : state === 'error' ? (limit ? 'Daily limit reached' : 'It did not finish') : long.t.status || 'Working'}</Text>
               {(limitMsg || text) && <Text size="xsm" color="secondary">{limitMsg || text}</Text>}
-              {done && <HStack gap={2}><Button label={'Switch to this answer  \u2325\u21b5'} size="sm" variant="primary" onClick={onSwitch} /></HStack>}
+              {done && <HStack gap={2}><Button label="Switch to this answer" endContent={TOUCH ? undefined : <span aria-hidden="true">{'\u2325\u21b5'}</span>} size="sm" variant="primary" onClick={() => { onSwitch(); pill.current?.focus(); }} /></HStack>}
             </VStack>
           </Card>
         </ChatMessageBubble>
       )}
-      <div onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)} onClick={() => setPinned((p) => !p)} role="button" tabIndex={0} aria-live="polite" aria-label={label}
+      <div ref={pill} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setHover(true)} onBlur={() => setHover(false)} onClick={() => setPinned((p) => !p)} role="button" tabIndex={0} aria-live="polite" aria-label={label}
         onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPinned((p) => !p); } }} style={{cursor: 'pointer', alignSelf: 'flex-start'}}>
         <ChatSystemMessage icon={busy ? <Spinner size="sm" /> : undefined}>{label}</ChatSystemMessage>
       </div>

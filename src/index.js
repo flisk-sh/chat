@@ -1153,6 +1153,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     }
 
     if (path === '/api/connect') {
+      // Fleet has no guests (/api/run does not ask it for them either), so a guest's key could never be saved.
+      if (anon) return json(403, { error: 'sign in with GitHub first' });
       const body = (await readJson(request)) || {};
       const card = PROVIDER_CARDS.find((c) => c.id === body?.provider);
       if (!card) return json(400, { error: 'pick one of the providers' });

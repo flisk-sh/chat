@@ -137,6 +137,8 @@ export const JA = {
   'Dark': 'ダーク',
   'Same as your phone': 'スマートフォンの設定に合わせる',
   'Look of the page': 'ページの見た目',
+  'Look:': '見た目:',
+  'Tap to switch to': 'タップで切り替え:',
   'Look: tap to switch between Earth, light, dark and the same as your phone.': '見た目: タップして、地球、ライト、ダーク、スマートフォンの設定に合わせる、を切り替えます。',
   // voice talk
   'Tap anywhere to start talking': 'どこかをタップして話し始める',
@@ -201,6 +203,7 @@ export const JA = {
   'Connect a computer': 'コンピューターを接続',
   'Copy': 'コピー',
   'Send': '送信',
+  'Stop': '停止',
   // pickers
   'Choose the AI': 'AI を選ぶ',
   'Search models': 'モデルを検索',
@@ -282,6 +285,7 @@ export const JA = {
   'Skip to content': 'メインコンテンツへ移動',
   'Side navigation': 'サイドナビゲーション',
   'Collapse sidebar': 'サイドバーを閉じる',
+  'Expand sidebar': 'サイドバーを開く',
   'Message input': 'メッセージ入力',
   'Message from assistant': 'アシスタントからのメッセージ',
   'Scroll to bottom': '一番下へスクロール',
@@ -822,6 +826,7 @@ Object.assign(JA, {
   [`Works longer and does the whole job.`]: `時間をかけて、最後まで仕上げます。`,
   [`Showing the long answer`]: `長い回答を表示中`,
   [`Long answer is ready`]: `長い回答の準備ができました`,
+  [`Switch to this answer`]: `この回答に切り替える`,
   [`The long answer did not finish`]: `長い回答は完了しませんでした`,
   [`Long answer`]: `長い回答`,
   [`It did not finish`]: `完了しませんでした`,

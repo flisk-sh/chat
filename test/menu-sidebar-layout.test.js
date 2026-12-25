@@ -3,16 +3,27 @@ import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { AR } from '../src/i18n-ar.js';
+import { DA } from '../src/i18n-da.js';
 import { DE } from '../src/i18n-de.js';
+import { ES } from '../src/i18n-es.js';
+import { FR } from '../src/i18n-fr.js';
+import { HI } from '../src/i18n-hi.js';
+import { JA } from '../src/i18n-ja.js';
+import { NL } from '../src/i18n-nl.js';
+import { TR } from '../src/i18n-tr.js';
+import { UK } from '../src/i18n-uk.js';
+import { ZH } from '../src/i18n-zh.js';
+import { UK as UK_HOME } from '../src/i18n.js';
 
 const executablePath = process.env.CHROMIUM_PATH || chromium.executablePath();
 const asset = (name) => fileURLToPath(new URL('../web/dist/' + name, import.meta.url));
 const skip = !existsSync(executablePath) || !existsSync(asset('app.js'));
 
-async function withPage(viewport, run) {
+async function withPage(viewport, run, options = {}) {
   const browser = await chromium.launch({executablePath});
   try {
-    const page = await browser.newPage({viewport});
+    const page = await browser.newPage({viewport, ...options});
     page.setDefaultTimeout(10000);
     await page.route('**/*', (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -71,3 +82,69 @@ test.skipIf(skip)('the German search button fits the sidebar', () => withPage({w
   }, DE['Search your chats']);
   expect(cut).toEqual([]);
 }), 45000);
+
+test.skipIf(skip)('the phone drawer does not open by itself after the phone is turned and turned back', () => withPage({width: 390, height: 844}, async (page) => {
+  const drawer = page.locator('dialog[open] .astryx-mobile-nav-drawer');
+  await page.getByRole('button', {name: 'Open navigation'}).click();
+  await drawer.waitFor();
+  await page.setViewportSize({width: 844, height: 390});
+  await page.getByRole('button', {name: 'Collapse sidebar'}).waitFor();
+  await page.setViewportSize({width: 390, height: 844});
+  await page.getByRole('button', {name: 'Open navigation'}).waitFor();
+  await page.waitForTimeout(700);
+  expect(await drawer.count()).toBe(0);
+  await page.getByRole('button', {name: 'Open navigation'}).click();
+  await drawer.waitFor();
+}), 45000);
+
+test('the sidebar and drawer buttons have a name in every language', () => {
+  for (const [code, dict] of Object.entries({'uk at /': UK_HOME, AR, DA, DE, ES, FR, HI, JA, NL, TR, UK, ZH})) {
+    for (const name of ['Collapse sidebar', 'Expand sidebar', 'Open navigation', 'Close navigation']) expect(dict[name], `${code}: ${name}`).toBeString();
+  }
+});
+// Before: a search left open when the sidebar was closed came back without focus, so the word was typed into the message box.
+test.skipIf(skip)('a search that was open when the sidebar closed takes the typing again', () => withPage({width: 1440, height: 900}, async (page) => {
+  const nav = page.locator('nav.astryx-side-nav');
+  const open = {button: () => nav.getByRole('button', {name: 'Search your chats'}).click(), key: () => page.keyboard.press('ControlOrMeta+Shift+f')};
+  await open.button();
+  for (const how of ['button', 'key']) {
+    await page.getByRole('button', {name: 'Collapse sidebar'}).click();
+    await page.locator('.chat-search').waitFor({state: 'detached'});
+    await open[how]();
+    await page.waitForFunction(() => document.activeElement?.closest('.chat-search'));
+  }
+  await page.keyboard.type('banana');
+  expect(await page.locator('.chat-search input').inputValue()).toBe('banana');
+  expect((await page.getByLabel('Message input', {exact: true}).innerText()).trim()).toBe('');
+}), 45000);
+
+test.skipIf(skip)('in a narrow window the search key opens the drawer with the search in it', () => withPage({width: 600, height: 800}, async (page) => {
+  await page.keyboard.press('ControlOrMeta+Shift+f');
+  await page.waitForFunction(() => document.activeElement?.closest('.astryx-mobile-nav-drawer .chat-search'));
+  expect(await page.locator('.chat-search input').isVisible()).toBe(true);
+}), 45000);
+
+test.skipIf(skip)('on a phone the search is 44px, names no key and leaves no tooltip over the list', () => withPage({width: 390, height: 844}, async (page) => {
+  await page.getByRole('button', {name: 'Open navigation'}).tap();
+  const drawer = page.locator('.astryx-mobile-nav-drawer');
+  await drawer.getByRole('button', {name: 'Search your chats'}).tap();
+  const box = drawer.locator('.chat-search');
+  await box.locator('input').waitFor();
+  expect((await box.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect((await drawer.getByRole('button', {name: 'Close search'}).boundingBox()).height).toBeGreaterThanOrEqual(44);
+  expect(await box.locator('input').getAttribute('placeholder')).not.toContain('Esc');
+  await page.waitForTimeout(600); // a tooltip would be open by now
+  expect(await page.locator('.astryx-tooltip:visible').count()).toBe(0);
+}, {hasTouch: true, isMobile: true}), 45000);
+
+test.skipIf(skip)('the search tooltip can be read in Earth on a light computer, with each key on one line', () => withPage({width: 1440, height: 900}, async (page) => {
+  await page.evaluate(() => localStorage.setItem('chat_scheme', 'earth'));
+  await page.reload();
+  await page.getByRole('button', {name: 'Search your chats'}).hover();
+  const tip = page.locator('.astryx-tooltip:visible');
+  await tip.waitFor();
+  const seen = await tip.evaluate((el) => ({back: getComputedStyle(el).backgroundColor, keys: [...el.querySelectorAll('kbd')].map((k) => k.getBoundingClientRect().height)}));
+  expect(seen.back).toBe('rgb(255, 255, 255)');
+  expect(seen.keys.length).toBe(3);
+  for (const height of seen.keys) expect(height).toBeLessThan(30);
+}, {colorScheme: 'light'}), 45000);
