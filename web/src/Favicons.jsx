@@ -4,7 +4,7 @@ import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Text, Heading} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
-import {ArrowDownTrayIcon, ClipboardDocumentIcon, PhotoIcon} from '@heroicons/react/24/outline';
+import {ArrowDownTrayIcon, ClipboardDocumentIcon, PhotoIcon, XMarkIcon} from '@heroicons/react/24/outline';
 import {generateIconSet, ICON_HTML} from './favicons.js';
 
 function saveUrl(url, name) {
@@ -58,9 +58,12 @@ export function FaviconsDialog({open, onClose, initialFile}) {
   };
 
   return (
-    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={560} purpose="form">
-      <div style={{display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0, maxHeight: 'min(82dvh, 680px)'}}>
-        <Heading level={3}>Favicon and app icon set</Heading>
+    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={560} purpose="form" aria-labelledby="favicons-title">
+      <div className="favicons-dialog" style={{display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0, maxHeight: 'min(82dvh, 680px)'}}>
+        <div style={{display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8}}>
+          <Heading level={3} id="favicons-title">Favicon and app icon set</Heading>
+          <Button label="Close" variant="ghost" size="sm" isIconOnly icon={<Icon icon={XMarkIcon} size="sm" />} onClick={onClose} />
+        </div>
         <Text type="supporting" color="secondary">Generates favicon.ico, Apple touch icon, PWA icons, and site.webmanifest in your browser.</Text>
         <input ref={fileIn} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files && e.target.files[0]; if (f) void build(f); e.target.value = ''; }} />
         <HStack gap={2} wrap="wrap" align="center">

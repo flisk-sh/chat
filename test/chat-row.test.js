@@ -73,7 +73,8 @@ test.skipIf(skip)('a chat whose first answer runs stays in the list, keeps its n
     await page.keyboard.type('My bees');
     await page.keyboard.press('Enter');
     await page.getByRole('button', {name: 'My bees', exact: true}).waitFor();
-    await page.waitForTimeout(200);
+    // focusRow looks for up to a second, so a slow machine gets that long too.
+    await page.waitForFunction(() => document.activeElement.closest('.chat-row'), null, {timeout: 3000}).catch(() => {});
     expect(await page.evaluate(() => document.activeElement.closest('.chat-row')?.innerText.trim().split('\n')[0])).toBe('My bees');
     answer();
     await page.getByText('All about bees.').first().waitFor();

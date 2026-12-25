@@ -3,6 +3,7 @@
 import {Component, useEffect, useRef, useState} from 'react';
 import {Markdown} from '@astryxdesign/core/Markdown';
 import {Button} from '@astryxdesign/core/Button';
+import {useToast} from '@astryxdesign/core/Toast';
 import {BOOT, lsGet, lsSet} from './api.js';
 
 const COL = ['#2F6FDE', '#F28C28', '#1FA463', '#C2389B', '#E5484D', '#7A5AF8'];
@@ -86,11 +87,12 @@ function Chart({d}) {
     return Math.max(0, Math.min(n - 1, Math.round(bar ? (x - L) / w - 0.5 : (x - L) / w)));
   };
   const base = Y(Math.max(lo, 0));
+  // A finger "leaves" the chart as soon as it lifts, so after a tap the numbers stay until the next tap.
   return (
     <div className="wg wgchart">
       {d.title && <div className="wtitle">{d.title + (d.unit ? ' (' + d.unit + ')' : '')}</div>}
       <svg viewBox={'0 0 ' + W + ' ' + H} className="wchart" role="img" aria-label={d.title || 'Chart'}
-        onPointerMove={(e) => setAct(at(e))} onPointerDown={(e) => setAct(at(e))} onPointerLeave={() => setAct(-1)}>
+        onPointerMove={(e) => setAct(at(e))} onPointerDown={(e) => setAct(at(e))} onPointerLeave={(e) => { if (e.pointerType !== 'touch') setAct(-1); }}>
         {[0, 1, 2, 3, 4].map((k) => { const v = lo + (hi - lo) * k / 4, y = Y(v); return (
           <g key={k}><line x1={L} y1={y} x2={W - R} y2={y} stroke="currentColor" strokeOpacity={0.12} />
             <text x={L - 6} y={y + 4} textAnchor="end" fontSize={11} fill="#888">{Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : Math.round(v * 10) / 10}</text></g>); })}
@@ -113,7 +115,7 @@ function Chart({d}) {
       </svg>
       {act >= 0 && <div className="wtipline"><b>{d.labels[act]}</b>{d.series.map((s, si) => (hid[si] ? null : <span key={si}><i className="wdt" style={{background: COL[si % 6]}} />{(s.name || 'Series ' + (si + 1)) + ': '}<b>{fmt(s.values[act])}</b></span>))}</div>}
       {(d.series.length > 1 || d.series[0].name) && <div className="wlegend">{d.series.map((s, i) => (
-        <button key={i} type="button" className={'wlg' + (hid[i] ? ' off' : '')} style={{'--c': COL[i % 6]}}
+        <button key={i} type="button" aria-pressed={!hid[i]} className={'wlg' + (hid[i] ? ' off' : '')} style={{'--c': COL[i % 6]}}
           onClick={() => setHid((h) => { const c = {...h}; if (c[i]) delete c[i]; else if (Object.keys(c).length < d.series.length - 1) c[i] = 1; return c; })}>{s.name || 'Series ' + (i + 1)}</button>))}</div>}
       {d.source && <div className="wsrc">{'Source: ' + d.source}</div>}
     </div>
@@ -131,6 +133,12 @@ function Services({d}) {
 }
 
 function Grow({d}) {
+  const toast = useToast();
+  const copy = (text) => {
+    const done = () => toast({body: 'Copied', autoHideDuration: 2000, uniqueID: 'copied'});
+    const bad = () => toast({body: 'Could not copy. Select the text and press Ctrl or ⌘ + C.', type: 'error', isAutoHide: true, autoHideDuration: 5000, uniqueID: 'copied'});
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, bad); else bad();
+  };
   const a = (href, text, cls) => <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>{text}</a>;
   return (
     <div className="wg wgrow">
@@ -150,7 +158,7 @@ function Grow({d}) {
           <div className="gacts">
             <Button size="sm" variant="primary" label="Open in Gmail" href={'https://mail.google.com/mail/?view=cm&fs=1&su=' + encodeURIComponent(e.subject) + '&body=' + encodeURIComponent(e.body)} target="_blank" />
             <Button size="sm" variant="secondary" label="Mail app" href={'mailto:?subject=' + encodeURIComponent(e.subject) + '&body=' + encodeURIComponent(e.body)} />
-            <Button size="sm" variant="ghost" label="Copy" onClick={() => navigator.clipboard && navigator.clipboard.writeText(e.subject + '\n\n' + e.body).catch(() => {})} />
+            <Button size="sm" variant="ghost" label="Copy" onClick={() => copy(e.subject + '\n\n' + e.body)} />
           </div></div>))}
       <p className="gdim">Nothing is sent for you: add the address in Gmail and press Send yourself.</p>
       {a('https://grow.flisk.si/?url=' + encodeURIComponent(d.url), 'Full plan on grow.flisk.si: posts and where to list it')}
@@ -214,28 +222,34 @@ export function WorkerCard({ev}) {
   const [res, setRes] = useState(null);
   const [busy, setBusy] = useState(false);
   const wp = useRef(null);
+  const last = useRef(0);
   if (!BOOT.pod) return null;
   const paths = workerPaths(ev.code);
   const send = async (line) => {
+    const parts = line.trim().split(/\s+/);
+    const method = parts.length > 1 ? parts[0].toUpperCase() : 'GET';
+    const path = parts.length > 1 ? parts[1] : parts[0];
+    const init = {method};
+    if (!['GET', 'HEAD'].includes(method)) {
+      const b = prompt('Body to send (text, usually JSON)', '{}');
+      if (b == null) return; // Cancel sends nothing
+      init.body = b; init.headers = {'content-type': 'application/json'};
+    }
+    const n = ++last.current; // a slow older request must not write over the answer to a newer one
+    const show = (r) => { if (n === last.current) { setRes(r); setBusy(false); } };
     setBusy(true);
     const t0 = performance.now();
     try {
-      const parts = line.trim().split(/\s+/);
-      const method = parts.length > 1 ? parts[0].toUpperCase() : 'GET';
-      const path = parts.length > 1 ? parts[1] : parts[0];
       if (!wp.current) wp.current = runWorker(ev.code);
       const w = await wp.current;
-      const init = {method};
-      if (!['GET', 'HEAD'].includes(method)) { const b = prompt('Body to send (text, usually JSON)', '{}'); init.body = b == null ? '{}' : b; init.headers = {'content-type': 'application/json'}; }
       const r = await w.fetch('https://worker.local' + (path.startsWith('/') ? path : '/' + path), init);
       let text = await r.text();
       try { text = JSON.stringify(JSON.parse(text), null, 2); } catch (e) { /* not JSON */ }
-      setRes({ok: r.ok, label: r.status + (r.statusText ? ' ' + r.statusText : ''), ms: Math.round(performance.now() - t0), text: text.slice(0, 4000)});
+      show({ok: r.ok, label: r.status + (r.statusText ? ' ' + r.statusText : ''), ms: Math.round(performance.now() - t0), text: text.slice(0, 4000)});
     } catch (e) {
       wp.current = null;
-      setRes({ok: false, label: 'Error', ms: Math.round(performance.now() - t0), text: 'Could not run it: ' + String((e && e.message) || e)});
+      show({ok: false, label: 'Error', ms: Math.round(performance.now() - t0), text: 'Could not run it: ' + String((e && e.message) || e)});
     }
-    setBusy(false);
   };
   return (
     <div className="wcard">
@@ -309,7 +323,7 @@ export function BrowserAnswer({info}) {
   return (
     <>
       {text && <Markdown density="compact">{text}</Markdown>}
-      {!done && <div><Button label={label} variant="secondary" size="sm" isDisabled={busy} onClick={go} /></div>}
+      {!done && <div className="banswer"><Button label={label} variant="secondary" size="sm" isDisabled={busy} onClick={go} /></div>}
     </>
   );
 }

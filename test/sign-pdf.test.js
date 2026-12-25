@@ -230,6 +230,27 @@ describe('PDF inspection and signing', () => {
     expect(re.size).toBeGreaterThan(info.size);
   });
 
+  test('the signature lands upright where it was placed: flipped content, a turned page, a long document', async () => {
+    const sig = trimSignatureRgba(makeSignature(16, 8).rgba, 16, 8, 0);
+    const pdf = buildClassicPdf();
+    // The page's own content is closed in q ... Q, so its flip cannot reach the signature.
+    const text = dec.decode(await signPdf(pdf, { signature: sig }));
+    const [, save, draw] = text.match(/\/Contents \[(\d+) 0 R \d+ 0 R (\d+) 0 R\]/);
+    expect(text).toMatch(new RegExp(`\\n${save} 0 obj\\n<< /Length 2 >>\\nstream\\nq\\n`));
+    expect(text).toMatch(new RegExp(`\\n${draw} 0 obj\\n<<[^>]*>>\\nstream\\nQ\\nq\\n1 0 0 1 0 0 cm\\n`));
+    // /Rotate 90: the signature turns with the page. Same length, so the offsets stay right.
+    const turned = dec.decode(pdf).replace('/Type /Page /Parent 2 0 R /Resources << >>', '/Type /Page /Parent 2 0 R /Rotate 90      ');
+    expect(turned.length).toBe(pdf.length);
+    expect((await inspectPdf(enc.encode(turned))).pages[0].rotate).toBe(90);
+    expect(dec.decode(await signPdf(enc.encode(turned), { signature: sig }))).toContain('\n0 1 -1 0 612 0 cm\n');
+    // 1700 pages make an object table over 64 KB.
+    expect((await inspectPdf(buildClassicPdf({ pages: 1700 }))).pageCount).toBe(1700);
+    // A note Helvetica cannot show goes in as a picture, not as question marks.
+    const noted = dec.decode(await signPdf(pdf, { signature: sig, label: 'Černe', labelImage: sig }));
+    expect(noted).toContain('/FliskLabel Do');
+    expect(noted).not.toContain('(?erne)');
+  });
+
   test('inspects and signs a PDF 1.5+ cross-reference stream and object stream PDF', async () => {
     const pdf = buildXrefStreamPdf();
     const info = await inspectPdf(pdf);

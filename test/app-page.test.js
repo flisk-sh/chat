@@ -83,11 +83,12 @@ test('size budget: the page, the app and its fonts stay small (#351)', () => {
   // the line) brings the app to 601.1 KB.
   // JS limit 605 -> 610 KB on 2026-12-25: main was at 603.6 KB; the card that recommends Flisk Code (docs/adr/0023) adds 3.3 KB.
   // JS limit 610 -> 615 KB on 2026-12-25: main was at 607.6 KB; the fixes of 24 buttons (keeping typed words, keys and answers) add 2.9 KB.
-  // It stays 615 KB the same day: the mail address of a conversation (docs/adr/0022: the card, the chip in the box) adds 2.8 KB.
+  // JS limit 615 -> 620 KB on 2026-12-25: main was at 612.9 KB after round 2 of every button; the mail address of a conversation
+  // (docs/adr/0022: the card, the chip in the box) adds 2.6 KB.
   const gz = (s) => gzipSync(s).length;
   const fonts = Object.values(APP_FONTS).reduce((n, b) => n + Math.floor((b.length * 3) / 4), 0);
   const html = chatPage({ login: 'ada', models: [{ id: 'm' }] });
-  expect({ html: html.length < 34 * 1024, js: gz(APP_JS) < 615 * 1024, css: gz(APP_CSS) < 70 * 1024, fonts: fonts < 100 * 1024 })
+  expect({ html: html.length < 34 * 1024, js: gz(APP_JS) < 620 * 1024, css: gz(APP_CSS) < 70 * 1024, fonts: fonts < 100 * 1024 })
     .toEqual({ html: true, js: true, css: true, fonts: true });
 });
 

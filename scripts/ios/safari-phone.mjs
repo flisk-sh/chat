@@ -100,7 +100,8 @@ try {
   console.log('TAP ' + JSON.stringify(tap));
   if (tap.explains) {
     if (typeof tap.ms === 'number' && tap.ms < 600) problems.push(`a tap of ${tap.ms} ms on + opened its explanation in place of the menu`);
-    await js(() => { document.querySelector('.peek-card').dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, cancelable: true})); });
+    // A whole press, as a finger gives it: the card closes on the click, not on the pointerdown (Peek in Tip.jsx).
+    await js(() => { const card = document.querySelector('.peek-card'); for (const type of ['pointerdown', 'pointerup']) card.dispatchEvent(new PointerEvent(type, {bubbles: true, cancelable: true})); card.click(); });
     await until('the end of the explanation', () => !document.querySelector('.peek-card'));
     await js(() => {
       const plus = document.querySelector('.astryx-chat-composer button[aria-haspopup]');

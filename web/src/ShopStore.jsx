@@ -20,7 +20,7 @@ export function ShopStoreBody({s, signedIn, creating = false, inputs = {}, onFie
   const st = s.status;
   const attached = !!st && st.kind === 'public';
   return (
-    <div style={{display: 'flex', flexDirection: 'column', gap: 12, maxHeight: 'min(82dvh, 680px)', overflowY: 'auto'}}>
+    <div className="shop-store" style={{display: 'flex', flexDirection: 'column', gap: 12, maxHeight: 'min(82dvh, 680px)', overflowY: 'auto'}}>
       <Heading level={3}>Connect a public Thor store</Heading>
       <Text type="supporting" color="secondary">Only public Thor stores (no token needed) work. Protected stores are not supported: they show the preview instead. Never paste a token here. When a public store is connected, prices come from Thor and checkout goes to Thor's own page. Until then, or if the store is protected, the shop shows sample products and cannot check out. This only works on your own shops.</Text>
       <Text type="supporting" color="secondary">A Thor store has to exist first: npx create-thor-store sets one up, with a few steps in your browser. Nobody should paste a token anywhere, here or in chat. Only the public store ids below are needed.</Text>
@@ -32,7 +32,7 @@ export function ShopStoreBody({s, signedIn, creating = false, inputs = {}, onFie
       ) : (
         <VStack gap={3}>
           <Text role="status" type="supporting">
-            {creating ? MSG.pending : !st ? MSG.checking : attached ? <>Store ids saved: <b>{st.store.slug}</b> ({st.store.country}-{st.store.currency}). {MSG.unchecked}</> : st.kind === 'grant' ? MSG.grant : MSG.preview}
+            {creating ? MSG.pending : !st ? MSG.checking : attached ? <>Store ids saved: <b>{st.store.slug}</b> ({st.store.country}-{st.store.currency}). {MSG.unchecked}</> : st.kind === 'grant' ? MSG.grant : st.kind === 'unknown' ? st.error : MSG.preview}
           </Text>
           {LABELS.map(([k, label, ph]) => (
             <TextInput key={k} ref={(el) => { inputs[k] = el; }} label={label} value={s.f[k]} onChange={(v) => onField(k, v)} placeholder={ph} autoComplete="off" autoCapitalize="off" hasAutoCorrect={false} isDisabled={s.busy} status={s.errors[k] ? {type: 'error', message: s.errors[k]} : undefined} />
