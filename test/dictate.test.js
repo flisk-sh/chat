@@ -7,7 +7,7 @@ const executablePath = process.env.CHROMIUM_EXECUTABLE || process.env.CHROMIUM_P
 const it = test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.js', import.meta.url)));
 
 // A microphone made of nothing: `ask` is how long the browser asks for permission, `fail` the error it gives instead.
-async function withPage({ lang, width = 1280, phone = false, ask = 0, fail = '' }, run) {
+async function withPage({ lang, width = 1280, phone = false, ask = 0, fail = '', reply = (route) => route.fulfill({ json: { text: 'words I said' } }) }, run) {
   const browser = await chromium.launch({ executablePath });
   try {
     const context = await browser.newContext({ viewport: { width, height: 844 }, hasTouch: phone, isMobile: phone });
@@ -33,7 +33,7 @@ async function withPage({ lang, width = 1280, phone = false, ask = 0, fail = '' 
       const url = new URL(route.request().url());
       if (url.hostname === 'localhost') {
         if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: chatPage({ login: 'ada', lang }) });
-        if (url.pathname === '/api/transcribe') return route.fulfill({ json: { text: 'words I said' } });
+        if (url.pathname === '/api/transcribe') return reply(route);
         const asset = appAsset(url.pathname);
         if (asset) return route.fulfill({ contentType: asset.headers.get('content-type'), body: Buffer.from(await asset.arrayBuffer()) });
       }
@@ -87,3 +87,15 @@ for (const lang of [undefined, 'de', 'ar']) {
     expect(out).toEqual([]);
   }), 30000);
 }
+
+it('a failed voice request says what to do, never "Failed to fetch" or a bare status, and the server\'s own sentence stays', async () => {
+  for (const [reply, said] of [
+    [(route) => route.abort(), 'Could not reach Chat. Check your connection and try again.'],
+    [(route) => route.fulfill({ status: 500, body: '<html>' }), 'That did not work. Try again in a minute.'],
+    [(route) => route.fulfill({ status: 429, json: { error: 'Come back tomorrow.' } }), 'Come back tomorrow.'],
+  ]) await withPage({ reply }, async (page) => {
+    await dictate(page);
+    await stop(page).click();
+    await page.getByText(said, { exact: true }).first().waitFor({ timeout: 5000 });
+  });
+}, 60000);

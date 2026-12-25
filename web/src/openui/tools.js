@@ -1,4 +1,5 @@
 // Query and Mutation reach the Worker's allowlisted read-only tools and nothing else (docs/adr/0004).
+import {reach, refusalText} from '../error-text.js';
 import {CONNECTOR_TOOLS} from '../../../src/ui-tools.generated.js';
 
 export const TOOL_NAMES = ['weather', 'day_out', 'web_search', ...Object.keys(CONNECTOR_TOOLS)];
@@ -30,10 +31,10 @@ export function createTools({fetch = (...a) => globalThis.fetch(...a), now = Dat
   let calls = [];
 
   async function ask(name, args) {
-    const res = await fetch('/api/ui-tool', {method: 'POST', credentials: 'same-origin', headers: {'content-type': 'application/json'}, body: JSON.stringify({name, args, ...(isPrivateTool(name) ? {allow: true} : {})})});
+    const res = await reach('/api/ui-tool', {method: 'POST', credentials: 'same-origin', headers: {'content-type': 'application/json'}, body: JSON.stringify({name, args, ...(isPrivateTool(name) ? {allow: true} : {})})}, {fetchImpl: fetch});
     if (res.status === 429) throw new Error('Too many requests. Try again later.');
-    if (!res.ok) throw new Error(`The tool failed (${res.status}).`);
-    const data = await res.json();
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data) throw new Error(refusalText(res, data));
     if (data.error) throw new Error(String(data.error));
     return data.result;
   }

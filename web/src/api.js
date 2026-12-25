@@ -1,3 +1,4 @@
+import { errorText, reach } from './error-text.js';
 import { connectResult } from './connect-result.js';
 // Everything the Astryx UI shares with the server and the browser: the key vault, the task stream, computers, OpenRouter.
 // The vault is the SAME one the current page uses (IndexedDB "chat_vault", AES-GCM, non-extractable master key), so keys a visitor
@@ -234,6 +235,7 @@ export async function orStartLogin(task) {
   try { sessionStorage.setItem('chat_or_v', v); sessionStorage.setItem('chat_or_task', task || ''); } catch (e) { /* private mode */ }
   location.href = 'https://openrouter.ai/auth?callback_url=' + encodeURIComponent(location.origin + location.pathname) + '&code_challenge=' + ch + '&code_challenge_method=S256';
 }
+const OR_FAILED = 'OpenRouter login failed. Try again in a minute.';
 // Back from OpenRouter with ?code=: swap it for the visitor's key and keep it in the vault. Resolves {task} or {error}, or null when this is not a return.
 export async function orFinishLogin() {
   const code = new URLSearchParams(location.search).get('code');
@@ -244,13 +246,13 @@ export async function orFinishLogin() {
   history.replaceState(null, '', location.pathname);
   try { sessionStorage.removeItem('chat_or_v'); sessionStorage.removeItem('chat_or_task'); } catch (e) { /* private mode */ }
   try {
-    const r = await fetch('https://openrouter.ai/api/v1/auth/keys', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, code_verifier: v, code_challenge_method: 'S256' }) });
+    const r = await reach('https://openrouter.ai/api/v1/auth/keys', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, code_verifier: v, code_challenge_method: 'S256' }) }, { offline: OR_FAILED });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok || !j.key) throw new Error((j.error && j.error.message) || 'OpenRouter did not send a key');
+    if (!r.ok || !j.key) throw new Error(r.status < 500 ? 'OpenRouter login failed: ' + ((j.error && j.error.message) || 'OpenRouter did not send a key') : OR_FAILED);
     await vaultReady;
     const saved = await saveSecret('chat_key_openrouter', j.key);
     return { task, saved };
-  } catch (e) { return { error: String(e.message || e).slice(0, 160), task }; }
+  } catch (e) { return { error: errorText(e, OR_FAILED).slice(0, 180), task }; }
 }
 // One row per OpenRouter model: id, readable name, price tier, whether it takes pictures, whether it is free.
 export async function orCatalogue() {

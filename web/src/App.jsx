@@ -1,6 +1,7 @@
 import {CHIPS, LAB_CHIP} from '../../src/starter-chips.js';
 import { focusIfLost, keepComposerFocused } from './autofocus.js';
 import { Notice } from './Notice.jsx';
+import { errorText, reach, refusalText } from './error-text.js';
 import { LANG_PAGES, LANG_SHORT, keepForLang, langHref, takeFromLang } from './lang-pill.js';
 import {useState, useEffect, useRef, useCallback, useLayoutEffect} from 'react';
 import {focusComposer, focusComposerEnd, AnswerBar, AnswerMenu, AskFirst, ShortcutHints, LongPill, PLACEHOLDER, frame, readSlash, useAnswerKeys, useHeldModifier} from './Modes.jsx';
@@ -1203,9 +1204,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       if (blob.size < 800) return;
       try {
         const audio = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1] || ''); f.onerror = () => no(f.error); f.readAsDataURL(blob); });
-        const res = await fetch('/api/transcribe', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({audio, type: blob.type, part: true})});
+        const res = await reach('/api/transcribe', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({audio, type: blob.type, part: true})});
         const b = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(b.error || 'Voice answered ' + res.status);
+        if (!res.ok) throw new Error(refusalText(res, b));
         const text = String(b.text || '').trim();
         const vc = text && parseVoiceCommand(text);
         if (text && toHeic(text, filesRef.current)) { /* openHeic opens the converter dialog */ }
@@ -1225,7 +1226,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
           if (!touch && (document.activeElement === document.body || document.activeElement?.closest('.one-row'))) focusComposerEnd();
         }
         else setNotice('I did not catch that. Try again.');
-      } catch (e) { setNotice(String(e.message || e).slice(0, 160)); }
+      } catch (e) { setNotice(errorText(e).slice(0, 160)); }
     };
     dict.current = {stop: () => { if (r.state !== 'inactive') r.stop(); }};
     r.start(); setDictating(true);
@@ -1381,7 +1382,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
 
   // Back from OpenRouter login: put the task the visitor had typed back in the box, also when the login failed.
   useEffect(() => {
-    orFinishLogin().then((r) => { if (!r) return; if (r.error) setNotice('OpenRouter login failed: ' + r.error); else { setNotice(r.saved ? 'OpenRouter connected. Your key is saved in this browser.' : 'OpenRouter connected for this tab only (browser storage is blocked). It works until you reload.'); } if (r.task) setValue(r.task); }, () => {});
+    orFinishLogin().then((r) => { if (!r) return; if (r.error) setNotice(r.error); else { setNotice(r.saved ? 'OpenRouter connected. Your key is saved in this browser.' : 'OpenRouter connected for this tab only (browser storage is blocked). It works until you reload.'); } if (r.task) setValue(r.task); }, () => {});
     let p = '', pf = [];
     try {
       p = sessionStorage.getItem('chat_pending') || '';

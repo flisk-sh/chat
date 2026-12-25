@@ -520,6 +520,7 @@ export const DA = {
   "Stops listening and closes the voice chat with the Flisk Oracle.": "Holder op med at lytte og lukker stemmechatten med Flisk-oraklet.",
   "I did not catch that. Try again.": "Jeg fik ikke fat i det. Prøv igen.",
   "I did not catch that. Tap the circle and try again.": "Jeg fik ikke fat i det. Tryk på cirklen og prøv igen.",
+  "OpenRouter login failed. Try again in a minute.": "Login hos OpenRouter mislykkedes. Prøv igen om et minut.",
   "Something went wrong. Tap the circle to try again.": "Noget gik galt. Tryk på cirklen for at prøve igen.",
   "The microphone is blocked. Allow it for this site and try again.": "Mikrofonen er blokeret. Tillad den for denne side, og prøv igen.",
   "The microphone is blocked. Allow it for this site, then tap the circle.": "Mikrofonen er blokeret. Tillad den for denne side, og tryk derefter på cirklen.",

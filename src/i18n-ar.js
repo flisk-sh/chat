@@ -520,6 +520,7 @@ export const AR = {
   "Stops listening and closes the voice chat with the Flisk Oracle.": "يتوقف عن الاستماع ويغلق المحادثة الصوتية مع Flisk Oracle.",
   "I did not catch that. Try again.": "لم أفهم ذلك. حاول مرة أخرى.",
   "I did not catch that. Tap the circle and try again.": "لم أفهم ذلك. اضغط على الدائرة وحاول مرة أخرى.",
+  "OpenRouter login failed. Try again in a minute.": "تعذّر تسجيل الدخول إلى OpenRouter. حاول مرة أخرى بعد دقيقة.",
   "Something went wrong. Tap the circle to try again.": "حدث خطأ ما. اضغط على الدائرة لتجربة مرة أخرى.",
   "The microphone is blocked. Allow it for this site and try again.": "الميكروفون محظور. اسمح به لهذا الموقع وحاول مرة أخرى.",
   "The microphone is blocked. Allow it for this site, then tap the circle.": "الميكروفون محظور. اسمح به لهذا الموقع، ثم اضغط على الدائرة.",

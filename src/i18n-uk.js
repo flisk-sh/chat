@@ -520,6 +520,7 @@ export const UK = {
   "Stops listening and closes the voice chat with the Flisk Oracle.": "Припиняє слухати і закриває голосовий чат з оракулом Flisk.",
   "I did not catch that. Try again.": "Я не почув. Спробуй ще раз.",
   "I did not catch that. Tap the circle and try again.": "Я не почув. Натисни коло і спробуй ще раз.",
+  "OpenRouter login failed. Try again in a minute.": "Не вдалося увійти через OpenRouter. Спробуй ще раз за хвилину.",
   "Something went wrong. Tap the circle to try again.": "Щось пішло не так. Натисни коло, щоб спробувати знову.",
   "The microphone is blocked. Allow it for this site and try again.": "Мікрофон заблоковано. Дозволь його для цього сайту і спробуй знову.",
   "The microphone is blocked. Allow it for this site, then tap the circle.": "Мікрофон заблоковано. Дозволь його для цього сайту, а потім натисни коло.",

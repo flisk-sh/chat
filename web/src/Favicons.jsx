@@ -1,3 +1,4 @@
+import {errorText} from './error-text.js';
 import {useState, useEffect, useRef} from 'react';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
@@ -33,7 +34,7 @@ export function FaviconsDialog({open, onClose, initialFile}) {
       const next = await generateIconSet(source);
       setSetData((prev) => { prev?.dispose(); return next; });
     } catch (e) {
-      setErr(String((e && e.message) || e));
+      setErr(errorText(e, 'Could not read that image. Try a PNG, JPEG, WebP, or SVG.'));
     } finally {
       setBusy(false);
     }

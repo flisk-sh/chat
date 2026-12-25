@@ -514,6 +514,7 @@ export const TR = {
   "Stops listening and closes the voice chat with the Flisk Oracle.": "Dinlemeyi durdurur ve Flisk Oracle ile sesli sohbeti kapatır.",
   "I did not catch that. Try again.": "Anlayamadım. Yeniden dene.",
   "I did not catch that. Tap the circle and try again.": "Anlayamadım. Daireye dokun ve yeniden dene.",
+  "OpenRouter login failed. Try again in a minute.": "OpenRouter girişi başarısız oldu. Bir dakika sonra tekrar dene.",
   "Something went wrong. Tap the circle to try again.": "Bir şeyler ters gitti. Yeniden denemek için daireye dokun.",
   "The microphone is blocked. Allow it for this site and try again.": "Mikrofon engellendi. Bu site için izin ver ve yeniden dene.",
   "The microphone is blocked. Allow it for this site, then tap the circle.": "Mikrofon engellendi. Bu site için izin ver, ardından daireye dokun.",

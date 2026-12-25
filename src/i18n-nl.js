@@ -520,6 +520,7 @@ export const NL = {
   "Stops listening and closes the voice chat with the Flisk Oracle.": "Stopt met luisteren en sluit de spraakchat met het Flisk Orakel.",
   "I did not catch that. Try again.": "Ik heb dat niet verstaan. Probeer het opnieuw.",
   "I did not catch that. Tap the circle and try again.": "Ik heb dat niet verstaan. Tik op de cirkel en probeer het opnieuw.",
+  "OpenRouter login failed. Try again in a minute.": "Inloggen bij OpenRouter is mislukt. Probeer het over een minuut opnieuw.",
   "Something went wrong. Tap the circle to try again.": "Er ging iets mis. Tik op de cirkel om het opnieuw te proberen.",
   "The microphone is blocked. Allow it for this site and try again.": "De microfoon is geblokkeerd. Sta hem toe voor deze site en probeer het opnieuw.",
   "The microphone is blocked. Allow it for this site, then tap the circle.": "De microfoon is geblokkeerd. Sta hem toe voor deze site en tik daarna op de cirkel.",

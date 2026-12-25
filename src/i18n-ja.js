@@ -155,6 +155,7 @@ export const JA = {
   'Stops listening and closes the voice chat with the Flisk Oracle.': '聞き取りを止めて、Flisk Oracle との音声チャットを閉じます。',
   'I did not catch that. Try again.': '聞き取れませんでした。もう一度お試しください。',
   'I did not catch that. Tap the circle and try again.': '聞き取れませんでした。円をタップして、もう一度お試しください。',
+  "OpenRouter login failed. Try again in a minute.": "OpenRouter へのログインに失敗しました。1分後にもう一度お試しください。",
   'Something went wrong. Tap the circle to try again.': '問題が発生しました。円をタップして、もう一度お試しください。',
   'The microphone is blocked. Allow it for this site and try again.': 'マイクがブロックされています。このサイトで許可してから、もう一度お試しください。',
   'The microphone is blocked. Allow it for this site, then tap the circle.': 'マイクがブロックされています。このサイトで許可してから、円をタップしてください。',

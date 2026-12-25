@@ -1,3 +1,4 @@
+import {errorText} from './error-text.js';
 import {useState, useEffect, useRef} from 'react';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
@@ -52,7 +53,7 @@ export function HeicDialog({open, onClose, initialFiles = []}) {
       try {
         next.push(await convertToJpeg(src, {quality: Number(qStr)}));
       } catch (e) {
-        const why = String((e && e.message) || e);
+        const why = errorText(e, 'Could not read that image. Try a HEIC, PNG, WebP, or JPEG file.');
         errors.push((src.name || 'image') + ': ' + (window.__t?.(why) ?? why)); // one text with the file name, so the dictionary cannot find it on the page
       }
     }

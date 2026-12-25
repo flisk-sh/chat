@@ -519,6 +519,7 @@ export const ZH = {
   'Stops listening and closes the voice chat with the Flisk Oracle.': '停止聆听，并关闭与 Flisk Oracle 的语音对话。',
   'I did not catch that. Try again.': '我没听清。请再试一次。',
   'I did not catch that. Tap the circle and try again.': '我没听清。请点按圆圈再试一次。',
+  "OpenRouter login failed. Try again in a minute.": "OpenRouter 登录失败。请一分钟后重试。",
   'Something went wrong. Tap the circle to try again.': '出错了。请点按圆圈重试。',
   'The microphone is blocked. Allow it for this site and try again.': '麦克风被阻止。请为此网站允许使用后重试。',
   'The microphone is blocked. Allow it for this site, then tap the circle.': '麦克风被阻止。请为此网站允许使用，然后点按圆圈。',

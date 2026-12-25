@@ -1,3 +1,4 @@
+import {errorText} from './error-text.js';
 import {useState, useEffect, useRef, useCallback} from 'react';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
@@ -84,7 +85,7 @@ export function SignPdfDialog({open, onClose, initialFile}) {
       setPageNum(info.pageCount);
     } catch (e) {
       setPdfMeta(null);
-      setErr(String((e && e.message) || e));
+      setErr(errorText(e, 'Could not read the PDF structure.'));
     } finally {
       setBusy(false);
     }
@@ -218,7 +219,7 @@ export function SignPdfDialog({open, onClose, initialFile}) {
       setSigned({name: outName, bytes: outBytes});
       savePdf(outBytes, outName);
     } catch (e) {
-      setErr(String((e && e.message) || e));
+      setErr(errorText(e, 'Could not read the PDF structure.'));
     } finally {
       setBusy(false);
     }
