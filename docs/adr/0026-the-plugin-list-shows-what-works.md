@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 # The plugin list shows what works, and "Soon" goes away
 

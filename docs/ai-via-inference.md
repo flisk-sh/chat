@@ -24,7 +24,7 @@ product that wants a model gets the same one.
 These still call Workers AI directly (`env.AI`), and all are counted in chat's daily share (`src/ai-share.js`): the backup answer
 and the classifiers (`src/model.js`), photos of homework (`src/photo-model.js`), alt text and reading a picture (`src/see.js`),
 drawn photos (`src/photo.js`) and speech to text (`src/voice.js`). The free OpenRouter models are called directly too. No new
-kind of call is added here. How and when they move is proposed in [ADR 0025](adr/0025-ai-moves-to-inference-one-row-at-a-time.md).
+kind of call is added here. How and when they move is decided in [ADR 0025](adr/0025-ai-moves-to-inference-one-row-at-a-time.md).
 
 ## When no AI is available
 

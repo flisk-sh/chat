@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 # A published page says how long it lives, is not for search engines, and its form never pretends
 

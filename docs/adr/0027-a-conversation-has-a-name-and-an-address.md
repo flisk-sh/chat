@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 # A conversation shows its name in the tab and its address in the bar
 

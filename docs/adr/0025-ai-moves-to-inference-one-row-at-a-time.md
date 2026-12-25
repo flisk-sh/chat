@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 # The last AI calls move to inference one at a time, and each keeps its backup until it has a number
 
