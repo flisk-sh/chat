@@ -28,7 +28,7 @@ async function open({width = 390, height = 844, level = '2', from = PLATFORM, re
   page.setDefaultTimeout(8000);
   await page.route('**/*', async (route) => {
     const req = route.request(), url = new URL(req.url());
-    if (url.origin === from) return route.fulfill({contentType: 'text/html', body: `<body style="margin:0"><iframe src="${ORIGIN}${path}" style="border:0;width:100%;height:100vh"></iframe><script>addEventListener('message',(e)=>{if(e.data.type==='chat:ready')e.source.postMessage({type:'chat:context',context:'A shop',repo:${JSON.stringify(repo)}},'*')})</script>`});
+    if (url.origin === from) return route.fulfill({contentType: 'text/html', body: `<body style="margin:0"><iframe src="${ORIGIN}${path}" style="border:0;width:100%;height:100vh"></iframe><script>addEventListener('message',(e)=>{if(e.data.type==='chat:ready')e.source.postMessage({type:'chat:context',context:'A shop',repo:window.repoName},'*')})</script>`});
     if (url.origin !== ORIGIN) return route.abort();
     if (url.pathname === '/api/run') {
       const body = req.postDataJSON();
@@ -41,6 +41,7 @@ async function open({width = 390, height = 844, level = '2', from = PLATFORM, re
     const res = await handle(new Request(url, {method: req.method(), headers: {cookie, origin: ORIGIN, 'content-type': 'application/json'}, ...(req.method() === 'POST' ? {body: req.postData() || ''} : {})}), env, {fetchImpl: github.fetchImpl});
     return route.fulfill({status: res.status, headers: Object.fromEntries([...res.headers].filter(([k]) => !/content-security|x-frame/.test(k))), body: Buffer.from(await res.arrayBuffer())});
   });
+  await page.addInitScript((name) => { window.repoName = name; }, repo);
   await page.goto(from);
   const chat = page.frameLocator('iframe');
   const input = chat.locator('.astryx-chat-composer-input [contenteditable], .astryx-chat-composer-input textarea').first();
