@@ -305,6 +305,7 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 .page-panel-bar{padding:var(--spacing-2) var(--spacing-3);border-block-end:1px solid var(--color-border,#8884)}
 .page-panel-frame{flex:1;width:100%;border:0;background:#fff;min-height:0}
 @media (max-width:767px){.page-panel{position:fixed;inset:0;top:calc(var(--vv-top,0px) + var(--fbar,0px));z-index:60;width:100%;min-width:0}}
+@media (pointer:coarse),(max-width:600px){.page-panel-bar button,.page-panel-bar a{min-height:44px;min-width:44px}}
 
 /* The AI in use stands between + and send (156px with the edges): a long name is shortened, it never lies over them. */
 .one-row .model-chip{display:flex;min-width:0;max-width:min(calc(100vw - 156px),320px)}
