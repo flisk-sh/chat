@@ -76,7 +76,7 @@ export function ModelDialogBody({
       <Heading level={3}>Choose the AI</Heading>
       <div style={{display: 'flex', flexDirection: 'column', gap: 12, overflowY: 'auto', minHeight: 0, flex: 1, paddingBottom: 4}}>
       <TextInput label="Search models" isLabelHidden value={q} onChange={onQ} placeholder="Search models: name, company or word" autoComplete="off" autoCapitalize="off" hasAutoCorrect={false} enterKeyHint="search" />
-      <HStack gap={2} wrap="wrap">
+      <HStack gap={2} wrap="wrap" className="model-chips">
         {PROVIDER_CHIPS.map(([id, label]) => (
           <Button key={id} label={label} size="sm" variant={chip === id ? 'primary' : 'secondary'} icon={id ? <Brand name={brandOf(id)} /> : undefined} onClick={() => onChip(id)} />
         ))}

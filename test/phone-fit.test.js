@@ -71,3 +71,14 @@ test.skipIf(skip)('a model description in German wraps at 320px', () => withPage
   const cut = await page.locator('.model-dialog [role=option] *').evaluateAll((els) => els.filter((e) => getComputedStyle(e).overflowX === 'hidden' && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
   expect(cut).toEqual([]);
 }), 30000);
+
+test.skipIf(skip)('on a low phone the list of models is in sight when the AI dialog opens', () => withPage('/', { width: 320, height: 568 }, async (page) => {
+  await page.locator('.astryx-chat-composer').waitFor();
+  await page.evaluate(() => window.dispatchEvent(new Event('flisk:model')));
+  const list = page.getByRole('listbox', { name: 'Models' });
+  await list.waitFor();
+  await page.waitForTimeout(600); // the dialog opens with a scale
+  const seen = await list.evaluate((el) => { const a = el.getBoundingClientRect(), b = el.parentElement.getBoundingClientRect(); return Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top); });
+  expect(seen).toBeGreaterThanOrEqual(44);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+}), 30000);

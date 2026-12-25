@@ -23,9 +23,9 @@ const SENTENCES = [
   'PDF is missing its root catalog.', 'PDF is missing its pages tree.', 'This PDF has no pages.',
   'This browser cannot decompress compressed PDF streams.', 'Encrypted or password-protected PDFs cannot be signed in the browser.',
   'Could not copy. Select the text and press Ctrl or ⌘ + C.', 'Deleted "42"', 'Duplicated "42"', 'Copied', 'Copied the last answer',
-  'Copied as Markdown', 'Copied interface code', 'Preview open', 'Dismiss notification', 'Loading',
+  'Copied as Markdown', 'Copied interface code', 'Preview open', 'Pin chat: 42', 'Unpin chat: 42', 'Rename chat: 42', 'Signed', 'ready', 'coming soon', '· 2 account connectors', 'Use The free AI', 'Free allowance today', 'Dismiss notification', 'Loading',
 ];
-const ENGLISH = /\b(the|your|that|this|you|and|again|about|less than|hours?|is missing|cannot|deleted)\b/i;
+const ENGLISH = /\b(the|your|that|this|you|and|again|about|less than|hours?|is missing|cannot|deleted|free|signed|soon|chat:|account connectors)\b/i;
 
 // Runs the page's own script without a page and gives its translate function.
 async function translator(code) {

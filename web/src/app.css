@@ -538,3 +538,5 @@ h1,h2,h3,h4,h5,h6{letter-spacing:-.016em}
 .live-card .astryx-badge{flex-shrink:0}
 /* Long labels (German at 320px) take a second line instead of being cut. */
 @media (pointer:coarse),(max-width:600px){:is(.srow-text,.model-dialog [role=option]) *{white-space:normal!important}}
+/* On a low phone the companies stay on one line that scrolls sideways, so the list of models is in sight. */
+@media (max-height:600px){.model-chips{flex-wrap:nowrap!important;flex-shrink:0;overflow-x:auto}.model-chips>*{flex-shrink:0}}

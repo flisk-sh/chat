@@ -58,7 +58,7 @@ export function SignPdfDialog({open, onClose, initialFile}) {
   const [sigMode, setSigMode] = useState('draw'); // 'draw' | 'type' | 'upload'
   const [typedName, setTypedName] = useState('');
   const [inkColor, setInkColor] = useState('#111827');
-  const [labelText, setLabelText] = useState(() => 'Signed ' + new Date().toISOString().slice(0, 10));
+  const [labelText, setLabelText] = useState(() => (window.__t?.('Signed') ?? 'Signed') + ' ' + new Date().toISOString().slice(0, 10));
   const [pos, setPos] = useState({xPct: 0.76, yPct: 0.85});
   const [hasStroke, setHasStroke] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -244,7 +244,7 @@ export function SignPdfDialog({open, onClose, initialFile}) {
         <input ref={sigImgIn} type="file" accept="image/*" hidden onChange={(e) => { onUploadSig(e.target.files?.[0]); e.target.value = ''; }} />
 
         <HStack gap={2} wrap="wrap" align="center">
-          <Button label={pdfMeta ? 'Choose another PDF' : 'Choose PDF'} variant={pdfMeta ? 'secondary' : 'primary'} icon={<Icon icon={DocumentTextIcon} size="sm" />} isDisabled={busy} onClick={() => pdfIn.current?.click()} />
+          <Button label={pdfMeta ? 'Choose another PDF' : 'Choose PDF'} variant={pdfMeta ? 'secondary' : 'primary'} icon={<Icon icon={DocumentTextIcon} size="sm" />} isDisabled={busy} data-autofocus onClick={() => pdfIn.current?.click()} />
           {pdfMeta && <Text type="supporting" weight="semibold">{pdfMeta.name} · {pdfMeta.pageCount + (pdfMeta.pageCount === 1 ? ' page' : ' pages')}</Text>}
         </HStack>
 

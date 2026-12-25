@@ -254,7 +254,7 @@ export function LongPill({long, onSwitch, isLast, waiting = false}) {
     return () => window.removeEventListener('keydown', h, true);
   }, [done, isLast, onSwitch]);
   const text = longPreview(long.t);
-  const limitMsg = limit ? [limit.error, limit.resetsIn ? 'Resets in ' + resetText(limit.resetsIn) + '.' : ''].filter(Boolean).join(' ') : '';
+  const limitMsg = limit ? [limit.error && limit.error.replace(/[^.!?]$/, '$&.'), limit.resetsIn ? 'It resets at midnight UTC, in ' + resetText(limit.resetsIn) + '.' : ''].filter(Boolean).map((s) => window.__t?.(s) ?? s).join(' ') : '';
   const label = switched ? 'Showing the long answer' : state === 'done' ? 'Long answer is ready' : state === 'error' ? (limitMsg || 'The long answer did not finish') : 'Long answer is cooking\u2026';
   const busy = state !== 'done' && state !== 'error' && !switched;
   return (

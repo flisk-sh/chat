@@ -105,7 +105,7 @@ export function HeicDialog({open, onClose, initialFiles = []}) {
           {QUALITIES.map((q) => <SegmentedControlItem key={q.id} value={q.id} label={q.label} />)}
         </SegmentedControl>
         <HStack gap={2} wrap="wrap" align="center">
-          <Button label={items.length ? 'Choose other files' : 'Choose HEIC files'} variant={items.length ? 'secondary' : 'primary'} icon={<Icon icon={PhotoIcon} size="sm" />} isDisabled={busy} onClick={() => fileIn.current && fileIn.current.click()} />
+          <Button label={items.length ? 'Choose other files' : 'Choose HEIC files'} variant={items.length ? 'secondary' : 'primary'} icon={<Icon icon={PhotoIcon} size="sm" />} isDisabled={busy} data-autofocus onClick={() => fileIn.current && fileIn.current.click()} />
           {items.length === 1 && <Button label="Download" variant="primary" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => saveUrl(items[0].url, items[0].name)} />}
           {zipUrl && <Button label={'Download all (' + items.length + ' ZIP)'} variant="primary" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => saveUrl(zipUrl, 'converted-jpegs.zip')} />}
         </HStack>

@@ -43,7 +43,7 @@ test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.
       };
       const say = async (text) => { await box.fill(text); await page.keyboard.press('Enter'); };
 
-      for (const [word, title, first] of [['favicon', 'Favicon and app icon set', 'Choose image'], ['heic', 'Convert HEIC to JPEG', '']]) {
+      for (const [word, title, first] of [['favicon', 'Favicon and app icon set', 'Choose image'], ['heic', 'Convert HEIC to JPEG', 'Choose HEIC files'], ['sign', 'Sign a PDF', 'Choose PDF']]) {
         for (const how of ['Escape', 'Close']) {
           await plugin(word);
           const dialog = page.locator('dialog[open]').filter({ hasText: title });
