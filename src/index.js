@@ -48,6 +48,7 @@ import { auth, clearGuest, forgetCookies, GUEST_PENDING, guestCookie, isAnon, ne
 import { speakStream, MAX_SPEAK } from './tts.js';
 import { speakViaGateway } from './connectors-studio.js';
 import { sentenceSplitter, splitReply } from './talk-stream.js';
+import { repoLevel, repoOf, runRepo } from './repo-task.js';
 import { MAIL_PATH, mailAction, mailForModel, mailboxOn, offline, runMail } from './mailbox.js';
 import { COGITO_TYPE, cogitoStream, wantsCogito } from './cogito.js';
 const EARLY_EVENTS = new Set(['delta', 'retry', 'thinking', 'sources']);
@@ -63,7 +64,7 @@ import { madeNothing, SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, li
 import { claimName, fillPeople, ownsName } from './people.js';
 import { thorGatewayStart, thorGatewayStores } from './connect-thor.js';
 import { forgetAllConnectorGrants } from './connector-grants.js';
-import { approve as gatewayApprove, connections as gatewayConnections, gatewayOn, isConnected as gatewayIsConnected, revoke as gatewayRevoke, revokeAll as gatewayRevokeAll, usesGateway } from './connectors-gateway.js';
+import { approve as gatewayApprove, call as gatewayCall, pendingOf, refuse as gatewayRefuse, connections as gatewayConnections, gatewayOn, isConnected as gatewayIsConnected, revoke as gatewayRevoke, revokeAll as gatewayRevokeAll, usesGateway } from './connectors-gateway.js';
 import { connectGatewayPage } from './connect-generic.js';
 import { gatewayLookup, gatewayRead, gatewaySearchChat, viaGateway } from './web-search-gateway.js';
 import { trimSlashes } from './trim-slashes.js';
@@ -850,6 +851,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (request.headers.get('sec-fetch-site') === 'cross-site') return redirect('/');
     const was = await readSession(env, request);
     if (was && !isAnon(was.login)) { await Promise.resolve(forgetGithubToken(env, was.login)).catch(() => {}); await forgetLinearKey(env, was.login); await forgetAllConnectorGrants(env, was.login); }
+    // One exception to the rule below: this key can write to code (docs/adr/0028). Signing out never waits on it, nor fails with it.
+    if (was && !isAnon(was.login) && repoLevel(env) === 2) await gatewayRevoke(env, was.login, 'github', fetchImpl).catch(() => {});
     // Signing out of chat no longer revokes connectors.flisk.si connections (ADR 0128, changing 0007): an outside agent signed in
     // by the same person would stop working without a word. The person ends connections on account.flisk.si.
     const res = redirect('/');
@@ -876,7 +879,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     '/api/memo',
     '/api/ui-tool',
     '/api/ui-fix',
-  ]).has(path) || /^\/api\/connectors\/pending\/[A-Za-z0-9_-]{1,64}\/approve$/.test(path) || MAIL_PATH.test(path);
+  ]).has(path) || /^\/api\/connectors\/pending\/[A-Za-z0-9_-]{1,64}\/(?:approve|refuse)$/.test(path) || MAIL_PATH.test(path);
 
   if (apiPath && !knownApiPath) return json(404, { error: 'not found' });
 
@@ -884,6 +887,24 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     return new Response(null, { status: 204 });
   }
   const session = await readSession(env, request);
+  // The answer of a run that has no computer: its events as they come, and the free task back when the free AI never answered.
+  const streamed = (work, refund) => {
+    const { readable, writable } = new TransformStream();
+    const w = writable.getWriter();
+    const enc = new TextEncoder();
+    const tr = wantsCogito(request) ? cogitoStream() : null;
+    const put = (s) => { w.write(enc.encode(s)).catch(() => {}); };
+    if (tr) put(tr.hello());
+    const send = (e) => put(tr ? tr.encode(e) : JSON.stringify(e) + '\n');
+    const stopPing = heartbeat(() => send({ type: 'ping' }), PING_MS);
+    const t0 = Date.now();
+    const job = work(send)
+      .then(() => send({ type: 'done', ms: Date.now() - t0 }))
+      .catch(() => send({ type: 'error', error: 'chat failed', kind: 'other' }))
+      .finally(async () => { stopPing(); await refund(); await w.close().catch(() => {}); });
+    if (waitUntil) waitUntil(job);
+    return new Response(readable, { headers: { 'content-type': tr ? COGITO_TYPE : 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no', ...(tr ? { vary: 'Accept' } : {}) } });
+  };
   // POST /api/run with a mail the person chose. No row and no trace: nothing of a mail is kept by chat's server.
   const answerMail = async (body, task) => {
     if (!mailboxOn(env)) return json(404, { error: 'not found' });
@@ -894,21 +915,21 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (!mail.text) return json(mail.status, mail.body);
     const admitted = await admitTask(session.login, offline(chosen), '');
     if (admitted.refuse) return json(429, admitted.refuse);
-    const { readable, writable } = new TransformStream();
-    const w = writable.getWriter();
-    const enc = new TextEncoder();
-    const tr = wantsCogito(request) ? cogitoStream() : null;
-    const put = (s) => { w.write(enc.encode(s)).catch(() => {}); };
-    if (tr) put(tr.hello());
-    const send = (e) => put(tr ? tr.encode(e) : JSON.stringify(e) + '\n');
-    const stopPing = heartbeat(() => send({ type: 'ping' }), PING_MS);
-    const t0 = Date.now();
-    const job = runMail({ task, mail: mail.text, history: body.history, ask: admitted.m.ask, emit: send })
-      .then(() => send({ type: 'done', ms: Date.now() - t0 }))
-      .catch(() => send({ type: 'error', error: 'chat failed', kind: 'other' }))
-      .finally(async () => { stopPing(); await admitted.refund(); await w.close().catch(() => {}); });
-    if (waitUntil) waitUntil(job);
-    return new Response(readable, { headers: { 'content-type': tr ? COGITO_TYPE : 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no', ...(tr ? { vary: 'Accept' } : {}) } });
+    return streamed((send) => runMail({ task, mail: mail.text, history: body.history, ask: admitted.m.ask, emit: send }), admitted.refund);
+  };
+  // A message about the code of one repository (docs/adr/0028). Like a mail, it never reaches the code that has a computer or a token.
+  const answerRepo = async (body, task) => {
+    const repo = repoOf(body.repo);
+    if (repoLevel(env) !== 2 || !gatewayOn(env)) return json(404, { error: 'not found' });
+    if (!repo) return json(400, { error: 'not allowed' });
+    if (anon) return json(403, { error: 'sign in with GitHub first' });
+    const chosen = resolveModel(body.ai);
+    if (chosen.error) return json(400, { error: chosen.error, kind: chosen.kind });
+    const { login } = session;
+    const admitted = await admitTask(login, offline(chosen), '');
+    if (admitted.refuse) return json(429, admitted.refuse);
+    const call = (action, args) => gatewayCall(env, login, 'github', action, args, fetchImpl);
+    return streamed((send) => runRepo({ task, repo, history: body.history, ask: admitted.m.ask, call, held: pendingOf, emit: send }), admitted.refund);
   };
   // Signing in with GitHub is optional: a visitor with no session gets a private anonymous one on the home page.
   const anon = !!session && isAnon(session.login);
@@ -950,7 +971,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const page = (opts) => {
       const inf = inferenceOrigin(env);
       const csp = withFrame(cspWithPod(pod, origin), inf);
-      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), models: [...models, ...logins], theme: embed ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), lang: path === '/ja' ? 'ja' : path === '/zh' ? 'zh' : path === '/hi' ? 'hi' : path === '/de' ? 'de' : ['uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'].find((c) => path === '/' + c) || 'en', geo, acceptLanguage: request.headers.get('accept-language') || '' })), 200, { 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
+      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), repoLevel: gatewayOn(env) ? repoLevel(env) : 0, models: [...models, ...logins], theme: embed ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), lang: path === '/ja' ? 'ja' : path === '/zh' ? 'zh' : path === '/hi' ? 'hi' : path === '/de' ? 'de' : ['uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'].find((c) => path === '/' + c) || 'en', geo, acceptLanguage: request.headers.get('accept-language') || '' })), 200, { 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
       let body = appPage({ ...opts, models, theme, here, pod, inf, names });
       if (geo === 'UA') body = body.replace('<head>', `<head><script>window.__GEO="UA"</script>`);
       // /classic is the previous page at its own address: it is not for search (#629).
@@ -1111,12 +1132,13 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const { login } = session;
     const fleet = fleetClient(env, login, fetchImpl, { githubId: session.id });
 
-    // Approve a write or spend the gateway held for the person (ADR 0005). Only the page's Approve button calls this: signed-in, same-origin POST.
-    const pendingApprove = path.match(/^\/api\/connectors\/pending\/([A-Za-z0-9_-]{1,64})\/approve$/);
-    if (pendingApprove) {
+    // Approve or refuse a write or spend the gateway held for the person (ADR 0005, 0156). Only the buttons of the page's card call this:
+    // signed-in, same-origin POST.
+    const answered = path.match(/^\/api\/connectors\/pending\/([A-Za-z0-9_-]{1,64})\/(approve|refuse)$/);
+    if (answered) {
       if (!gatewayOn(env)) return json(404, { error: 'not found' });
       if (anon) return json(403, { error: 'sign in with GitHub first' });
-      const r = await gatewayApprove(env, login, pendingApprove[1], fetchImpl);
+      const r = await (answered[2] === 'approve' ? gatewayApprove : gatewayRefuse)(env, login, answered[1], fetchImpl);
       return json(r.status, r.body);
     }
 
@@ -1346,6 +1368,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       if (task.length > MAX_TASK) return json(400, { error: `keep the task under ${MAX_TASK} characters` });
       // A message that carries a mail leaves here: it never reaches the code that has a computer, a token or a connector (docs/adr/0022).
       if (body.mail !== undefined) return answerMail(body, task);
+      if (body.repo !== undefined) return answerRepo(body, task);
       // A signed-out guest has no GitHub login to sign for, so fleet is not asked: no computer is connected.
       const connections = isAnon(login) ? {} : await fleet.connections().catch(() => null);
       if (connections === null) return json(502, { error: 'chat could not reach fleet, try again in a minute' });
@@ -1398,7 +1421,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const emit = (e) => { if (noPod && !needPod && e.type === 'reroute') send({ type: 'status', text: e.text }); if (!noPod && e.type === 'pod_starting') who(login).then((id) => overQuota(env, 'computer', { anon, id })).catch(() => {}); if (!noPod || EARLY_EVENTS.has(e.type)) return send(e); if (needPod) return; if (e.type === 'pod_starting') { needPod = true; buffered = []; return; } buffered.push(e); };
       const computer = noPod ? { ...fleet, noServer: true, providers: [], guest: isAnon(login), start: async () => ({ error: ['needs', 'a computer'].join(' ') }) } : { ...fleet, providers: Object.keys(connections) };
       // A button's message is model text (docs/adr/0004): that turn gets no GitHub token.
-      const github = body.fromUi === true ? undefined : anon ? null : { login, ...((await loadGithubToken(env, login).catch(() => null)) || {}) };
+      // Nor does a message from the Chat page of a project with a repository: there only connectors saves to GitHub (docs/adr/0028).
+      const github = body.fromUi === true || (body.project === true && repoLevel(env) === 2) ? undefined : anon ? null : { login, ...((await loadGithubToken(env, login).catch(() => null)) || {}) };
       const heuristicLang = resolveLang({ text: task, sticky: String(body?.lang || '').slice(0, 8), ui: body?.ui });
       // Jev names the language and the kind of ask; the word lists only win when they are certain (Ukrainian vs Russian words).
       const files = cleanFiles(body.files);
