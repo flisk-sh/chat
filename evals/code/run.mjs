@@ -5,14 +5,15 @@
 //   git clone https://github.com/flisk-sh/connectors ../connectors && (cd ../connectors/worker && bun install && bun run build)
 //   INFERENCE_KEY=... bun evals/code/run.mjs [--connectors=../connectors] [--only=price,loop]
 import { resolve } from 'node:path';
+import { isDeepStrictEqual as same } from 'node:util';
 import { approve, call, pendingOf } from '../../src/connectors-gateway.js';
 import { modelFrom, resolveModel } from '../../src/model.js';
 import { runRepo } from '../../src/repo-task.js';
+import { outcome } from './outcome.mjs';
 import { FILES, REPO, TASKS } from './tasks.mjs';
 
 const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=').slice(1).join('=');
 const { githubStand } = await import(resolve(arg('connectors') || '../connectors', 'worker/test/github-stand.js'));
-const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
 
 /** One change from the ask to the pull request. `ask` is the model. Answers why it failed, or '' when it is right. */
 export async function runOne(task, ask) {
@@ -31,7 +32,7 @@ export async function runOne(task, ask) {
   const now = stand.files(pending.preview.branch);
   const other = [...new Set([...Object.keys(FILES), ...Object.keys(now)])].filter((f) => now[f] !== FILES[f] && !task.only.includes(f));
   if (other.length) return { why: `changed more than asked: ${other.join(', ')}` };
-  return { why: task.ok(now) ? '' : `wrong change:\n${pending.preview.files.map((f) => f.patch).join('\n')}` };
+  return { why: task.ok(now, task.code ? outcome(now) : null) ? '' : `wrong change:\n${pending.preview.files.map((f) => f.patch).join('\n')}` };
 }
 
 if (import.meta.main) {

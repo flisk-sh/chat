@@ -18,7 +18,8 @@ function File({file}) {
       {file.hiddenCharacters && <Text weight="semibold">This file has invisible characters that can make code look different from what it does.</Text>}
       {file.patch === null && <Text>The lines of this file cannot be shown.</Text>}
       {lines.length > OPEN_LINES && <Button size="sm" variant="secondary" aria-expanded={open} label={open ? 'Hide the lines' : 'Show ' + lines.length + ' lines'} onClick={() => setOpen(!open)} />}
-      {open && lines.length > 0 && <pre className="code-lines" dir="ltr" tabIndex={0} aria-label={file.path}>{lines.map((l, i) => <span key={i} className={kind(l)}>{l + '\n'}</span>)}</pre>}
+      {/* The lines scroll inside this box, and Safari lets a keyboard scroll only what can have the focus: so it has a tab stop. */}
+      {open && lines.length > 0 && <pre className="code-lines" dir="ltr" role="group" tabIndex={0} /* NOSONAR */ aria-label={file.path}>{lines.map((l, i) => <span key={i} className={kind(l)}>{l + '\n'}</span>)}</pre>}
     </li>
   );
 }
