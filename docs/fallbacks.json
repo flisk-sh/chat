@@ -27,7 +27,7 @@
       "order": ["a ping every 10 s", "give up after 45 s of nothing", "an error with Try again"],
       "next_when": "nothing arrives, or the stream ends with no done", "limits": "none", "pays": "nobody", "adr": "0009" },
     { "id": "photo-text", "what": "Read the text in a photo (OCR)", "file": "src/see.js", "symbol": "VISION_MODELS",
-      "order": ["Llama 3.2 11B Vision on Workers AI", "LLaVA 1.5 7B on Workers AI", "the person's own model, if it sees pictures", "the message that the photo could not be read, or that today's photos are used up"],
+      "order": ["Llama 3.2 11B Vision on Workers AI", "Gemma 4 26B on Workers AI", "the person's own model, if it sees pictures", "the message that the photo could not be read, or that today's photos are used up"],
       "next_when": "an error or an empty answer", "limits": "3,000,000 bytes a photo. No daily limit of its own, guests included; chat's daily neuron share (src/ai-share.js) holds", "pays": "Flisk's Workers AI allowance", "adr": "0014; connectors 0146 (Proposed)" },
     { "id": "photo-alt", "what": "Describe a photo", "file": "src/alt-text.js", "symbol": "runWithAltText",
       "order": ["the two vision models of photo-text", "the person's own model, if it sees pictures", "a message"],
