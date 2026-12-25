@@ -54,6 +54,7 @@ html[data-scheme=earth] [role=menu],html[data-scheme=earth] [role=listbox]{backg
 /* The talk screen is always black, so its words are light whatever the page theme is (they were black on black). */
 .earth-talk,.earth-talk p,.earth-talk span,.earth-talk div{color:#EDEDEE!important}.earth-talk [role=status]{color:#B8C0CC!important}
 .earth-talk button:not(.earth-orb){color:#EDEDEE!important;background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.4)!important}
+@media (pointer:coarse),(max-width:600px){.earth-talk button:not(.earth-orb){min-height:44px}}
 .earth-talk.listening .earth-orb{box-shadow:0 0 60px rgba(120,180,255,.5)}
 .earth-talk.speaking .earth-orb{animation:orb .7s ease-in-out infinite alternate}
 .earth-talk.idle .earth-orb{filter:saturate(.55) brightness(.75)}
