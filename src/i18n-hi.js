@@ -122,6 +122,8 @@ export const HI = {
   'Dark': 'गहरा',
   'Same as your phone': 'फ़ोन जैसा',
   'Look of the page': 'पेज का रूप',
+  'Look:': 'रूप:',
+  'Tap to switch to': 'बदलने के लिए टैप करें:',
   'Tap anywhere to start talking': 'बात शुरू करने के लिए कहीं भी टैप करें',
   'Opening the microphone…': 'माइक्रोफ़ोन खुल रहा है…',
   'Listening…': 'सुन रहा है…',
