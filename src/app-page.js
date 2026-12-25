@@ -67,8 +67,8 @@ export function staticHome({ login = null, embed = false } = {}) {
   return `<main class="ssr-home"><h1>Make real websites and apps from a sentence</h1><p>Flisk Chat makes them on a computer that is yours. You can look around first.</p><p>Examples to try:</p><ul>${ideas.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></main>`;
 }
 
-export function chatPage({ login = null, anon = false, connected = [], models = [], names = {}, theme = 'earth', here = null, pod = '', inf = '', embed = false, autoSubmit = false, homework = false, lang = 'en', geo = '', acceptLanguage = '' } = {}) {
-  const boot = { embed, autoSubmit, homework, login, anon, connected, models, names, theme, here, pod, inf, cats: CATS, cards: PROVIDER_CARDS, providerNames: PROVIDER_NAMES, keyPages: KEY_PAGES, appUrl: GITHUB_APP_URL, computersUrl: COMPUTERS_URL, openui: { js: OPENUI_JS_PATH, css: OPENUI_CSS_PATH } };
+export function chatPage({ login = null, anon = false, connected = [], models = [], names = {}, theme = 'earth', here = null, pod = '', inf = '', embed = false, autoSubmit = false, homework = false, mailbox = false, lang = 'en', geo = '', acceptLanguage = '' } = {}) {
+  const boot = { embed, autoSubmit, homework, mailbox, login, anon, connected, models, names, theme, here, pod, inf, cats: CATS, cards: PROVIDER_CARDS, providerNames: PROVIDER_NAMES, keyPages: KEY_PAGES, appUrl: GITHUB_APP_URL, computersUrl: COMPUTERS_URL, openui: { js: OPENUI_JS_PATH, css: OPENUI_CSS_PATH } };
   const LANGS = ['ja', 'zh', 'hi', 'de', 'uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'];
   return `<!doctype html><html lang="${LANGS.includes(lang) ? lang : 'en'}"${RTL_LANGS.has(lang) ? ' dir="rtl"' : ''}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">

@@ -81,10 +81,12 @@ test('size budget: the page, the app and its fonts stay small (#351)', () => {
   // bring the app to 594 KB. The renderer itself is the lazy openui.js, budgeted below.
   // JS limit 600 -> 605 KB on 2026-12-23: homework from photos (docs/adr/0007 to 0009: the choices, making photos smaller, the watch on
   // the line) brings the app to 601.1 KB.
+  // JS limit 605 -> 610 KB on 2026-12-25: the mail address of a conversation (docs/adr/0022: the card, reading a mail, the chip in the box)
+  // adds about 2.5 KB. The build makes one app.js, so the card cannot load apart while it is switched off.
   const gz = (s) => gzipSync(s).length;
   const fonts = Object.values(APP_FONTS).reduce((n, b) => n + Math.floor((b.length * 3) / 4), 0);
   const html = chatPage({ login: 'ada', models: [{ id: 'm' }] });
-  expect({ html: html.length < 34 * 1024, js: gz(APP_JS) < 605 * 1024, css: gz(APP_CSS) < 70 * 1024, fonts: fonts < 100 * 1024 })
+  expect({ html: html.length < 34 * 1024, js: gz(APP_JS) < 610 * 1024, css: gz(APP_CSS) < 70 * 1024, fonts: fonts < 100 * 1024 })
     .toEqual({ html: true, js: true, css: true, fonts: true });
 });
 

@@ -20,6 +20,15 @@ connectors.flisk.si has a mailbox for this since 2026-12-24 ([connectors ADR 014
 7. **Nothing of a mail is kept by chat's server or its logs.** The text lives in connectors. A mail the person chose to use is in the conversation, like anything else they wrote there.
 8. **It is behind a switch, off at first.** The privacy page says what is kept, for how long, that an AI reads a mail the person chose, and how to delete it, before the switch goes on.
 
+### What the code adds
+
+- **The answer about a mail stays with mails too.** A stranger can shape the words of that answer, so it is plain text on the page (no link, no picture, no interface) and is left out of what later messages send. Only another message that carries a mail sees it. To talk about the mail again, press "Use this mail" again.
+- **A message with a mail writes no row and no trace**, so a failed one cannot be looked up later.
+- **An AI login of the person gets no mail**: it answers in the browser, and chat does not control its tools.
+- **The AI does not offer the address yet.** The person finds it in the + menu, or asks for it in words (English and Ukrainian).
+
+The switch is `MAILBOX` in `wrangler.toml`.
+
 ## Considered options
 
 - **The AI reads the mailbox by itself and waits for the code.** Rejected for now: a mail is written by a stranger, and with a computer and a GitHub token in the same turn it is the easiest way in. It saves the person one click.

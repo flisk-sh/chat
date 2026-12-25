@@ -32,6 +32,9 @@ INFERENCE_URL = "https://inference.flisk.si/v1/chat/completions"
 INFERENCE_MODEL = "flisk-wolf-chat"
 # Homework from photos (docs/adr/0007). "1" shows it to people. Only after evals/homework passes on the real models (docs/adr/0012).
 HOMEWORK = "0"
+# A mail address for one conversation (docs/adr/0022). "1" shows it to signed-in people. Only after the owner says yes: PRIVACY.md already
+# says what is kept. Needs CONNECTORS_GATEWAY and the mailbox of connectors.flisk.si.
+MAILBOX = "0"
 # Connectors (connectors.flisk.si, flisk-sh/connectors) for signed-in visitors: weather, maps, web search, GitHub, Linear, Thor and the
 # rest. Needs the secret CONNECTORS_APP_SECRET (the "chat" entry of the connectors APP_SECRETS). Set to "0" to go back to the old paths.
 CONNECTORS_GATEWAY = "1"
