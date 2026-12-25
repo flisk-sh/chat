@@ -2,7 +2,7 @@ import {CHIPS, LAB_CHIP} from '../../src/starter-chips.js';
 import { keepComposerFocused } from './autofocus.js';
 import { Notice } from './Notice.jsx';
 import { LANG_PAGES, LANG_SHORT, langHref } from './lang-pill.js';
-import {useState, useEffect, useRef, useCallback} from 'react';
+import {useState, useEffect, useRef, useCallback, useLayoutEffect} from 'react';
 import {focusComposer, focusComposerEnd, AnswerBar, AnswerMenu, AskFirst, ShortcutHints, LongPill, PLACEHOLDER, frame, readSlash, useAnswerKeys, useHeldModifier} from './Modes.jsx';
 import {Tip, ExplainContext} from './Tip.jsx';
 import {ChatRow, useCompact} from './ChatRow.jsx';
@@ -631,6 +631,7 @@ export function createChatRunner(deps) {
     unlist();
     if (isStale()) return;
     if (res.status === -1 || t.error) halt();
+    if (res.status === -1) return; // the turn already says that Chat could not be reached
     if (res.status === 401) {
       // Keep the task (and its files) so it runs on its own once the visitor is back from GitHub sign-in, as on /classic.
       // Plain text we read back into the composer: control characters are dropped first, so only text lands in storage.
@@ -1215,6 +1216,11 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   // A photo of homework is called by its place: IMG_2043.jpeg says nothing and leaves room for two of ten.
   const fileTokens = (pages) => files.map((f, i) => <Tip key={f.name + i} title="Attached file" scene="attach" text={'Sent with your message: ' + f.name + '.'}><span className="file-chip"><Token label={pages && isPage(f) ? pageName(i + 1) : f.name} onRemove={() => { setFiles(currentFiles.current.filter((_, j) => j !== i)); setTimeout(focusComposer, 0); }} /></span></Tip>);
 
+  // Send and Stop are one button. A press right after it changed was meant for the button before: the second half of a double press
+  // stopped the answer just asked for, or sent the draft of somebody who only wanted to stop.
+  const changedAt = useRef(-Infinity);
+  useLayoutEffect(() => { changedAt.current = performance.now(); }, [busy]);
+  const skipLatePress = (e) => { if (e.target.closest?.('.astryx-chat-send-button') && e.timeStamp - changedAt.current < 500) e.stopPropagation(); };
   const submit = async (text) => {
     let task = (text || '').trim();
     if (!task && !files.length) return;
@@ -1508,7 +1514,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       <div className={'earth-content' + (turns.length || asking || limit ? '' : ' empty') + (HOMEWORK_ON && files.some(isPage) ? ' has-pages' : '')} style={{display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, flex: 1, minWidth: 0}}>
       <ChatLayout style={{flex: 1, minHeight: 0}} density="spacious"
         composer={<>
-          <ChatComposer className="one-row" drawer={asking ? <ChatComposerDrawer label="Questions"><AskFirst task={asking.task} onDone={startAsked} onSkip={skipAsked} /></ChatComposerDrawer>
+          <ChatComposer className="one-row" onClickCapture={skipLatePress} drawer={asking ? <ChatComposerDrawer label="Questions"><AskFirst task={asking.task} onDone={startAsked} onSkip={skipAsked} /></ChatComposerDrawer>
               : palette ? <ChatComposerDrawer label="Commands"><AnswerMenu onClose={closePalette} onPick={setAnswer} actions={[
             {id: 'new', label: 'New chat', run: newChat},
             {id: 'plugins', label: 'Plugins', run: () => setPlugOpen(true)},

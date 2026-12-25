@@ -554,6 +554,7 @@ export const ZH = {
   'Add my API key': '添加我的 API 密钥',
   'Change the AI': '更换 AI',
   'Send': '发送',
+  'Stop': '停止',
   'Search models: name, company or word': '搜索模型：名称、公司或关键词',
   'All': '全部',
   'Free': '免费',

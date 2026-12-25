@@ -555,6 +555,7 @@ export const AR = {
   "Add my API key": "إضافة مفتاح API الخاص بي",
   "Change the AI": "غيّر الذكاء الاصطناعي",
   "Send": "إرسال",
+  "Stop": "إيقاف",
   "Search models: name, company or word": "ابحث في النماذج: الاسم أو الشركة أو كلمة",
   "All": "الكل",
   "Free": "مجاني",

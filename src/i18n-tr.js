@@ -549,6 +549,7 @@ export const TR = {
   "Add my API key": "API anahtarımı ekle",
   "Change the AI": "Yapay zekâyı değiştir",
   "Send": "Gönder",
+  "Stop": "Durdur",
   "Search models: name, company or word": "Modellerde ara: ad, şirket ya da sözcük",
   "All": "Tümü",
   "Free": "Ücretsiz",
