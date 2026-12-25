@@ -3,7 +3,7 @@ import { keepComposerFocused } from './autofocus.js';
 import { Notice } from './Notice.jsx';
 import { LANG_PAGES, LANG_SHORT, keepForLang, langHref, takeFromLang } from './lang-pill.js';
 import {useState, useEffect, useRef, useCallback, useLayoutEffect} from 'react';
-import {focusComposer, focusComposerEnd, AnswerBar, AnswerMenu, AskFirst, ShortcutHints, LongPill, PLACEHOLDER, frame, readSlash, useAnswerKeys, useHeldModifier} from './Modes.jsx';
+import {focusComposer, focusComposerEnd, AnswerBar, AnswerMenu, AskFirst, ShortcutHints, LongPill, PLACEHOLDER, frame, readSlash, useAnswerKeys, useHeldModifier, useDoubleClickGuard} from './Modes.jsx';
 import {Tip, ExplainContext} from './Tip.jsx';
 import {ChatRow, focusRow, useCompact} from './ChatRow.jsx';
 import {AnswerActions} from './AnswerActions.jsx';
@@ -597,7 +597,11 @@ export function createChatRunner(deps) {
     const before = opts.reuse ? historyBefore(hist.current, turns, idx) : hist.current;
     const seen = serverMsgs(before);
     const previous = previousProgram(sel.runner ? before.filter((m) => !m.connector).slice(-20) : seen.slice(-6));
-    const meta = {uid, previous, live: true, homework: homework || undefined, ...(fromUi ? {ctx, fromUi} : {})};
+    // Sent again, a turn keeps the way it was first sent: its answer choice, and the words with the "Ask me first" answers.
+    const how = prior ? prior.how : opts.long ? 'long' : opts.fast ? 'fast' : '';
+    const send = prior ? prior.send : opts.send;
+    const sentAs = {...(how ? {how} : {}), ...(send && send !== task && !ctx ? {send} : {})};
+    const meta = {uid, previous, live: true, homework: homework || undefined, ...(fromUi ? {ctx, fromUi} : {}), ...sentAs};
     const ac = new AbortController();
     // #587: while the task runs, the chat is already in the sidebar. Only the list on screen shows it; nothing is saved until the answer
     // is there, so a stopped or refused task leaves no entry. When the wait ends, the list is read back from storage.
@@ -619,7 +623,7 @@ export function createChatRunner(deps) {
     ctl.current = ac;
     const pending = pendingTurn = opts.reuse ? null : {
       id: runChatId, controller: ac, following: [],
-      message: {role: 'user', content: task, interrupted: true, ...(ctx ? {ctx} : {}),
+      message: {role: 'user', content: task, interrupted: true, ...(ctx ? {ctx} : {}), ...sentAs,
         ...(sendFiles.length > 0 || before.some((x) => x.hadFiles) ? {hadFiles: true} : {}), ...(sel.runner ? {own: true} : {})},
     };
     if (pending && runChatId === chatIdRef.current) {
@@ -627,8 +631,8 @@ export function createChatRunner(deps) {
       listed = true;
       setChats(fitChats(withSaved(loadChats(), {id: runChatId, at: Date.now(), title: chatTitle(msgs), msgs: msgs.slice(-40), memo: memo.current.text, memoN: memo.current.n})).slice(0, 30));
     }
-    const payload = {genui: true, ...(fromUi ? {fromUi: true} : {}), mode: opts.fast && m === 'chat' ? 'fast' : m, pod: !!opts.pod, cat, task: opts.send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: allFiles, ai: aiBlock(), ...(homework ? {homework: {way: homework.way, again: !!homework.again, ui: window.__LANG || '', ...(HOMEWORK_TRY ? {trial: true} : {})}} : {}), ...(opts.plugin ? {plugin: opts.plugin} : {})};
-    const rid = opts.long && !opts.reuse && !sel.runner ? crypto.randomUUID() : '';
+    const payload = {genui: true, ...(fromUi ? {fromUi: true} : {}), mode: how === 'fast' && m === 'chat' ? 'fast' : m, pod: !!opts.pod, cat, task: send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: allFiles, ai: aiBlock(), ...(homework ? {homework: {way: homework.way, again: !!homework.again, ui: window.__LANG || '', ...(HOMEWORK_TRY ? {trial: true} : {})}} : {}), ...(opts.plugin ? {plugin: opts.plugin} : {})};
+    const rid = how === 'long' && !sel.runner ? crypto.randomUUID() : '';
     if (rid) startLong(idx, payload, rid);
     let res;
     const onEv = (ev) => put(applyEv(t, ev));
@@ -697,7 +701,7 @@ export function createChatRunner(deps) {
       if (kept && hasResult) hist.current = before.slice();
       const hadFiles = sendFiles.length > 0 || before.some((x) => x.hadFiles);
       const at = modelPosition(hist.current, pending);
-      if (!kept || hasResult) hist.current.splice(at, 0, {role: 'user', content: task, ...(ctx ? {ctx} : {}), ...(hadFiles ? {hadFiles} : {}), ...(publishedPage ? {publishedPage} : {}), ...own});
+      if (!kept || hasResult) hist.current.splice(at, 0, {role: 'user', content: task, ...(ctx ? {ctx} : {}), ...sentAs, ...(hadFiles ? {hadFiles} : {}), ...(publishedPage ? {publishedPage} : {}), ...own});
       if (reply) hist.current.splice(at + 1, 0, {role: 'assistant', content: capAnswer(reply), ...(hasUi(reply) ? {uid} : {}), ...own});
     }
     if (pendingTurn === pending) pendingTurn = null;
@@ -847,6 +851,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   useEffect(() => { const sl = readSlash(value); if (sl && sl.answer !== answer) setAnswer(sl.answer); }, [value]);
   const [asking, setAsking] = useState(null); // {task, files} waiting for the three answers
   const held = useHeldModifier();
+  useDoubleClickGuard();
   useAnswerKeys(setAnswer, useCallback(() => setPalette((o) => !o), []));
   const [studio, setStudio] = useState(false), studioFrame = useRef(null); // the Studio plugin beside the chat: false, or the Studio view it shows
   const [panel, setPanel] = useState(''); // the published page open in the side panel (#438)
@@ -962,7 +967,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   // Take your time: the plain request answers first; this second request works longer and fills a pill under the answer.
   const longCtl = useRef([]);
   const startLong = useCallback((idx, payload, rid) => {
-    const ac = new AbortController(); longCtl.current.push(ac);
+    // Sent again while its long answer is still being written: the new one takes its place.
+    longCtl.current.forEach((c) => { if (c.idx === idx) c.abort(); });
+    const ac = new AbortController(); ac.idx = idx; longCtl.current.push(ac);
     let lt = newTurn(payload.task);
     const putL = (nt, state, limit) => { if (ac.signal.aborted) return; lt = nt; setTurns((all) => { const c = all.slice(); if (c[idx]) c[idx] = {...c[idx], long: {t: lt, state, ...(limit ? {limit} : {})}}; return c; }); };
     putL(lt, 'cook');
