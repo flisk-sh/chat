@@ -96,7 +96,8 @@ function Profile({scheme, setScheme, explain, onExplain, onModel, onClose, data}
 }
 
 function Usage({data, go}) {
-  const usage = data?.usage || [];
+  if (!data) return <Text color="secondary">Loading…</Text>;
+  const usage = data.usage || [];
   return (
     <VStack gap={5}>
       <Group title="Free allowance today">
@@ -163,13 +164,14 @@ function Reviews({data, reload}) {
 function GitHub() {
   const appUrl = BOOT.appUrl || 'https://github.com/apps/flisk-chat';
   const [copied, setCopied] = useState('');
-  const copy = async (c) => { try { await navigator.clipboard.writeText(c); setCopied(c); setTimeout(() => setCopied(''), 1500); } catch (_) {} };
+  const timer = useRef(0);
+  const copy = async (c) => { try { await navigator.clipboard.writeText(c); setCopied(c); clearTimeout(timer.current); timer.current = setTimeout(() => setCopied(''), 1500); } catch (_) {} };
   return (
     <VStack gap={5}>
       <Text color="secondary">Chat reads your pull request and writes a review on GitHub: a summary, comments on the exact lines, one-click fixes and a verdict. You ask for it by writing a comment.</Text>
       <Group title="1. Install the app once"><Row icon={CodeBracketSquareIcon} label="Install the GitHub App" description="Pick the repos you want it on." control={<Button label="Install the GitHub App" variant="primary" href={appUrl + '/installations/new'} target="_blank" icon={ic(ArrowTopRightOnSquareIcon)} />} /></Group>
       <Group title="2. Write one of these in a pull request comment">
-        {COMMANDS.map(([c, d]) => <Row key={c} icon={ClipboardDocumentIcon} label={<code>{c}</code>} description={d} control={<Button label={copied === c ? 'Copied' : 'Copy'} variant="secondary" onClick={() => copy(c)} />} />)}
+        {COMMANDS.map(([c, d]) => <Row key={c} icon={ClipboardDocumentIcon} label={<code dir="ltr">{c}</code>} description={d} control={<Button label={copied === c ? 'Copied' : 'Copy'} variant="secondary" onClick={() => copy(c)} />} />)}
       </Group>
       <Group title="3. Read the review"><Row icon={CodeBracketSquareIcon} label="Nothing is merged or changed for you." description="Only people who can push to the repo can ask. A model can be wrong, so read before you merge." control={<Button label="View on GitHub" variant="secondary" href={appUrl} target="_blank" />} /></Group>
     </VStack>
@@ -256,13 +258,14 @@ export function SettingsDialog({open, onClose, section, onSection, scheme, setSc
   }, [open, cur]);
   const title = SECTIONS.flatMap(([, items]) => items).find((i) => i[0] === cur)[1];
   let body;
-  if (failed) body = <VStack gap={3} align="start"><Text color="secondary">Could not load your settings.</Text><Button label="Try again" variant="secondary" onClick={load} /></VStack>;
+  // These two need nothing from the server, so they stay usable when the settings do not load.
+  if (cur === 'github') body = <GitHub />;
+  else if (cur === 'computers') body = <Computers />;
+  else if (failed) body = <VStack gap={3} align="start"><Text color="secondary">Could not load your settings.</Text><Button label="Try again" variant="secondary" onClick={load} /></VStack>;
   else if (cur === 'profile') body = <Profile {...{scheme, setScheme, explain, onExplain, onModel, onClose, data}} />;
   else if (cur === 'usage') body = <Usage data={data} />;
   else if (cur === 'ai') body = <Reviews data={data} reload={load} />;
-  else if (cur === 'connectors') body = <Connectors data={data} reload={load} />;
-  else if (cur === 'github') body = <GitHub />;
-  else body = <Computers />;
+  else body = <Connectors data={data} reload={load} />;
   return (
     <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={920} purpose="info" aria-labelledby="settings-title">
       <div className="settings-dialog">
