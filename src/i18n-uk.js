@@ -874,6 +874,18 @@ export const UK = {
   "Show real products from a public Thor store. No token needed.": "Показувати справжні товари з публічного магазину Thor. Токен не потрібен.",
   "Saved. The shop will use this store if it is public. Open the shop link to check: if the store is protected or an id is wrong, you will still see the preview.": "Збережено. Магазин використовуватиме цей магазин, якщо він публічний. Відкрий посилання на магазин для перевірки: якщо магазин захищений або ID неправильний, ти все одно побачиш попередній перегляд.",
   "Connected store:": "Підключений магазин:",
+  "Checking the description of the house": "Перевіряю опис будинку",
+  "Getting the drawing program onto the computer": "Завантажую програму для креслень на комп’ютер",
+  "Installing the drawing program (about a minute the first time)": "Встановлюю програму для креслень (першого разу близько хвилини)",
+  "Drawing again with the fixed description": "Малюю знову за виправленим описом",
+  "Model made: drawing the plan, four views and the exploded view": "Модель готова: малюю план, чотири види та розібраний вигляд",
+  "The program found a mistake in the description: the AI fixes it": "Програма знайшла помилку в описі: ШІ її виправляє",
+  "Reading the drawings back": "Зчитую креслення",
+  "Saving the drawings": "Зберігаю креслення",
+  "Drawings of a house are made on a computer you connect yourself. Sign in with GitHub and connect Daytona, then ask again.": "Креслення будинку робляться на комп’ютері, який ти підключаєш сам. Увійди через GitHub, підключи Daytona і запитай ще раз.",
+  "Drawings of a house are made on a Daytona computer. Connect Daytona (it has free credit), then ask again.": "Креслення будинку робляться на комп’ютері Daytona. Підключи Daytona (там є безкоштовний кредит) і запитай ще раз.",
+  "The drawing program could not draw this house in two tries.": "Програма не змогла накреслити цей будинок за дві спроби.",
+  "drawings are not set up here": "креслення тут не налаштовано",
 };
 
 export const UK_PATTERNS = [

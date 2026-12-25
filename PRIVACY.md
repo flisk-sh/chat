@@ -24,6 +24,7 @@ All of it is in one database at Cloudflare. A person's rows are deleted by the b
 - `sites`: the pages a task made, as HTML. 7 days. A page you press "Keep" on stays: a guest's for 90 days, a signed-in person's until they stop keeping it (and 7 days after).
 - `kept_sites`: which pages are kept, and until when. Ends with the page, as above.
 - `videos`: a video a task made. 7 days, and only the newest 5 per person.
+- `drawings`: the files of a house drawing a task made (plan, views, IFC model, FreeCAD project, reports). 7 days, and only the newest 3 sets per person. Anyone who has a link can open that file until then.
 - `images`: a picture a task drew, with the first 300 characters of the request that drew it. 30 days, newest 50 per person.
 - `site_photos`: how many photos a person had drawn per day. 90 days.
 - `pods`: the computers chat started for you. Deleted when the task ends, a shared app's computer after 7 days, and anything left over after 2 hours.

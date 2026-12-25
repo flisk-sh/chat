@@ -36,6 +36,18 @@ CREATE TABLE IF NOT EXISTS videos (
 );
 CREATE INDEX IF NOT EXISTS videos_login ON videos (login, created);
 
+-- Drawings of a house (the "house" action, ADR 0021): each file as base64 parts, served at /d/<id>/<name>. 7 days, the newest 3 sets per login.
+CREATE TABLE IF NOT EXISTS drawings (
+  id TEXT NOT NULL,             -- 16 random hex characters: the link is unguessable
+  name TEXT NOT NULL,           -- one of the fixed file names in src/drawings.js
+  part INTEGER NOT NULL,
+  login TEXT NOT NULL,
+  data TEXT NOT NULL,
+  created TEXT NOT NULL,
+  PRIMARY KEY (id, name, part)
+);
+CREATE INDEX IF NOT EXISTS drawings_login ON drawings (login, created);
+
 -- Pictures a task drew (the "image" action), served at /i/<id>.jpg: 30 days, the newest 50 per login.
 CREATE TABLE IF NOT EXISTS images (
   id TEXT PRIMARY KEY,          -- 16 random hex characters: the link is unguessable

@@ -26,9 +26,10 @@ async function namesOf({ env, fetchImpl }, person) {
 async function read(ctx, person) {
   const names = await namesOf(ctx, person);
   const all = async (sql) => (await Promise.all(names.map((name) => ctx.env.DB.prepare(sql).bind(name).all()))).flatMap((r) => r.results);
-  const [sites, videos, images, photos, pods, days, repos, reviews, limits, ai, github, linear, grants] = await Promise.all([
+  const [sites, videos, drawings, images, photos, pods, days, repos, reviews, limits, ai, github, linear, grants] = await Promise.all([
     all("SELECT s.id, s.created, k.until AS kept_until FROM sites s LEFT JOIN kept_sites k ON k.id = s.id WHERE s.login = ? ORDER BY s.created"),
     all('SELECT id, title, created FROM videos WHERE login = ? AND part = (SELECT MIN(part) FROM videos v WHERE v.id = videos.id) ORDER BY created'),
+    all('SELECT id, name, MIN(created) AS created FROM drawings WHERE login = ? GROUP BY id, name ORDER BY created, name'),
     all('SELECT id, type, prompt, created FROM images WHERE login = ? ORDER BY created'),
     all('SELECT day, n FROM site_photos WHERE login = ? ORDER BY day'),
     all('SELECT id, url, created, until FROM pods WHERE login = ? ORDER BY created'),
@@ -45,6 +46,7 @@ async function read(ctx, person) {
   return {
     pages: sites.map(({ id, ...s }) => ({ link: link('s', id), ...s })),
     videos: videos.map(({ id, ...v }) => ({ link: link('v', id, '.mp4'), ...v })),
+    drawings: drawings.map(({ id, name, ...d }) => ({ link: link('d', id, `/${name}`), ...d })),
     pictures: images.map(({ id, type, ...i }) => ({ link: link('i', id, `.${type === 'jpeg' ? 'jpg' : type}`), ...i })),
     photos_drawn_per_day: photos,
     computers: pods.map((p) => ({ ...p, id: String(p.id).split('~')[0] })), // what follows "~" can be a token
@@ -54,7 +56,7 @@ async function read(ctx, person) {
     allowance_used: limits,
     ai_for_reviews: ai,
     saved_access: [...github.map((g) => ({ to: 'GitHub', ...g })), ...linear.map((l) => ({ to: 'Linear', ...l })), ...grants.map(({ connector, updated }) => ({ to: connector, updated }))],
-    not_in_this_file: ['The keys and access you gave to chat.', 'The pages, pictures and videos themselves: open each link to save it.', 'Your chats. They are only in your browser.'],
+    not_in_this_file: ['The keys and access you gave to chat.', 'The pages, pictures, drawings and videos themselves: open each link to save it.', 'Your chats. They are only in your browser.'],
   };
 }
 

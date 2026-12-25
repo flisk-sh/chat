@@ -58,7 +58,8 @@ export function fleetClient(env, login, fetchImpl = fetch, { iss = 'chat', githu
       if (r.data?.url && env.APP_HOST) r.data.url = friendlyUrl(r.data.url, env.APP_HOST); // https://name-3000.app.flisk.si instead of the provider's address
       return r;
     },
-    run: async (id, command) => call('pod_run', id, { command, timeout: 60 }),
+    // seconds: how long this command may run (default 60). The call to fleet waits a little longer; a short wait is a poll.
+    run: async (id, command, { seconds = 0 } = {}) => call('pod_run', id, { command, timeout: seconds || 60 }, seconds ? { timeoutMs: (seconds + 8) * 1000 } : {}),
     write: async (id, path, content) => call('pod_write_file', id, { path, content }),
     read: async (id, path) => call('pod_read_file', id, undefined, { query: `?path=${encodeURIComponent(path)}` }),
     // why: 'cleanup' when chat stops a computer by itself and nobody asked.

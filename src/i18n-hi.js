@@ -306,6 +306,18 @@ export const HI = {
   'Unknown': 'अज्ञात',
   'Complete': 'पूरा हुआ',
   'model': 'मॉडल',
+  "Checking the description of the house": "मैं घर का विवरण जाँच रहा हूँ",
+  "Getting the drawing program onto the computer": "ड्रॉइंग प्रोग्राम को कंप्यूटर पर ला रहा हूँ",
+  "Installing the drawing program (about a minute the first time)": "ड्रॉइंग प्रोग्राम इंस्टॉल कर रहा हूँ (पहली बार में लगभग एक मिनट)",
+  "Drawing again with the fixed description": "सुधरे हुए विवरण से फिर बना रहा हूँ",
+  "Model made: drawing the plan, four views and the exploded view": "मॉडल तैयार: नक्शा, चार दृश्य और एक्सप्लोडेड दृश्य बना रहा हूँ",
+  "The program found a mistake in the description: the AI fixes it": "प्रोग्राम को विवरण में गलती मिली: AI उसे ठीक कर रहा है",
+  "Reading the drawings back": "ड्रॉइंग वापस पढ़ रहा हूँ",
+  "Saving the drawings": "ड्रॉइंग सहेज रहा हूँ",
+  "Drawings of a house are made on a computer you connect yourself. Sign in with GitHub and connect Daytona, then ask again.": "घर की ड्रॉइंग उस कंप्यूटर पर बनती हैं जिसे तुम खुद जोड़ते हो। GitHub से साइन इन करो, Daytona जोड़ो और फिर पूछो।",
+  "Drawings of a house are made on a Daytona computer. Connect Daytona (it has free credit), then ask again.": "घर की ड्रॉइंग Daytona कंप्यूटर पर बनती हैं। Daytona जोड़ो (उसमें मुफ़्त क्रेडिट है) और फिर पूछो।",
+  "The drawing program could not draw this house in two tries.": "ड्रॉइंग प्रोग्राम दो कोशिशों में यह घर नहीं बना सका।",
+  "drawings are not set up here": "ड्रॉइंग यहाँ सेट नहीं हैं",
 };
 
 export const HI_PATTERNS = [

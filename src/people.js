@@ -7,7 +7,7 @@
 //   reused = 1                  the name already had rows before today's account existed: the number stays empty for good
 
 // Every table with rows of a person, and the column that says how old a row is.
-const DATED = [['sites', 'created'], ['videos', 'created'], ['images', 'created'], ['pods', 'created'], ['user_days', 'day'], ['ai_settings', 'updated'], ['github_tokens', 'updated'], ['linear_tokens', 'updated'], ['connector_grants', 'updated']];
+const DATED = [['sites', 'created'], ['videos', 'created'], ['drawings', 'created'], ['images', 'created'], ['pods', 'created'], ['user_days', 'day'], ['ai_settings', 'updated'], ['github_tokens', 'updated'], ['linear_tokens', 'updated'], ['connector_grants', 'updated']];
 const BATCH = 5; // about 20 D1 queries a run; the free plan allows 50 a call, shared with the other hourly jobs
 
 const personOf = (env, login) => env.DB.prepare('SELECT github_id, reused FROM people WHERE login = ?').bind(login).first();

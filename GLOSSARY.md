@@ -11,3 +11,4 @@
 - **Task set**: the ten pages with known answers that homework must pass before people see it (`evals/homework`, [ADR 0012](docs/adr/0012-homework-quality-mark.md)).
 - **Fallback order**: one thing tried after another when the first cannot do the work. Every one is in `docs/fallbacks.json` ([ADR 0013](docs/adr/0013-fallback-register.md)).
 - **Reader**: what turns a photo or a PDF into text and tables: a PDF's own text, an OCR engine on the device, or a vision model ([ADR 0014](docs/adr/0014-chat-reads-a-photo-through-the-shared-reader.md)).
+- **House drawings**: the files a task makes from a plain description of a one-storey house: floor plan, four views, exploded view, IFC model, FreeCAD project. The AI writes the description; a program on the person's Daytona computer draws; the files are links at `/d/<id>/<name>` for 7 days (`src/house.js`, `src/drawings.js`, [ADR 0021](docs/adr/0021-chat-draws-a-house-itself.md)).
