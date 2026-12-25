@@ -282,10 +282,10 @@ const HERO_SIGNIN = '/auth/start?utm_source=chat&utm_medium=cta&utm_campaign=fre
 const limitInfo = (body, task, files = []) => ({error: body?.error, limit: body?.limit, resetsIn: body?.resetsIn, task, files});
 
 // The task waits in this tab while the visitor signs in with GitHub; back home it runs once, signed in (#689).
-// Plain text we read back into the composer: control characters are dropped first, so only text lands in storage.
+// Plain text we read back into the composer: control characters are dropped first (not line breaks and tabs), so only text lands in storage.
 export function keepPending(task, files = [], store = globalThis.sessionStorage) {
   if (!task) return;
-  try { store.setItem('chat_pending', String(task).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 8000)); if (files.length) store.setItem('chat_pending_files', JSON.stringify(files)); } catch (e) { /* storage blocked or files too big */ }
+  try { store.setItem('chat_pending', String(task).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, 8000)); if (files.length) store.setItem('chat_pending_files', JSON.stringify(files)); } catch (e) { /* storage blocked or files too big */ }
 }
 
 function LimitCard({info, task, onPick}) {
@@ -1355,9 +1355,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (moved?.files.length) setFiles(moved.files);
   }, []);
 
-  // Back from OpenRouter login: the key is saved, so run the task the visitor had typed.
+  // Back from OpenRouter login: put the task the visitor had typed back in the box, also when the login failed.
   useEffect(() => {
-    orFinishLogin().then((r) => { if (!r) return; if (r.error) setNotice('OpenRouter login failed: ' + r.error); else { setNotice(r.saved ? 'OpenRouter connected. Your key is saved in this browser.' : 'OpenRouter connected for this tab only (browser storage is blocked). It works until you reload.'); if (r.task) setValue(r.task); } }, () => {});
+    orFinishLogin().then((r) => { if (!r) return; if (r.error) setNotice('OpenRouter login failed: ' + r.error); else { setNotice(r.saved ? 'OpenRouter connected. Your key is saved in this browser.' : 'OpenRouter connected for this tab only (browser storage is blocked). It works until you reload.'); } if (r.task) setValue(r.task); }, () => {});
     let p = '', pf = [];
     try {
       p = sessionStorage.getItem('chat_pending') || '';
