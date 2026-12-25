@@ -58,3 +58,16 @@ test.skipIf(skip)('on a phone a tapped example leaves no tooltip over the exampl
   await page.waitForTimeout(200);
   expect((await box.innerText()).trim()).toBe(CHIPS[0].prompt);
 }), 30000);
+
+for (const [look, system] of [['earth', 'light'], ['light', 'dark'], ['earth', 'dark'], ['light', 'light']]) {
+  test.skipIf(skip)(`the tooltip of an example can be read: ${look} look on a ${system} system`, () => withPage({ viewport: { width: 1280, height: 800 }, colorScheme: system }, async (page) => {
+    await page.evaluate((v) => localStorage.setItem('chat_scheme', v), look);
+    await page.reload();
+    await page.waitForFunction((want) => document.documentElement.dataset.astryxScheme === want, look === 'light' ? 'light' : 'dark');
+    await chip(page, CHIPS[1]).hover();
+    const tip = page.locator('[role=tooltip]:visible');
+    await tip.waitFor();
+    const [words, back] = await tip.evaluate((el) => { const s = getComputedStyle(el); return [s.color, s.backgroundColor].map((c) => Number(c.match(/\d+/)[0])); });
+    expect(Math.abs(words - back)).toBeGreaterThan(150);
+  }), 30000);
+}
