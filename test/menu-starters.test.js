@@ -1,8 +1,10 @@
 // The + menu chips Website, Search and Maps put a starter sentence in the composer. One more word must be enough for the
 // finished sentence to go to the right place, and the cursor must sit after the starter text.
 import { expect, test } from 'bun:test';
-import { readFileSync } from 'node:fs';
-import { STARTERS } from '../web/src/plus-starters.js';
+import { existsSync, readFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { appAsset, chatPage } from '../src/app-page.js';
+import { STARTERS, withStarter } from '../web/src/plus-starters.js';
 import { caretToEnd } from '../web/src/Modes.jsx';
 import { parseConnectorCommand } from '../web/src/connector-commands.js';
 import { parseVoiceCommand } from '../web/src/voice-commands.js';
@@ -56,5 +58,47 @@ test('the cursor goes after the starter text, in a textarea and in a contentedit
   const el = {};
   caretToEnd(el, { getSelection: () => sel, createRange: () => range });
   expect(calls).toEqual([['select', el], ['collapse', false], ['clear'], ['add', true]]);
-  expect(app).toContain('setValue(t); focusComposerEnd();');
+  expect(app).toContain('setValue((v) => withStarter(t, v)); focusComposerEnd();');
 });
+
+test('a chip keeps the words already typed, and another chip only changes the starter', () => {
+  expect(withStarter(STARTERS.search, '')).toBe(STARTERS.search);
+  expect(withStarter(STARTERS.search, 'castles in Slovenia')).toBe('Search the web for castles in Slovenia');
+  expect(withStarter(STARTERS.maps, 'Search the web for castles')).toBe('Find place castles');
+  expect(withStarter(STARTERS.maps, STARTERS.maps)).toBe(STARTERS.maps);
+  expect(withStarter(STARTERS.maps, STARTERS.search.trim())).toBe(STARTERS.maps);
+});
+
+const executablePath = process.env.CHROMIUM_EXECUTABLE || process.env.CHROMIUM_PATH || chromium.executablePath();
+test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.js', import.meta.url)))(
+  'on a phone and on a computer a chip keeps the typed words and leaves the cursor in the message box',
+  async () => {
+    const browser = await chromium.launch({ executablePath });
+    try {
+      for (const phone of [true, false]) {
+        const context = await browser.newContext({ viewport: { width: phone ? 390 : 1280, height: 844 }, hasTouch: phone, isMobile: phone });
+        const page = await context.newPage();
+        await page.route('**/*', async (route) => {
+          const url = new URL(route.request().url());
+          if (url.hostname === 'localhost') {
+            if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: chatPage({ login: 'ada' }) });
+            const asset = appAsset(url.pathname);
+            if (asset) return route.fulfill({ contentType: asset.headers.get('content-type'), body: Buffer.from(await asset.arrayBuffer()) });
+          }
+          return route.fulfill({ json: {} });
+        });
+        await page.goto('http://localhost/');
+        const box = page.locator('.astryx-chat-composer-input [contenteditable]');
+        await box.click();
+        await page.keyboard.type('castles');
+        await page.locator('.astryx-chat-composer button[aria-haspopup]').first().click();
+        await page.getByRole('button', { name: 'Search', exact: true }).last().click();
+        await page.waitForTimeout(1000); // the sheet slides away, then it gives focus back
+        await page.keyboard.type(' in Bled');
+        expect(await box.innerText(), phone ? 'phone' : 'computer').toBe('Search the web for castles in Bled');
+        await context.close();
+      }
+    } finally { await browser.close(); }
+  },
+  60000,
+);

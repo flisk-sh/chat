@@ -110,10 +110,13 @@ export function caretToEnd(el, doc = typeof document === 'undefined' ? null : do
 }
 
 // Focus the message box with the cursor at the end. The box takes the new text on the next render, so it is placed twice.
+// On a phone the + menu is a modal sheet: until it has slid away nothing behind it takes focus, and then it gives focus to the + button.
+// So the box takes focus once more when the sheet has closed.
 export function focusComposerEnd() {
   const go = () => { focusComposer(); caretToEnd(document.querySelector('.astryx-chat-composer-input [contenteditable], .astryx-chat-composer-input textarea')); };
   setTimeout(go, 0);
   setTimeout(go, 80);
+  document.querySelector('dialog:modal')?.addEventListener('close', () => setTimeout(go, 0), {once: true});
 }
 
 // ⌘K: the composer grows upward (its drawer). A filter box, then "How to answer" and "Chat" choices as a listbox.

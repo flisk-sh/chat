@@ -8,3 +8,11 @@ export const STARTERS = {
   maps: 'Find place ',
   weather: "What's the weather in ",
 };
+
+// What the box holds after a chip is pressed: the starter, then the words the person had already typed. Another chip changes the
+// starter and keeps the words.
+export const withStarter = (starter, typed = '') => {
+  const words = typed.trimStart();
+  const had = Object.values(STARTERS).find((s) => (words + ' ').startsWith(s));
+  return starter + (had ? words.slice(had.length) : words);
+};
