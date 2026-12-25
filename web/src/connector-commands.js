@@ -90,7 +90,8 @@ function savedCode(res, j) {
   if (res.status === 409) return { ok: false, again: true, text: 'Nothing was saved, because the branch changed in the meantime.' };
   if (res.status === 503) return { ok: false, text: 'Nothing was saved. Saving to GitHub is not available yet.' };
   if (res.status >= 500) return UNSURE;
-  const url = /https:\/\/github\.com\/[^\s"<>]+/.exec(why)?.[0].replace(/[.,)]+$/, '');
+  let url = /https:\/\/github\.com\/[^\s"<>]+/.exec(why)?.[0] || '';
+  while (/[.,)]$/.test(url)) url = url.slice(0, -1);
   return { ok: false, text: why || 'Nothing was saved. Ask again.', ...(url ? { url, label: 'Choose the repository on GitHub' } : {}) };
 }
 

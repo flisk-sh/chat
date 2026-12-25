@@ -52,7 +52,8 @@ const str = (v) => (typeof v === 'string' ? v : '');
 
 // The one JSON object of a reply. Plain words are an answer; a broken object is asked for again.
 export function parseRepoAction(text) {
-  const s = str(text).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const bare = str(text).trim().replace(/^```(?:json)?\s*/i, '');
+  const s = (bare.endsWith('```') ? bare.slice(0, -3) : bare).trimEnd();
   if (!s) return { type: 'bad' };
   if (!s.startsWith('{')) {
     // Words first, then the action: the action counts. An example object in an answer in words is not one.
@@ -122,6 +123,12 @@ export function changedFiles(files, { texts, cut, paths, incomplete = false, mis
 
 const LATER = 'Saving to GitHub is not available yet.';
 const DOWN = 'GitHub could not be reached just now. Try again in a minute.';
+// The first GitHub link of a sentence, without the full stop after it.
+function linkIn(words) {
+  let url = /https:\/\/github\.com\/[^\s"<>]+/.exec(words)?.[0] || '';
+  while (/[.,)]$/.test(url)) url = url.slice(0, -1);
+  return url;
+}
 // What a person reads when connectors says no. `connect` puts a button next to it.
 export function refusal(r) {
   const why = str(r.body?.message).slice(0, 400);
@@ -129,7 +136,7 @@ export function refusal(r) {
   if (code === 'not_connected' || code === 'needs_reconnect') return { error: code === 'not_connected' ? 'Connect GitHub first, and choose this repository there. Then send your message again.' : 'The connection to GitHub has ended. Connect it again, then send your message again.', connect: '/connect/github' };
   if (r.status === 503) return { error: LATER };
   if (r.status === 403 || r.status === 404) {
-    const at = /https:\/\/github\.com\/[^\s"<>]+/.exec(why)?.[0].replace(/[.,)]+$/, '') || '';
+    const at = linkIn(why);
     return { error: why || DOWN, ...(at ? { connect: at } : {}) };
   }
   return { error: r.status === 429 && why ? why : DOWN };

@@ -11,9 +11,9 @@ export function ProjectRepo({repo, on, level, computers, onToggle, onComputer}) 
     if (level !== 1 || !signedIn) return undefined;
     let gone = false;
     const look = () => fetch('/settings/data', {cache: 'no-store'}).then((r) => (r.ok ? r.json() : null)).then((d) => { if (!gone && d) setGithub(!!d.github); }).catch(() => {});
-    look();
+    void look();
     // Connecting happens in a tab of its own: look again when the person is back.
-    const back = () => { if (document.visibilityState === 'visible') look(); };
+    const back = () => { if (document.visibilityState === 'visible') void look(); };
     document.addEventListener('visibilitychange', back);
     return () => { gone = true; document.removeEventListener('visibilitychange', back); };
   }, [level, signedIn]);
