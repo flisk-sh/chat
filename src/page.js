@@ -650,7 +650,7 @@ const NOT_FOUND_CSS = `
 h1{font:450 32px/1.2 var(--sans);letter-spacing:-.016em;margin:28px 0 8px}p{color:var(--dim);margin:8px 0 20px}
 .logo{display:inline-flex;align-items:center;gap:9px;font:600 17px/1 'JetBrains Mono',ui-monospace,Menlo,monospace;color:var(--ink);text-decoration:none}
 .logo span{color:var(--green)}
-.btn{display:inline-block;padding:8px 16px;background:var(--green);color:#fff;text-decoration:none;border-radius:var(--radius);font-weight:500}
+.btn{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;background:var(--green);color:#fff;text-decoration:none;border-radius:var(--radius);font-weight:500}
 `;
 
 export const compactMessagePage = (title, text) =>
@@ -823,7 +823,7 @@ const WIDGET_DRAW={
       const acts=node('div','gacts'),q='subject='+encodeURIComponent(e.subject)+'&body='+encodeURIComponent(e.body);
       acts.appendChild(lnk('https://mail.google.com/mail/?view=cm&fs=1&su='+encodeURIComponent(e.subject)+'&body='+encodeURIComponent(e.body),'Open in Gmail','btn go'));
       const ma=lnk('mailto:?'+q,'Mail app','btn');ma.removeAttribute('target');acts.appendChild(ma);
-      const cp=node('button','btn','Copy');cp.type='button';cp.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(e.subject+'\\n\\n'+e.body).then(()=>{cp.textContent='Copied';setTimeout(()=>cp.textContent='Copy',1500);});};acts.appendChild(cp);
+      const cp=node('button','btn','Copy');cp.type='button';cp.onclick=()=>copyBy(cp,e.subject+'\\n\\n'+e.body,'Copy');acts.appendChild(cp);
       m.appendChild(acts);c.appendChild(m);});
     c.appendChild(node('p','gdim','Nothing is sent for you: add the address in Gmail and press Send yourself.'));
     const more=node('div','gacts');more.appendChild(lnk('https://grow.flisk.si/?url='+encodeURIComponent(d.url),'Full plan on grow.flisk.si: posts and where to list it','btn'));c.appendChild(more);return c;},
@@ -844,6 +844,9 @@ const add=(n)=>{talk.appendChild(n);down();return n;};
 const userMsg=(t)=>add(node('div','u',t));
 const asstMsg=(t)=>{const d=node('div','a');md(d,t);return add(d);};
 const T=(x)=>window.__t?window.__t(x):x;
+// The button says that it copied, or that the browser refused.
+function copyBy(b,text,label){const say=(x,ms)=>{b.textContent=T(x);setTimeout(()=>{b.textContent=T(label);},ms);},no=()=>say('Could not copy. Select the text and press Ctrl or ⌘ + C.',5000);
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(()=>say('Copied',1500),no);else no();}
 const errMsg=(t)=>add(node('div','err',T(t)));
 const chatting=(on)=>{welcome.classList.toggle('gone',on);layout();};
 const ROOT=document.documentElement,TH=['classic','ivory','glow','focus','voice','earth'],marks=new Map();
@@ -887,7 +890,7 @@ async function roll(){const upto=history.length-6;if(memoBusy||upto-memoN<6)retu
 function newChat(){history=[];chatLang='';memo='';memoN=0;go.disabled=false;treeAnswer=null;attached=[];drawFiles();box.placeholder='What should it do?';chatId=null;talk.textContent='';setup.hidden=true;signin.hidden=true;chatting(false);drawHist();box.focus();}
 // Result cards for a finished website or video. Built in run() and again when a saved chat is reopened, from the link in its answer.
 function siteCard(link){const r=node('div','result');r.innerHTML=svgAt(IC.website,34).replace('<svg ','<svg style="flex:none" ')+'<div class="rt"><b></b><div class="url"></div></div>';r.querySelector('b').textContent=link.indexOf('/s/')>0&&link.indexOf('chat.flisk.si')>0?'Your page is live':'Your app is live: the real website and API';r.querySelector('.url').textContent=link.replace(/^https?:\\/\\//,'');
-  const cp=node('button','btn','Copy link');cp.type='button';cp.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(link).then(()=>{cp.textContent='Copied';setTimeout(()=>cp.textContent='Copy link',1500);});};
+  const cp=node('button','btn','Copy link');cp.type='button';cp.onclick=()=>copyBy(cp,link,'Copy link');
   const op=node('a','btn go','Open');op.href=link;op.target='_blank';op.rel='noopener';
   const gw=growButton(link),gl=growLink(link);
   if(link.indexOf(location.origin+'/s/')===0){r.querySelector('.rt').appendChild(node('small','keep','Kept 7 days. Download the page to keep it.'));const dl=node('a','btn','Download');dl.href=link;dl.download='index.html';r.append(gw,gl,cp,dl,op);return r;}
@@ -898,7 +901,7 @@ function growButton(link){const b=node('button','btn','Grow it');b.type='button'
 function videoCard(video){const v=node('div','vres'),pl=document.createElement('video');pl.controls=true;pl.preload='metadata';pl.playsInline=true;pl.src=video+'#t=0.8';pl.style.aspectRatio='16/9';pl.addEventListener('loadedmetadata',down);
   const vb=node('div','vb');vb.innerHTML=svgAt(IC.video,30);vb.appendChild(node('b','','Your video is ready'));
   const dl=node('a','btn go','Download mp4');dl.href=video;dl.download='flisk-video.mp4';
-  const cp=node('button','btn','Copy link');cp.type='button';cp.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(video).then(()=>{cp.textContent='Copied';setTimeout(()=>cp.textContent='Copy link',1500);});};
+  const cp=node('button','btn','Copy link');cp.type='button';cp.onclick=()=>copyBy(cp,video,'Copy link');
   vb.append(cp,dl);v.append(pl,vb);return v;}
 // Own-site result links in a saved answer: /s/<16 hex> is a website, /v/<16 hex>.mp4 a video.
 function resultLinks(text){const o=location.origin.replace(/[.]/g,'[.]'),site=new RegExp(o+'/s/[a-f0-9]{16}','g'),vid=new RegExp(o+'/v/[a-f0-9]{16}[.]mp4','g'),app=/https:[/][/][a-z0-9-]+-[0-9]{2,5}[.](?:preview[.]box[.]upstash[.]com|app[.]flisk[.]si)/g,t=String(text||'');return {site:(t.match(app)||[])[0]||(t.match(site)||[])[0]||'',video:(t.match(vid)||[])[0]||''};}
@@ -1454,7 +1457,7 @@ async function run(task){
     const onlyPic=/^\\s*!\\[[^\\n]*\\]\\([^)\\n]+\\)\\s*(?:\\n[^\\n]*)?$/.test(answer);
     const sv=node('div','asave'),dl2=node('button','btn','Save as file'),cp2=node('button','btn','Copy');dl2.type=cp2.type='button';
     dl2.onclick=()=>{const u=URL.createObjectURL(new Blob([answer],{type:'text/markdown'})),x=document.createElement('a');x.href=u;x.download='flisk-chat-answer.md';document.body.appendChild(x);x.click();x.remove();setTimeout(()=>URL.revokeObjectURL(u),1000);dl2.textContent='Saved ✓';setTimeout(()=>dl2.textContent='Save as file',1500);};
-    cp2.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(answer).then(()=>{cp2.textContent='Copied';setTimeout(()=>cp2.textContent='Copy',1500);});};sv.append(dl2,cp2);if(!onlyPic)turn.appendChild(sv);}
+    cp2.onclick=()=>copyBy(cp2,answer,'Copy');sv.append(dl2,cp2);if(!onlyPic)turn.appendChild(sv);}
   if(link)turn.appendChild(siteCard(link));
   if(video)turn.appendChild(videoCard(video));
   if(turn.offsetHeight>scroller.clientHeight-60)turn.scrollIntoView({block:'start'});else down();go.disabled=false;box.focus();
@@ -1488,7 +1491,7 @@ function workerCard(ev){
   let wp=null,last='';
   const show=(ok,label,ms,txt,view)=>{res.hidden=false;res.textContent='';
     const meta=node('div','wrmeta'),st=node('span','wrst'+(ok?'':' bad'),label),cp=node('button','','Copy');cp.type='button';
-    cp.onclick=()=>{try{navigator.clipboard.writeText(last);cp.textContent='Copied';setTimeout(()=>{cp.textContent='Copy';},1200);}catch(e){}};
+    cp.onclick=()=>copyBy(cp,last,'Copy');
     meta.append(st,node('span','',ms+' ms'),cp);const out=node('pre','wrout');if(view)out.appendChild(view);else out.textContent=txt;res.append(meta,out);};
   const send=async()=>{go.disabled=true;const t0=performance.now();try{const parts=inp.value.trim().split(/\\s+/);const method=parts.length>1?parts[0].toUpperCase():'GET';const path=parts.length>1?parts[1]:parts[0];
     if(!wp)wp=runWorker(ev.code);const w=await wp;
@@ -1612,7 +1615,7 @@ function limitCard(turn,task,b){
   c.querySelector('.ring').textContent=n+'/'+n;
   const fr=node('button','btn go',T(orLabel()));fr.type='button';fr.onclick=()=>orGo(task);
   const k=node('button','btn',T('Use my API key'));k.type='button';k.onclick=(e)=>{e.stopPropagation();openPop();const p=MODELS.find(x=>!x.free);if(p){railOn=p.provider;drawRail();drawList();}};
-  const cp=node('button','btn',T('Copy my task'));cp.type='button';cp.onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText(task).then(()=>{cp.textContent=T('Copied');setTimeout(()=>cp.textContent=T('Copy my task'),1500);});};
+  const cp=node('button','btn',T('Copy my task'));cp.type='button';cp.onclick=()=>copyBy(cp,task,'Copy my task');
   c.querySelector('.acts').append(fr,k,cp,discord());turn.setAttribute('data-limit','1');turn.appendChild(c);box.value=task;fit();down();
 }
 // Zachman questions as a tree of squares: click (or tap) one to choose it and see its smaller squares; the next

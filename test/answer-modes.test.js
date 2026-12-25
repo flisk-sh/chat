@@ -52,7 +52,7 @@ test('take your time sends the plain words as the quick answer and a second requ
   expect(app).toContain("send: picked1 === 'long' ? undefined : frame(words, picked1), fast: picked1 === 'fast', long: picked1 === 'long'");
   expect(read('web/src/App.jsx')).toContain("runTask({...payload, task: frame(payload.task, 'long')");
   // Only a Quick answer in a plain chat asks for the server's quick path; the Take your time request keeps its own mode.
-  expect(app).toContain("mode: opts.fast && m === 'chat' ? 'fast' : m");
+  expect(app).toContain("mode: how === 'fast' && m === 'chat' ? 'fast' : m");
   expect(app).toContain('<LongPill long={x.long}');
   const m = read('web/src/Modes.jsx');
   expect(m).toContain("e.altKey && e.key === 'Enter'");

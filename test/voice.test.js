@@ -24,7 +24,7 @@ test('transcribe says what went wrong: empty, too long, not base64, no AI, model
   expect((await transcribe({}, { audio: 'QUJD' })).status).toBe(503);
   const r = await transcribe({ AI: ai(new Error('boom')) }, { audio: 'QUJD' });
   expect(r.status).toBe(502);
-  expect(r.error).toContain('boom');
+  expect(r.error).toBe('I did not catch that. Try again.'); // the model's own words are for the log, not for the person
 });
 
 const later = (ms, v) => new Promise((ok, no) => setTimeout(() => (v instanceof Error ? no(v) : ok(v)), ms));

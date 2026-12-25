@@ -9,6 +9,19 @@ export const typing = (el) => !!el && (el.isContentEditable || /^(INPUT|TEXTAREA
 // The element that really has focus. Inside a shadow root the document only names the host (the shared bar's search).
 const focused = (a) => { while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement; return a; };
 
+// Something with the focus went away (a dialog, a panel, a pressed button), and what opened it may be gone too. The focus then falls to
+// the page, or to a wrapper around it all, and a keyboard starts from the top. Give it to `find()`, or else to the message box; on a
+// touch screen to the + button, where no keyboard pops up. Focus that is anywhere else stays. `tries`: what takes it is drawn later.
+export function focusIfLost(find, tries = 1) {
+  setTimeout(() => {
+    const at = document.activeElement, box = editor();
+    const lost = !at || at === document.body || (at !== box && !!box && at.contains(box));
+    const to = lost && (find ? find() : matchMedia('(pointer: coarse)').matches ? document.querySelector('.astryx-chat-composer button[aria-haspopup]') : box);
+    if (to) to.focus({preventScroll: true});
+    else if (tries > 1) focusIfLost(find, tries - 1);
+  }, tries > 1 ? 50 : 0);
+}
+
 // A key that would insert text, with no shortcut modifier held.
 export const printable = (e) => e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
 

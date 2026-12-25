@@ -1,9 +1,10 @@
 import {CHIPS, LAB_CHIP} from '../../src/starter-chips.js';
-import { keepComposerFocused } from './autofocus.js';
+import { focusIfLost, keepComposerFocused } from './autofocus.js';
 import { Notice } from './Notice.jsx';
+import { errorText, reach, refusalText } from './error-text.js';
 import { LANG_PAGES, LANG_SHORT, keepForLang, langHref, takeFromLang } from './lang-pill.js';
 import {useState, useEffect, useRef, useCallback, useLayoutEffect} from 'react';
-import {focusComposer, focusComposerEnd, AnswerBar, AnswerMenu, AskFirst, ShortcutHints, LongPill, PLACEHOLDER, frame, readSlash, useAnswerKeys, useHeldModifier} from './Modes.jsx';
+import {focusComposer, focusComposerEnd, AnswerBar, AnswerMenu, AskFirst, ShortcutHints, LongPill, PLACEHOLDER, frame, readSlash, useAnswerKeys, useHeldModifier, useDoubleClickGuard} from './Modes.jsx';
 import {Tip, ExplainContext} from './Tip.jsx';
 import {ChatRow, focusRow, useCompact} from './ChatRow.jsx';
 import {AnswerActions} from './AnswerActions.jsx';
@@ -42,6 +43,7 @@ import {markEngaged} from './engaged.js';
 import {markOwned} from './owned.js';
 import {Widget, WorkerCard, BrowserAnswer} from './Cards.jsx';
 import {PagePanel} from './Panel.jsx';
+import {useCopy} from './use-copy.js';
 import {StudioPanel, sendToStudio} from './Studio.jsx';
 import {keepInWindow} from './embed.js';
 import {PLUGINS, PluginsDialog} from './Plugins.jsx';
@@ -93,6 +95,7 @@ import {
 } from '@heroicons/react/24/outline';
 
 const WAIT_NOTE = 'Wait for the answer or press Stop first. Your message is still in the box.';
+const HELD_NOTE = 'Your message goes out when the photos are ready.';
 // Typing / in the box lists the three ways to answer; picking one writes /fast, /ask or /long, which readSlash already understands.
 const SLASH = [{character: '/', menuLabel: 'Answer modes', emptySearchText: 'No such command', searchSource: createStaticSource([
   {id: 'fast', label: 'fast', description: 'Quick answer'}, {id: 'ask', label: 'ask', description: 'Ask me first'}, {id: 'long', label: 'long', description: 'Take your time'}], {keywords: (i) => [i.description]}),
@@ -145,14 +148,10 @@ async function savePicture(src) {
 
 const INTERRUPTED_CHAT = 'chat_interrupted_v1';
 
-const copy = (u) => navigator.clipboard && navigator.clipboard.writeText(u).catch(() => {});
-
 // Says that the link was copied, or that it was not: the button itself does not change.
 function CopyLink({url}) {
-  const toast = useToast();
-  const done = () => toast({body: 'Copied', autoHideDuration: 2000, uniqueID: 'copied'});
-  const bad = () => toast({body: 'Could not copy. Select the text and press Ctrl or ⌘ + C.', type: 'error'});
-  return <Button label="Copy link" variant="secondary" onClick={() => { if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, bad); else bad(); }} />;
+  const copy = useCopy();
+  return <Button label="Copy link" variant="secondary" onClick={() => copy(url)} />;
 }
 
 // The line under the running turn, redrawn every second so the seconds keep moving while nothing else does (#670).
@@ -306,6 +305,7 @@ export function keepPending(task, files = [], store = globalThis.sessionStorage)
 }
 
 function LimitCard({info, task, onPick}) {
+  const copy = useCopy();
   const err = info.error ? (info.error.endsWith('.') ? info.error : info.error + '.') : 'You used all ' + (info.limit || '') + ' free tasks today.';
   const reset = resetText(info.resetsIn);
   return (
@@ -316,7 +316,7 @@ function LimitCard({info, task, onPick}) {
         {(!BOOT.login || BOOT.anon) && <VStack gap={1}><Button label="Start free with GitHub" variant="primary" size="sm" href={HERO_SIGNIN} onClick={() => keepPending(task, info.files)} /><Text type="supporting">No card. Free to start.</Text></VStack>}
         <Button label="Log in with OpenRouter, free" variant={BOOT.login && !BOOT.anon ? 'primary' : 'secondary'} size="sm" onClick={() => orStartLogin(task).catch(() => {})} />
         <Button label="Use my own key" variant="secondary" size="sm" onClick={() => onPick('setup-key')} />
-        <Button label="Copy my task" variant="ghost" size="sm" onClick={() => navigator.clipboard && navigator.clipboard.writeText(task).catch(() => {})} />
+        <Button label="Copy my task" variant="ghost" size="sm" onClick={() => copy(task)} />
         <Button label="Ask on Discord" variant="ghost" size="sm" href="https://discord.gg/flisk" target="_blank" />
       </HStack>
     </VStack></Card>
@@ -603,7 +603,11 @@ export function createChatRunner(deps) {
     const before = opts.reuse ? historyBefore(hist.current, turns, idx) : hist.current;
     const seen = serverMsgs(before, {mail: !!mail});
     const previous = mail ? '' : previousProgram(sel.runner ? before.filter((m) => !m.connector && !m.mail).slice(-20) : seen.slice(-6));
-    const meta = {uid, previous, live: true, homework: homework || undefined, mail: mail || undefined, ...(fromUi ? {ctx, fromUi} : {})};
+    // Sent again, a turn keeps the way it was first sent: its answer choice, and the words with the "Ask me first" answers.
+    const how = prior ? prior.how : opts.long ? 'long' : opts.fast ? 'fast' : '';
+    const send = prior ? prior.send : opts.send;
+    const sentAs = {...(how ? {how} : {}), ...(send && send !== task && !ctx ? {send} : {})};
+    const meta = {uid, previous, live: true, homework: homework || undefined, mail: mail || undefined, ...(fromUi ? {ctx, fromUi} : {}), ...sentAs};
     const ac = new AbortController();
     // #587: while the task runs, the chat is already in the sidebar. Only the list on screen shows it; nothing is saved until the answer
     // is there, so a stopped or refused task leaves no entry. When the wait ends, the list is read back from storage.
@@ -626,7 +630,7 @@ export function createChatRunner(deps) {
     const mailed = mail ? {mail} : {};
     const pending = pendingTurn = opts.reuse ? null : {
       id: runChatId, controller: ac, following: [],
-      message: {role: 'user', content: task, interrupted: true, ...(ctx ? {ctx} : {}),
+      message: {role: 'user', content: task, interrupted: true, ...(ctx ? {ctx} : {}), ...sentAs,
         ...(sendFiles.length > 0 || before.some((x) => x.hadFiles) ? {hadFiles: true} : {}), ...mailed, ...(sel.runner ? {own: true} : {})},
     };
     if (pending && runChatId === chatIdRef.current) {
@@ -634,8 +638,8 @@ export function createChatRunner(deps) {
       listed = true;
       setChats(fitChats(withSaved(loadChats(), {id: runChatId, at: Date.now(), title: chatTitle(msgs), msgs: msgs.slice(-40), memo: memo.current.text, memoN: memo.current.n})).slice(0, 30));
     }
-    const payload = mail ? {task, mail: {task: mail.task, id: mail.id}, history: seen.slice(-6), ai: aiBlock()} : {genui: true, ...(fromUi ? {fromUi: true} : {}), mode: opts.fast && m === 'chat' ? 'fast' : m, pod: !!opts.pod, cat, task: opts.send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: allFiles, ai: aiBlock(), ...(homework ? {homework: {way: homework.way, again: !!homework.again, ui: window.__LANG || '', ...(HOMEWORK_TRY ? {trial: true} : {})}} : {}), ...(opts.plugin ? {plugin: opts.plugin} : {})};
-    const rid = opts.long && !mail && !opts.reuse && !sel.runner ? crypto.randomUUID() : '';
+    const payload = mail ? {task, mail: {task: mail.task, id: mail.id}, history: seen.slice(-6), ai: aiBlock()} : {genui: true, ...(fromUi ? {fromUi: true} : {}), mode: how === 'fast' && m === 'chat' ? 'fast' : m, pod: !!opts.pod, cat, task: send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: allFiles, ai: aiBlock(), ...(homework ? {homework: {way: homework.way, again: !!homework.again, ui: window.__LANG || '', ...(HOMEWORK_TRY ? {trial: true} : {})}} : {}), ...(opts.plugin ? {plugin: opts.plugin} : {})};
+    const rid = how === 'long' && !mail && !sel.runner ? crypto.randomUUID() : '';
     if (rid) startLong(idx, payload, rid);
     let res;
     const onEv = (ev) => put(applyEv(t, ev));
@@ -704,7 +708,7 @@ export function createChatRunner(deps) {
       if (kept && hasResult) hist.current = before.slice();
       const hadFiles = sendFiles.length > 0 || before.some((x) => x.hadFiles);
       const at = modelPosition(hist.current, pending);
-      if (!kept || hasResult) hist.current.splice(at, 0, {role: 'user', content: task, ...(ctx ? {ctx} : {}), ...(hadFiles ? {hadFiles} : {}), ...(publishedPage ? {publishedPage} : {}), ...mailed, ...own});
+      if (!kept || hasResult) hist.current.splice(at, 0, {role: 'user', content: task, ...(ctx ? {ctx} : {}), ...sentAs, ...(hadFiles ? {hadFiles} : {}), ...(publishedPage ? {publishedPage} : {}), ...mailed, ...own});
       if (reply) hist.current.splice(at + 1, 0, {role: 'assistant', content: capAnswer(reply), ...(!mail && hasUi(reply) ? {uid} : {}), ...mailed, ...own});
     }
     if (pendingTurn === pending) pendingTurn = null;
@@ -854,6 +858,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   useEffect(() => { const sl = readSlash(value); if (sl && sl.answer !== answer) setAnswer(sl.answer); }, [value]);
   const [asking, setAsking] = useState(null); // {task, files} waiting for the three answers
   const held = useHeldModifier();
+  useDoubleClickGuard();
   useAnswerKeys(setAnswer, useCallback(() => setPalette((o) => !o), []));
   const [studio, setStudio] = useState(false), studioFrame = useRef(null); // the Studio plugin beside the chat: false, or the Studio view it shows
   const [panel, setPanel] = useState(''); // the published page open in the side panel (#438)
@@ -932,6 +937,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   }, [busy]);
 
   const toast = useToast();
+  const copy = useCopy();
   // The phone chat drawer. Declared before the runner below, which takes setNavOpen at render time (TDZ otherwise: blank page).
   const [navOpen, setNavOpen] = useState(false);
   // A phone turned sideways is wide enough for the sidebar, so the drawer goes away. Forget it, or it opens by itself when the phone turns back.
@@ -969,7 +975,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   // Take your time: the plain request answers first; this second request works longer and fills a pill under the answer.
   const longCtl = useRef([]);
   const startLong = useCallback((idx, payload, rid) => {
-    const ac = new AbortController(); longCtl.current.push(ac);
+    // Sent again while its long answer is still being written: the new one takes its place.
+    longCtl.current.forEach((c) => { if (c.idx === idx) c.abort(); });
+    const ac = new AbortController(); ac.idx = idx; longCtl.current.push(ac);
     let lt = newTurn(payload.task);
     const putL = (nt, state, limit) => { if (ac.signal.aborted) return; lt = nt; setTurns((all) => { const c = all.slice(); if (c[idx]) c[idx] = {...c[idx], long: {t: lt, state, ...(limit ? {limit} : {})}}; return c; }); };
     putL(lt, 'cook');
@@ -1014,6 +1022,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     setTurns((all) => all.map((x, i) => (i === turn ? {...x, t: {...x.t, shopAsk: null, answer: '', link: r.url, shopMade: r.source}} : x)));
     hist.current.push({role: 'assistant', content: 'Your shop: ' + r.url});
     persist(chatIdRef.current); void roll();
+    // The pressed button left with the question: go on at the shop's own card.
+    focusIfLost(() => [...document.querySelectorAll('.live-card a')].find((a) => a.href === r.url), 20);
   };
   const shopAnswer = async (turn, spec, how) => {
     const chat = chatIdRef.current;
@@ -1224,9 +1234,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       if (blob.size < 800) return;
       try {
         const audio = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1] || ''); f.onerror = () => no(f.error); f.readAsDataURL(blob); });
-        const res = await fetch('/api/transcribe', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({audio, type: blob.type, part: true})});
+        const res = await reach('/api/transcribe', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({audio, type: blob.type, part: true})});
         const b = await res.json().catch(() => ({}));
-        if (!res.ok) throw new Error(b.error || 'Voice answered ' + res.status);
+        if (!res.ok) throw new Error(refusalText(res, b));
         const text = String(b.text || '').trim();
         const vc = text && parseVoiceCommand(text);
         if (text && toHeic(text, filesRef.current)) { /* openHeic opens the converter dialog */ }
@@ -1246,7 +1256,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
           if (!touch && (document.activeElement === document.body || document.activeElement?.closest('.one-row'))) focusComposerEnd();
         }
         else setNotice('I did not catch that. Try again.');
-      } catch (e) { setNotice(String(e.message || e).slice(0, 160)); }
+      } catch (e) { setNotice(errorText(e).slice(0, 160)); }
     };
     dict.current = {stop: () => { if (r.state !== 'inactive') r.stop(); }};
     r.start(); setDictating(true);
@@ -1267,7 +1277,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const startHomework = (way, words) => {
     if (busy) { setNotice(BUSY_NOTE); return; }
     // A press while more photos are being made smaller waits for them, as Send does: it used to go without them.
-    if (reading) { setHeldSend({chat: chatIdRef.current, had: files.length, way}); return; }
+    if (reading) { setHeldSend({chat: chatIdRef.current, had: files.length, way}); setNotice(HELD_NOTE); return; }
     const fs = files; setValue(''); setFiles([]);
     run(words || wayWords(way), {files: fs, homework: {way, files: fs}}).catch(() => {});
   };
@@ -1286,7 +1296,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (!task && !files.length) return;
     // A big photo takes a few seconds to be made smaller. The message waits for it in the box; it used to go without the photo.
     // The composer empties the box after this call, so the words are put back a moment later.
-    if (reading) { setHeldSend({chat: chatIdRef.current, had: files.length}); queueMicrotask(() => setValue(text)); return; }
+    if (reading) { setHeldSend({chat: chatIdRef.current, had: files.length}); setNotice(HELD_NOTE); queueMicrotask(() => setValue(text)); return; }
     if (pickedMail) {
       if (!task) { setNotice(MAIL_FIRST); return; }
       if (files.length) { setNotice(NO_FILES); return; }
@@ -1337,6 +1347,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   useEffect(() => {
     if (!heldSend || reading) return;
     setHeldSend(null);
+    setNotice((n) => (n === HELD_NOTE ? '' : n));
     // Nothing was attached (the notice says why) or the person went on: the words stay in the box.
     if (heldSend.chat !== chatIdRef.current || files.length <= heldSend.had || busy) return;
     if (heldSend.way) { startHomework(heldSend.way, value.trim()); return; }
@@ -1388,7 +1399,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const pinOne = (c) => { storeEdit(c, (l) => togglePin(l, c.id)); focusRow(c.id); };
   const dupOne = (c) => { const before = loadChats(), next = duplicateChat(before, c.id); if (saveChats(next)) markOwned(before, next); showChats(next); toast({body: 'Duplicated "' + chatLabel(c) + '"'}); };
   const chatUrl = (c) => location.origin + location.pathname + '#chat=' + encodeURIComponent(c.id);
-  const linkOne = (c) => { void copy(chatUrl(c)); toast({body: 'Link copied. It opens this chat in this browser.'}); };
+  const linkOne = (c) => { copy(chatUrl(c), () => toast({body: 'Link copied. It opens this chat in this browser.'})); };
   const tabOne = (c) => { window.open(chatUrl(c), '_blank', 'noopener'); };
   const openChat = (c) => { newChat(); const back = restoreTurns(c.msgs, newTurn, newId); hist.current = back.msgs; memo.current = {text: c.memo || '', n: c.memoN || 0, busy: false}; chatIdRef.current = c.id; setChatId(c.id);
     setTurns(back.turns); };
@@ -1419,7 +1430,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
 
   // Back from OpenRouter login: put the task the visitor had typed back in the box, also when the login failed.
   useEffect(() => {
-    orFinishLogin().then((r) => { if (!r) return; if (r.error) setNotice('OpenRouter login failed: ' + r.error); else { setNotice(r.saved ? 'OpenRouter connected. Your key is saved in this browser.' : 'OpenRouter connected for this tab only (browser storage is blocked). It works until you reload.'); } if (r.task) setValue(r.task); }, () => {});
+    orFinishLogin().then((r) => { if (!r) return; if (r.error) setNotice(r.error); else { setNotice(r.saved ? 'OpenRouter connected. Your key is saved in this browser.' : 'OpenRouter connected for this tab only (browser storage is blocked). It works until you reload.'); } if (r.task) setValue(r.task); }, () => {});
     let p = '', pf = [];
     try {
       p = sessionStorage.getItem('chat_pending') || '';
@@ -1499,7 +1510,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     {keys: KEYS.nextChat, onPress: () => goChat(1)},
     {keys: KEYS.pin, allowInInputs: true, isDisabled: !curChat, onPress: () => curChat && pinOne(curChat)},
     {keys: KEYS.del, isDisabled: !curChat, onPress: () => curChat && dropChat(curChat)},
-    {keys: KEYS.copyLast, allowInInputs: true, onPress: () => { const t = lastText(); if (t && navigator.clipboard) navigator.clipboard.writeText(t).then(() => toast({body: 'Copied the last answer', autoHideDuration: 2000, uniqueID: 'copied'}), () => {}); }},
+    {keys: KEYS.copyLast, allowInInputs: true, onPress: () => { const t = lastText(); if (t) copy(t, 'Copied the last answer'); }},
     {keys: KEYS.attach, allowInInputs: true, onPress: () => fileIn.current && fileIn.current.click()},
     {keys: KEYS.dictate, allowInInputs: true, onPress: dictate},
     {keys: KEYS.talk, allowInInputs: true, onPress: () => setTalk(true)},
@@ -1536,7 +1547,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
             <Tip text="Find an older chat by a word you remember." keys={KEYS.search}><Button className="chat-search-button" label={searchOpen && !shut ? 'Close search' : 'Search your chats'} variant="ghost" icon={<Icon icon={MagnifyingGlassIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || searchOpen || compact ? undefined : <Kbd keys={KEYS.search} />} onClick={toggleSearch} /></Tip>
             {searchOpen && !shut && <div className="chat-search" role="search" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); toggleSearch(); } }}><TextInput label="Search your chats" isLabelHidden size="sm" autoFocus value={filter} onChange={setFilter} placeholder={compact ? 'Search your chats' : 'Type a word. Esc closes.'} /></div>}</VStack>}
           footer={
-            <HStack gap={2} align="center" justify={shut ? 'center' : 'space-between'} style={{width: '100%'}}>
+            <HStack gap={2} align="center" justify={shut ? 'center' : 'between'} style={{width: '100%'}}>
               <HStack gap={2} align="center">
                 <Avatar name={userLabel()} size="sm" tooltip={false} aria-hidden="true" />
                 {!shut && <Text type="supporting">{userLabel()}</Text>}
@@ -1596,7 +1607,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       }}>
     {fileDrag && <div className="file-drop-preview" aria-hidden="true">Drop files to attach</div>}
     {explain && <div className="caption explain-note" role="status">{caption || 'Explain mode: tap any dashed control to read what it does. Nothing will run.'}</div>}
-    {notice && <Notice key={notice} onClose={closeNotice}>{notice}</Notice>}
+    {notice && <Notice key={notice} onClose={closeNotice} duration={notice === HELD_NOTE ? 60000 : undefined}>{notice}</Notice>}
     {voiceNote && <div className="caption voice-note" role="status">Tap anywhere to start talking</div>}
     <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="turn-status">{asking ? 'A few quick questions: ' + asking.task : liveText(turns, busy)}</div>
     {(turns.length > 0 || asking) && <h1 className="sr-only">{'Flisk Chat: ' + String((turns[0] || asking).task || 'files').slice(0, 80)}</h1>  /* the greeting h1 is gone once a chat has turns (#357) */}
@@ -1605,7 +1616,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     {/* A custom top bar gets no automatic menu button, so it is placed here: without it phones cannot reach New chat or the chat list. */}
     <AppShell height="fill" mobileNav={{hasToggle: false, isOpen: navOpen, onOpenChange: setNavOpen, content: drawer}}
       topNav={BOOT.embed ? undefined : 
-      <HStack gap={2} align="center" justify="space-between" wrap="wrap" className="chat-head" style={{padding: 'var(--spacing-2) var(--spacing-3)'}}>
+      <HStack gap={2} align="center" justify="between" wrap="wrap" className="chat-head" style={{padding: 'var(--spacing-2) var(--spacing-3)'}}>
         <HStack gap={1} align="center"><MobileNavToggle /></HStack>
         <HeaderEnd explain={explain} onExplain={() => { setExplain((e) => !e); setCaption(''); }} scheme={scheme} onLook={() => setScheme(nextLook(scheme))} onSettings={() => openSettings('usage')} onLang={() => keepForLang({chat: chatIdRef.current, text: value, files})} />
       </HStack>
@@ -1690,7 +1701,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
               <ChatMessage sender="assistant" className="turn-ai" avatar={<Brand name="wolf" size={32} />}>
                 {busy && i === runAt && <LiveStatus t={x.t} />}
                 {x.t.mailbox && <MailCard task={x.t.mailbox} onCopy={copy} onUse={(m) => { setMailPick({...m, chat: chatId}); setTimeout(focusComposer, 0); }} />}
-                <Answer t={x.t} running={busy && i === runAt} openUrl={panel} onPreview={setPanel} onOpenChat={openChat} onShopStore={setShopStore} onShopAsk={(how) => { if (x.t.shopAsk) shopAnswer(i, x.t.shopAsk, how).catch(() => {}); }} shopBusy={shopBusy} onQuote={(txt) => { setValue((v) => quoteText(txt) + v); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})} onPick={pick}
+                <Answer t={x.t} running={busy && i === runAt} openUrl={panel} onPreview={setPanel} onOpenChat={(c) => { openChat(c); focusIfLost(); }} onShopStore={setShopStore} onShopAsk={(how) => { if (x.t.shopAsk) shopAnswer(i, x.t.shopAsk, how).catch(() => {}); }} shopBusy={shopBusy} onQuote={(txt) => { setValue((v) => quoteText(txt) + v); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})} onPick={pick}
                   ui={{id: x.uid || chatId + ':' + i, streaming: busy && i === runAt, previous: x.previous, state: x.ui, tools: !x.own,
                     onSend: (a) => { runnerRef.current.press(x.uid, a).catch(() => {}); },
                     onState: (n, state) => runnerRef.current.saveState(x.uid, n, state),
@@ -1705,18 +1716,18 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
         </ChatMessageList>
       </ChatLayout>
       </div>
-      {studio && <StudioPanel scheme={scheme} view={studio} frameRef={studioFrame} onClose={() => setStudio(false)} onReply={onStudioReply} />}
-      {panel && <PagePanel url={panel} onClose={() => setPanel('')} onCopy={copy} />}
+      {studio && <StudioPanel scheme={scheme} view={studio} frameRef={studioFrame} onClose={() => { setStudio(false); focusIfLost(); }} onReply={onStudioReply} />}
+      {panel && <PagePanel url={panel} onClose={() => setPanel('')} />}
       </div>
     </AppShell>
     </div>
       <SettingsDialog open={setOpen} onClose={closeSettings} section={setSec} onSection={setSetSec} scheme={scheme} setScheme={setScheme} explain={explain} onExplain={() => { setExplain((e) => !e); setCaption(''); }} onModel={() => setMdlOpen(true)} />
       <PluginsDialog open={plugOpen} startTab={plugTab} onClose={() => { setPlugOpen(false); setPlugTab('all'); }} onStudio={setStudio} onSay={(t) => { setValue(t); focusComposerEnd(); }} onAltText={(p) => { if (files.some(isPhoto)) toChatPlugin(p.voice[0], files); else { setValue(p.voice[0]); setNotice('Attach a photo first (+ -> Attach files), then send.'); fileIn.current && fileIn.current.click(); } }} onHistorySearch={() => { if (value.trim()) { const q = value.trim(); setValue(''); runHistorySearch(q); } else runHistorySearch(''); }} onReadAloud={readResult} onVoiceCommands={() => setTalk(true)} onSignPdf={() => openSignPdf(files)} onIcons={() => openIcons(files)} onHeic={() => openHeic(files)} onOcr={(p) => { if (!toOcr(p.voice[0], files)) { setValue(p.voice[0]); setNotice('Attach a photo or PDF first (+ -> Attach files), then send.'); fileIn.current && fileIn.current.click(); } }} />
-      <SignPdfDialog open={signPdfOpen} onClose={() => { setSignPdfOpen(false); setSignPdfFile(null); }} initialFile={signPdfFile} />
+      <SignPdfDialog open={signPdfOpen} onClose={() => { setSignPdfOpen(false); setSignPdfFile(null); focusIfLost(); }} initialFile={signPdfFile} />
       <ShopStoreDialog key={shopMake ? 'ask' + shopMake.turn : 'ask-closed'} open={!!shopMake} spec={shopMake ? shopMake.spec : null} onCreated={(r) => shopMake && shopMade(shopMake.turn, r, shopMake.chat)} onClose={() => setShopMake(null)} />
       <ShopStoreDialog key={shopStore} open={!!shopStore} shop={shopStore} onClose={() => setShopStore('')} />
-      <HeicDialog open={heicOpen} onClose={() => { setHeicOpen(false); setHeicFiles([]); }} initialFiles={heicFiles} />
-      <FaviconsDialog open={iconsOpen} onClose={() => { setIconsOpen(false); setIconsFile(null); }} initialFile={iconsFile} />
+      <HeicDialog open={heicOpen} onClose={() => { setHeicOpen(false); setHeicFiles([]); focusIfLost(); }} initialFiles={heicFiles} />
+      <FaviconsDialog open={iconsOpen} onClose={() => { setIconsOpen(false); setIconsFile(null); focusIfLost(); }} initialFile={iconsFile} />
       <ModelDialog open={mdlOpen} onClose={() => { setMdlOpen(false); document.addEventListener('close', focusHeader, {capture: true, once: true}); }} models={BOOT.models || []} value={sel} onUse={setSel} />
       <Oracle open={talk && !sel.runner} onClose={() => setTalk(false)} aiBlock={aiBlock}
         onBuild={(t) => { run(t).catch(() => {}); }}

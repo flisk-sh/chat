@@ -79,7 +79,7 @@ export function PlusHeader({usage, named, onPick, onAsk}) {
   const rows = usage && usage.length ? USAGE_TILES.map((t) => [t, usage.find((u) => u.key === t.key)]).filter(([, u]) => u && u.limit > 0) : [];
   return (
     <VStack gap={2} style={{padding: 'var(--space-2, 8px)'}}>
-      <HStack justify="space-between" align="baseline" wrap="wrap" gap={1} style={{padding: '0 4px'}}>
+      <HStack justify="between" align="baseline" wrap="wrap" gap={1} style={{padding: '0 4px'}}>
         <Text type="supporting" weight="semibold" color="secondary">LEFT TODAY</Text>
         <Text type="supporting" color="secondary">{named ? 'Free plan · resets at midnight UTC' : 'Guest · sign in for more'}</Text>
       </HStack>

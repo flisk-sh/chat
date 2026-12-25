@@ -129,9 +129,10 @@ function useLockedLinks(host, gate, locked) {
   }, [host, gate, locked]);
 }
 
-// The tool's own sentence ("GitHub is not connected. Connect it at /connect/github") is what the person can act on.
+// The tool's own sentence ("GitHub is not connected. Connect it at /connect/github") is what the person can act on,
+// without the renderer's 'Query "github_..." failed:' before it.
 function LoadError() {
-  const why = [...new Set(useRendererQuery().errors.map((e) => e.message).filter(Boolean))].slice(0, 3).join(' ');
+  const why = [...new Set(useRendererQuery().errors.map((e) => String(e.message || '').replace(/^(?:Query|Mutation) "[^"]*" failed: /, '')).filter(Boolean))].slice(0, 3).join(' ');
   return (
     <div className="openui-host-error" role="alert">
       Could not load the data. {why && <span>{why.slice(0, 300)} </span>}<Renderer.Retry>Try again</Renderer.Retry>

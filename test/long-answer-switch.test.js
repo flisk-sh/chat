@@ -46,9 +46,9 @@ async function withPage(reply, options, fn) {
 }
 const say = (text) => ({events: [{type: 'answer', text}]});
 
-test.skipIf(skip)('switching with a draft in the box keeps the draft, saves the long answer, and Try again takes the pill away', async () => {
+test.skipIf(skip)('switching with a draft in the box keeps the draft, saves the long answer, and Try again offers a new long answer', async () => {
   let quick = 'Quick one.';
-  await withPage((long) => say(long ? 'Long one.' : quick), {}, async ({page, box, tasks, saved, pill, swap}) => {
+  await withPage((long) => say(long ? 'Long one.' : quick), {}, async ({page, box, tasks, saved, swap}) => {
     await box.fill('/long Plan a bakery');
     await box.press('Enter');
     await swap.waitFor();
@@ -61,7 +61,10 @@ test.skipIf(skip)('switching with a draft in the box keeps the draft, saves the 
     quick = 'Second try.';
     await page.getByRole('button', {name: 'Try again'}).last().click();
     await page.getByText('Second try.', {exact: true}).last().waitFor();
-    expect(await pill.count()).toBe(0);
+    // The old "Showing the long answer" is gone: the turn is sent the way it was first sent, so a new long answer is offered.
+    await swap.waitFor();
+    expect(await page.getByText('Showing the long answer').count()).toBe(0);
+    expect(tasks.length).toBe(4);
   });
 }, 45000);
 
