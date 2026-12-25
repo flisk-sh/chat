@@ -58,3 +58,17 @@ test.skipIf(skip)('closing Settings opened from the More sheet puts the focus on
   await page.getByRole('button', { name: 'Close settings' }).tap();
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'More: explain, look, AI model', null, { timeout: 5000 });
 }), 30000);
+
+test.skipIf(skip)('Connectors: the answer to Disconnect GitHub is in view, and its buttons are 44px high', () => withPage('/settings#connectors', { width: 390, height: 844 }, async (page) => {
+  let github = true;
+  await page.route('**/settings/data', (route) => route.fulfill({ json: { named: true, login: 'ada', usage: [], stored: true, github, linear: true } }));
+  await page.route('**/api/connector-key', (route) => { github = false; return route.fulfill({ json: { ok: true } }); });
+  await page.reload();
+  const off = page.getByRole('button', { name: 'Disconnect GitHub' });
+  await off.waitFor();
+  expect(await page.locator('.settings-pane button').evaluateAll((all) => all.map((el) => el.offsetHeight >= 44))).toEqual([true, true]);
+  await off.tap();
+  await page.getByText('GitHub disconnected.').waitFor();
+  await page.getByRole('link', { name: 'Connect GitHub' }).waitFor();
+  await inside(page, '.settings-pane [role=status]:not(:empty)', '.settings-pane');
+}), 30000);

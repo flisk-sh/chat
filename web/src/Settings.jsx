@@ -185,6 +185,15 @@ function Connectors({data, reload}) {
   const [key, setKey] = useState('');
   const [msg, setMsg] = useState({text: '', bad: false});
   const [busy, setBusy] = useState(false);
+  // The answer stands below both services, often under the edge of the pane: bring each new one into view.
+  const said = useRef(null);
+  useEffect(() => {
+    const pane = said.current?.closest('.settings-pane');
+    if (!pane) return;
+    // Only the pane moves, for the same reason as the section list below.
+    const at = said.current.getBoundingClientRect(), box = pane.getBoundingClientRect();
+    pane.scrollBy({top: Math.min(0, at.top - box.top) || Math.max(0, at.bottom - box.bottom + 8)});
+  }, [msg]);
   const DISCONNECT_MSG = {
     github: 'GitHub disconnected. Chat can no longer read your pull requests and issues.',
     linear: 'Linear disconnected. Chat no longer has your Linear key.',
@@ -195,13 +204,13 @@ function Connectors({data, reload}) {
       const r = await fetch('/api/connector-key', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify(body)});
       const j = await r.json().catch(() => ({}));
       if (!r.ok) setMsg({text: 'Not saved: ' + (j.error || 'try again'), bad: true});
-      else { setMsg({text: body.delete ? (DISCONNECT_MSG[body.id] || 'Disconnected.') : 'Saved' + (j.name ? ' for ' + j.name : '') + '. Try saying "my issues".', bad: false}); setKey(''); reload(); }
+      else { await reload(); setMsg({text: body.delete ? (DISCONNECT_MSG[body.id] || 'Disconnected.') : 'Saved' + (j.name ? ' for ' + j.name : '') + '. Try saying "my issues".', bad: false}); setKey(''); }
     } catch (_) { setMsg({text: 'Could not reach the server. Try again.', bad: true}); }
     setBusy(false);
   }, [reload]);
   if (!data) return <Text color="secondary">Loading…</Text>;
   return (
-    <VStack gap={5}>
+    <VStack gap={5} className="settings-connectors">
       <Text color="secondary">Type a request and chat answers it straight from the service, without the model.</Text>
       {SOON_CONNECTORS.length > 0 && <Text color="secondary">Coming soon: {connectorNames.format(SOON_CONNECTORS.map((connector) => connector.title))}.</Text>}
       <Group title="Nothing to set up">
@@ -218,7 +227,7 @@ function Connectors({data, reload}) {
           description={!data.named ? 'Sign in with GitHub first, then add your Linear key here.' : data.linear ? <>Connected. Say <code>my issues</code>, <code>open ENG-123</code> or <code>create a linear issue for fix the login page</code>, <code>close ENG-123</code> or <code>assign ENG-123 to me</code>.</> : data.linearOauth ? <>One click: press Connect Linear and allow chat in Linear.</> : <>In Linear open Settings, Account, Security &amp; access and create a personal API key. Paste it below.</>}
           control={!data.named ? <SignIn /> : data.linear ? <Button label="Disconnect Linear" variant="secondary" isDisabled={busy} onClick={() => post({id: 'linear', delete: true})} /> : data.linearOauth ? <Button label="Connect Linear" variant="primary" href="/connect/linear/start" /> : null} />
       </Group>
-      {msg.text && <Text role={msg.bad ? 'alert' : 'status'} color={msg.bad ? 'error' : 'secondary'}>{msg.text}</Text>}
+      {msg.text && <div ref={said}><Text role={msg.bad ? 'alert' : 'status'} color={msg.bad ? 'error' : 'secondary'}>{msg.text}</Text></div>}
       {data.named && !data.linear && !data.linearOauth && (data.stored
         ? <form onSubmit={(e) => { e.preventDefault(); post({id: 'linear', key}); }}>
             <VStack gap={3}>
@@ -241,7 +250,7 @@ export function SettingsDialog({open, onClose, section, onSection, scheme, setSc
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const load = useCallback(() => {
-    fetch('/settings/data', {cache: 'no-store'}).then((r) => (r.ok ? r.json() : Promise.reject(new Error('settings ' + r.status)))).then((d) => { setData(d); setFailed(false); }, () => setFailed(true));
+    return fetch('/settings/data', {cache: 'no-store'}).then((r) => (r.ok ? r.json() : Promise.reject(new Error('settings ' + r.status)))).then((d) => { setData(d); setFailed(false); }, () => setFailed(true));
   }, []);
   useEffect(() => { if (open) load(); }, [open, load]);
   const cur = settingsSection(section);
