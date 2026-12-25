@@ -791,6 +791,7 @@ export const DE = {
   "Create video": "Video erstellen",
   "Showing the long answer": "Lange Antwort wird angezeigt",
   "Long answer is ready": "Lange Antwort ist fertig",
+  "Switch to this answer": "Zu dieser Antwort wechseln",
   "The long answer did not finish": "Die lange Antwort wurde nicht fertig",
   "Long answer": "Lange Antwort",
   "It did not finish": "Es wurde nicht fertig",

@@ -861,6 +861,7 @@ Object.assign(ZH, {
   'Create video': '生成视频',
   'Showing the long answer': '正在显示长回答',
   'Long answer is ready': '长回答已就绪',
+  'Switch to this answer': '切换到这个回答',
   'The long answer did not finish': '长回答未能完成',
   'Long answer': '长回答',
   'It did not finish': '未能完成',

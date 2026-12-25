@@ -785,6 +785,7 @@ export const TR = {
   "Create video": "Video oluştur",
   "Showing the long answer": "Uzun yanıt gösteriliyor",
   "Long answer is ready": "Uzun yanıt hazır",
+  "Switch to this answer": "Bu yanıta geç",
   "The long answer did not finish": "Uzun yanıt tamamlanmadı",
   "Long answer": "Uzun yanıt",
   "It did not finish": "Tamamlanmadı",

@@ -32,7 +32,7 @@ import {runWithLogin, serverMsgs, loginGone, loginMessages, LOGIN_NO} from './ai
 import UiAnswer from './UiAnswer.jsx';
 import {loadOpenUI} from './openui-loader.js';
 import {hasUi, stripUi, plainAnswer, capAnswer} from '../../src/openui-text.js';
-import {buttonTurn, buttonSend, previousProgram, mergeAnswer, programAt, replaceBlock, fixable, fixRequest, programFromReply, plainChat, restoreTurns, historyBefore, typedTask} from './openui-chat.js';
+import {buttonTurn, buttonSend, previousProgram, mergeAnswer, programAt, replaceBlock, fixable, fixRequest, programFromReply, plainChat, restoreTurns, historyBefore, withLongAnswer, typedTask} from './openui-chat.js';
 import {keepPage, keptPage, pageIdOf} from './keep.js';
 import {AI_NOTICE} from './ai-notice.js';
 import {BOOT, runTask, podOk, getPod, runInBrowser, keyFor, modelFor, lsGet, orStartLogin, orFinishLogin, loadChats, saveChats, deleteChat, vaultReady, fixUi} from './api.js';
@@ -597,7 +597,7 @@ export function createChatRunner(deps) {
       setTurns((all) => { const c = all.slice(); if (!c[idx] || c[idx].task !== task) return all; c[idx] = {...c[idx], task, files: sendFiles.map((f) => f.name), t}; return c; });
     };
     // A new message answers an open shop question by itself (typed 'preview', 'yes'): the old buttons go away.
-    setTurns((all) => (opts.reuse ? all.map((x, i) => (i === idx && x.task === task ? {...x, ...meta, ...(sel.runner ? {own: true} : {}), ui: undefined, fixed: false} : x)) : [...all.map((x) => (x.t && x.t.shopAsk ? {...x, t: {...x.t, shopAsk: null}} : x)), {task, files: sendFiles.map((f) => f.name), t, ...meta, ...(sel.runner ? {own: true} : {})}]));
+    setTurns((all) => (opts.reuse ? all.map((x, i) => (i === idx && x.task === task ? {...x, ...meta, ...(sel.runner ? {own: true} : {}), ui: undefined, fixed: false, ...(x.long?.switched ? {long: undefined} : {})} : x)) : [...all.map((x) => (x.t && x.t.shopAsk ? {...x, t: {...x.t, shopAsk: null}} : x)), {task, files: sendFiles.map((f) => f.name), t, ...meta, ...(sel.runner ? {own: true} : {})}]));
     setLimit(null); setRunAt(idx); setBusy(true);
     ctl.current = ac;
     const pending = pendingTurn = opts.reuse ? null : {
@@ -944,17 +944,16 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       .then(async (res) => {
         const answer = await runnerRef.current.settle(shownText(lt), previousProgram(payload.history));
         if (answer !== shownText(lt)) lt = {...lt, answer};
-        if (!ac.signal.aborted) putL(lt, (res.status && res.status !== 200) || (res.cut && lt.answer === null) ? 'error' : 'done', res.status === 429 ? limitInfo(res.body, payload.task) : undefined);
+        if (!ac.signal.aborted) putL(lt, (res.status && res.status !== 200) || lt.error || (lt.answer === null && (res.cut || lt.needPod)) ? 'error' : 'done', res.status === 429 ? limitInfo(res.body, payload.task) : undefined);
       })
       .catch(() => { if (!ac.signal.aborted) putL(lt, 'error'); });
   }, []);
   const switchLong = (i) => {
     setTurns((all) => { const c = all.slice(); const x = c[i]; if (x && x.long && x.long.state === 'done') c[i] = {...x, t: x.long.t, ui: undefined, long: {...x.long, switched: true}}; return c; });
-    const x = turns[i], reply = x && x.long ? shownText(x.long.t) : '';
-    if (reply && i === turns.length - 1 && hist.current.length && hist.current[hist.current.length - 1].role === 'assistant') {
-      const {ui: _old, uid: _uid, ...last} = hist.current[hist.current.length - 1];
-      hist.current[hist.current.length - 1] = {...last, content: capAnswer(reply), ...(hasUi(reply) && x.uid ? {uid: x.uid} : {})};
-    }
+    const x = turns[i], reply = x && x.long ? shownText(x.long.t) : '', page = x && x.long ? publishedPageLink(x.long.t.link) : '';
+    if (!reply && !page) return;
+    hist.current = withLongAnswer(hist.current, turns, i, reply ? {role: 'assistant', content: capAnswer(reply), ...(hasUi(reply) && x.uid ? {uid: x.uid} : {})} : null, page);
+    persist(chatIdRef.current);
   };
   stateRef.current = {busy, mode, turns, value, files, picked, sel, startLong, roll, aiBlock};
   runnerRef.current ||= createChatRunner({
@@ -1600,7 +1599,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                     onState: (n, state) => runnerRef.current.saveState(x.uid, n, state),
                     onErrors: (n, errors) => { void runnerRef.current.correct(x.uid, n, errors); }}} />
                 {i === bigAt && <FliskCodeCard key={chatId} why={bigWork(x.task, {cut: isCut(x.t), homework: !!x.t.homework})} turns={turns} at={i} chatId={chatId} />}
-                {x.long && <LongPill long={x.long} onSwitch={() => switchLong(i)} isLast={i === turns.length - 1} />}
+                {x.long && <LongPill long={x.long} waiting={busy && i === runAt} onSwitch={() => switchLong(i)} isLast={i === turns.length - 1} />}
               </ChatMessage>
             </div>
           ))}

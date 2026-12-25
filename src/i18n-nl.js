@@ -791,6 +791,7 @@ export const NL = {
   "Create video": "Video maken",
   "Showing the long answer": "Het lange antwoord wordt getoond",
   "Long answer is ready": "Lang antwoord is klaar",
+  "Switch to this answer": "Overschakelen naar dit antwoord",
   "The long answer did not finish": "Het lange antwoord is niet klaar geworden",
   "Long answer": "Lang antwoord",
   "It did not finish": "Het is niet klaar geworden",
