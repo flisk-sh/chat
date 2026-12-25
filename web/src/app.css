@@ -372,6 +372,8 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 .cmdk-empty { padding: var(--spacing-3); }
 .plug-row { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 8px; background: transparent; color: inherit; border: 0; border-radius: var(--radius); }
 .plug-row:not(:disabled):hover, .plug-row:focus-visible { background: var(--color-background-secondary, #8882); }
+/* The shop question card and the store dialog: 44px under a finger. */
+@media (pointer:coarse){.shop-ask a,.shop-ask button,.shop-store a,.shop-store button{min-height:44px;min-width:44px}}
 /* A touch screen has no Escape key and a tap outside does not close this dialog, so its Close button, tabs and Connect buttons are 44px. */
 @media (pointer:coarse){.plugins-dialog button,.plugins-dialog a{min-height:44px;min-width:44px}}
 /* Sign a PDF: the same, and its text and page fields too. */
