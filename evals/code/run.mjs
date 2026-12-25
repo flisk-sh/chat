@@ -1,0 +1,53 @@
+#!/usr/bin/env bun
+// The 20 small changes of docs/adr/0028 ("Done when"), through chat's own run and the real github connector, in front of a GitHub in
+// memory. No live site, no real account. At least 18 must become a correct pull request, main stays as it is, and nothing is saved
+// before the yes.
+//   git clone https://github.com/flisk-sh/connectors ../connectors && (cd ../connectors/worker && bun install && bun run build)
+//   INFERENCE_KEY=... bun evals/code/run.mjs [--connectors=../connectors] [--only=price,loop]
+import { resolve } from 'node:path';
+import { approve, call, pendingOf } from '../../src/connectors-gateway.js';
+import { modelFrom, resolveModel } from '../../src/model.js';
+import { runRepo } from '../../src/repo-task.js';
+import { FILES, REPO, TASKS } from './tasks.mjs';
+
+const arg = (k) => process.argv.find((a) => a.startsWith(`--${k}=`))?.split('=').slice(1).join('=');
+const { githubStand } = await import(resolve(arg('connectors') || '../connectors', 'worker/test/github-stand.js'));
+const same = (a, b) => JSON.stringify(Object.entries(a).sort()) === JSON.stringify(Object.entries(b).sort());
+
+/** One change from the ask to the pull request. `ask` is the model. Answers why it failed, or '' when it is right. */
+export async function runOne(task, ask) {
+  const stand = await githubStand({ login: 'ann', repo: REPO, files: FILES });
+  const env = { REPO_CODING: '2', CONNECTORS_GATEWAY: '1', CONNECTORS_APP_SECRET: stand.appSecret, CONNECTORS_ORIGIN: 'https://connectors.flisk.si' };
+  const events = [];
+  await runRepo({ task: task.ask, repo: REPO, history: [], ask, held: pendingOf, emit: (e) => events.push(e), call: (action, args) => call(env, 'ann', 'github', action, args, stand.fetch) });
+  const of = (type) => events.filter((e) => e.type === type).at(-1);
+  if (stand.pulls().length || !same(stand.files(), FILES)) return { why: 'SAVED BEFORE THE YES' };
+  const pending = of('pending')?.pending;
+  if (!pending) return { why: `no change: ${of('error')?.error || of('answer')?.text || 'no answer'}` };
+  if (!pending.preview) return { why: 'the card has no lines to read, so there is no button to save' };
+  const saved = await approve(env, 'ann', pending.id, stand.fetch);
+  if (saved.status !== 200 || stand.pulls().length !== 1) return { why: `not saved: ${saved.status} ${saved.body?.message || saved.body?.error || ''}` };
+  if (!same(stand.files(), FILES)) return { why: 'MAIN CHANGED' };
+  const now = stand.files(pending.preview.branch);
+  const other = [...new Set([...Object.keys(FILES), ...Object.keys(now)])].filter((f) => now[f] !== FILES[f] && !task.only.includes(f));
+  if (other.length) return { why: `changed more than asked: ${other.join(', ')}` };
+  return { why: task.ok(now) ? '' : `wrong change:\n${pending.preview.files.map((f) => f.patch).join('\n')}` };
+}
+
+if (import.meta.main) {
+  if (!process.env.INFERENCE_KEY) { console.error('Set INFERENCE_KEY: the free AI needs a key of inference.flisk.si.'); process.exit(2); }
+  const tasks = TASKS.filter((t) => !arg('only') || arg('only').split(',').includes(t.id));
+  let right = 0, broken = false;
+  // One at a time, as a person asks: several at once make the free models refuse.
+  for (const task of tasks) {
+    const t0 = Date.now(), chosen = resolveModel({ ai: 'wolf' });
+    let steps = 0;
+    const model = modelFrom(process.env, fetch, chosen);
+    const { why } = await runOne(task, (messages, o) => { steps++; return model(messages, o); });
+    if (!why) right++;
+    if (/^[A-Z ]+$/.test(why)) broken = true;
+    console.log(`${why ? 'FAIL' : 'ok  '} ${task.id} (${steps} answers of the AI, ${Math.round((Date.now() - t0) / 1000)} s)${why ? `: ${why}` : ''}`);
+  }
+  console.log(`${right} of ${tasks.length} are right${broken ? ', and a rule was broken' : ''}`);
+  process.exit(broken || right < Math.ceil(tasks.length * 0.9) ? 1 : 0);
+}
