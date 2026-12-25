@@ -1253,7 +1253,15 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (slash) setAnswer(slash.answer);
     if (!words && !files.length) { setValue(''); return; }
     const fs = files; setValue(''); setFiles([]);
-    if (picked1 === 'ask') { setAsking({task: words, files: fs}); return; }
+    if (picked1 === 'ask') {
+      // A second message while the questions are open adds to the waiting task; it must not replace it.
+      const had = asking || {task: '', files: []};
+      const {take, left, rejected} = planAttach(had.files, fs);
+      const note = attachNotice({kept: take.map((f) => f.name), left, rejected});
+      if (note) setNotice(note);
+      setAsking({task: [had.task, words].filter(Boolean).join('\n\n'), files: [...had.files, ...take]});
+      return;
+    }
     run(words, {files: fs, send: picked1 === 'long' ? undefined : frame(words, picked1), fast: picked1 === 'fast', long: picked1 === 'long'}).catch(() => {});
   };
   useEffect(() => {
