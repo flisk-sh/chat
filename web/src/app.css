@@ -60,6 +60,9 @@ html[data-scheme=earth] [role=menu],html[data-scheme=earth] [role=listbox]{backg
 body:has(dialog[open] .astryx-bottom-sheet) .astryx-tooltip{display:none!important}
 /* A touch screen has no ⌘U, and the keys took the room of the words. */
 @media (pointer:coarse),(max-width:600px){dialog .row-keys{display:none!important}}
+/* The same for the keys beside Start and Skip: they cut both words at 320px. */
+@media (pointer:coarse),(max-width:600px){.ask-first .ask-keys{display:none!important}}
+@media (pointer:coarse) and (min-height:500px),(max-width:600px) and (min-height:500px){.ask-first .astryx-text-input{min-height:44px}}
 /* On a phone the language link at the bottom covered the send button; the top bar has the same choice. */
 @media (max-width:600px){#langsw{display:none!important}}
 

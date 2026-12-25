@@ -181,12 +181,12 @@ export function AskFirst({task, onDone, onSkip}) {
   const [a, setA] = useState(['', '', '']);
   const set = (i, v) => setA((all) => all.map((x, j) => (j === i ? v : x)));
   useEffect(() => {
-    const h = (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); onDone(a); } else if (e.key === 'Escape') onSkip(); };
+    const h = (e) => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') { e.preventDefault(); onDone(a); } else if (e.key === 'Escape' && panel.current?.contains(e.target)) onSkip(); }; // Escape that closes a menu or a dialog must not send the task
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, [a, onDone, onSkip]);
   return (
-    <div ref={panel} style={{padding: 'var(--spacing-3)'}}>
+    <div ref={panel} className="ask-first" style={{padding: 'var(--spacing-3)'}}>
       <VStack gap={2}>
         <HStack gap={2} vAlign="center" hAlign="between">
           <Text weight="semibold">A few quick questions</Text>
@@ -198,7 +198,7 @@ export function AskFirst({task, onDone, onSkip}) {
         <HStack gap={2} vAlign="center">
           <Button label="Start" variant="primary" size="sm" onClick={() => onDone(a)} />
           <Button label="Skip" variant="ghost" size="sm" onClick={onSkip} />
-          <HStack gap={1} vAlign="center"><Kbd keys="mod+enter" /><Text type="caption" color="secondary">to start</Text></HStack>
+          <HStack gap={1} vAlign="center" className="ask-keys"><Kbd keys="mod+enter" /><Text type="caption" color="secondary">to start</Text></HStack>
         </HStack>
       </VStack>
     </div>
