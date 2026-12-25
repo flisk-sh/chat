@@ -10,13 +10,12 @@ const RATES = {
   '@cf/mistralai/mistral-small-3.1-24b-instruct': [0.031876, 0.050488],
   '@cf/google/gemma-4-26b-a4b-it': [0.009091, 0.027273],
   '@cf/meta/llama-3.2-11b-vision-instruct': [0.00441, 0.061493],
-  '@cf/llava-hf/llava-1.5-7b-hf': [0.00441, 0.061493], // no public price: counted like the other vision model
 };
 const DEAREST = [0.06, 0.290909]; // a model without a price here is counted high, so a new one cannot overspend unseen
 const JEV = 5; // a guess: it has no public price
 const HELPER_PART = 0.5; // Jev only helps (chat has word lists for it), so it may not use the second half of the share
-// Homework from photos (photo-model.js) is the only user of this model here. One answer can be 8,000 tokens (218 neurons), so six
-// would empty the share. It keeps to the first half, and is counted at its longest: several at once cannot pass the half together.
+// Homework from photos (photo-model.js) uses this model, and see.js as a backup. One homework answer can be 8,000 tokens (218 neurons),
+// so six would empty the share. It keeps to the first half, and is counted at its longest: several at once cannot pass the half together.
 const HOMEWORK_MODEL = '@cf/google/gemma-4-26b-a4b-it';
 const TYPICAL_ANSWER = 300; // tokens: most answers stop well before max_tokens
 const PICTURE_TOKENS = 2000; // a guess for one picture

@@ -1,3 +1,4 @@
+import {errorText} from './error-text.js';
 import {useState, useEffect, useRef, useCallback} from 'react';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
@@ -57,7 +58,7 @@ export function SignPdfDialog({open, onClose, initialFile}) {
   const [sigMode, setSigMode] = useState('draw'); // 'draw' | 'type' | 'upload'
   const [typedName, setTypedName] = useState('');
   const [inkColor, setInkColor] = useState('#111827');
-  const [labelText, setLabelText] = useState(() => 'Signed ' + new Date().toISOString().slice(0, 10));
+  const [labelText, setLabelText] = useState(() => (window.__t?.('Signed') ?? 'Signed') + ' ' + new Date().toISOString().slice(0, 10));
   const [pos, setPos] = useState({xPct: 0.76, yPct: 0.85});
   const [hasStroke, setHasStroke] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -84,7 +85,7 @@ export function SignPdfDialog({open, onClose, initialFile}) {
       setPageNum(info.pageCount);
     } catch (e) {
       setPdfMeta(null);
-      setErr(String((e && e.message) || e));
+      setErr(errorText(e, 'Could not read the PDF structure.'));
     } finally {
       setBusy(false);
     }
@@ -218,7 +219,7 @@ export function SignPdfDialog({open, onClose, initialFile}) {
       setSigned({name: outName, bytes: outBytes});
       savePdf(outBytes, outName);
     } catch (e) {
-      setErr(String((e && e.message) || e));
+      setErr(errorText(e, 'Could not read the PDF structure.'));
     } finally {
       setBusy(false);
     }
@@ -243,8 +244,8 @@ export function SignPdfDialog({open, onClose, initialFile}) {
         <input ref={sigImgIn} type="file" accept="image/*" hidden onChange={(e) => { onUploadSig(e.target.files?.[0]); e.target.value = ''; }} />
 
         <HStack gap={2} wrap="wrap" align="center">
-          <Button label={pdfMeta ? 'Choose another PDF' : 'Choose PDF'} variant={pdfMeta ? 'secondary' : 'primary'} icon={<Icon icon={DocumentTextIcon} size="sm" />} isDisabled={busy} onClick={() => pdfIn.current?.click()} />
-          {pdfMeta && <Text type="supporting" weight="semibold">{pdfMeta.name} · {pdfMeta.pageCount} {pdfMeta.pageCount === 1 ? 'page' : 'pages'}</Text>}
+          <Button label={pdfMeta ? 'Choose another PDF' : 'Choose PDF'} variant={pdfMeta ? 'secondary' : 'primary'} icon={<Icon icon={DocumentTextIcon} size="sm" />} isDisabled={busy} data-autofocus onClick={() => pdfIn.current?.click()} />
+          {pdfMeta && <Text type="supporting" weight="semibold">{pdfMeta.name} · {pdfMeta.pageCount + (pdfMeta.pageCount === 1 ? ' page' : ' pages')}</Text>}
         </HStack>
 
         <SegmentedControl size="sm" value={sigMode} onChange={(m) => { setSigMode(m); clearPad(); }} aria-label="Signature method">
@@ -276,7 +277,7 @@ export function SignPdfDialog({open, onClose, initialFile}) {
           />
         </div>
 
-        <HStack gap={2} wrap="wrap" align="center" justify="space-between">
+        <HStack gap={2} wrap="wrap" align="center" justify="between">
           <HStack gap={1} align="center">
             {[['#111827', 'Black'], ['#1e3a8a', 'Navy']].map(([hex, label]) => (
               <Button key={hex} label={label} size="sm" variant={inkColor === hex ? 'primary' : 'secondary'} onClick={() => pickInk(hex)} />

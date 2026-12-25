@@ -106,7 +106,7 @@ test('a picture in the post is read and the answer is made from it', async () =>
   expect(body.text).toBe('It is not on the list.');
   expect(seenWith[0]).toEqual(['https://pbs.twimg.com/media/AbC-1.jpg']);
   expect(asked[0]).toContain('Tier C: Claude Code, Cline');
-  const fakeAI = { run: async (model) => (model.includes('11b') ? {} : { description: 'a chart' }) };
+  const fakeAI = { run: async (model) => (model.includes('11b') ? {} : { response: 'a chart' }) };
   const f = async () => new Response(new Uint8Array([1, 2, 3]), { status: 200 });
   expect(await seeImages({ AI: fakeAI }, ['https://pbs.twimg.com/media/a.jpg'], 'what', f)).toBe('a chart');
   expect(await seeImages({}, ['https://pbs.twimg.com/media/a.jpg'], 'what', f)).toBe('');

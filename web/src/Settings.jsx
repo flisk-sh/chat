@@ -16,6 +16,8 @@ import {
   ClockIcon, KeyIcon, ArrowTopRightOnSquareIcon, ClipboardDocumentIcon, LinkIcon, MagnifyingGlassIcon, MapPinIcon, CloudIcon, TrashIcon,
 } from '@heroicons/react/24/outline';
 import {BOOT} from './api.js';
+import {focusIfLost} from './autofocus.js';
+import {useCopy} from './use-copy.js';
 import {SETUP_FREE_CONNECTORS, SOON_CONNECTORS} from './connector-commands.js';
 
 // The settings dialog, built like the Astryx "settings-dialog" template: a modal with a grouped section list on the left and, on
@@ -35,6 +37,8 @@ const COMMANDS = [
 ];
 const USAGE = {tasks: ['Free tasks', 'Questions, pages and apps on the free AI.'], computer: ['Free computer tasks', 'Tasks that ran on a computer, in this tab or in the cloud.'], pictures: ['Pictures', 'Photos and drawings made for you.'], talk: ['Voice chats', 'Talking with chat out loud.']};
 
+// The browser's own boxes are not on the page, so the page script cannot translate them.
+const say = (s) => window.__t?.(s) ?? s;
 const ic = (I) => <Icon icon={I} size="sm" />;
 
 // A small heading above a rounded card; the rows inside are split by hairlines.
@@ -63,13 +67,13 @@ function Profile({scheme, setScheme, explain, onExplain, onModel, onClose, data}
   const named = !!data?.named;
   const [deleting, setDeleting] = useState(false);
   const deleteMine = async () => {
-    if (!window.confirm('Delete everything chat stored under your login? This cannot be undone.')) return;
+    if (!window.confirm(say('Delete everything chat stored under your login? This cannot be undone.'))) return;
     setDeleting(true);
     try {
       const r = await fetch('/account/delete', {method: 'POST'});
       if (!r.ok) throw new Error(String(r.status));
       window.location.href = '/';
-    } catch (e) { setDeleting(false); window.alert('Could not delete your data. Try again, or open an issue at github.com/flisk-sh/chat/issues.'); }
+    } catch (e) { setDeleting(false); window.alert(say('Could not delete your data. Try again, or open an issue at github.com/flisk-sh/chat/issues.')); }
   };
   return (
     <VStack gap={5}>
@@ -127,6 +131,8 @@ function Reviews({data, reload}) {
   // The answer stands by the button that was pressed: at the top of the section a phone had scrolled it away.
   const note = useRef(null);
   useEffect(() => { if (msg.text) note.current?.scrollIntoView({block: 'nearest'}); }, [msg]);
+  // The delete button goes away with the key: the focus moves to the answer beside it.
+  useEffect(() => { if (msg.text && !data?.saved) focusIfLost(() => note.current); }, [data?.saved]);
   const post = useCallback(async (path, body) => {
     setBusy(true); setMsg({text: '', bad: false});
     try {
@@ -160,7 +166,7 @@ function Reviews({data, reload}) {
             </VStack>
           </form>
         : <Text color="secondary">Saving a key is not switched on yet.</Text>}
-      {msg.text && <div ref={note}><Text role={msg.bad ? 'alert' : 'status'} color={msg.bad ? 'error' : 'secondary'}>{msg.text}</Text></div>}
+      {msg.text && <div ref={note} tabIndex={-1}><Text role={msg.bad ? 'alert' : 'status'} color={msg.bad ? 'error' : 'secondary'}>{msg.text}</Text></div>}
       {data.saved && <Group><Row icon={KeyIcon} label="Delete my saved key" description="Deleting the key puts reviews back on the free AI." control={<Button label="Delete my saved key" variant="secondary" isDisabled={busy} onClick={() => post('/reviews/delete', new FormData())} />} /></Group>}
     </VStack>
   );
@@ -170,7 +176,8 @@ function GitHub() {
   const appUrl = BOOT.appUrl || 'https://github.com/apps/flisk-chat';
   const [copied, setCopied] = useState('');
   const timer = useRef(0);
-  const copy = async (c) => { try { await navigator.clipboard.writeText(c); setCopied(c); clearTimeout(timer.current); timer.current = setTimeout(() => setCopied(''), 1500); } catch (_) {} };
+  const copyText = useCopy();
+  const copy = (c) => copyText(c, () => { setCopied(c); clearTimeout(timer.current); timer.current = setTimeout(() => setCopied(''), 1500); });
   return (
     <VStack gap={5}>
       <Text color="secondary">Chat reads your pull request and writes a review on GitHub: a summary, comments on the exact lines, one-click fixes and a verdict. You ask for it by writing a comment.</Text>

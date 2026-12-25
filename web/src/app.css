@@ -544,3 +544,16 @@ h1,h2,h3,h4,h5,h6{letter-spacing:-.016em}
 .ans-links .astryx-button[data-size=sm]{min-height:var(--size-element-sm)}
 .ans-links .astryx-button span{white-space:normal;overflow-wrap:anywhere;text-align:start}
 @media (pointer:coarse){.ans-links .astryx-button.astryx-button{min-height:44px}}
+/* Settings on a phone: the sections kept a least height that was more than the dialog has, so the end was cut and could not be
+   scrolled to. The dialog keeps one height for every section, and the open section scrolls inside it. */
+@media (max-width:600px),(pointer:coarse) and (max-height:500px){.settings-dialog{height:min(86dvh,720px)}.settings-body{min-height:0}}
+/* A toast at the bottom lay over the message box, so on a phone it stands under the top bar. In a dialog the box is not in use. */
+@media (pointer:coarse),(max-width:600px){body:not(:has(dialog[open])) [popover]:has(>[data-toast-id]){top:0;bottom:auto;padding-top:calc(68px + var(--fbar,0px) + env(safe-area-inset-top,0px));padding-bottom:0}}
+/* The left menu's close button, links and sign-in were 28 to 32px, the text boxes in dialogs 32px. */
+@media (pointer:coarse),(max-width:600px){.astryx-mobile-nav-drawer :is(button,a){min-height:44px!important;min-width:44px!important}:is(.astryx-mobile-nav-drawer,.settings-dialog,.computers-dialog,.model-dialog,.plugins-dialog) .astryx-text-input{min-height:44px}}
+/* The word in the badge of a live link is short: the long line beside it wraps, not the badge ("S.."). */
+.live-card .astryx-badge{flex-shrink:0}
+/* Long labels (German at 320px) take a second line instead of being cut. */
+@media (pointer:coarse),(max-width:600px){:is(.srow-text,.model-dialog [role=option]) *{white-space:normal!important}}
+/* On a low phone the companies stay on one line that scrolls sideways, so the list of models is in sight. */
+@media (max-height:600px){.model-chips{flex-wrap:nowrap!important;flex-shrink:0;overflow-x:auto}.model-chips>*{flex-shrink:0}}

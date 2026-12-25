@@ -1,3 +1,4 @@
+import {errorText} from './error-text.js';
 import {useState, useEffect, useRef} from 'react';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
@@ -52,7 +53,8 @@ export function HeicDialog({open, onClose, initialFiles = []}) {
       try {
         next.push(await convertToJpeg(src, {quality: Number(qStr)}));
       } catch (e) {
-        errors.push((src.name || 'image') + ': ' + String((e && e.message) || e));
+        const why = errorText(e, 'Could not read that image. Try a HEIC, PNG, WebP, or JPEG file.');
+        errors.push((src.name || 'image') + ': ' + (window.__t?.(why) ?? why)); // one text with the file name, so the dictionary cannot find it on the page
       }
     }
     if (mine !== run.current) { next.forEach((x) => x.dispose()); return; }
@@ -103,7 +105,7 @@ export function HeicDialog({open, onClose, initialFiles = []}) {
           {QUALITIES.map((q) => <SegmentedControlItem key={q.id} value={q.id} label={q.label} />)}
         </SegmentedControl>
         <HStack gap={2} wrap="wrap" align="center">
-          <Button label={items.length ? 'Choose other files' : 'Choose HEIC files'} variant={items.length ? 'secondary' : 'primary'} icon={<Icon icon={PhotoIcon} size="sm" />} isDisabled={busy} onClick={() => fileIn.current && fileIn.current.click()} />
+          <Button label={items.length ? 'Choose other files' : 'Choose HEIC files'} variant={items.length ? 'secondary' : 'primary'} icon={<Icon icon={PhotoIcon} size="sm" />} isDisabled={busy} data-autofocus onClick={() => fileIn.current && fileIn.current.click()} />
           {items.length === 1 && <Button label="Download" variant="primary" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => saveUrl(items[0].url, items[0].name)} />}
           {zipUrl && <Button label={'Download all (' + items.length + ' ZIP)'} variant="primary" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => saveUrl(zipUrl, 'converted-jpegs.zip')} />}
         </HStack>

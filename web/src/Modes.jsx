@@ -42,6 +42,21 @@ export function useHeldModifier() {
   return held;
 }
 
+// The second press of a double click on a button that opens a dialog lands on the dialog, or on the dimmed page around it, and would
+// close it or press something in it. It does nothing. A later click has detail 1 (the system's own double-click time), so it works at once.
+export function useDoubleClickGuard() {
+  useEffect(() => {
+    let before = [];
+    const modals = () => [...document.querySelectorAll('dialog:modal')];
+    const h = (e) => {
+      if (e.detail === 1) { if (e.type === 'mousedown') before = modals(); }
+      else if (e.detail > 1 && modals().some((d) => !before.includes(d))) { e.preventDefault(); e.stopPropagation(); }
+    };
+    window.addEventListener('mousedown', h, true); window.addEventListener('click', h, true);
+    return () => { window.removeEventListener('mousedown', h, true); window.removeEventListener('click', h, true); };
+  }, []);
+}
+
 // ⌘1, ⌘2, ⌘3 pick a mode, ⌘K opens the command menu.
 export function useAnswerKeys(onPick, onPalette) {
   useEffect(() => {
@@ -239,7 +254,7 @@ export function LongPill({long, onSwitch, isLast, waiting = false}) {
     return () => window.removeEventListener('keydown', h, true);
   }, [done, isLast, onSwitch]);
   const text = longPreview(long.t);
-  const limitMsg = limit ? [limit.error, limit.resetsIn ? 'Resets in ' + resetText(limit.resetsIn) + '.' : ''].filter(Boolean).join(' ') : '';
+  const limitMsg = limit ? [limit.error && limit.error.replace(/[^.!?]$/, '$&.'), limit.resetsIn ? 'It resets at midnight UTC, in ' + resetText(limit.resetsIn) + '.' : ''].filter(Boolean).map((s) => window.__t?.(s) ?? s).join(' ') : '';
   const label = switched ? 'Showing the long answer' : state === 'done' ? 'Long answer is ready' : state === 'error' ? (limitMsg || 'The long answer did not finish') : 'Long answer is cooking\u2026';
   const busy = state !== 'done' && state !== 'error' && !switched;
   return (

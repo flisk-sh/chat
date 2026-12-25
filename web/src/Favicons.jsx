@@ -1,3 +1,4 @@
+import {errorText} from './error-text.js';
 import {useState, useEffect, useRef} from 'react';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
@@ -5,6 +6,7 @@ import {Text, Heading} from '@astryxdesign/core/Text';
 import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
 import {ArrowDownTrayIcon, ClipboardDocumentIcon, PhotoIcon, XMarkIcon} from '@heroicons/react/24/outline';
+import {useCopy} from './use-copy.js';
 import {generateIconSet, ICON_HTML} from './favicons.js';
 
 function saveUrl(url, name) {
@@ -32,7 +34,7 @@ export function FaviconsDialog({open, onClose, initialFile}) {
       const next = await generateIconSet(source);
       setSetData((prev) => { prev?.dispose(); return next; });
     } catch (e) {
-      setErr(String((e && e.message) || e));
+      setErr(errorText(e, 'Could not read that image. Try a PNG, JPEG, WebP, or SVG.'));
     } finally {
       setBusy(false);
     }
@@ -49,13 +51,11 @@ export function FaviconsDialog({open, onClose, initialFile}) {
     if (initialFile) void build(initialFile);
   }, [open, initialFile]);
 
-  const copyHtml = () => {
-    if (!navigator.clipboard) return;
-    navigator.clipboard.writeText(ICON_HTML).then(() => {
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
-    }, () => {});
-  };
+  const copy = useCopy();
+  const copyHtml = () => copy(ICON_HTML, () => {
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1800);
+  });
 
   return (
     <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={560} purpose="form" aria-labelledby="favicons-title">
@@ -67,7 +67,7 @@ export function FaviconsDialog({open, onClose, initialFile}) {
         <Text type="supporting" color="secondary">Generates favicon.ico, Apple touch icon, PWA icons, and site.webmanifest in your browser.</Text>
         <input ref={fileIn} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files && e.target.files[0]; if (f) void build(f); e.target.value = ''; }} />
         <HStack gap={2} wrap="wrap" align="center">
-          <Button label={setData ? 'Choose another image' : 'Choose image'} variant={setData ? 'secondary' : 'primary'} icon={<Icon icon={PhotoIcon} size="sm" />} isDisabled={busy} onClick={() => fileIn.current && fileIn.current.click()} />
+          <Button label={setData ? 'Choose another image' : 'Choose image'} variant={setData ? 'secondary' : 'primary'} icon={<Icon icon={PhotoIcon} size="sm" />} isDisabled={busy} data-autofocus onClick={() => fileIn.current && fileIn.current.click()} />
           {setData && <Button label="Download ZIP" variant="primary" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => saveUrl(setData.zipUrl, 'favicons.zip')} />}
           {setData && <Button label="favicon.ico" variant="secondary" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => saveUrl(setData.icoUrl, 'favicon.ico')} />}
           {setData && <Button label={copied ? 'Copied HTML' : 'Copy HTML tags'} variant="secondary" icon={<Icon icon={ClipboardDocumentIcon} size="sm" />} onClick={copyHtml} />}

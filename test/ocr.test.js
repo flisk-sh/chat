@@ -108,9 +108,9 @@ describe('PDF text extraction and ocrForFiles', () => {
     const env = {
       AI: {
         run: async (model, input) => {
-          calls.push({ model, prompt: input.prompt, len: input.image.length });
+          calls.push({ model, prompt: input.prompt, len: input.image?.length });
           if (model === VISION_MODELS[0]) return { response: '' };
-          return { description: 'OPEN 24 HOURS' };
+          return { response: 'OPEN 24 HOURS' };
         },
       },
     };

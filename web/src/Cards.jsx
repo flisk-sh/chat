@@ -3,7 +3,7 @@
 import {Component, useEffect, useRef, useState} from 'react';
 import {Markdown} from '@astryxdesign/core/Markdown';
 import {Button} from '@astryxdesign/core/Button';
-import {useToast} from '@astryxdesign/core/Toast';
+import {useCopy} from './use-copy.js';
 import {BOOT, lsGet, lsSet} from './api.js';
 
 const COL = ['#2F6FDE', '#F28C28', '#1FA463', '#C2389B', '#E5484D', '#7A5AF8'];
@@ -133,12 +133,7 @@ function Services({d}) {
 }
 
 function Grow({d}) {
-  const toast = useToast();
-  const copy = (text) => {
-    const done = () => toast({body: 'Copied', autoHideDuration: 2000, uniqueID: 'copied'});
-    const bad = () => toast({body: 'Could not copy. Select the text and press Ctrl or ⌘ + C.', type: 'error', isAutoHide: true, autoHideDuration: 5000, uniqueID: 'copied'});
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, bad); else bad();
-  };
+  const copy = useCopy();
   const a = (href, text, cls) => <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>{text}</a>;
   return (
     <div className="wg wgrow">
@@ -206,7 +201,7 @@ export function Widget({w}) {
 // A Cloudflare Worker the task wrote, running in this tab (fleet's cfworker2browser): type a request, read the answer.
 async function runWorker(code) {
   const base = new URL('../cfworker2browser/', BOOT.pod).href;
-  const m = await import(/* @vite-ignore */ base + 'src/index.js');
+  const m = await import(/* @vite-ignore */ base + 'src/index.js').catch((e) => { console.error(e); throw Object.assign(new Error('Could not reach the server. Try again.'), {ours: true}); });
   const entry = URL.createObjectURL(new Blob(['import ' + JSON.stringify(base + 'src/worker-entry.js') + ';'], {type: 'text/javascript'}));
   return m.startWorker({code, entry});
 }
@@ -218,6 +213,7 @@ export const workerPaths = (code) => {
 };
 
 export function WorkerCard({ev}) {
+  const copy = useCopy();
   const [req, setReq] = useState('GET /');
   const [res, setRes] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -248,7 +244,7 @@ export function WorkerCard({ev}) {
       show({ok: r.ok, label: r.status + (r.statusText ? ' ' + r.statusText : ''), ms: Math.round(performance.now() - t0), text: text.slice(0, 4000)});
     } catch (e) {
       wp.current = null;
-      show({ok: false, label: 'Error', ms: Math.round(performance.now() - t0), text: 'Could not run it: ' + String((e && e.message) || e)});
+      show({ok: false, label: 'Error', ms: Math.round(performance.now() - t0), ours: e?.ours, text: e?.ours ? e.message : 'Could not run it: ' + String((e && e.message) || e)});
     }
   };
   return (
@@ -261,8 +257,8 @@ export function WorkerCard({ev}) {
         </form>
         {paths.length > 0 && <div className="wchips">{paths.map((x) => <button key={x} type="button" onClick={() => { setReq('GET ' + x); void send('GET ' + x); }}>{x}</button>)}</div>}
         {res && <div className="wrres"><div className="wrmeta"><span className={'wrst' + (res.ok ? '' : ' bad')}>{res.label}</span><span>{res.ms + ' ms'}</span>
-          <button type="button" onClick={() => navigator.clipboard && navigator.clipboard.writeText(res.text).catch(() => {})}>Copy</button></div>
-          <pre className="wrout">{res.text}</pre></div>}
+          <button type="button" onClick={() => copy(res.text)}>Copy</button></div>
+          {res.ours ? <div className="wrout">{res.text}</div> /* chat's own sentence: a <pre> is never translated */ : <pre className="wrout">{res.text}</pre>}</div>}
       </div>
     </div>
   );
