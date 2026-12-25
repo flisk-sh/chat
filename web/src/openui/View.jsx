@@ -73,26 +73,23 @@ class Boundary extends Component {
   render() { return this.state.failed ? <Words code={this.props.code} /> : this.props.children; }
 }
 
-export function OpenRow({url, onClose}) {
+export function OpenRow({url, onOpen, onClose}) {
   return (
     <div className="openui-host-link" role="group" aria-label="Open a link">
       <span dir="ltr">{url}</span>
-      <a href={url} target="_blank" rel="noopener noreferrer" onClick={onClose}>Open</a>
+      <a href={url} target="_blank" rel="noopener noreferrer" onClick={onOpen}>Open</a>
       <button type="button" onClick={onClose}>Cancel</button>
     </div>
   );
 }
 
 export function SendRow({text, onSend, onClose}) {
-  // The button that asked may be far above: the words must be on screen before Send can mean anything.
-  const row = useRef(null);
-  useLayoutEffect(() => { row.current?.scrollIntoView?.({block: 'center'}); }, [text]);
   return (
-    <div ref={row} className="openui-host-send" role="group" aria-label="Send this message">
+    <div className="openui-host-send" role="group" aria-label="Send this message">
       <strong>This button wants to send this message to the AI</strong>
       <blockquote dir="auto">{text}</blockquote>
       <span>No form values or other data go with it.</span>
-      <button type="button" onClick={() => { onClose(); onSend(text); }}>Send</button>
+      <button type="button" onClick={() => onSend(text)}>Send</button>
       <button type="button" onClick={onClose}>Cancel</button>
     </div>
   );
@@ -149,6 +146,9 @@ function Program({code = '', previous = '', streaming = false, state, tools, onS
   const [message, setMessage] = useState('');
   const [empty, setEmpty] = useState(false);
   const [held, setHeld] = useState(false);
+  const [pressed, setPressed] = useState(0);
+  const reply = useRef(null);
+  const asker = useRef(null);
   const [, setAllowed] = useState(0);
   const program = shownProgram(code, previous, streaming);
   const [gate] = useState(createGate);
@@ -163,14 +163,27 @@ function Program({code = '', previous = '', streaming = false, state, tools, onS
   const action = (event) => {
     if (streaming) return;
     const result = readAction(event);
-    if (!result) return;
-    const next = decide(result, gate, program);
+    // The library blanks a link a private block may not hold before the press gets here: it is refused in words too.
+    const refused = !result && event.type === BuiltinActionType.OpenUrl && gate.isPrivate();
+    if (!result && !refused) return;
+    const next = refused ? {held: true} : decide(result, gate, program);
+    if (!next.send) {
+      if (!reply.current?.contains(document.activeElement)) asker.current = document.activeElement;
+      setPressed((n) => n + 1);
+    }
     setHeld(!!next.held);
     setMessage(next.confirm || '');
     if (next.held || next.confirm) setAddress('');
     if (next.open) setAddress(next.open);
     if (next.send) onSend?.(next.send);
   };
+  // The button that was pressed may be far above: what it asks must be on screen, and next for the keyboard, on every press.
+  useLayoutEffect(() => {
+    if (!pressed) return;
+    reply.current?.scrollIntoView({block: 'center'});
+    reply.current?.focus({preventScroll: true});
+  }, [pressed]);
+  const cancel = () => { setMessage(''); setAddress(''); asker.current?.focus?.(); };
   const parsed = useCallback((result) => setEmpty(!result?.root), []);
 
   return (
@@ -199,10 +212,12 @@ function Program({code = '', previous = '', streaming = false, state, tools, onS
           )}
         </Renderer>
       </Locked.Provider>
-      {held && <p className="openui-host-refusal" role="status">This interface reads your own data, so that button is turned off. Type your question instead.</p>}
       {empty && !streaming && <Words code={program} />}
-      {message && <SendRow text={message} onSend={(text) => onSend?.({text})} onClose={() => setMessage('')} />}
-      {address && <OpenRow url={address} onClose={() => setAddress('')} />}
+      <div ref={reply} className="openui-host-reply" tabIndex={-1}>
+        {held && <p className="openui-host-refusal" role="status">This interface reads your own data, so that button is turned off. Type your question instead.</p>}
+        {message && <SendRow text={message} onSend={(text) => { setMessage(''); onSend?.({text}); }} onClose={cancel} />}
+        {address && <OpenRow url={address} onOpen={() => setAddress('')} onClose={cancel} />}
+      </div>
     </div>
   );
 }

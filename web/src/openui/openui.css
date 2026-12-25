@@ -7,6 +7,7 @@
 .openui-scope [class*="-chart"],[class*="openui-chart"][class*="-tooltip"]{direction:ltr}
 .openui-host-text{white-space:pre-wrap}
 .openui-host-refusal,.openui-host-error,.openui-host-link,.openui-host-allow,.openui-host-send{margin:8px 0;padding:8px 12px;border:1px solid var(--openui-border-default,rgba(127,127,127,.35));border-radius:8px}
+.openui-host-reply:focus{outline:none}
 .openui-host-link{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
 .openui-host-link span{flex:1 1 100%;overflow-wrap:anywhere;font-family:ui-monospace,monospace;font-size:13px}
 .openui-host-link a{color:inherit;text-decoration:underline}

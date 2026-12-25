@@ -188,7 +188,7 @@ describe.skipIf(!existsSync(executablePath))('the built bundle in a browser', ()
       const code = 'root = Card([f])\nf = Form("f", Buttons([Button("Go")]), [FormControl("Name", Input("name", "your name"))])';
       await page.evaluate(async (code) => {
         const m = await import('/o.js');
-        window.show = (state) => m.mount(document.getElementById('a'), { code, state, onState: (s) => { window.saved = s; } });
+        window.show = (state, program = code) => m.mount(document.getElementById('a'), { code: program, state, onState: (s) => { window.saved = s; } });
         window.handle = window.show(null);
         window.rerender = (next) => window.handle.update({ code: next, state: { f: { name: { value: '' } } } });
       }, code);
@@ -200,6 +200,33 @@ describe.skipIf(!existsSync(executablePath))('the built bundle in a browser', ()
       await page.evaluate(() => { window.handle.unmount(); window.handle = window.show(window.saved); });
       await input.waitFor();
       expect(await input.inputValue()).toBe('Olena');
+
+      // A button at the top of a long interface: what it asks is on screen after every press, and Cancel goes back to it.
+      const lines = Array.from({ length: 60 }, (_, i) => `l${i} = TextContent("Line ${i}")`);
+      const long = (extra = '') => `root = Card([b, ${lines.map((_, i) => `l${i}`).join(', ')}])\nb = Buttons([Button("Site", Action([@OpenUrl("https://example.com/a")]))])\n${extra}${lines.join('\n')}`;
+      const draw = (code) => page.evaluate((code) => { window.handle.unmount(); window.handle = window.show(null, code); }, code);
+      const site = page.getByRole('button', { name: 'Site' });
+      const onScreen = (l) => l.evaluate((e) => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; });
+      const row = page.getByRole('group', { name: 'Open a link' });
+      await draw(long());
+      for (let i = 0; i < 2; i++) {
+        await site.click();
+        await row.waitFor();
+        expect(await onScreen(row)).toBe(true);
+        await page.evaluate(() => scrollTo(0, 0));
+      }
+      await row.getByRole('button', { name: 'Cancel' }).click();
+      expect(await row.count()).toBe(0);
+      expect(await site.evaluate((e) => e === document.activeElement)).toBe(true);
+      expect(await onScreen(site)).toBe(true);
+
+      // In a block that reads private data the same link is refused in words, not with silence.
+      await draw(long('prs = Query("github_my_pull_requests", {}, {})\n'));
+      await site.click();
+      const refusal = page.getByRole('status').filter({ hasText: 'that button is turned off' });
+      await refusal.waitFor({ timeout: 5000 });
+      expect(await onScreen(refusal)).toBe(true);
+      expect(await row.count()).toBe(0);
     } finally {
       await browser.close();
     }
