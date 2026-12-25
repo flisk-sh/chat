@@ -244,7 +244,7 @@ export function SignPdfDialog({open, onClose, initialFile}) {
 
         <HStack gap={2} wrap="wrap" align="center">
           <Button label={pdfMeta ? 'Choose another PDF' : 'Choose PDF'} variant={pdfMeta ? 'secondary' : 'primary'} icon={<Icon icon={DocumentTextIcon} size="sm" />} isDisabled={busy} onClick={() => pdfIn.current?.click()} />
-          {pdfMeta && <Text type="supporting" weight="semibold">{pdfMeta.name} · {pdfMeta.pageCount} {pdfMeta.pageCount === 1 ? 'page' : 'pages'}</Text>}
+          {pdfMeta && <Text type="supporting" weight="semibold">{pdfMeta.name} · {pdfMeta.pageCount + (pdfMeta.pageCount === 1 ? ' page' : ' pages')}</Text>}
         </HStack>
 
         <SegmentedControl size="sm" value={sigMode} onChange={(m) => { setSigMode(m); clearPad(); }} aria-label="Signature method">

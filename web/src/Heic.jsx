@@ -52,7 +52,8 @@ export function HeicDialog({open, onClose, initialFiles = []}) {
       try {
         next.push(await convertToJpeg(src, {quality: Number(qStr)}));
       } catch (e) {
-        errors.push((src.name || 'image') + ': ' + String((e && e.message) || e));
+        const why = String((e && e.message) || e);
+        errors.push((src.name || 'image') + ': ' + (window.__t?.(why) ?? why)); // one text with the file name, so the dictionary cannot find it on the page
       }
     }
     if (mine !== run.current) { next.forEach((x) => x.dispose()); return; }
