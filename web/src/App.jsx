@@ -211,7 +211,7 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
       )}
       {pics.length > 0 && <HStack gap={2} wrap="wrap">{pics.map((src, i) => <Button key={src} label={pics.length > 1 ? 'Save picture ' + (i + 1) : 'Save picture'} variant="secondary" size="sm" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => savePicture(src)} />)}</HStack>}
       {t.shopAsk && (
-        <Card><VStack gap={2}>
+        <Card className="shop-ask"><VStack gap={2}>
           <Text weight="semibold">{t.shopAsk.name}</Text>
           <HStack gap={2} wrap="wrap">
             {owner
@@ -995,6 +995,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const shopAnswer = async (turn, spec, how) => {
     const chat = chatIdRef.current;
     if (how === 'connect') { setShopMake({turn, spec, chat}); return; }
+    setNotice(''); // an earlier "could not be made" must not stay above the shop that is made now
     setShopBusy(true);
     const r = await createShop(spec, null);
     setShopBusy(false);

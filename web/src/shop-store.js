@@ -45,7 +45,7 @@ export async function sendStore(body, fetchImpl = fetch) {
     const res = await fetchImpl('/api/shop-store', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const j = await res.json().catch(() => ({}));
     if (res.ok && j.ok) return { ok: true, source: j.source, changed: j.changed, grant: !!j.grant, store: j.store || null };
-    return { error: j.error || 'The store could not be saved. Try again.' };
+    return { error: j.error || (body.status ? 'Could not reach Chat. Check your connection and try again.' : 'The store could not be saved. Try again.') };
   } catch { return { error: 'Could not reach Chat. Check your connection and try again.' }; }
 }
 
@@ -98,6 +98,7 @@ export function reduce(s, a) {
     case 'failed': return { ...s, busy: false, err: a.error };
     case 'saved': return { ...s, busy: false, done: a.message, status: a.status, f: { ...EMPTY } };
     case 'status': return { ...s, status: a.status };
+    case 'unread': return s.busy || s.status ? s : { ...s, status: { kind: 'unknown', error: a.error } }; // the check failed: say so instead of checking forever
     default: return s;
   }
 }
@@ -126,7 +127,7 @@ export async function disconnect({ shop, dispatch, current = () => shop, fetchIm
 }
 export async function load({ shop, dispatch, current = () => shop, fetchImpl }) {
   const r = await storeStatus(shop, fetchImpl);
-  if (current() === shop && r.ok) dispatch({ type: 'status', status: statusOf(r) });
+  if (current() === shop) dispatch(r.ok ? { type: 'status', status: statusOf(r) } : { type: 'unread', error: r.error });
   return r;
 }
 
