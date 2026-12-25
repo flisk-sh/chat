@@ -2,7 +2,7 @@
 // inside it, as a mail does (src/mailbox.js): words in a repository are written by strangers, and what a private one holds must not
 // leave. So this run has no computer, no GitHub key, no web and no way to publish. It can look at the repository, and prepare ONE change.
 // Nothing here saves: connectors holds the change until the person presses "Save to GitHub" on the card.
-import { salvageSay } from './loop.js';
+import { firstObject, salvageSay } from './loop.js';
 import { SAFETY, fence } from './safety.js';
 
 // "1": say which repository a project has, and what still has to be connected. "2": work on it as well. Anything else: off.
@@ -54,9 +54,15 @@ const str = (v) => (typeof v === 'string' ? v : '');
 export function parseRepoAction(text) {
   const s = str(text).trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
   if (!s) return { type: 'bad' };
-  if (!s.startsWith('{')) return { type: 'say', text: s };
+  if (!s.startsWith('{')) {
+    // Words first, then the action: the action counts. An example object in an answer in words is not one.
+    const at = s.search(/\{\s*"(?:read|find|branch|save|say)"\s*:/);
+    const inside = at > 0 ? parseRepoAction(s.slice(at)) : null;
+    return inside ? inside : { type: 'say', text: s };
+  }
   let a = null;
-  try { a = JSON.parse(s.slice(0, s.lastIndexOf('}') + 1)); } catch { /* looked at below */ }
+  // Several objects in one reply: the first counts, and the next step asks for the next one.
+  try { a = JSON.parse(firstObject(s, 0)); } catch { /* looked at below */ }
   if (a?.save && typeof a.save === 'object') return { type: 'save', change: a.save, say: str(a.say).trim() };
   if (Array.isArray(a?.read) || str(a?.read)) return { type: 'read', paths: [a.read].flat().map(str).filter(Boolean).slice(0, READS_AT_ONCE), from: Math.max(1, Math.floor(Number(a.from)) || 1) };
   if (str(a?.find).trim()) return { type: 'find', words: a.find.trim().toLowerCase() };
@@ -80,7 +86,7 @@ function listText(files) {
 }
 
 // The new text of every file of a change, or { error } for the model to correct.
-export function changedFiles(files, { texts, cut, paths }) {
+export function changedFiles(files, { texts, cut, paths, incomplete = false, missing = new Set() }) {
   if (!Array.isArray(files) || !files.length) return { error: '"files" must name at least one file.' };
   const out = [];
   for (const f of files) {
@@ -90,19 +96,24 @@ export function changedFiles(files, { texts, cut, paths }) {
     if (f.delete === true) { out.push({ path, delete: true }); continue; }
     if (paths.has(path) && !texts.has(path)) return { error: `Read ${path} before you change it.` };
     if (Array.isArray(f.edits)) {
-      let text = texts.get(path);
-      if (text === undefined) return { error: `${path} does not exist, so it needs "content" and not "edits".` };
+      const old = texts.get(path);
+      if (old === undefined) return { error: `${path} does not exist, so it needs "content" and not "edits".` };
+      // Windows line ends: the model writes plain ones, so the edits are made on plain ones and the file keeps its own.
+      const crlf = old.includes('\r\n') && !/[^\r]\n|^\n/.test(old);
+      let text = crlf ? old.replaceAll('\r\n', '\n') : old;
       for (const e of f.edits) {
-        const find = str(e?.find);
+        const find = crlf ? str(e?.find).replaceAll('\r\n', '\n') : str(e?.find);
         const times = find ? text.split(find).length - 1 : 0;
         if (times !== 1 || typeof e.replace !== 'string') return { error: `In ${path} the text to find must stand there exactly once, and it stands there ${times} times: ${JSON.stringify(find.slice(0, 120))}. Copy a longer piece exactly from the file.` };
-        text = text.replace(find, () => e.replace);
+        text = text.replace(find, () => (crlf ? e.replace.replaceAll('\r\n', '\n') : e.replace));
       }
-      if (text === texts.get(path)) return { error: `The edits of ${path} change nothing.` };
+      if (crlf) text = text.replaceAll('\n', '\r\n');
+      if (text === old) return { error: `The edits of ${path} change nothing.` };
       out.push({ path, content: text });
       continue;
     }
     if (typeof f.content !== 'string') return { error: `${path} needs "edits", "content" or "delete": true.` };
+    if (incomplete && !paths.has(path) && !missing.has(path)) return { error: `The list of files is not complete, so read ${path} first to see whether it exists.` };
     if (cut.has(path)) return { error: `${path} is long and you did not see all of it, so use "edits".` };
     out.push({ path, content: f.content });
   }
@@ -134,16 +145,16 @@ export async function runRepo({ task, repo, history, ask, call, held, emit, mark
     emit({ type: 'error', error: no.error, kind: no.kind || 'repo' });
   };
   let at = null; // the branch and commit that everything below is read from
-  let texts = new Map(), cut = new Set(), paths = new Set();
+  let texts = new Map(), cut = new Set(), paths = new Set(), missing = new Set();
   const open = async (branch) => {
     const r = await call('list_files', { repo, ...(branch ? { branch } : {}) });
     const d = r.status === 200 ? r.body?.result?.data : null;
     if (!d || !Array.isArray(d.files)) return refusal(r);
-    at = { branch: d.branch, commit: d.commit, files: d.files.filter((f) => str(f?.path)), own: str(d.branch).startsWith('flisk/') };
-    texts = new Map(); cut = new Set(); paths = new Set(at.files.map((f) => f.path));
+    at = { branch: d.branch, commit: d.commit, files: d.files.filter((f) => str(f?.path)), own: str(d.branch).startsWith('flisk/'), incomplete: d.incomplete === true };
+    texts = new Map(); cut = new Set(); missing = new Set(); paths = new Set(at.files.map((f) => f.path));
     return null;
   };
-  const files = () => `Repository ${repo}, branch ${at.branch}:\n${fence(listText(at.files), 'repository_files')}`;
+  const files = () => `Repository ${repo}, branch ${at.branch}:\n${fence(listText(at.files), 'repository_files')}${at.incomplete ? '\nThe repository is too big for a whole list: a path that is not here may still exist, and "read" finds it.' : ''}`;
 
   emit({ type: 'read', path: repo });
   const no = await open('');
@@ -169,10 +180,10 @@ export async function runRepo({ task, repo, history, ask, call, held, emit, mark
     }
     if (a.type === 'branch') {
       if (!/^flisk\/[a-z0-9-]{1,80}$/.test(a.branch)) { tell('Only a branch that starts with flisk/ can be continued.'); continue; }
-      const before = { at, texts, cut, paths };
+      const before = { at, texts, cut, paths, missing };
       const gone = await open(a.branch);
       if (gone?.connect === '/connect/github') return stop(gone);
-      if (gone) { ({ at, texts, cut, paths } = before); tell(`${a.branch} could not be opened, perhaps it is merged and gone. You are still on ${at.branch}.`); } else tell(files());
+      if (gone) { ({ at, texts, cut, paths, missing } = before); tell(`${a.branch} could not be opened, perhaps it is merged and gone. You are still on ${at.branch}.`); } else tell(files());
       continue;
     }
     if (a.type === 'read') {
@@ -187,10 +198,12 @@ export async function runRepo({ task, repo, history, ask, call, held, emit, mark
           if (typeof text !== 'string') {
             const why = refusal(r);
             if (why.connect === '/connect/github') return stop(why);
+            if (r.status === 404) missing.add(path);
             parts.push(fence(`${path} could not be read: ${str(r.body?.message).slice(0, 200) || why.error}`, 'repository_file'));
             continue;
           }
           texts.set(path, text);
+          paths.add(path);
         }
         const lines = texts.get(path).split('\n').slice(a.from - 1);
         let shown = lines.join('\n');
@@ -198,7 +211,7 @@ export async function runRepo({ task, repo, history, ask, call, held, emit, mark
         if (shown.length > FILE_CHARS) {
           shown = shown.slice(0, FILE_CHARS);
           const next = a.from + shown.split('\n').length - 1;
-          parts.push(`${fence(shown, 'repository_file')}\n(${JSON.stringify(path)} goes on: read it from line ${next})`);
+          parts.push(`${fence(shown, 'repository_file')}\n(${JSON.stringify(path)} ${next > a.from ? `goes on: read it from line ${next}` : `has a line too long to show whole. The next one is line ${next + 1}`})`);
         } else parts.push(`${JSON.stringify(path)}${a.from > 1 ? ` from line ${a.from}` : ''}:\n${fence(shown, 'repository_file')}`);
       }
       tell(parts.join('\n\n'));
@@ -206,7 +219,7 @@ export async function runRepo({ task, repo, history, ask, call, held, emit, mark
     }
 
     // save: chat makes the whole new text of each file, connectors checks it and makes the list of changed lines the person reads.
-    const made = changedFiles(a.change.files, { texts, cut, paths });
+    const made = changedFiles(a.change.files, { texts, cut, paths, missing, incomplete: at.incomplete });
     if (made.error) { tell(made.error); continue; }
     const branch = at.own ? at.branch : `flisk/${slug(a.change.branch || a.change.title)}-${mark()}`;
     const title = str(a.change.title).trim().slice(0, 120) || 'Change by Flisk Chat';

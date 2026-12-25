@@ -170,12 +170,13 @@ export function cardArgs(args, depth = 0) {
 }
 
 // The changed lines of a change to code (connectors ADR 0161), as connectors made them. Nothing is cut and nothing is left out silently:
-// the person approves what they read. Null when it is not whole, and then the card has no button to save.
+// the person approves what they read. Null when it is not whole, and then the card has no button to save. Only a file that is deleted may
+// come without lines (a picture has none): the card says so.
 const PREVIEW_STATUS = ['added', 'changed', 'deleted'];
 export function previewOf(p) {
   const words = ['repo', 'branch', 'into', 'title'];
   if (!p || typeof p !== 'object' || words.some((k) => typeof p[k] !== 'string' || !p[k]) || !Array.isArray(p.files) || !p.files.length) return null;
-  if (p.files.some((f) => typeof f?.path !== 'string' || !f.path || !PREVIEW_STATUS.includes(f.status))) return null;
+  if (p.files.some((f) => typeof f?.path !== 'string' || !f.path || !PREVIEW_STATUS.includes(f.status) || (typeof f.patch !== 'string' && f.status !== 'deleted'))) return null;
   return {
     ...Object.fromEntries(words.map((k) => [k, p[k]])),
     private: p.private === true,

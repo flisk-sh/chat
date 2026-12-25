@@ -595,7 +595,7 @@ export function createChatRunner(deps) {
     const mail = opts.mail || askedAt?.mail || null;
     if (mail && sel.runner) { setNotice(NO_LOGIN); return; }
     // The repository of the project this window stands in (docs/adr/0028). A turn that is sent again keeps its own.
-    const repo = mail ? '' : askedAt ? askedAt.repo || '' : opts.homework ? '' : getState().repo;
+    const repo = mail ? '' : askedAt ? askedAt.repo || '' : opts.repo || '';
     if (repo && sel.runner) { setNotice(NO_LOGIN_CODE); return; }
     const sendFiles = opts.files || (homework && !homework.again ? homework.files : []);
     const allFiles = homework ? homework.files : sendFiles;
@@ -681,7 +681,8 @@ export function createChatRunner(deps) {
     if (res.status === 401) {
       // Keep the task (and its files) so it runs on its own once the visitor is back from GitHub sign-in, as on /classic.
       // Plain text we read back into the composer: control characters are dropped first, so only text lands in storage.
-      if (!fromUi) keepPending(task, sendFiles);
+      // A message about code goes back in the box: started by itself it would not know its repository.
+      if (repo) setValue(task); else if (!fromUi) keepPending(task, sendFiles);
       setTurns(dropTurn); setNotice('Sign in with GitHub to run tasks.'); return; }
     if (res.status === 429) { refused(res.body); return; }
     // No cloud computer connected: run the task on the small Linux in this tab, as /classic does. If the tab cannot start it,
@@ -1019,7 +1020,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     hist.current = withLongAnswer(hist.current, turns, i, reply ? {role: 'assistant', content: capAnswer(reply), ...(hasUi(reply) && x.uid ? {uid: x.uid} : {})} : null, page);
     persist(chatIdRef.current);
   };
-  stateRef.current = {busy, mode, turns, value, files, picked, sel, startLong, roll, aiBlock, repo: codeRepo, inProject: !!project.repo};
+  stateRef.current = {busy, mode, turns, value, files, picked, sel, startLong, roll, aiBlock, inProject: !!project.repo};
   runnerRef.current ||= createChatRunner({
     hist, memo, ctl, longCtl, runSeq, chatIdRef, readerRef,
     getState: () => stateRef.current,
@@ -1347,7 +1348,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       if (sel.runner) { setNotice(NO_LOGIN_CODE); return; }
       if (busy) { setNotice(BUSY_NOTE); return; }
       setValue('');
-      run(task).catch(() => {}); return;
+      run(task, {repo: codeRepo}).catch(() => {}); return;
     }
     if (BOOT.mailbox && !files.length && asksMailAddress(task)) { setValue(''); void toMailbox(task); return; }
     if (toHeic(task, files)) { setValue(''); return; }

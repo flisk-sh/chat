@@ -87,6 +87,15 @@ describe('the files of a change', () => {
     expect(made({ path: 'a.js', edits: [{ find: 'one', replace: 'x' }] }).error).toContain('2 times');
     expect(made({ path: 'a.js', edits: [{ find: 'three', replace: 'x' }] }).error).toContain('0 times');
   });
+  test('a file with Windows line ends keeps them', () => {
+    const s = { ...state, texts: new Map([['w.js', 'a\r\nb\r\nc\r\n']]) };
+    expect(changedFiles([{ path: 'w.js', edits: [{ find: 'a\nb', replace: 'x\ny\nz' }] }], s).files[0].content).toBe('x\r\ny\r\nz\r\nc\r\n');
+  });
+  test('with a list that is not whole, a new file is looked for first', () => {
+    const s = { ...state, incomplete: true };
+    expect(changedFiles([{ path: 'new.js', content: 'x' }], s).error).toContain('read new.js first');
+    expect(changedFiles([{ path: 'new.js', content: 'x' }], { ...s, missing: new Set(['new.js']) }).files).toHaveLength(1);
+  });
   test('a file that was not read, or not whole, is never written over', () => {
     expect(made({ path: 'b.js', content: 'x' }).error).toContain('Read b.js');
     expect(made({ path: 'long.js', content: 'x' }).error).toContain('did not see all of it');
@@ -97,6 +106,9 @@ describe('the files of a change', () => {
   test('a reply is one action, or words', () => {
     expect(parseRepoAction('```json\n{"read": "a.js"}\n```')).toEqual({ type: 'read', paths: ['a.js'], from: 1 });
     expect(parseRepoAction('Plain words.')).toEqual({ type: 'say', text: 'Plain words.' });
+    expect(parseRepoAction('Here it is: {"say": "Done {x}"} and more')).toEqual({ type: 'say', text: 'Done {x}' });
+    expect(parseRepoAction('{"read": ["a"]}\n{"say": "b"}')).toMatchObject({ type: 'read' });
+    expect(parseRepoAction('Use {"a": 1} in the file.').text).toContain('Use {');
     expect(parseRepoAction('{"run": "ls"}').type).toBe('bad');
     expect(parseRepoAction('').type).toBe('bad');
   });
@@ -115,7 +127,7 @@ describe('the card', () => {
   const whole = { repo: REPO, branch: 'flisk/x', into: 'main', title: 'T', files: [{ path: 'a', status: 'changed', added: 1, removed: 0, patch: `+${'x'.repeat(5000)}` }] };
   test('nothing of the lines is cut, and what is not whole has no preview', () => {
     expect(previewOf(whole).files[0].patch).toHaveLength(5001);
-    for (const over of [{ repo: '' }, { files: [] }, { files: [{ path: 'a', status: 'renamed' }] }, { into: undefined }]) expect(previewOf({ ...whole, ...over })).toBeNull();
+    for (const over of [{ repo: '' }, { files: [] }, { files: [{ path: 'a', status: 'renamed' }] }, { into: undefined }, { files: [{ path: 'a', status: 'changed', patch: null }] }]) expect(previewOf({ ...whole, ...over })).toBeNull();
     const p = pendingOf({ status: 202, body: { pending: { id: 'a', connector: 'github', action: 'save_change', args: { files: ['secret text'] } } } });
     expect(p).toMatchObject({ code: true, preview: null, args: {} });
   });
