@@ -101,7 +101,7 @@ describe('the example chips', () => {
     expect(bakery.published[0]).toContain('Opening hours');
     for (const page of [coffee, wedding, bakery].map((x) => x.published[0])) {
       expect(page).not.toMatch(/Book a table|stew/i);
-      expect(page).toContain('Add your'); // contacts stay placeholders, never invented
+      expect(page).not.toMatch(/Add your|id="contact"|#contact/); // no invented contacts, and no note for the maker (#586)
     }
   });
 
@@ -177,9 +177,9 @@ describe('a menu page that the model leaves bare still fits a coffee shop or a b
   test('no "Book a table" button and no restaurant dish by default', () => {
     const spec = cleanSite({ layout: 'menu', title: 'Bean There', sections: [{ name: 'Coffee', items: [{ name: 'Espresso' }] }] });
     expect(renderSite(spec)).not.toContain('Book a table');
-    expect(renderSite(spec)).toContain('Visit us');
+    expect(renderSite({ ...spec, contact: { phone: '020 7946 0958' } })).toContain('Visit us');
     expect(photoPrompt(spec)).not.toMatch(/signature dish|in the restaurant/);
     // A model that names its own button still gets it.
-    expect(renderSite({ ...spec, button: 'Book a table' })).toContain('Book a table');
+    expect(renderSite({ ...{ ...spec, button: 'Book a table' }, contact: { phone: '020 7946 0958' } })).toContain('Book a table');
   });
 });

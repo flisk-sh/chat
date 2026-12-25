@@ -30,7 +30,7 @@ export const STARTERS = [
       ],
       hours: ['Mon-Fri 7:30-18:00', 'Sat-Sun 8:30-16:00'],
     }),
-    say: 'Here is your coffee shop website: {link}\n\nIt has a menu with prices, opening hours and a place for your address. Tell me your shop name, your drinks and prices, or your hours, and I will change it.',
+    say: 'Here is your coffee shop website: {link}\n\nIt has a menu with prices, and opening hours. Tell me your shop name, your drinks and prices, your hours, or an email or phone number for your guests, and I will change it.',
   },
   {
     ...CHIPS[1],
@@ -45,7 +45,7 @@ export const STARTERS = [
       where: 'The Garden House by the lake',
       schedule: [['15:00', 'Ceremony', 'In the garden by the lake.'], ['16:30', 'Drinks and photos', 'On the terrace.'], ['18:30', 'Dinner', 'Long tables under the lights.'], ['21:00', 'Dancing', 'Until late.']].map(([time, title, text]) => ({ time, title, text })),
     },
-    say: 'Here is your wedding page: {link}\n\nIt has the date, the place, the plan for the day and an RSVP button. Tell me your names, the date and the venue, and I will put them in.',
+    say: 'Here is your wedding page: {link}\n\nIt has the date, the place and the plan for the day. Tell me your names, the date, the venue, and an email or phone number for the RSVP, and I will put them in.',
   },
   {
     ...CHIPS[2],

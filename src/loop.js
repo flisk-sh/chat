@@ -17,7 +17,7 @@ import { HOUSE_NOTE, HOUSE_PROVIDER, asksHouse, cleanHouse, guardHouseAnswer, ho
 import { cleanShare, KEEP_DAYS, shareApp } from './share.js';
 import { OUT_OF_STEPS } from './flisk-code.js';
 import { SHOP_ASK, cleanShop, shouldAskShop } from './shop.js';
-import { cleanSite, LAYOUTS, groundPortfolio, photoPrompt, renderSite } from './sites.js';
+import { cleanSite, contactsIn, LAYOUTS, groundPortfolio, groundSchedule, photoPrompt, renderSite, withContacts } from './sites.js';
 import { labFor, starterAnswer, starterFor } from './starters.js';
 import { describeEdit, quickEdit } from './quick-edit.js';
 import { appShape, blueprint, matchBlueprint } from './app-site.js';
@@ -37,6 +37,7 @@ function publicationOutput({ url, warning }) {
   return warning ? { published: url, warning } : { published: url };
 }
 
+const NO_CONTACT = 'The page has no contact part, because the person gave no email address or phone number. Say so in one short sentence and offer to add them';
 export const MAX_LAYOUT_BYTES = 1536 * 1024;
 // One task: a model plans, a computer from fleet does the work, the answer comes back. One task = one computer,
 // started on the first action and always stopped at the end.
@@ -184,9 +185,26 @@ const attr = (tag, name) => tag.match(new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)
 export const withSiteSpec = (html, spec) => html.replace(/<\/body>(?![\s\S]*<\/body>)/i, () => `<script type="application/json" id="flisk-site">${JSON.stringify(spec).replace(/</g, '\\u003c')}</script></body>`);
 export function readSiteSpec(html) {
   const json = String(html ?? '').match(/<script type="application\/json" id="flisk-site">([\s\S]*?)<\/script\b[^>]*>/)?.[1];
-  try { return json ? cleanSite(JSON.parse(json)) : null; } catch { return null; }
+  try {
+    const raw = json ? JSON.parse(json) : null;
+    const spec = raw && cleanSite(raw);
+    // Chat wrote these from the person's own words. They are read again in the same strict form, so nothing else can stand there.
+    const contact = spec && raw.contact ? contactsIn(`${raw.contact.email || ''}\nphone: ${raw.contact.phone || ''}`) : null;
+    return contact && Object.keys(contact).length ? { ...spec, contact } : spec;
+  } catch { return null; }
 }
 export const lastSiteId = (history) => (Array.isArray(history) ? history : []).filter((m) => m?.role === 'assistant').map((m) => [...String(m.content ?? '').matchAll(/\/s\/([0-9a-f]{16})\b/g)].at(-1)?.[1]).filter(Boolean).at(-1) || '';
+// The ask, with what the person wrote before a question of chat's: "yes, go ahead" stands for the ask above it. Older messages stay out, so
+// an address typed for something else never gets on a page.
+export function askWords(past, task) {
+  const words = [String(task)];
+  for (let i = past.length - 1; i > 0; i -= 2) {
+    const said = past[i], ask = past[i - 1];
+    if (said?.role !== 'assistant' || ask?.role !== 'user' || !/[?？]\s*$/.test(String(said.content ?? '')) || /\/s\/[0-9a-f]{16}\b/.test(String(said.content))) break;
+    words.unshift(String(ask.content ?? ''));
+  }
+  return words.join('\n');
+}
 const NEW_LAYOUT = /\b(layout|template|redesign|from scratch|instead|landing|portfolio|menu page|event page|pricing page)\b/i;
 // The same page (same title) keeps its layout unless the person asks for another, and keeps every list the reply left out.
 export function keepSite(before, next, task) {
@@ -828,6 +846,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   // The kind the person picked in the + menu or the Build / Create mode. What they type is a description of that thing, however vague
   // ("something cool"), so it is never drawn as a picture and the model is told what was picked.
   const picked = BUILD_KINDS[String(kind || '').toLowerCase()] || '';
+  const asked = askWords(past, task);
   const siteId = loadSite ? lastSiteId(past) : '';
   const beforeHtml = siteId ? await Promise.resolve(loadSite(siteId)).catch(() => '') : '';
   const before = siteId ? readSiteSpec(beforeHtml) : null;
@@ -1026,6 +1045,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   if (factEdit) {
     const spec = cleanSite(factEdit);
     const kept = spec && keepSite(before, spec, task);
+    if (kept?.spec) kept.spec = withContacts(kept.spec, task, before, { same: true });
     if (kept && !kept.error) {
       stats.firstAction = 'site';
       stats.quickEdit = true;
@@ -1634,7 +1654,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         const kept = keepSite(before, action.spec, task);
         if (kept.error) shown = { error: kept.error };
         else {
-        action.spec = groundPortfolio(kept.spec, task);
+        action.spec = withContacts(groundSchedule(groundPortfolio(kept.spec, task), asked, before), asked, before);
         stats.copy = true;
         emit({ type: 'site', layout: action.spec.layout, title: action.spec.title });
         // The photo is a nice extra: when it cannot be drawn the page is published with its plain hero.
@@ -1648,6 +1668,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         else {
           links.push(made.url);
           shown = publicationOutput(made);
+          if (action.spec.contact && !Object.keys(action.spec.contact).length) shown.warning = [shown.warning, NO_CONTACT].filter(Boolean).join('. ');
         }
         }
       } else if ((action.type === 'publish' || action.type === 'site' || action.type === 'shop') && ranApp) {
