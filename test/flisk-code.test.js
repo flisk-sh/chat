@@ -1,6 +1,8 @@
 // When chat recommends Flisk Code and what goes along (docs/adr/0023).
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'bun:test';
+import { chromium } from 'playwright';
 import { HANDOFF_MAX, OUT_OF_STEPS, bigTurn, bigWork, deviceOf, handoffText, isCut, openLink } from '../src/flisk-code.js';
 import { runTask } from '../src/loop.js';
 import { applyEv, newTurn } from '../web/src/events.js';
@@ -145,3 +147,43 @@ describe('the text that goes along', () => {
     expect(openLink(text).startsWith('flisk-code://new?q=')).toBe(true);
   });
 });
+
+const executablePath = process.env.CHROMIUM_EXECUTABLE || process.env.CHROMIUM_PATH || chromium.executablePath();
+const asset = (name) => fileURLToPath(new URL('../web/dist/' + name, import.meta.url));
+
+test.skipIf(!existsSync(executablePath) || !existsSync(asset('app.js')))('Copy the task says Copied only while that text is on the clipboard, and says so when it could not copy', async () => {
+  const browser = await chromium.launch({ executablePath });
+  try {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+    page.setDefaultTimeout(10000);
+    await page.addInitScript(() => {
+      window.__BOOT__ = { login: 'guest', anon: true };
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s) => { if (window.refuse) throw new Error('refused'); window.clip = s; } } });
+    });
+    await page.route('**/*', (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (['/', '/app.js', '/app.css'].includes(path)) return route.fulfill({ path: asset(path === '/' ? 'index.html' : path.slice(1)) });
+      if (path !== '/api/run') return route.fulfill({ json: {} });
+      const { task } = route.request().postDataJSON();
+      return route.fulfill({ contentType: 'application/x-ndjson', body: [{ type: 'answer', text: 'Answer to ' + task }, { type: 'done', ms: 1 }].map((e) => JSON.stringify(e) + '\n').join('') });
+    });
+    await page.goto('http://localhost/');
+    const box = page.getByLabel('Message input', { exact: true });
+    const card = page.getByRole('group', { name: 'Flisk Code', exact: true });
+    const copy = card.getByRole('button', { name: 'Copy the task', exact: true });
+    await box.fill('Build this house in Archicad');
+    await box.press('Enter');
+    await copy.click();
+    await card.getByRole('button', { name: 'Copied', exact: true }).waitFor();
+    await box.fill('Add a garage');
+    await box.press('Enter');
+    await page.getByText('Answer to Add a garage', { exact: true }).first().waitFor();
+    await copy.click(); // the text has grown, so the button offers it again
+    await card.getByRole('button', { name: 'Copied', exact: true }).waitFor();
+    expect(await page.evaluate(() => window.clip)).toContain('- Add a garage');
+    await page.evaluate(() => { window.refuse = true; });
+    await card.getByRole('button', { name: 'Copied', exact: true }).click();
+    await page.getByText(/^Could not copy/).first().waitFor();
+    await copy.waitFor();
+  } finally { await browser.close(); }
+}, 45000);
