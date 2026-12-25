@@ -165,6 +165,28 @@ test.skipIf(skip)('the wait is in words, a press while it works is answered, and
   } finally { await browser.close(); }
 }, 60000);
 
+test.skipIf(skip)('a choice pressed while more photos are being made smaller waits for them', async () => {
+  const browser = await chromium.launch(LAUNCH);
+  try {
+    const {page, sent} = await open(browser, '/', 'en-US', {now: line({type: 'answer', text: 'x = 4'}, {type: 'done'})});
+    const input = page.locator('input[type=file][multiple]').first();
+    const photo = (name, buffer) => ({name, mimeType: 'image/jpeg', buffer});
+    await input.setInputFiles([photo('first.jpg', Buffer.from('/9j/4AAQSkZJRg==', 'base64'))]);
+    const solve = page.getByRole('button', {name: 'Solve it for me', exact: true});
+    await solve.waitFor();
+    // The big photo stays unopened until the choice was pressed.
+    await page.evaluate(() => { const real = window.createImageBitmap; window.createImageBitmap = async (...a) => { window.opening = true; await new Promise((r) => { window.openPhoto = r; }); return real(...a); }; });
+    await input.setInputFiles([photo('second.jpg', Buffer.concat([Buffer.from('/9j/4AAQSkZJRg==', 'base64'), Buffer.alloc(1_000_000)]))]);
+    await page.waitForFunction(() => window.opening);
+    await solve.click();
+    await page.waitForTimeout(300);
+    expect(sent.length).toBe(0);
+    await page.evaluate(() => window.openPhoto());
+    await page.getByText('x = 4').first().waitFor();
+    expect(sent.map((s) => [s.homework.way, s.task, s.files.map((f) => f.name)])).toEqual([['solve', 'Solve it for me', ['first.jpg', 'second.jpg']]]);
+  } finally { await browser.close(); }
+}, 40000);
+
 test('every status of homework is in Ukrainian and in the other languages', async () => {
   const {langScript} = await import('../src/i18n-script.js');
   for (const [code, name] of [['uk', 'UK'], ['de', 'DE'], ['fr', 'FR'], ['es', 'ES'], ['nl', 'NL'], ['da', 'DA'], ['tr', 'TR'], ['ar', 'AR'], ['hi', 'HI'], ['ja', 'JA'], ['zh', 'ZH']]) {

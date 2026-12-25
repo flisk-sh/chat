@@ -794,7 +794,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const currentFiles = useRef([]);
   const attachmentQueue = useRef(Promise.resolve());
   const [reading, setReading] = useState(0); // picks still being read or made smaller
-  const [heldSend, setHeldSend] = useState(null); // {chat, had}: a message sent while its files were still being read
+  const [heldSend, setHeldSend] = useState(null); // {chat, had, way}: a message sent, or a homework choice pressed, while its files were still being read
   const setFiles = (next) => {
     currentFiles.current = next;
     updateFiles(next);
@@ -1218,6 +1218,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const keptPhotos = lastTurn?.homework && lastTurn.uid !== droppedPhotos ? lastTurn.homework : null;
   const startHomework = (way, words) => {
     if (busy) { setNotice(BUSY_NOTE); return; }
+    // A press while more photos are being made smaller waits for them, as Send does: it used to go without them.
+    if (reading) { setHeldSend({chat: chatIdRef.current, had: files.length, way}); return; }
     const fs = files; setValue(''); setFiles([]);
     run(words || wayWords(way), {files: fs, homework: {way, files: fs}}).catch(() => {});
   };
@@ -1278,7 +1280,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (!heldSend || reading) return;
     setHeldSend(null);
     // Nothing was attached (the notice says why) or the person went on: the words stay in the box.
-    if (heldSend.chat !== chatIdRef.current || files.length <= heldSend.had || busy || !value.trim()) return;
+    if (heldSend.chat !== chatIdRef.current || files.length <= heldSend.had || busy) return;
+    if (heldSend.way) { startHomework(heldSend.way, value.trim()); return; }
+    if (!value.trim()) return;
     setValue('');
     void submit(value);
   }, [heldSend, reading]);
