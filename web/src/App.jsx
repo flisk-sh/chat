@@ -1343,10 +1343,19 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   // Search is an inline box, not a browser prompt: it opens with the button or the key and closes with Esc.
   const [searching, setSearching] = useState(false);
   const searchOpen = searching || !!filter;
-  useEffect(() => { if (searching) setTimeout(() => { const el = document.querySelector('.chat-search input'); if (el) el.focus(); }, 0); }, [searching]);
+  // Counts every opening: a search that was still open when the sidebar closed needs the focus again too, or the word goes to the message box.
+  const [searchAsked, setSearchAsked] = useState(0);
+  useEffect(() => { if (searchAsked) setTimeout(() => { const el = document.querySelector('.chat-search input'); if (el) el.focus(); }, 0); }, [searchAsked]);
   // The sidebar can be closed to a narrow strip. Search needs room, so it opens the sidebar again.
   const [railShut, setRailShut] = useState(false);
-  const toggleSearch = () => { if (railShut) { setRailShut(false); setSearching(true); } else if (searchOpen) { setSearching(false); setFilter(''); } else setSearching(true); };
+  // Under 768px (the breakpoint of AppShell) the sidebar is the drawer, so the key opens the drawer first.
+  const inDrawer = useNarrow(767);
+  const toggleSearch = () => {
+    const hidden = inDrawer ? !navOpen : railShut;
+    if (searchOpen && !hidden) { setSearching(false); setFilter(''); return; }
+    if (inDrawer) setNavOpen(true); else setRailShut(false);
+    setSearching(true); setSearchAsked((n) => n + 1);
+  };
   const curChat = chats.find((c) => c.id === chatId);
   const goChat = (d) => {
     if (!flat.length) return;
@@ -1393,8 +1402,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
         <SideNav collapsible={{isCollapsed: shut, onCollapsedChange: setRailShut}}
           header={shut ? <Brand name="wolf" size={28} /> : <HStack gap={2} align="center"><Brand name="wolf" size={28} /><Text type="emphasized">Flisk Chat</Text></HStack>}
           topContent={<VStack gap={2} hAlign={shut ? 'center' : undefined}><Tip title="New chat" scene="model" keys={KEYS.newChat} text="Start a fresh chat. Your old chats stay in the list."><Button label="New chat" className="new-chat" variant="secondary" icon={<Icon icon={PlusIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || compact ? undefined : <Kbd keys={KEYS.newChat} />} onClick={startNewChat} /></Tip>
-            <Tip text="Find an older chat by a word you remember." keys={KEYS.search}><Button label={searchOpen && !shut ? 'Close search' : 'Search your chats'} variant="ghost" icon={<Icon icon={MagnifyingGlassIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || searchOpen || compact ? undefined : <Kbd keys={KEYS.search} />} onClick={toggleSearch} /></Tip>
-            {searchOpen && !shut && <div className="chat-search" role="search" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); toggleSearch(); } }}><TextInput label="Search your chats" isLabelHidden size="sm" autoFocus value={filter} onChange={setFilter} placeholder="Type a word. Esc closes." /></div>}</VStack>}
+            <Tip text="Find an older chat by a word you remember." keys={KEYS.search}><Button className="chat-search-button" label={searchOpen && !shut ? 'Close search' : 'Search your chats'} variant="ghost" icon={<Icon icon={MagnifyingGlassIcon} size="sm" />} isIconOnly={shut} isFullWidth={!shut} endContent={shut || searchOpen || compact ? undefined : <Kbd keys={KEYS.search} />} onClick={toggleSearch} /></Tip>
+            {searchOpen && !shut && <div className="chat-search" role="search" onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); toggleSearch(); } }}><TextInput label="Search your chats" isLabelHidden size="sm" autoFocus value={filter} onChange={setFilter} placeholder={compact ? 'Search your chats' : 'Type a word. Esc closes.'} /></div>}</VStack>}
           footer={
             <HStack gap={2} align="center" justify={shut ? 'center' : 'space-between'} style={{width: '100%'}}>
               <HStack gap={2} align="center">
