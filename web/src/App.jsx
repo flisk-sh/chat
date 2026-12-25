@@ -90,6 +90,7 @@ import {
   CloudIcon, ChartBarIcon, ServerStackIcon, LinkIcon, SpeakerWaveIcon, Cog6ToothIcon, MagnifyingGlassIcon, SunIcon, KeyIcon, TrashIcon,
 } from '@heroicons/react/24/outline';
 
+const WAIT_NOTE = 'Wait for the answer or press Stop first. Your message is still in the box.';
 // Typing / in the box lists the three ways to answer; picking one writes /fast, /ask or /long, which readSlash already understands.
 const SLASH = [{character: '/', menuLabel: 'Answer modes', emptySearchText: 'No such command', searchSource: createStaticSource([
   {id: 'fast', label: 'fast', description: 'Quick answer'}, {id: 'ask', label: 'ask', description: 'Ask me first'}, {id: 'long', label: 'long', description: 'Take your time'}], {keywords: (i) => [i.description]}),
@@ -1470,6 +1471,10 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     {keys: KEYS.stop, allowInInputs: true, isDisabled: !busy, onPress: () => ctl.current && ctl.current.abort()},
   ]);
 
+  // One function for the life of the page: a new one on each keystroke would start the notice's 8 seconds again.
+  const closeNotice = useCallback(() => { readerRef.current?.stop(); setNotice(''); }, []);
+  // "Wait for the answer" is over when the answer is.
+  useEffect(() => { if (!busy) setNotice((n) => (n === WAIT_NOTE || n === BUSY_NOTE ? '' : n)); }, [busy]);
   useEffect(() => {
     if (!notice || busy) return;
     const onKey = (e) => {
@@ -1550,7 +1555,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       }}>
     {fileDrag && <div className="file-drop-preview" aria-hidden="true">Drop files to attach</div>}
     {explain && <div className="caption explain-note" role="status">{caption || 'Explain mode: tap any dashed control to read what it does. Nothing will run.'}</div>}
-    {notice && <Notice key={notice} onClose={() => { readerRef.current?.stop(); setNotice(''); }}>{notice}</Notice>}
+    {notice && <Notice key={notice} onClose={closeNotice}>{notice}</Notice>}
     {voiceNote && <div className="caption voice-note" role="status">Tap anywhere to start talking</div>}
     <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="turn-status">{asking ? 'A few quick questions: ' + asking.task : liveText(turns, busy)}</div>
     {(turns.length > 0 || asking) && <h1 className="sr-only">{'Flisk Chat: ' + String((turns[0] || asking).task || 'files').slice(0, 80)}</h1>  /* the greeting h1 is gone once a chat has turns (#357) */}
@@ -1586,7 +1591,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
             placeholder={PLACEHOLDER[answer] || 'Ask or build…'} {...(BOOT.embed && hints.length ? {placeholder: hints[hintAt % hints.length]} : {})}
             input={<ChatComposerInput handleRef={composerInput} triggers={SLASH} enterKeyHint={touch ? 'enter' : 'send'} onKeyDown={(e) => {
               if (touch && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.execCommand('insertLineBreak'); }
-              else if (holdEnter(e, {busy, value})) { e.preventDefault(); setNotice('Wait for the answer or press Stop first. Your message is still in the box.'); }
+              else if (holdEnter(e, {busy, value})) { e.preventDefault(); setNotice(WAIT_NOTE); }
             }} />}
             headerActions={
               <HStack gap={1} wrap="wrap" align="center">

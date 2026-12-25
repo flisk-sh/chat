@@ -47,6 +47,10 @@ export function useUsage(open) {
   return usage;
 }
 
+// Two tiles to a line, and a tile whose longest word needs more than half (German at 320px) gets the line to itself.
+// It is a box around the button, because app.css sets the min-width of every button in the composer.
+const TILE = {display: 'flex', flex: '1 1 calc(50% - 4px)', minWidth: 'min-content'};
+
 // One counter. Wide: a full row (icon, name, "N of M left", then "N left" and a bar on the right). Phone: a tile, two to a line.
 function Tile({tile, u, compact, onPick}) {
   if (u.unavailable) return <div style={{width: compact ? 'calc(50% - 4px)' : '100%', boxSizing: 'border-box', padding: '10px 12px'}}><Text weight="semibold">{tile.title}</Text><br /><Text type="supporting" color="secondary">Usage is not available right now.</Text></div>;
@@ -59,14 +63,15 @@ function Tile({tile, u, compact, onPick}) {
   </HStack>;
   // The page script translates whole known strings; it has patterns for the parts of this name, so __t joins the translated parts.
   const name = tile.title + ': ' + left + ' of ' + u.limit + ' ' + tile.unit + ' left';
-  return (
+  const button = (
     <button type="button" onClick={() => onPick(tile)} aria-label={window.__t?.(name) ?? name}
-      style={{all: 'unset', boxSizing: 'border-box', cursor: 'pointer', opacity: out ? 0.8 : 1, width: compact ? 'calc(50% - 4px)' : '100%', padding: '10px 12px', borderRadius: 'var(--radius, 12px)', background: compact ? 'var(--color-surface-secondary, rgba(127,127,127,.10))' : 'transparent'}}>
+      style={{all: 'unset', boxSizing: 'border-box', cursor: 'pointer', opacity: out ? 0.8 : 1, width: '100%', padding: '10px 12px', borderRadius: 'var(--radius, 12px)', background: compact ? 'var(--color-surface-secondary, rgba(127,127,127,.10))' : 'transparent'}}>
       {compact
         ? <VStack gap={1}>{head}<HStack gap={2} align="center"><Text weight="semibold" color={level}>{out ? '0 left' : left + ' left'}</Text><div style={{flex: 1}}>{bar}</div></HStack></VStack>
         : <HStack gap={3} align="center">{head}<VStack gap={1} align="end" style={{width: 96}}><Text weight="semibold" color={level}>{out ? '0 left' : left + ' left'}</Text><div style={{width: '100%'}}>{bar}</div></VStack></HStack>}
     </button>
   );
+  return compact ? <div style={TILE}>{button}</div> : button;
 }
 
 export function PlusHeader({usage, named, onPick, onAsk}) {

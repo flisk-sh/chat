@@ -505,6 +505,14 @@ div:has(> .ans-wrap .ui-answer){width:100%}
    light computer), and then the ring is dark on dark. Name it again here, so it takes the accent of the page. */
 [data-astryx-theme][data-astryx-theme]{--focus-outline-color:var(--color-accent)}
 h1,h2,h3,h4,h5,h6{letter-spacing:-.016em}
+/* With files attached the answer choices keep one line: the files wrap beside them, and on a phone get their own row above them. */
+.one-row > div:has(.file-chip){grid-template-columns:minmax(200px,1fr) 0 minmax(0,max-content) auto}
+@media (max-width:600px){
+.one-row > div:has(.file-chip){grid-template-columns:auto minmax(0,1fr) minmax(0,max-content) auto}
+.one-row > div:has(.file-chip) > div:first-child{grid-column:1/-1;justify-content:flex-start}
+.one-row > div:has(.file-chip) > div:last-child > div{grid-row:3}
+.notice button{min-height:44px}
+}
 /* Dictating on a phone: + and "Stop and write what I said" get their own row, so Send and the answer choices stay inside the box. A long label takes two lines. */
 @media (max-width:600px){
 .one-row > div:has(.dictate-stop) > div:first-child{grid-column:1/-1;justify-content:flex-start}
