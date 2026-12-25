@@ -57,8 +57,10 @@ function Tile({tile, u, compact, onPick}) {
     <Icon icon={tile.icon} size="md" />
     <VStack gap={0} style={{minWidth: 0}}><Text weight="semibold">{tile.title}</Text>{!compact && <Text type="supporting" color="secondary">{sub}</Text>}</VStack>
   </HStack>;
+  // The page script translates whole known strings; it has patterns for the parts of this name, so __t joins the translated parts.
+  const name = tile.title + ': ' + left + ' of ' + u.limit + ' ' + tile.unit + ' left';
   return (
-    <button type="button" onClick={() => onPick(tile)} aria-label={tile.title + ': ' + left + ' of ' + u.limit + ' left today'}
+    <button type="button" onClick={() => onPick(tile)} aria-label={window.__t?.(name) ?? name}
       style={{all: 'unset', boxSizing: 'border-box', cursor: 'pointer', opacity: out ? 0.8 : 1, width: compact ? 'calc(50% - 4px)' : '100%', padding: '10px 12px', borderRadius: 'var(--radius, 12px)', background: compact ? 'var(--color-surface-secondary, rgba(127,127,127,.10))' : 'transparent'}}>
       {compact
         ? <VStack gap={1}>{head}<HStack gap={2} align="center"><Text weight="semibold" color={level}>{out ? '0 left' : left + ' left'}</Text><div style={{flex: 1}}>{bar}</div></HStack></VStack>

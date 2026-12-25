@@ -81,3 +81,39 @@ test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.
   },
   60000,
 );
+
+test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.js', import.meta.url)))(
+  'Create image in the + menu is named in the page language, and what is typed next goes after its sentence',
+  async () => {
+    const browser = await chromium.launch({ executablePath });
+    try {
+      for (const [lang, name] of [['en', 'Create image: 6 of 6 pictures left'], ['de', 'Bild erstellen: noch 6 von 6 Bildern']]) {
+        const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+        const page = await context.newPage();
+        await page.route('**/*', async (route) => {
+          const url = new URL(route.request().url());
+          if (url.hostname === 'localhost') {
+            if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body: chatPage({ login: 'ada', lang: lang === 'en' ? undefined : lang }) });
+            if (url.pathname === '/settings/data') return route.fulfill({ json: { usage } });
+            const asset = appAsset(url.pathname);
+            if (asset) return route.fulfill({ contentType: asset.headers.get('content-type'), body: Buffer.from(await asset.arrayBuffer()) });
+          }
+          return route.fulfill({ json: {} });
+        });
+        await page.goto('http://localhost/');
+        await page.locator('.astryx-chat-composer button').first().click();
+        const tile = page.locator('button').filter({ has: page.getByRole('progressbar') }).first();
+        await tile.waitFor();
+        expect(await tile.getAttribute('aria-label')).toBe(name);
+        await tile.click();
+        const box = page.locator('.astryx-chat-composer-input [contenteditable]');
+        await box.getByText('Draw a picture of').waitFor();
+        await page.waitForTimeout(300);
+        await page.keyboard.type('a red fox');
+        expect((await box.innerText()).replace(/\s+/g, ' ').trim(), lang).toBe('Draw a picture of a red fox');
+        await context.close();
+      }
+    } finally { await browser.close(); }
+  },
+  60000,
+);
