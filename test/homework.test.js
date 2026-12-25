@@ -4,6 +4,7 @@ import { asksHomework } from '../src/homework-ask.js';
 import { NO_EYES, TOO_BIG, homeworkLang, homeworkOf as homeworkOfAll, homeworkPrompt, plainMaths, runHomework } from '../src/homework.js';
 import { cleanFiles } from '../src/loop.js';
 import { FREE_BUSY, modelShown, readStream } from '../src/model.js';
+import { FREE_LIMITS } from '../src/deadline.js';
 import { PHOTO_MODELS, PHOTO_WORKERS_AI, photoModel } from '../src/photo-model.js';
 
 const homeworkOf = (o) => homeworkOfAll({ on: true, ...o });
@@ -241,6 +242,13 @@ describe('a long answer costs little to read', () => {
     expect((await read(stream([...Array(8).fill(thought), piece({ content: 'ok' })], 20), { first: 100, idle: 100 })).text).toBe('ok');
     const dead = { body: new ReadableStream({ start(c) { c.enqueue(new TextEncoder().encode(thought)); } }) };
     await expect(read(dead, { first: 40, idle: 40 })).rejects.toThrow('went quiet');
+  });
+  test('a model that only thinks is given up when no word comes in time, and one that writes is not', async () => {
+    const thinks = stream(Array(40).fill(thought), 10);
+    await expect(read(thinks, { first: 200, idle: 200, word: 60 })).rejects.toThrow('went quiet');
+    const writes = stream([thought, ...Array(12).fill(piece({ content: 'a' }))], 10);
+    expect((await read(writes, { first: 200, idle: 200, word: 60 })).text).toBe('a'.repeat(12));
+    expect(FREE_LIMITS.word).toBeLessThan(FREE_LIMITS.whole);
   });
   test('an error inside a thinking line is still seen', async () => {
     const bad = `data: ${JSON.stringify({ error: { message: 'x' }, choices: [{ delta: { content: '', reasoning: 'a' }, finish_reason: null }] })}\n\n`;

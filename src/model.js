@@ -75,16 +75,17 @@ export function usageFrom(u) {
   return tokens || cost_micro ? { tokens, cost_micro } : null;
 }
 
-// limits: { first, idle } in ms (src/deadline.js). alive(line): does this line show that the model is at work?
+// limits: { first, idle, word } in ms, word only where it is set (src/deadline.js). alive(line): does this line show that the model is at work?
 // A piece of thinking, with no word of the answer in it. A model may send thousands of them, so they are not parsed.
 const THINKING_ONLY = (l) => l.includes('"reasoning":"') && l.includes('"content":""') && l.includes('"finish_reason":null') && !l.includes('"error"') && !l.includes('"usage"');
 
 // onAlive: called once, at the first sign that the model works on it. A thinking model writes nothing for a minute, and that is not a queue.
-export async function readStream(res, onDelta, { first, idle, alive, onAlive }) {
+export async function readStream(res, onDelta, { first, idle, word = Infinity, alive, onAlive }) {
   const rd = res.body.getReader();
   const dec = new TextDecoder();
   let buf = '', text = '', finish = '', error = null, usage = null;
   let until = Date.now() + first, seen = false;
+  const wordBy = Date.now() + word;
   const line = (raw) => {
     const l = raw.trim();
     if (l && alive(l)) { until = Date.now() + idle; if (!seen) { seen = true; onAlive?.(); } }
@@ -100,7 +101,7 @@ export async function readStream(res, onDelta, { first, idle, alive, onAlive }) 
     if (c?.finish_reason) finish = c.finish_reason;
     usage = usageFrom(j?.usage) || usage;
   };
-  const quiet = streamDeadline(() => until, 'the model', () => { rd.cancel().catch(() => {}); });
+  const quiet = streamDeadline(() => (text ? until : Math.min(until, wordBy)), 'the model', () => { rd.cancel().catch(() => {}); });
   try {
     for (;;) {
       const { value, done } = await Promise.race([rd.read(), quiet.late]);
