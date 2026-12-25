@@ -54,7 +54,8 @@ const APPROVE_ERRORS = {
   args: 'check the request and ask again.',
 };
 
-// Approves a write or spend a connector held for the person (ADR 0005). Always gives { ok, text }; the server does the provider call once.
+// Approves a write or spend a connector held for the person (ADR 0005). Always gives { ok, text }; the server does the provider call once,
+// so with retry: true the card keeps its button: a second press can never run the action twice.
 export async function approvePending(id, fetchImpl = fetch) {
   try {
     const res = await fetchImpl(`/api/connectors/pending/${encodeURIComponent(id)}/approve`, { method: 'POST' });
@@ -67,8 +68,8 @@ export async function approvePending(id, fetchImpl = fetch) {
     if (res.status === 410) return { ok: false, text: 'This request expired or was already used. Ask again if you still want it.' };
     // The sentence the service sent says more than its code.
     const why = typeof j?.message === 'string' && j.message ? j.message.slice(0, 200) : APPROVE_ERRORS[j?.error] || j?.error;
-    return { ok: false, text: typeof why === 'string' ? `Not approved: ${why}` : 'That did not work. Try again in a minute.' };
+    return typeof why === 'string' ? { ok: false, text: `Not approved: ${why}` } : { ok: false, retry: true, text: 'That did not work. Try again in a minute.' };
   } catch {
-    return { ok: false, text: 'Could not reach chat. Check your connection and try again.' };
+    return { ok: false, retry: true, text: 'Could not reach chat. Check your connection and try again.' };
   }
 }
