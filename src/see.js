@@ -1,6 +1,7 @@
 import { extractPdfText, isPdfFile } from './ocr.js';
 import { pdfTextFor } from './connectors-studio.js';
 import { fence } from './safety.js';
+import { goneForToday } from './model.js';
 
 // Reading a picture: the posts @askflisk answers often point at one ("is this ranking right?", a screenshot, a chart),
 // and the chat.alt-text plugin describes an attached photo for screen readers; studio.ocr reads text from attached photos and PDFs.
@@ -16,10 +17,11 @@ export const IMAGE_URL = /^https:\/\/pbs\.twimg\.com\/(?:media|ext_tw_video_thum
 export const BSKY_IMAGE_URL = /^https:\/\/(?:cdn\.bsky\.app\/img\/feed_(?:thumbnail|fullsize)\/plain\/[\w:.%-]+\/[\w.-]+@(?:jpeg|png|webp)|video\.bsky\.app\/watch\/[\w:.%-]+\/[\w.-]+\/thumbnail\.jpg)$/;
 export const imageUrls = (list) => (Array.isArray(list) ? list.filter((u) => typeof u === 'string' && (IMAGE_URL.test(u) || BSKY_IMAGE_URL.test(u))).slice(0, MAX_IMAGES) : []);
 
-async function seeBytes(env, buf, prompt, maxTokens = 600) {
+// onUsedUp: called when a model refused because the day's free allowance is gone, so the caller can say that and not "try again in a minute".
+async function seeBytes(env, buf, prompt, maxTokens = 600, onUsedUp = () => {}) {
   if (!env?.AI || !buf.length || buf.length > MAX_IMAGE_BYTES) return '';
   for (const model of VISION_MODELS) {
-    const r = await env.AI.run(model, { image: [...buf], prompt, max_tokens: maxTokens }).catch(() => null);
+    const r = await env.AI.run(model, { image: [...buf], prompt, max_tokens: maxTokens }).catch((e) => { if (goneForToday(e)) onUsedUp(); return null; });
     const text = String(r?.description || r?.response || '').trim();
     if (text) return text;
   }
@@ -42,7 +44,7 @@ export async function seeImages(env, urls, question, fetchImpl = fetch) {
 }
 
 // Alt text for attached image files (chat.alt-text plugin): plain sentences, '' when none could be read.
-export async function altTextForFiles(env, files) {
+export async function altTextForFiles(env, files, onUsedUp) {
   if (!env?.AI || !Array.isArray(files)) return '';
   const imgs = files.filter((f) => f?.image && typeof f.content === 'string' && f.content);
   if (!imgs.length) return '';
@@ -50,7 +52,7 @@ export async function altTextForFiles(env, files) {
   for (const f of imgs) {
     let buf;
     try { buf = Uint8Array.from(atob(f.content), (c) => c.charCodeAt(0)); } catch { continue; }
-    const text = await seeBytes(env, buf, ALT_TEXT_PROMPT, 300);
+    const text = await seeBytes(env, buf, ALT_TEXT_PROMPT, 300, onUsedUp);
     if (text) results.push({ path: f.path || 'photo', text });
   }
   if (!results.length) return '';
@@ -58,7 +60,7 @@ export async function altTextForFiles(env, files) {
 }
 
 // OCR for attached photos and PDFs (studio.ocr plugin): returns extracted plain text, '' when none could be read.
-export async function ocrForFiles(env, files, login = null, fetchImpl = fetch) {
+export async function ocrForFiles(env, files, login = null, fetchImpl = fetch, onUsedUp) {
   if (!Array.isArray(files) || !files.length) return '';
   const results = [];
   const pdfs = files.filter((f) => f && typeof f.content === 'string' && f.content && !f.image && isPdfFile(f));
@@ -68,7 +70,7 @@ export async function ocrForFiles(env, files, login = null, fetchImpl = fetch) {
     if (f.image) {
       let buf;
       try { buf = Uint8Array.from(atob(f.content), (c) => c.charCodeAt(0)); } catch { continue; }
-      const text = await seeBytes(env, buf, OCR_PROMPT, 1200);
+      const text = await seeBytes(env, buf, OCR_PROMPT, 1200, onUsedUp);
       if (text) results.push({ path: f.path || 'photo', text });
     } else if (isPdfFile(f)) {
       const text = pdfText.has(f) ? pdfText.get(f) : await extractPdfText(f.content);

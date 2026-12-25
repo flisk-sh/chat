@@ -20,6 +20,7 @@ Which of the three that person met is not known: chat keeps no record of a reque
 3. **The server sends a `ping` every 10 seconds** while it works. The page gives up after 45 seconds with nothing at all, and says so.
 4. **A stream that ends without `done` is a failure.** The page keeps the words that came and shows an error with Try again.
 5. **Try again sends the photos of a homework question again.**
+6. **"Try again in a minute" is only said when that can help.** When the day's free allowance of both Wolf and Workers AI is used up, the message says the free AI may stay busy until tomorrow.
 
 ## Considered options
 

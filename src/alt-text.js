@@ -1,5 +1,7 @@
 // The chat.alt-text plugin on the server: describe an attached photo for screen readers.
 // It lives beside runTask (src/loop.js) and not inside it: loop.js is the most-fixed file in the repo, so the plugin wraps it.
+import { PHOTO_USED_UP } from './photo-model.js';
+
 const ALT_TEXT_QUESTION = /^(?:what|why|how|who|when|where|explain)\b/;
 const MAX_VISION_CHARS = 1_400_000; // the same cap runTask uses before it shows a picture to the model
 
@@ -25,11 +27,12 @@ export async function runWithAltText(run, opts) {
     emit({ type: 'answer', text: answer });
     return { answer, error: null, steps: [], links: [], provider: null, ms: Date.now() - t0, stats: { firstAction: 'alt-text', big: false, bad: 0, empty: 0, provider: 0, errors: 0, refused: 0, refusedWhy: null, salvaged: 0, guarded: 0, podMs: 0, system: false, shared: false, copy: false, failed: null } };
   };
-  const alt = altText ? await Promise.resolve(altText(files)).catch(() => '') : '';
+  let usedUp = false;
+  const alt = altText ? await Promise.resolve(altText(files, () => { usedUp = true; })).catch(() => '') : '';
   if (alt) {
     emit({ type: 'note', target: 'Writing alt text for the photo' });
     return done(alt);
   }
   if (vision && photos.some((f) => f.content.length <= MAX_VISION_CHARS)) return run({ ...opts, task: task + ALT_INSTRUCTION });
-  return done(NO_PHOTO_READ);
+  return done(usedUp ? PHOTO_USED_UP : NO_PHOTO_READ);
 }

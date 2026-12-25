@@ -231,6 +231,7 @@ export const NL = {
   "You stopped this task.": "Je hebt deze taak gestopt.",
   "Out of credit or rate limited": "Geen tegoed meer of tarieflimiet bereikt",
   "The free AI is busy right now. Try again in a minute, or keep going free with your own OpenRouter account.": "De gratis AI is nu druk bezet. Probeer het over een minuut opnieuw, of gebruik hem met je eigen OpenRouter-account gratis verder.",
+  "Today's free AI is nearly used up, so it may stay busy until tomorrow. Try again later, or keep going free with your own OpenRouter account.": "De gratis AI van vandaag is bijna op en kan tot morgen druk bezet blijven. Probeer het later opnieuw, of gebruik hem met je eigen OpenRouter-account gratis verder.",
   "You've used today's free tasks": "Je hebt de gratis taken van vandaag op",
   "sign in first": "log eerst in",
   "say which connector": "zeg welke connector",
