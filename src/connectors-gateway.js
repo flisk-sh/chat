@@ -7,6 +7,7 @@ const TOKEN_TTL_S = 120;
 // A stalled connectors answer must not hold the settings page open: the call is cut off after this long and reads as a 502.
 const TIMEOUT_MS = 12000;
 // An approved change to code is several calls to GitHub, one after the other. Cut off early, it could be saved while the page says it failed.
+// Only with the switch of docs/adr/0028 on "2": until then nothing here takes so long.
 const APPROVE_TIMEOUT_MS = 60000;
 // Asking for a change to code reads the repository and works out every changed line, before the person sees the card.
 const PREPARE_TIMEOUT_MS = 30000;
@@ -147,7 +148,7 @@ const PENDING_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export async function approve(env, login, id, fetchImpl = fetch, now = Date.now()) {
   if (!gatewayOn(env)) return OFF;
   if (typeof id !== 'string' || !PENDING_ID.test(id)) return { status: 400, body: { error: 'send the pending id' } };
-  return request(env, login, ['approve'], 'POST', `/api/pending/${id}/approve`, undefined, fetchImpl, now, APPROVE_TIMEOUT_MS);
+  return request(env, login, ['approve'], 'POST', `/api/pending/${id}/approve`, undefined, fetchImpl, now, env.REPO_CODING === '2' ? APPROVE_TIMEOUT_MS : TIMEOUT_MS);
 }
 
 // The person's no (connectors ADR 0156): nothing runs, and the change can never be approved afterwards. 200, or 410 when it is over already.
