@@ -22,7 +22,7 @@ The owner accepted the design in flisk-sh/connectors: [0159](https://github.com/
 ## Two steps of the switch
 
 - "1": the line, and buttons for what is not connected (step 1 of 0159). No new right.
-- "2": everything above. Needs connectors 442 to be live, the github connector to be on, and the privacy page to say what happens, with the owner's yes.
+- "2": everything above. Needs connectors 442 to be live, the github connector to be on, and the 20 changes below. The privacy page already says what happens: the owner accepted that text, and the merge with the switch off, on 2026-12-25.
 
 ## Considered options
 
