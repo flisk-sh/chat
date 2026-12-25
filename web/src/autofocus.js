@@ -19,6 +19,7 @@ export function keepComposerFocused(handle, {touch = false, win = window} = {}) 
   const busyAt = (a) => typing(focused(a)) || layer(a) || layer(focused(a));
   let acted = false; // true once the visitor has pressed a key or the pointer: from then on, where they are is their choice
   const onAct = () => { acted = true; };
+  let landed = false; // true once the box has had the focus
   const grab = () => {
     if (touch) return;
     const el = editor(doc);
@@ -27,8 +28,11 @@ export function keepComposerFocused(handle, {touch = false, win = window} = {}) 
     if (a !== el && (busyAt(a) || (acted && a && a !== doc.body))) return;
     if (handle()?.focus) handle().focus(); else if (el) el.focus();
     if (doc.activeElement !== el && el) el.focus();
+    if (el && doc.activeElement === el) landed = true;
   };
-  const timers = [0, 50, 150, 400, 1000, 2500].map((ms) => win.setTimeout(grab, ms));
+  // A visitor who is at work already may be between two controls just now (a chat row that is drawn anew): do not take that focus.
+  const settle = () => { if (!acted || !landed) grab(); };
+  const timers = [0, 50, 150, 400, 1000, 2500].map((ms) => win.setTimeout(settle, ms));
   const onKey = (e) => {
     onAct();
     if (touch || !printable(e) || e.defaultPrevented) return;

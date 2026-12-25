@@ -54,7 +54,6 @@ html[data-scheme=earth] [role=menu],html[data-scheme=earth] [role=listbox]{backg
 /* The talk screen is always black, so its words are light whatever the page theme is (they were black on black). */
 .earth-talk,.earth-talk p,.earth-talk span,.earth-talk div{color:#EDEDEE!important}.earth-talk [role=status]{color:#B8C0CC!important}
 .earth-talk button:not(.earth-orb){color:#EDEDEE!important;background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.4)!important}
-@media (pointer:coarse),(max-width:600px){.earth-talk button:not(.earth-orb){min-height:44px}}
 .earth-talk.listening .earth-orb{box-shadow:0 0 60px rgba(120,180,255,.5)}
 .earth-talk.speaking .earth-orb{animation:orb .7s ease-in-out infinite alternate}
 .earth-talk.idle .earth-orb{filter:saturate(.55) brightness(.75)}
@@ -63,9 +62,10 @@ html[data-scheme=earth] [role=menu],html[data-scheme=earth] [role=listbox]{backg
 @media (pointer:coarse){.earth-content button,.astryx-app-shell-header button,.astryx-app-shell-header a{min-height:44px;min-width:44px}}
 /* The limit card. Its links look like buttons (GitHub, Discord): 44px as well, and no page shadow behind the dark words on white. A long label (German at 320px) breaks into two lines: it made the card wider than the screen. */
 .turn-ai [role=alert]{text-shadow:none!important}
-@media (pointer:coarse),(max-width:600px){.turn-ai [role=alert] :is(a,button){min-height:44px;height:auto!important;max-width:100%}.turn-ai [role=alert] :is(a,button) *{white-space:normal!important;text-align:start}}
 /* #582: the composer's + and send, the scroll-to-bottom button, the top-bar buttons and the example chips were 28 to 32px on a phone. A fixed height from the UI kit beat min-height, so these set height and width too. */
 @media (pointer:coarse),(max-width:600px){.astryx-chat-composer button,.astryx-chat-layout button[aria-label],.astryx-app-shell-header button,.start .chips button{min-height:44px!important;min-width:44px!important}.astryx-chat-composer.one-row button:not(dialog *,[popover] *){height:44px!important;width:auto}
+@media (pointer:coarse),(max-width:600px){.turn-ai [role=alert] :is(a,button){min-height:44px;height:auto!important;max-width:100%}.turn-ai [role=alert] :is(a,button) *{white-space:normal!important;text-align:start}}
+@media (pointer:coarse),(max-width:600px){.earth-talk button:not(.earth-orb){min-height:44px}}
 /* The + menu opens inside the box, as a sheet (a dialog) on a phone and as a popover on a tablet: its cards and rows are as high as their words (docs/adr/0018). */}
 /* The + sheet is inside the + button. A phone has no mouse, but a phone preview on a computer has one, and there the tip of + lay over
    the rows of the sheet. */
