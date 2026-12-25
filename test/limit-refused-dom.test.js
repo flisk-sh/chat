@@ -43,3 +43,52 @@ test.skipIf(skip)('a task refused at the free limit stays visible, and runs afte
     expect(runs[1]).toContain(TASK);
   } finally { await browser.close(); }
 }, 45000);
+
+test.skipIf(skip)('on a phone the limit card fits, its links are 44px high, and a task of several lines survives GitHub sign-in and a failed OpenRouter login', async () => {
+  const LINES = 'Write a list:\napples\npears';
+  const browser = await chromium.launch({executablePath});
+  try {
+    const page = await browser.newPage({viewport: {width: 390, height: 844}, hasTouch: true, isMobile: true});
+    page.setDefaultTimeout(10000);
+    await page.addInitScript(() => { window.__BOOT__ = {login: 'guest', anon: true}; });
+    await page.route('**/*', (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === '/auth/start') return route.fulfill({contentType: 'text/html', body: 'GitHub'});
+      if (url.hostname === 'openrouter.ai') return url.pathname === '/auth' ? route.fulfill({contentType: 'text/html', body: 'OpenRouter'}) : route.fulfill({status: 400, headers: {'access-control-allow-origin': '*'}, json: {error: {message: 'bad code'}}});
+      if (['/', '/app.js', '/app.css'].includes(url.pathname)) return route.fulfill({path: asset(url.pathname === '/' ? 'index.html' : url.pathname.slice(1))});
+      if (url.pathname === '/api/run') return route.fulfill({status: 429, json: {error: 'You used all 10 free tasks today', limit: 10, resetsIn: 3000}});
+      return route.fulfill({json: {}});
+    });
+    const box = page.getByLabel('Message input', {exact: true});
+    const refuse = async () => {
+      await box.click();
+      for (const [i, line] of LINES.split('\n').entries()) { if (i) await page.keyboard.press('Shift+Enter'); await page.keyboard.type(line); }
+      await page.getByRole('button', {name: /^Send/}).first().click();
+      await page.getByText('Daily limit reached').waitFor();
+    };
+    await page.goto('http://localhost/');
+    await refuse();
+    const card = page.getByRole('alert').filter({hasText: 'Daily limit reached'});
+    for (const link of await card.getByRole('link').all()) expect((await link.boundingBox()).height).toBeGreaterThanOrEqual(44);
+    // The page's dark shadow made the words on the white GitHub button smudgy.
+    expect(await card.getByRole('link').first().evaluate((el) => getComputedStyle(el).textShadow)).toBe('none');
+    // A long label, as in German, breaks into two lines and stays inside a 320px screen.
+    await page.setViewportSize({width: 320, height: 844});
+    await card.getByText('Use my own key').first().evaluate((el) => { el.textContent = 'Meinen eigenen Schlüssel verwenden'; });
+    const wide = await card.boundingBox();
+    expect(wide.x + wide.width).toBeLessThanOrEqual(320);
+    await page.setViewportSize({width: 390, height: 844});
+    await card.getByRole('link', {name: 'Start free with GitHub'}).click();
+    await page.waitForURL('**/auth/start**');
+    expect(await page.evaluate(() => sessionStorage.getItem('chat_pending'))).toBe(LINES);
+
+    await page.evaluate(() => sessionStorage.clear());
+    await page.goto('http://localhost/');
+    await refuse();
+    await card.getByRole('button', {name: 'Log in with OpenRouter, free'}).click();
+    await page.waitForURL('https://openrouter.ai/auth**');
+    await page.goto('http://localhost/?code=x');
+    await page.getByText('OpenRouter login failed').first().waitFor();
+    expect((await box.innerText()).trim()).toBe(LINES);
+  } finally { await browser.close(); }
+}, 45000);

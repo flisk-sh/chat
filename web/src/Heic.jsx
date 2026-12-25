@@ -6,7 +6,7 @@ import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
 import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {ArrowDownTrayIcon, PhotoIcon, XMarkIcon} from '@heroicons/react/24/outline';
-import {convertToJpeg, buildZip, formatBytes} from './heic.js';
+import {convertToJpeg, buildZip, formatBytes, uniqueNames} from './heic.js';
 
 const QUALITIES = [
   {id: '0.95', label: 'High (95%)'},
@@ -25,6 +25,7 @@ function saveUrl(url, name) {
 
 export function HeicDialog({open, onClose, initialFiles = []}) {
   const fileIn = useRef(null);
+  const run = useRef(0); // only the newest conversion may show its result; closing the dialog ends it
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [quality, setQuality] = useState('0.92');
@@ -40,18 +41,23 @@ export function HeicDialog({open, onClose, initialFiles = []}) {
   const runConvert = async (list, qStr = quality) => {
     const arr = Array.isArray(list) ? list.filter(Boolean) : [];
     if (!arr.length) return;
+    const mine = ++run.current;
     setSources(arr);
     setBusy(true);
     setErr('');
     const next = [];
     const errors = [];
     for (const src of arr) {
+      if (mine !== run.current) break;
       try {
         next.push(await convertToJpeg(src, {quality: Number(qStr)}));
       } catch (e) {
         errors.push((src.name || 'image') + ': ' + String((e && e.message) || e));
       }
     }
+    if (mine !== run.current) { next.forEach((x) => x.dispose()); return; }
+    const names = uniqueNames(next.map((x) => x.name));
+    next.forEach((x, i) => { x.name = names[i]; });
     setItems((prev) => { prev.forEach((x) => x.dispose()); return next; });
     setZipUrl((prev) => {
       if (prev) URL.revokeObjectURL(prev);
@@ -65,6 +71,7 @@ export function HeicDialog({open, onClose, initialFiles = []}) {
 
   useEffect(() => {
     if (!open) {
+      run.current++;
       clearOutput();
       setSources([]);
       setErr('');
@@ -80,7 +87,7 @@ export function HeicDialog({open, onClose, initialFiles = []}) {
   };
 
   return (
-    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={560} purpose="form">
+    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={560} purpose="form" className="heic-dialog">
       <div style={{display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0, maxHeight: 'min(82dvh, 680px)'}}>
         <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8}}>
           <Heading level={3}>Convert HEIC to JPEG</Heading>
@@ -97,7 +104,7 @@ export function HeicDialog({open, onClose, initialFiles = []}) {
         </SegmentedControl>
         <HStack gap={2} wrap="wrap" align="center">
           <Button label={items.length ? 'Choose other files' : 'Choose HEIC files'} variant={items.length ? 'secondary' : 'primary'} icon={<Icon icon={PhotoIcon} size="sm" />} isDisabled={busy} onClick={() => fileIn.current && fileIn.current.click()} />
-          {items.length === 1 && <Button label={'Download ' + items[0].name} variant="primary" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => saveUrl(items[0].url, items[0].name)} />}
+          {items.length === 1 && <Button label="Download" variant="primary" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => saveUrl(items[0].url, items[0].name)} />}
           {zipUrl && <Button label={'Download all (' + items.length + ' ZIP)'} variant="primary" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => saveUrl(zipUrl, 'converted-jpegs.zip')} />}
         </HStack>
         {busy && <Text color="secondary">Converting to JPEG…</Text>}

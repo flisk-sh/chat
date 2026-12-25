@@ -60,8 +60,12 @@ html[data-scheme=earth] [role=menu],html[data-scheme=earth] [role=listbox]{backg
 /* Some phone browsers give the message box their own dark form colour, which showed as a darker strip behind "Describe the website or app to build…". The box is part of the composer, so it stays see-through. */
 .astryx-chat-composer-input,.astryx-chat-composer-input [contenteditable],.astryx-chat-composer-input textarea{background:transparent!important;background-color:transparent!important;-webkit-appearance:none;appearance:none;box-shadow:none!important}
 @media (pointer:coarse){.earth-content button,.astryx-app-shell-header button,.astryx-app-shell-header a{min-height:44px;min-width:44px}}
+/* The limit card. Its links look like buttons (GitHub, Discord): 44px as well, and no page shadow behind the dark words on white. A long label (German at 320px) breaks into two lines: it made the card wider than the screen. */
+.turn-ai [role=alert]{text-shadow:none!important}
 /* #582: the composer's + and send, the scroll-to-bottom button, the top-bar buttons and the example chips were 28 to 32px on a phone. A fixed height from the UI kit beat min-height, so these set height and width too. */
 @media (pointer:coarse),(max-width:600px){.astryx-chat-composer button,.astryx-chat-layout button[aria-label],.astryx-app-shell-header button,.start .chips button{min-height:44px!important;min-width:44px!important}.astryx-chat-composer.one-row button:not(dialog *,[popover] *){height:44px!important;width:auto}
+@media (pointer:coarse),(max-width:600px){.turn-ai [role=alert] :is(a,button){min-height:44px;height:auto!important;max-width:100%}.turn-ai [role=alert] :is(a,button) *{white-space:normal!important;text-align:start}}
+@media (pointer:coarse),(max-width:600px){.earth-talk button:not(.earth-orb){min-height:44px}}
 /* The + menu opens inside the box, as a sheet (a dialog) on a phone and as a popover on a tablet: its cards and rows are as high as their words (docs/adr/0018). */}
 /* The + sheet is inside the + button. A phone has no mouse, but a phone preview on a computer has one, and there the tip of + lay over
    the rows of the sheet. */
@@ -150,7 +154,7 @@ html[data-scheme=earth] .dsky { color: inherit; opacity: .75; }
 .wg .dsky svg { width: 30px; height: 30px; flex: none; }
 .dlist { margin: 0 0 8px; padding-left: 20px; }
 .dlist li { margin: 6px 0; }
-.dlist li span { opacity: .7; font-size: 13px; margin-left: 6px; }
+.dlist li span { opacity: .7; font-size: 13px; margin-inline-start: 6px; }
 .dlist li em { display: block; font-style: normal; font-size: 12px; opacity: .7; }
 .gpitch { font-style: italic; }
 .gplaces { margin: 0; padding-left: 18px; }
@@ -159,6 +163,8 @@ html[data-scheme=earth] .dsky { color: inherit; opacity: .75; }
 .gto { color: #888; font-size: 12px; }
 .gbody { white-space: pre-wrap; margin: 4px 0 8px; }
 .gacts { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Links in a card were 17 to 28px high under a finger, beside a 44px Copy. */
+@media (pointer:coarse){.wg a{display:inline-flex;align-items:center;min-height:44px}}
 .wctop { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .wctop span { font-size: 12px; }
 .wrow { display: flex; gap: 8px; }
@@ -171,6 +177,10 @@ html[data-scheme=earth] .dsky { color: inherit; opacity: .75; }
 .wrst { color: #1FA463; font-weight: 600; }
 .wrst.bad { color: #E5484D; }
 .wrout { margin: 6px 0 0; padding: 10px; border-radius: 8px; background: var(--color-background-secondary, #8881); overflow: auto; max-height: 260px; font-size: 12px; }
+/* A finger needs 44px, and the long label of the browser model wraps instead of leaving the phone's screen. */
+@media (pointer:coarse),(max-width:600px){.wchips button,.wrmeta button{min-height:44px;min-width:44px}}
+@media (pointer:coarse),(max-width:600px){.banswer button{max-width:100%;height:auto!important;min-height:44px!important}.banswer button *{white-space:normal!important;overflow-wrap:anywhere;text-align:start}}
+.wcard{box-sizing:border-box;max-width:min(640px,100%)}
 
 /* Read by screen readers, not shown (#353). */
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -302,9 +312,11 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 /* The page preview panel (#438): a column beside the chat on wide screens, the whole screen on phones. */
 .chat-split{display:flex;height:100%;min-height:0}
 .page-panel{display:flex;flex-direction:column;width:min(48%,640px);min-width:360px;flex-shrink:0;border-inline-start:1px solid var(--color-border,#8884);background:var(--color-background-surface,#262626);min-height:0}
-.page-panel-bar{padding:var(--spacing-2) var(--spacing-3);border-block-end:1px solid var(--color-border,#8884)}
+.page-panel-bar{justify-content:space-between;padding:var(--spacing-2) var(--spacing-3);border-block-end:1px solid var(--color-border,#8884)}
+@media (pointer:coarse){.page-panel-bar button,.page-panel-bar a{min-height:44px;min-width:44px}}
 .page-panel-frame{flex:1;width:100%;border:0;background:#fff;min-height:0}
 @media (max-width:767px){.page-panel{position:fixed;inset:0;top:calc(var(--vv-top,0px) + var(--fbar,0px));z-index:60;width:100%;min-width:0}}
+@media (pointer:coarse),(max-width:600px){.page-panel-bar button,.page-panel-bar a{min-height:44px;min-width:44px}}
 
 /* The AI in use stands between + and send (156px with the edges): a long name is shortened, it never lies over them. */
 .one-row .model-chip{display:flex;min-width:0;max-width:min(calc(100vw - 156px),320px)}
@@ -318,7 +330,8 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 .settings-gl{padding:0 var(--spacing-2)}
 .settings-pane{display:flex;flex-direction:column;gap:var(--spacing-4);overflow-y:auto;min-width:0;padding:0 2px 8px 0}
 @media (max-width:760px){.settings-body{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.settings-nav{flex-direction:row;overflow-x:auto;gap:var(--spacing-2)}.settings-nav>div{flex-direction:row}.settings-gl{display:none}}
-@media (pointer:coarse){.settings-head button{min-width:44px;min-height:44px}.settings-nav>div>:not(.settings-gl){min-height:44px}}
+@media (pointer:coarse){.settings-head button{min-width:44px;min-height:44px}.settings-nav>div>:not(.settings-gl){min-height:44px}.srow-ctl a,.settings-pane button,.settings-connectors a,.settings-connectors .astryx-text-input{min-width:44px;min-height:44px}.srow-ctl input[role=switch]{height:44px}}
+@media (pointer:coarse){.settings-reviews .astryx-button{max-width:100%;height:auto}.settings-reviews .astryx-button,.settings-reviews .astryx-button *{white-space:normal}.settings-reviews .astryx-button,.settings-reviews .astryx-selector,.settings-reviews .astryx-text-input,.settings-reviews [role=option]{min-height:44px}.settings-reviews .astryx-selector>button{min-height:42px}}
 .srow{display:flex;align-items:center;gap:var(--spacing-2);flex-wrap:wrap}.srow-text{flex:1 1 240px;min-width:0}.srow-ctl{flex:0 0 auto;padding-inline-end:var(--spacing-3);padding-block:var(--spacing-1)}
 @media (max-width:760px){.srow-ctl{flex:1 1 100%;padding:0 var(--spacing-3) var(--spacing-3)}.srow-ctl>*{max-width:100%}}
 
@@ -368,8 +381,17 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 .cmdk-empty { padding: var(--spacing-3); }
 .plug-row { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 8px; background: transparent; color: inherit; border: 0; border-radius: var(--radius); }
 .plug-row:not(:disabled):hover, .plug-row:focus-visible { background: var(--color-background-secondary, #8882); }
+/* The shop question card and the store dialog: 44px under a finger. */
+@media (pointer:coarse){.shop-ask a,.shop-ask button,.shop-store a,.shop-store button{min-height:44px;min-width:44px}}
 /* A touch screen has no Escape key and a tap outside does not close this dialog, so its Close button, tabs and Connect buttons are 44px. */
 @media (pointer:coarse){.plugins-dialog button,.plugins-dialog a{min-height:44px;min-width:44px}}
+/* Sign a PDF: the same, and its text and page fields too. */
+@media (pointer:coarse){.sign-pdf-dialog button,.sign-pdf-dialog input,.sign-pdf-dialog .astryx-text-input{min-height:44px;min-width:44px}}
+/* The HEIC converter is the same on a phone: 44px buttons, and quality names that fit without being cut. */
+@media (pointer:coarse){.heic-dialog button{min-height:44px;min-width:44px}}
+@media (max-width:480px){.heic-dialog .astryx-segmented-control-item{padding-inline:4px!important}}
+/* The favicon dialog too: a phone closes it only with its Close button. */
+@media (pointer:coarse){.favicons-dialog button{min-height:44px;min-width:44px}}
 .plug-line { display: flex; align-items: center; gap: 8px; }
 .plug-line > .plug-row { flex: 1; min-width: 0; }
 /* A phone: Connect and Disconnect stand under the words. Beside them they left 45px, and "Linear" was broken in two. */
@@ -468,6 +490,8 @@ html .astryx-chat-composer.astryx-chat-composer.one-row [contenteditable]{max-he
 div:has(> .ans-wrap .ui-answer){width:100%}
 /* The card that recommends Flisk Code (docs/adr/0023). */
 .flisk-code-card{width:100%;min-width:0}
+/* The card of a live link: Open and Download are links, so the 44px rule for buttons missed them. */
+@media (pointer:coarse),(max-width:600px){.live-card a[href]{min-height:44px}}
 @media (pointer:coarse){.flisk-code-card a,.flisk-code-card button{min-height:44px}}
 .flisk-code-cmd{margin:0;padding:var(--spacing-3);border-radius:var(--radius);background:color-mix(in srgb,currentColor 8%,transparent);font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;text-align:left}
 .flisk-code-text summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
@@ -481,6 +505,14 @@ div:has(> .ans-wrap .ui-answer){width:100%}
    light computer), and then the ring is dark on dark. Name it again here, so it takes the accent of the page. */
 [data-astryx-theme][data-astryx-theme]{--focus-outline-color:var(--color-accent)}
 h1,h2,h3,h4,h5,h6{letter-spacing:-.016em}
+/* With files attached the answer choices keep one line: the files wrap beside them, and on a phone get their own row above them. */
+.one-row > div:has(.file-chip){grid-template-columns:minmax(200px,1fr) 0 minmax(0,max-content) auto}
+@media (max-width:600px){
+.one-row > div:has(.file-chip){grid-template-columns:auto minmax(0,1fr) minmax(0,max-content) auto}
+.one-row > div:has(.file-chip) > div:first-child{grid-column:1/-1;justify-content:flex-start}
+.one-row > div:has(.file-chip) > div:last-child > div{grid-row:3}
+.notice button{min-height:44px}
+}
 /* Dictating on a phone: + and "Stop and write what I said" get their own row, so Send and the answer choices stay inside the box. A long label takes two lines. */
 @media (max-width:600px){
 .one-row > div:has(.dictate-stop) > div:first-child{grid-column:1/-1;justify-content:flex-start}
@@ -489,3 +521,9 @@ h1,h2,h3,h4,h5,h6{letter-spacing:-.016em}
 .dictate-stop button,.dictate-stop button *{white-space:normal!important;line-height:1.2!important;text-align:start}
 .dictate-stop button{padding-block:2px!important}
 }
+/* The buttons under an answer that carry a title (sources, found chats) wrap a long one instead of running off a phone, and are 44px under a finger. */
+.ans-links{max-width:100%;min-width:0}
+.ans-links .astryx-button{height:auto!important;min-height:var(--size-element-md);padding-block:3px;max-width:100%}
+.ans-links .astryx-button[data-size=sm]{min-height:var(--size-element-sm)}
+.ans-links .astryx-button span{white-space:normal;overflow-wrap:anywhere;text-align:start}
+@media (pointer:coarse){.ans-links .astryx-button.astryx-button{min-height:44px}}

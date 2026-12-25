@@ -85,3 +85,21 @@ test('files too big for the storage of the tab never cost the typed text', () =>
   expect(takeFromLang(store)).toEqual({chat: 'c1', text: 'hello', files: []});
   expect(takeFromLang(store)).toBe(null);
 });
+
+test.skipIf(skip).each(['de', 'ar', 'uk'])('words typed into the message box are never translated: /%s/', async (code) => {
+  const browser = await chromium.launch({executablePath});
+  try {
+    const page = await open(browser, `/${code}/`, {width: 1280, height: 800});
+    const box = page.locator('[contenteditable=true]');
+    // Each of these words is also a label on the page, so the translator knows it.
+    const typed = 'Copy Send Build this house from the file';
+    await box.click();
+    for (const word of typed.split(' ')) {
+      await page.keyboard.type(`${word} `, {delay: 30});
+      await page.waitForTimeout(60);
+    }
+    expect((await box.innerText()).trim()).toBe(typed);
+    // The page itself is still translated.
+    expect(await page.locator('h1.greet').innerText()).not.toBe('Describe a website or app. Get a live link.');
+  } finally { await browser.close(); }
+}, 30000);

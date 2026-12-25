@@ -90,6 +90,7 @@ import {
   CloudIcon, ChartBarIcon, ServerStackIcon, LinkIcon, SpeakerWaveIcon, Cog6ToothIcon, MagnifyingGlassIcon, SunIcon, KeyIcon, TrashIcon,
 } from '@heroicons/react/24/outline';
 
+const WAIT_NOTE = 'Wait for the answer or press Stop first. Your message is still in the box.';
 // Typing / in the box lists the three ways to answer; picking one writes /fast, /ask or /long, which readSlash already understands.
 const SLASH = [{character: '/', menuLabel: 'Answer modes', emptySearchText: 'No such command', searchSource: createStaticSource([
   {id: 'fast', label: 'fast', description: 'Quick answer'}, {id: 'ask', label: 'ask', description: 'Ask me first'}, {id: 'long', label: 'long', description: 'Take your time'}], {keywords: (i) => [i.description]}),
@@ -130,10 +131,12 @@ function readFile(f) {
 async function savePicture(src) {
   const give = (b, ext) => { const u = URL.createObjectURL(b); const a = document.createElement('a'); a.href = u; a.download = 'flisk-picture.' + ext; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 1000); };
   try {
-    const b = await (await fetch(src)).blob();
+    const got = await fetch(src);
+    if (!got.ok) throw new Error('no picture');  // an error page is not a picture to save
+    const b = await got.blob();
     if (b.type.indexOf('svg') < 0) { give(b, (b.type.split('/')[1] || 'jpg').replace('jpeg', 'jpg')); return; }
     const u = URL.createObjectURL(b); const im = new Image();
-    im.onload = () => { const c = document.createElement('canvas'); c.width = c.height = 1024; c.getContext('2d').drawImage(im, 0, 0, 1024, 1024); URL.revokeObjectURL(u); c.toBlob((p) => (p ? give(p, 'png') : give(b, 'svg')), 'image/png'); };
+    im.onload = () => { const c = document.createElement('canvas'); const w = im.width || 1, h = im.height || 1, k = 1024 / Math.max(w, h); c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h * k)); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob((p) => (p ? give(p, 'png') : give(b, 'svg')), 'image/png'); };
     im.onerror = () => give(b, 'svg'); im.src = u;
   } catch (e) { window.open(src, '_blank', 'noopener'); }
 }
@@ -141,6 +144,14 @@ async function savePicture(src) {
 const INTERRUPTED_CHAT = 'chat_interrupted_v1';
 
 const copy = (u) => navigator.clipboard && navigator.clipboard.writeText(u).catch(() => {});
+
+// Says that the link was copied, or that it was not: the button itself does not change.
+function CopyLink({url}) {
+  const toast = useToast();
+  const done = () => toast({body: 'Copied', autoHideDuration: 2000, uniqueID: 'copied'});
+  const bad = () => toast({body: 'Could not copy. Select the text and press Ctrl or ⌘ + C.', type: 'error'});
+  return <Button label="Copy link" variant="secondary" onClick={() => { if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, bad); else bad(); }} />;
+}
 
 // The line under the running turn, redrawn every second so the seconds keep moving while nothing else does (#670).
 function LiveStatus({t}) {
@@ -162,16 +173,19 @@ function KeepPage({id}) {
   const [kept, setKept] = useState(() => keptPage(id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Keep and Stop are two buttons: the pressed one leaves the page, so a keyboard goes on from the other one, not from the top.
+  const row = useRef(null), refocus = useRef(false);
+  useEffect(() => { if (refocus.current) { refocus.current = false; row.current?.querySelector('button')?.focus(); } }, [kept]);
   const press = async (on) => {
     setBusy(true); setError('');
     const r = await keepPage(id, on);
     setBusy(false);
-    if (r.ok) setKept(r.kept ? {until: r.until} : null); else setError(r.error);
+    if (r.ok) { refocus.current = !!row.current?.contains(document.activeElement); setKept(r.kept ? {until: r.until} : null); } else setError(r.error);
   };
   const date = kept && kept.until ? new Date(kept.until).toLocaleDateString(document.documentElement.lang || undefined, {day: 'numeric', month: 'long', year: 'numeric'}) : '';
   return (
     <VStack gap={1}>
-      <HStack gap={2} wrap="wrap" align="center" role="status">
+      <HStack ref={row} gap={2} wrap="wrap" align="center" role="status">
         {kept
           ? <><Text weight="semibold">{date ? 'Yours. This link stays up until' : 'Yours. This link stays up.'}</Text>{date && <Text weight="semibold">{date}</Text>}</>
           : <Text>This link works for 7 days.</Text>}
@@ -203,15 +217,15 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
         : <Markdown density="compact">{keepLines(ui.streaming ? stripUi(text) : text)}</Markdown>}</ChatMessageBubble></AnswerActions>}
       {t.pending && <PendingCard pending={t.pending} />}
       {t.historyResults && t.historyResults.length > 0 && onOpenChat && (
-        <HStack gap={2} wrap="wrap">
+        <HStack gap={2} wrap="wrap" className="ans-links">
           {t.historyResults.slice(0, 6).map((r) => (
             <Button key={r.id} label={'Open: ' + (r.title || 'Untitled')} variant="secondary" size="sm" onClick={() => onOpenChat(r.chat)} />
           ))}
         </HStack>
       )}
-      {pics.length > 0 && <HStack gap={2} wrap="wrap">{pics.map((src, i) => <Button key={src} label={pics.length > 1 ? 'Save picture ' + (i + 1) : 'Save picture'} variant="secondary" size="sm" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => savePicture(src)} />)}</HStack>}
+      {pics.length > 0 && <HStack gap={2} wrap="wrap" className="ans-links">{pics.map((src, i) => <Button key={src} label={pics.length > 1 ? 'Save picture ' + (i + 1) : 'Save picture'} variant="secondary" size="sm" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => savePicture(src)} />)}</HStack>}
       {t.shopAsk && (
-        <Card><VStack gap={2}>
+        <Card className="shop-ask"><VStack gap={2}>
           <Text weight="semibold">{t.shopAsk.name}</Text>
           <HStack gap={2} wrap="wrap">
             {owner
@@ -227,14 +241,14 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
         const page = typeof location !== 'undefined' && (() => { try { const x = new URL(u, location.origin); return x.origin === location.origin && x.pathname.startsWith('/s/'); } catch { return false; } })();
         const shop = onShopStore && typeof location !== 'undefined' ? shopLinkOf(u, location.origin) : '';
         return (
-          <Card key={u}><VStack gap={2}>
+          <Card key={u} className="live-card"><VStack gap={2}>
             <HStack gap={2} align="center"><Badge label={t.linkError ? 'Script error' : shop ? 'Shop' : 'Live'} variant={t.linkError ? 'error' : shop ? 'neutral' : 'success'} /><Text type="supporting" color="secondary">{shop ? (t.shopMade === 'thor' ? 'Saved with your Thor store ids. Products and prices come from Thor if the store is public. A protected store shows the preview; a wrong id shows an error instead of products.' : 'Sample products until a public Thor store is connected. Connecting works on your own shops only.') : page ? 'Real link' : t.kept && t.kept.days ? 'Kept ' + t.kept.days + ' days' : 'Real link'}</Text></HStack>
             <Text weight="semibold" style={{wordBreak: 'break-all'}}>{u}</Text>
             {page && pageIdOf(u) && <KeepPage key={u} id={pageIdOf(u)} />}
             <HStack gap={2} wrap="wrap">
               {page && onPreview && <Button label={openUrl === u ? 'Preview open' : 'Preview'} variant="primary" onClick={() => onPreview(u)} />}
               <Tip text="Open the real thing in a new tab."><Button label="Open" variant="primary" href={u} target="_blank" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} /></Tip>
-              <Button label="Copy link" variant="secondary" onClick={() => copy(u)} />
+              <CopyLink url={u} />
               {shop && <Tip text="Show products from a Thor store, if its project allows anonymous access."><Button label="Connect a store" variant="secondary" onClick={() => onShopStore(shop)} /></Tip>}
               {page && <Button label="Download" variant="secondary" href={u} download="index.html" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} />}
             </HStack>
@@ -246,12 +260,12 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
       {t.browser && <BrowserAnswer info={t.browser} />}
       {t.video && <VStack gap={2}>
         <video src={t.video} controls playsInline preload="metadata" style={{maxWidth: '100%', borderRadius: 12}} />
-        <HStack gap={2} wrap="wrap">
+        <HStack gap={2} wrap="wrap" className="ans-links">
           <Button label="Download mp4" variant="primary" href={t.video} download="flisk-video.mp4" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} />
-          <Button label="Copy link" variant="secondary" onClick={() => copy(t.video)} />
+          <CopyLink url={t.video} />
         </HStack>
       </VStack>}
-      {t.sources.length > 0 && <HStack gap={2} wrap="wrap">{t.sources.slice(0, 8).map((s, i) => <Button key={s.url} label={'[' + (i + 1) + '] ' + s.title} size="sm" variant="secondary" href={s.url} target="_blank" />)}</HStack>}
+      {t.sources.length > 0 && <HStack gap={2} wrap="wrap" className="ans-links">{t.sources.slice(0, 8).map((s, i) => <Button key={s.url} label={'[' + (i + 1) + '] ' + s.title} size="sm" variant="secondary" href={s.url} target="_blank" />)}</HStack>}
       {t.interrupted && <Card role="status"><VStack gap={2}>
         <Text>The answer was interrupted.</Text>
         <Button label="Try again" variant="secondary" size="sm" onClick={() => onAgain()} />
@@ -282,10 +296,10 @@ const HERO_SIGNIN = '/auth/start?utm_source=chat&utm_medium=cta&utm_campaign=fre
 const limitInfo = (body, task, files = []) => ({error: body?.error, limit: body?.limit, resetsIn: body?.resetsIn, task, files});
 
 // The task waits in this tab while the visitor signs in with GitHub; back home it runs once, signed in (#689).
-// Plain text we read back into the composer: control characters are dropped first, so only text lands in storage.
+// Plain text we read back into the composer: control characters are dropped first (not line breaks and tabs), so only text lands in storage.
 export function keepPending(task, files = [], store = globalThis.sessionStorage) {
   if (!task) return;
-  try { store.setItem('chat_pending', String(task).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 8000)); if (files.length) store.setItem('chat_pending_files', JSON.stringify(files)); } catch (e) { /* storage blocked or files too big */ }
+  try { store.setItem('chat_pending', String(task).replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, '').slice(0, 8000)); if (files.length) store.setItem('chat_pending_files', JSON.stringify(files)); } catch (e) { /* storage blocked or files too big */ }
 }
 
 function LimitCard({info, task, onPick}) {
@@ -413,7 +427,7 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings, onLang}) {
     <HStack gap={1}>
       <Tip passThrough keys={KEYS.explain} text="Explain mode: tap anything to read what it does, without running it. Needed on phones, which have no hover."><Button label={explain ? 'Leave explain mode' : 'Explain'} variant={explain ? 'primary' : 'ghost'} size="sm" isIconOnly={!explain} icon={<Icon icon={QuestionMarkCircleIcon} size="sm" />} onClick={onExplain} /></Tip>
       <Tip title="Look of the page" keys={KEYS.look} text="Look: tap to switch between Earth, light, dark and the same as your phone."><Button label={'Look of the page: ' + scheme} variant="ghost" size="sm" isIconOnly icon={<Icon icon={SunIcon} size="sm" />} onClick={onLook} /></Tip>
-      <Tip title="Settings and usage" scene="model" keys={KEYS.settings} text="See how many free tasks you have left today, and choose the AI or add your own keys."><Button label="Settings and usage" variant="ghost" size="sm" isIconOnly icon={<Icon icon={Cog6ToothIcon} size="sm" />} onClick={onSettings} /></Tip>
+      <Tip title="Settings and usage" scene="model" keys={KEYS.settings} text="See how many free tasks you have left today, and choose the AI or add your own keys."><Button data-settings="" label="Settings and usage" variant="ghost" size="sm" isIconOnly icon={<Icon icon={Cog6ToothIcon} size="sm" />} onClick={onSettings} /></Tip>
       <LangPill onLeave={onLang} />
       {BOOT.login ? <Tip text="Free tasks run on the free AI. The count resets every day."><span hidden={guest}><Badge label={userLabel()} /></span></Tip> : <Button label="Start free with GitHub" size="sm" variant="primary" href={HERO_SIGNIN} />}
       {BOOT.anon && <Tip text="No card. Sign in with GitHub to keep your chats and get more free tasks."><Button label="Start free with GitHub" size="sm" variant="primary" className="next-cta" data-next-cta="" href={HERO_SIGNIN} /></Tip>}
@@ -772,7 +786,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [setSec, setSetSec] = useState(() => { const q = new URLSearchParams(location.search), h = location.hash.slice(1); return location.pathname === '/reviews' && !q.get('ok') && !h ? 'github' : q.get('ok') ? 'ai' : settingsSection(h === 'account' ? 'profile' : h || q.get('section')); });
   const openSettings = (sec) => { if (sec) setSetSec(sec); setSetOpen(true); };
   // On a phone the More sheet that opened Settings is gone by now, so focus would fall to the page: give it to the More button.
-  const closeSettings = () => { setSetOpen(false); setTimeout(() => { if (document.activeElement === document.body) document.querySelector('.chat-head-end > button:last-of-type')?.focus({preventScroll: true}); }, 0); if (/^\/(settings|reviews)$/.test(location.pathname)) { try { history.replaceState(null, '', '/'); } catch (_) {} } };
+  // The same when the AI dialog was opened from Settings; a wide window has the Settings button instead of More.
+  const focusHeader = () => { const at = document.activeElement; if (at === document.body || at?.id === 'root') document.querySelector('.chat-head-end > button:last-of-type, .chat-head [data-settings]')?.focus({preventScroll: true}); };
+  const closeSettings = () => { setSetOpen(false); setTimeout(focusHeader, 0); if (/^\/(settings|reviews)$/.test(location.pathname)) { try { history.replaceState(null, '', '/'); } catch (_) {} } };
   // The settings dialog (outside React) asks for the AI picker with this event.
   useEffect(() => { const open = () => setMdlOpen(true); window.addEventListener('flisk:model', open); return () => window.removeEventListener('flisk:model', open); }, []);
   const [pcOpen, setPcOpen] = useState(false);
@@ -794,7 +810,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const currentFiles = useRef([]);
   const attachmentQueue = useRef(Promise.resolve());
   const [reading, setReading] = useState(0); // picks still being read or made smaller
-  const [heldSend, setHeldSend] = useState(null); // {chat, had}: a message sent while its files were still being read
+  const [heldSend, setHeldSend] = useState(null); // {chat, had, way}: a message sent, or a homework choice pressed, while its files were still being read
   const setFiles = (next) => {
     currentFiles.current = next;
     updateFiles(next);
@@ -995,6 +1011,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const shopAnswer = async (turn, spec, how) => {
     const chat = chatIdRef.current;
     if (how === 'connect') { setShopMake({turn, spec, chat}); return; }
+    setNotice(''); // an earlier "could not be made" must not stay above the shop that is made now
     setShopBusy(true);
     const r = await createShop(spec, null);
     setShopBusy(false);
@@ -1218,6 +1235,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const keptPhotos = lastTurn?.homework && lastTurn.uid !== droppedPhotos ? lastTurn.homework : null;
   const startHomework = (way, words) => {
     if (busy) { setNotice(BUSY_NOTE); return; }
+    // A press while more photos are being made smaller waits for them, as Send does: it used to go without them.
+    if (reading) { setHeldSend({chat: chatIdRef.current, had: files.length, way}); return; }
     const fs = files; setValue(''); setFiles([]);
     run(words || wayWords(way), {files: fs, homework: {way, files: fs}}).catch(() => {});
   };
@@ -1278,7 +1297,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (!heldSend || reading) return;
     setHeldSend(null);
     // Nothing was attached (the notice says why) or the person went on: the words stay in the box.
-    if (heldSend.chat !== chatIdRef.current || files.length <= heldSend.had || busy || !value.trim()) return;
+    if (heldSend.chat !== chatIdRef.current || files.length <= heldSend.had || busy) return;
+    if (heldSend.way) { startHomework(heldSend.way, value.trim()); return; }
+    if (!value.trim()) return;
     setValue('');
     void submit(value);
   }, [heldSend, reading]);
@@ -1355,9 +1376,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (moved?.files.length) setFiles(moved.files);
   }, []);
 
-  // Back from OpenRouter login: the key is saved, so run the task the visitor had typed.
+  // Back from OpenRouter login: put the task the visitor had typed back in the box, also when the login failed.
   useEffect(() => {
-    orFinishLogin().then((r) => { if (!r) return; if (r.error) setNotice('OpenRouter login failed: ' + r.error); else { setNotice(r.saved ? 'OpenRouter connected. Your key is saved in this browser.' : 'OpenRouter connected for this tab only (browser storage is blocked). It works until you reload.'); if (r.task) setValue(r.task); } }, () => {});
+    orFinishLogin().then((r) => { if (!r) return; if (r.error) setNotice('OpenRouter login failed: ' + r.error); else { setNotice(r.saved ? 'OpenRouter connected. Your key is saved in this browser.' : 'OpenRouter connected for this tab only (browser storage is blocked). It works until you reload.'); } if (r.task) setValue(r.task); }, () => {});
     let p = '', pf = [];
     try {
       p = sessionStorage.getItem('chat_pending') || '';
@@ -1450,6 +1471,10 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     {keys: KEYS.stop, allowInInputs: true, isDisabled: !busy, onPress: () => ctl.current && ctl.current.abort()},
   ]);
 
+  // One function for the life of the page: a new one on each keystroke would start the notice's 8 seconds again.
+  const closeNotice = useCallback(() => { readerRef.current?.stop(); setNotice(''); }, []);
+  // "Wait for the answer" is over when the answer is.
+  useEffect(() => { if (!busy) setNotice((n) => (n === WAIT_NOTE || n === BUSY_NOTE ? '' : n)); }, [busy]);
   useEffect(() => {
     if (!notice || busy) return;
     const onKey = (e) => {
@@ -1530,7 +1555,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       }}>
     {fileDrag && <div className="file-drop-preview" aria-hidden="true">Drop files to attach</div>}
     {explain && <div className="caption explain-note" role="status">{caption || 'Explain mode: tap any dashed control to read what it does. Nothing will run.'}</div>}
-    {notice && <Notice key={notice} onClose={() => { readerRef.current?.stop(); setNotice(''); }}>{notice}</Notice>}
+    {notice && <Notice key={notice} onClose={closeNotice}>{notice}</Notice>}
     {voiceNote && <div className="caption voice-note" role="status">Tap anywhere to start talking</div>}
     <div className="sr-only" aria-live="polite" aria-atomic="true" data-testid="turn-status">{asking ? 'A few quick questions: ' + asking.task : liveText(turns, busy)}</div>
     {(turns.length > 0 || asking) && <h1 className="sr-only">{'Flisk Chat: ' + String((turns[0] || asking).task || 'files').slice(0, 80)}</h1>  /* the greeting h1 is gone once a chat has turns (#357) */}
@@ -1566,7 +1591,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
             placeholder={PLACEHOLDER[answer] || 'Ask or build…'} {...(BOOT.embed && hints.length ? {placeholder: hints[hintAt % hints.length]} : {})}
             input={<ChatComposerInput handleRef={composerInput} triggers={SLASH} enterKeyHint={touch ? 'enter' : 'send'} onKeyDown={(e) => {
               if (touch && e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); document.execCommand('insertLineBreak'); }
-              else if (holdEnter(e, {busy, value})) { e.preventDefault(); setNotice('Wait for the answer or press Stop first. Your message is still in the box.'); }
+              else if (holdEnter(e, {busy, value})) { e.preventDefault(); setNotice(WAIT_NOTE); }
             }} />}
             headerActions={
               <HStack gap={1} wrap="wrap" align="center">
@@ -1648,7 +1673,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       <ShopStoreDialog key={shopStore} open={!!shopStore} shop={shopStore} onClose={() => setShopStore('')} />
       <HeicDialog open={heicOpen} onClose={() => { setHeicOpen(false); setHeicFiles([]); }} initialFiles={heicFiles} />
       <FaviconsDialog open={iconsOpen} onClose={() => { setIconsOpen(false); setIconsFile(null); }} initialFile={iconsFile} />
-      <ModelDialog open={mdlOpen} onClose={() => setMdlOpen(false)} models={BOOT.models || []} value={sel} onUse={setSel} />
+      <ModelDialog open={mdlOpen} onClose={() => { setMdlOpen(false); document.addEventListener('close', focusHeader, {capture: true, once: true}); }} models={BOOT.models || []} value={sel} onUse={setSel} />
       <Oracle open={talk && !sel.runner} onClose={() => setTalk(false)} aiBlock={aiBlock}
         onBuild={(t) => { run(t).catch(() => {}); }}
         onKeep={(ts) => {

@@ -189,7 +189,7 @@ test('videos, pictures and published pages can be downloaded, as on /classic (#3
   expect(page).toContain("dl.download='index.html'");
   expect(page).toContain("x.download='flisk-picture.'+ext");
   expect(app).toContain('<Button label="Download mp4" variant="primary" href={t.video} download="flisk-video.mp4"');
-  expect(app).toContain('<Button label="Copy link" variant="secondary" onClick={() => copy(t.video)} />');
+  expect(app).toContain('<CopyLink url={t.video} />');
   expect(app).toContain('{page && <Button label="Download" variant="secondary" href={u} download="index.html"');
   expect(app).toContain('label="Keep this page"');
   expect(app).toContain("a.download = 'flisk-picture.' + ext;");

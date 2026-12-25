@@ -6,11 +6,11 @@ import {Button} from '@astryxdesign/core/Button';
 import {Icon} from '@astryxdesign/core/Icon';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
-import {ArrowDownTrayIcon, DocumentTextIcon, PencilSquareIcon, PhotoIcon, TrashIcon} from '@heroicons/react/24/outline';
+import {ArrowDownTrayIcon, DocumentTextIcon, PencilSquareIcon, PhotoIcon, TrashIcon, XMarkIcon} from '@heroicons/react/24/outline';
 import {inspectPdf, readPdfBytes, signPdf, trimSignatureRgba} from './sign-pdf.js';
 
 const PAD_W = 640;
-const PAD_H = 200;
+const PAD_H = 240;
 const PRESETS = [
   {id: 'br', label: 'Bottom right', xPct: 0.76, yPct: 0.85},
   {id: 'bl', label: 'Bottom left', xPct: 0.24, yPct: 0.85},
@@ -26,6 +26,23 @@ function savePdf(bytes, name) {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+
+// The PDF's built-in Helvetica has no č, no Arabic and so on: such a note is drawn here and goes in as a picture.
+function labelPicture(text) {
+  const label = text.trim().slice(0, 80);
+  if (!/[^\x20-\x7e]/.test(label)) return null;
+  const c = document.createElement('canvas');
+  const font = '32px Helvetica, Arial, sans-serif';
+  c.getContext('2d').font = font;
+  c.width = Math.ceil(c.getContext('2d').measureText(label).width) + 4;
+  c.height = 44;
+  const ctx = c.getContext('2d');
+  ctx.font = font;
+  ctx.fillStyle = '#383d47';
+  ctx.textAlign = 'left';
+  ctx.fillText(label, 2, 32);
+  return {width: c.width, height: c.height, rgba: ctx.getImageData(0, 0, c.width, c.height).data};
 }
 
 export function SignPdfDialog({open, onClose, initialFile}) {
@@ -108,6 +125,19 @@ export function SignPdfDialog({open, onClose, initialFile}) {
     setSigned(null);
   }, [open, sigMode, typedName, inkColor]);
 
+  // A new colour also applies to what is already drawn.
+  const pickInk = (hex) => {
+    setInkColor(hex);
+    if (sigMode !== 'draw' || !hasStroke) return;
+    const ctx = canvasRef.current.getContext('2d');
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-in';
+    ctx.fillStyle = hex;
+    ctx.fillRect(0, 0, PAD_W, PAD_H);
+    ctx.restore();
+    setSigned(null);
+  };
+
   const pointOf = (e) => {
     const c = canvasRef.current;
     const r = c.getBoundingClientRect();
@@ -160,6 +190,7 @@ export function SignPdfDialog({open, onClose, initialFile}) {
       ctx.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h);
       setHasStroke(true);
       setSigned(null);
+      setErr('');
     };
     img.onerror = () => { URL.revokeObjectURL(url); setErr('Could not read that signature image.'); };
     img.src = url;
@@ -181,6 +212,7 @@ export function SignPdfDialog({open, onClose, initialFile}) {
         xPct: pos.xPct,
         yPct: pos.yPct,
         label: labelText,
+        labelImage: labelPicture(labelText),
       });
       const outName = pdfMeta.name.replace(/\.pdf$/i, '') + '-signed.pdf';
       setSigned({name: outName, bytes: outBytes});
@@ -194,15 +226,18 @@ export function SignPdfDialog({open, onClose, initialFile}) {
 
   const activePage = pdfMeta?.pages?.[Math.max(0, Math.min(pdfMeta.pageCount - 1, pageNum - 1))];
   const box = activePage?.cropBox || activePage?.mediaBox || [0, 0, 612, 792];
-  const aspect = Math.max(0.5, Math.min(2, (box[2] - box[0]) / Math.max(1, box[3] - box[1])));
+  const ratio = Math.max(1, box[2] - box[0]) / Math.max(1, box[3] - box[1]);
+  const aspect = Math.max(0.5, Math.min(2, activePage?.rotate % 180 ? 1 / ratio : ratio));
 
   return (
-    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={600} purpose="form">
-      <div style={{display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0, maxHeight: 'min(85dvh, 720px)', overflowY: 'auto'}}>
-        <VStack gap={1}>
-          <Heading level={3}>Sign a PDF</Heading>
-          <Text type="supporting" color="secondary">Add your signature and download the signed PDF. Your file never leaves this browser.</Text>
-        </VStack>
+    <Dialog isOpen={open} onOpenChange={(o) => !o && onClose()} width={600} purpose="form" aria-labelledby="sign-pdf-title">
+      <div className="sign-pdf-dialog" style={{display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0, maxHeight: 'min(85dvh, 720px)'}}>
+        <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8}}>
+          <Heading level={3} id="sign-pdf-title">Sign a PDF</Heading>
+          <Button label="Close" variant="ghost" size="sm" isIconOnly icon={<Icon icon={XMarkIcon} size="sm" />} onClick={onClose} />
+        </div>
+        <div style={{display: 'flex', flexDirection: 'column', gap: 12, flex: 1, minHeight: 0, overflowY: 'auto'}}>
+        <Text type="supporting" color="secondary">Add your signature and download the signed PDF. Your file never leaves this browser.</Text>
 
         <input ref={pdfIn} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) void loadPdf(f, f.name); e.target.value = ''; }} />
         <input ref={sigImgIn} type="file" accept="image/*" hidden onChange={(e) => { onUploadSig(e.target.files?.[0]); e.target.value = ''; }} />
@@ -237,17 +272,17 @@ export function SignPdfDialog({open, onClose, initialFile}) {
             onPointerMove={onPadMove}
             onPointerUp={onPadUp}
             onPointerCancel={onPadUp}
-            style={{width: '100%', height: 130, display: 'block', touchAction: 'none', cursor: sigMode === 'draw' ? 'crosshair' : 'default'}}
+            style={{width: '100%', height: 'auto', aspectRatio: `${PAD_W} / ${PAD_H}`, display: 'block', touchAction: 'none', cursor: sigMode === 'draw' ? 'crosshair' : 'default'}}
           />
         </div>
 
         <HStack gap={2} wrap="wrap" align="center" justify="space-between">
           <HStack gap={1} align="center">
             {[['#111827', 'Black'], ['#1e3a8a', 'Navy']].map(([hex, label]) => (
-              <Button key={hex} label={label} size="sm" variant={inkColor === hex ? 'primary' : 'secondary'} onClick={() => setInkColor(hex)} />
+              <Button key={hex} label={label} size="sm" variant={inkColor === hex ? 'primary' : 'secondary'} onClick={() => pickInk(hex)} />
             ))}
           </HStack>
-          <Button label="Clear" size="sm" variant="ghost" icon={<Icon icon={TrashIcon} size="sm" />} onClick={clearPad} />
+          <Button label="Clear" size="sm" variant="ghost" icon={<Icon icon={TrashIcon} size="sm" />} onClick={() => { clearPad(); setTypedName(''); }} />
         </HStack>
 
         <HStack gap={3} wrap="wrap" align="start">
@@ -302,8 +337,9 @@ export function SignPdfDialog({open, onClose, initialFile}) {
 
         <HStack gap={2} wrap="wrap" align="center">
           <Button label={busy ? 'Signing…' : 'Sign & download PDF'} variant="primary" icon={<Icon icon={PencilSquareIcon} size="sm" />} isDisabled={busy || !pdfMeta || !hasStroke} onClick={applySign} />
-          {signed && <Button label={'Download ' + signed.name} variant="secondary" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => savePdf(signed.bytes, signed.name)} />}
+          {signed && <Button label="Download" variant="secondary" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} onClick={() => savePdf(signed.bytes, signed.name)} />}
         </HStack>
+        </div>
       </div>
     </Dialog>
   );

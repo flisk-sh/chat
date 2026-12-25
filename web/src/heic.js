@@ -54,6 +54,17 @@ export function jpegName(name) {
   return (stripped || 'image') + '.jpg';
 }
 
+// Two photos can become the same .jpg (IMG_1.HEIC and IMG_1.PNG): number the later ones, or unpacking the ZIP loses one.
+export function uniqueNames(names) {
+  const used = new Set();
+  return names.map((name) => {
+    let out = name;
+    for (let n = 2; used.has(out.toLowerCase()); n++) out = name.replace(/(\.[^.]*)?$/, (ext) => ' (' + n + ')' + ext);
+    used.add(out.toLowerCase());
+    return out;
+  });
+}
+
 export function clampQuality(quality) {
   const q = Number(quality);
   if (!Number.isFinite(q)) return 0.92;
