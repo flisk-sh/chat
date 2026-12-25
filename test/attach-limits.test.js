@@ -62,10 +62,12 @@ test('no notice when everything fits', () => {
 });
 
 test('a refused file and a left-out file are both reported together', () => {
-  const picked = [f('big.bin', 6_000_000), f('ok.bin', 10), f('x.bin', 10), f('y.bin', 10)];
+  const picked = [f('big.bin', 6_000_000), f('ok.bin', 10), f('x.bin', 10), f('y.bin', 10), f('z.bin', 10)];
   const r = planAttach(seven, picked);
-  expect(attachNotice({kept: ['ok.bin', 'x.bin'], left: r.left, rejected: r.rejected}))
-    .toBe('big.bin is 6 MB. Files can total up to 5 MB. Attached ok.bin, x.bin. Left out y.bin (10 files at most).');
+  // The refused file takes no slot: all three free slots are filled before anything is left out.
+  expect(r.take.map((x) => x.name)).toEqual(['ok.bin', 'x.bin', 'y.bin']);
+  expect(attachNotice({kept: ['ok.bin', 'x.bin', 'y.bin'], left: r.left, rejected: r.rejected}))
+    .toBe('big.bin is 6 MB. Files can total up to 5 MB. Attached ok.bin, x.bin, y.bin. Left out z.bin (10 files at most).');
 });
 
 test('the classic page says the same things as the app', () => {

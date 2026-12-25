@@ -16,12 +16,14 @@ export function planAttach(have, picked) {
   let used = have.reduce((n, f) => n + (f.size || 0), 0);
   const take = [];
   const rejected = [];
-  for (const f of picked.slice(0, room)) {
-    if (f.size > MAX_TOTAL_BYTES) rejected.push(f.name + ' is ' + mb(f.size) + '. ' + LIMIT);
+  const left = [];
+  for (const f of picked) {
+    if (take.length >= room) left.push(f.name); // a file that was turned away takes no slot
+    else if (f.size > MAX_TOTAL_BYTES) rejected.push(f.name + ' is ' + mb(f.size) + '. ' + LIMIT);
     else if (used + f.size > MAX_TOTAL_BYTES) rejected.push(f.name + ' would make ' + mb(used + f.size) + ' in all. ' + LIMIT);
     else { take.push(f); used += f.size; }
   }
-  return {take, left: picked.slice(room).map((f) => f.name), rejected};
+  return {take, left, rejected};
 }
 
 // One message for the whole pick: what was turned away and why, then what was kept and what was left out.
