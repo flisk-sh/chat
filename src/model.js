@@ -442,6 +442,9 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overL
   if (!chosen.free) return withNameGuesses(oneModel, env, fetchImpl, chosen, trace);
   const wolf = oneModel(env, fetchImpl, chosen);
   const workers = workersAiModel(env, overLimit);
+  // At medium effort the free AI can spend its whole answer length (2048 tokens) on thinking and send no word. Asked again as it was,
+  // at temperature 0, it does the same, so it is asked at low effort, and stays there for the rest of this task.
+  let thoughtTooLong = false;
   return async (messages, o = {}) => {
     const tried = [];
     const lang = String(o.lang || '').slice(0, 2).toLowerCase();
@@ -465,7 +468,12 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overL
       trace({ kind: 'rerouted', why: why.slice(0, 300), expected: 'wolf', actual: model && model !== by ? `${by} (${model})` : by, detail: `answered by ${model || by} after ${tried.length} failed${lang ? ` · lang ${lang}` : ''}`, lang: lang || undefined });
     };
     if (now() >= wolfOutUntil) {
-      const r = await wolf(messages, { effort: o.effort, onDelta: o.onDelta });
+      let r = await wolf(messages, { effort: thoughtTooLong ? 'low' : o.effort, onDelta: o.onDelta });
+      if (r.kind === 'empty' && o.effort === 'medium' && !thoughtTooLong) {
+        thoughtTooLong = true;
+        tried.push(`wolf at medium effort: ${r.error}`);
+        r = await wolf(messages, { effort: 'low', onDelta: o.onDelta });
+      }
       if (!r.error) return { ...r, by: 'wolf' };
       tried.push(`wolf: ${r.error}`);
       if (outOfCalls(r)) return noCalls();
