@@ -766,7 +766,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [setOpen, setSetOpen] = useState(() => /^\/(settings|reviews)$/.test(location.pathname));
   const [setSec, setSetSec] = useState(() => { const q = new URLSearchParams(location.search), h = location.hash.slice(1); return location.pathname === '/reviews' && !q.get('ok') && !h ? 'github' : q.get('ok') ? 'ai' : settingsSection(h === 'account' ? 'profile' : h || q.get('section')); });
   const openSettings = (sec) => { if (sec) setSetSec(sec); setSetOpen(true); };
-  const closeSettings = () => { setSetOpen(false); if (/^\/(settings|reviews)$/.test(location.pathname)) { try { history.replaceState(null, '', '/'); } catch (_) {} } };
+  // On a phone the More sheet that opened Settings is gone by now, so focus would fall to the page: give it to the More button.
+  const closeSettings = () => { setSetOpen(false); setTimeout(() => { if (document.activeElement === document.body) document.querySelector('.chat-head-end > button:last-of-type')?.focus({preventScroll: true}); }, 0); if (/^\/(settings|reviews)$/.test(location.pathname)) { try { history.replaceState(null, '', '/'); } catch (_) {} } };
   // The settings dialog (outside React) asks for the AI picker with this event.
   useEffect(() => { const open = () => setMdlOpen(true); window.addEventListener('flisk:model', open); return () => window.removeEventListener('flisk:model', open); }, []);
   const [pcOpen, setPcOpen] = useState(false);
