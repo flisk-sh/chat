@@ -30,9 +30,9 @@ export function FliskCodeCard({why, turns, at, chatId, device = deviceOf(navigat
   // A program with no Linux version is no help on Linux: that person needs a Mac, like somebody on a phone.
   const on = device === 'linux' && why === 'program' ? 'phone' : device;
   const text = edited ?? handoffText(turns, at, (s) => window.__t?.(s) ?? s);
-  const copy = async () => {
-    countView('/flisk-code/copy');
-    try { await navigator.clipboard.writeText(text); setCopied(text); } catch {
+  const copy = async (what, page) => {
+    countView(page);
+    try { await navigator.clipboard.writeText(what); setCopied(what); } catch {
       setCopied(null);
       toast({body: 'Could not copy. Select the text and press Ctrl or ⌘ + C.', type: 'error'});
     }
@@ -44,17 +44,20 @@ export function FliskCodeCard({why, turns, at, chatId, device = deviceOf(navigat
         <Text weight="semibold">Do this in Flisk Code</Text>
       </HStack>
       <Text>{WHY[why]}</Text>
-      {on === 'mac' && <Text type="supporting" color="secondary">It is early software: you need a key for an AI, and one command in the terminal.</Text>}
+      {on === 'mac' && <>
+        <Text type="supporting" color="secondary">It is early software. Paste this line in Terminal, then sign in with your Flisk account.</Text>
+        <pre className="flisk-code-cmd" dir="ltr">{FLISK_CODE_MAC}</pre>
+      </>}
       {on === 'linux' && <>
-        <Text type="supporting" color="secondary">It is early software: you need Bun and a key for an AI.</Text>
+        <Text type="supporting" color="secondary">It is early software: you need Bun. Then sign in with your Flisk account.</Text>
         <pre className="flisk-code-cmd" dir="ltr">{FLISK_CODE_LINUX}</pre>
       </>}
       {on === 'phone' && <Text type="supporting" color="secondary">{why === 'program' ? 'Open code.flisk.si on a Mac and paste the task there.' : 'Open code.flisk.si on a Mac or a Linux computer and paste the task there.'}</Text>}
       {on === 'windows' && <Text type="supporting" color="secondary">There is no Flisk Code for Windows yet. Ask chat for a smaller first part.</Text>}
       <HStack gap={2} wrap="wrap">
-        {on === 'mac' && <Button label="Download for Mac" variant="primary" href={FLISK_CODE_MAC} onClick={() => countView('/flisk-code/download')} />}
+        {on === 'mac' && <Button label={copied === FLISK_CODE_MAC ? 'Copied' : 'Copy the install line'} variant="primary" onClick={() => copy(FLISK_CODE_MAC, '/flisk-code/download')} />}
         {on === 'mac' && <Button label="Open in Flisk Code" variant="secondary" href={openLink(text)} onClick={() => countView('/flisk-code/open')} />}
-        {on !== 'windows' && <Button label={copied === text ? 'Copied' : 'Copy the task'} variant={on === 'mac' ? 'secondary' : 'primary'} onClick={copy} />}
+        {on !== 'windows' && <Button label={copied === text ? 'Copied' : 'Copy the task'} variant={on === 'mac' ? 'secondary' : 'primary'} onClick={() => copy(text, '/flisk-code/copy')} />}
         {on !== 'windows' && <Button label="How to install" variant="ghost" href={FLISK_CODE_INSTALL} target="_blank" rel="noopener" />}
         <Button label="Close" variant="ghost" onClick={() => { close(chatId); setClosed(true); }} />
       </HStack>

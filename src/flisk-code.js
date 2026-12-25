@@ -1,7 +1,7 @@
 // When chat recommends Flisk Code, and the text that goes along (docs/adr/0023). Pure: the page and the tests both read it.
 export const FLISK_CODE_SITE = 'https://code.flisk.si';
 export const FLISK_CODE_INSTALL = FLISK_CODE_SITE + '/#install';
-export const FLISK_CODE_MAC = 'https://github.com/flisk-sh/code/releases/latest/download/Flisk-Code-macOS.zip';
+export const FLISK_CODE_MAC = 'curl -fsSL https://code.flisk.si/site/install.sh | sh';
 export const FLISK_CODE_LINUX = 'git clone https://github.com/flisk-sh/code ~/flisk-code\ncd ~/your-project && bun ~/flisk-code/bin/flisk-code.ts';
 // The longest message Flisk Code takes in its box (MESSAGE_LIMIT in flisk-sh/code).
 export const HANDOFF_MAX = 20000;
