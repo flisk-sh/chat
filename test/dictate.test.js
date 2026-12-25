@@ -96,6 +96,8 @@ it('a failed voice request says what to do, never "Failed to fetch" or a bare st
   ]) await withPage({ reply }, async (page) => {
     await dictate(page);
     await stop(page).click();
-    await page.getByText(said, { exact: true }).first().waitFor({ timeout: 5000 });
+    const notice = page.getByText(said, { exact: true }).first();
+    await notice.waitFor({ timeout: 5000 });
+    expect(await notice.isVisible()).toBe(true);
   });
 }, 60000);
