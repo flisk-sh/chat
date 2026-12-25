@@ -609,12 +609,15 @@ const SEO = {
   tr: { url: 'https://chat.flisk.si/tr/', locale: 'tr_TR', desc: "Flisk Chat: bir web sitesi, uygulama ya da görev anlat. Gerçek bir bilgisayarda çalışır, sonucu ve açık bir bağlantı verir. Ücretsiz, kayıt yok.", alt: "Flisk Chat: tarayıcıyı aç, yaz, iş bitsin" },
   es: { url: 'https://chat.flisk.si/es/', locale: 'es_ES', desc: "Flisk Chat: describe un sitio web, app o tarea. Se ejecuta en un ordenador real y te da el resultado y un enlace público. Gratis y sin registro.", alt: "Flisk Chat: abre el navegador, escribe, listo" },
 };
-export const seoHead = (lang = 'en', title = 'Flisk Chat') => {
+// Facts for search engines and assistants (#635): data, not a script that runs. "<" is escaped, so no value can end the element.
+const appFacts = (url, desc, lang) => `<script type="application/ld+json">${JSON.stringify({ '@context': 'https://schema.org', '@type': 'WebApplication', name: 'Flisk Chat', url, description: desc, inLanguage: lang, applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any', offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' } }).replace(/</g, '\\u003c')}</script>`;
+export const EN_TITLE = 'Flisk Chat: make a website or app from one sentence';
+export const seoHead = (lang = 'en', title = EN_TITLE) => {
   const { url, locale, desc, alt } = SEO[lang] || SEO.en;
   const safeTitle = esc(title);
   const alternates = Object.entries(SEO).map(([l, v]) => `<link rel="alternate" hreflang="${l}" href="${v.url}">`).join('') + '<link rel="alternate" hreflang="x-default" href="https://chat.flisk.si/">';
   const others = Object.values(SEO).filter((v) => v.locale !== locale).map((v) => `<meta property="og:locale:alternate" content="${v.locale}">`).join('');
-  return `<meta name="robots" content="index,follow"><link rel="canonical" href="${url}">${alternates}<meta property="og:title" content="${safeTitle}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${url}"><meta property="og:type" content="website"><meta property="og:locale" content="${locale}">${others}<meta property="og:image" content="https://chat.flisk.si/og.png?v=1"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${alt}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${safeTitle}"><meta name="twitter:description" content="${desc}"><meta name="twitter:image" content="https://chat.flisk.si/og.png?v=1"><meta name="description" content="${desc}">`;
+  return `<meta name="robots" content="index,follow"><link rel="canonical" href="${url}">${alternates}<meta property="og:title" content="${safeTitle}"><meta property="og:description" content="${desc}"><meta property="og:url" content="${url}"><meta property="og:type" content="website"><meta property="og:locale" content="${locale}">${others}<meta property="og:image" content="https://chat.flisk.si/og.png?v=1"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${alt}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${safeTitle}"><meta name="twitter:description" content="${desc}"><meta name="twitter:image" content="https://chat.flisk.si/og.png?v=1"><meta name="description" content="${desc}">${appFacts(url, desc, lang)}`;
 };
 export const SEO_HEAD = seoHead('en');
 export const ICON_HEAD = `<link rel="icon" href="${FAVICON}"><link rel="apple-touch-icon" href="/apple-touch-icon.png">`;

@@ -22,7 +22,7 @@ test('the Astryx page links the app files and hands it the visitor facts', () =>
 
 test('a hostile value cannot close the boot script', () => {
   const html = chatPage({ login: '</script><script>alert(1)</script>' });
-  expect(html.match(/<\/script>/g).length).toBe(6); // analytics + bar + boot + app + Earth + bar offset, nothing more
+  expect(html.match(/<\/script>/g).length).toBe(7); // facts for search engines + analytics + bar + boot + app + Earth + bar offset, nothing more
 });
 
 test('the page policy allows the app files from this origin and no data: fonts (#351)', () => {
@@ -259,4 +259,18 @@ test('the page policy lets the shared bar load its fonts from flisk.si', async (
   const { default: worker } = await import('../src/index.js');
   const r = await worker.fetch(new Request('https://chat.test/'), { SESSION_SECRET: 'x'.repeat(32) });
   expect(r.headers.get('content-security-policy')).toMatch(/font-src [^;]*https:\/\/flisk\.si/);
+});
+
+test('the page can be installed, and tells search engines what it is (#603, #635)', async () => {
+  const html = chatPage({ lang: 'de' });
+  expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest">');
+  const facts = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]*)<\/script>/)[1]);
+  expect(facts).toMatchObject({ '@type': 'WebApplication', name: 'Flisk Chat', url: 'https://chat.flisk.si/de/', inLanguage: 'de' });
+  const worker = (await import('../src/index.js')).default;
+  const res = await worker.fetch(new Request('https://chat.flisk.si/manifest.webmanifest'), {});
+  expect(res.headers.get('content-type')).toBe('application/manifest+json');
+  const app = await res.json();
+  expect(app).toMatchObject({ start_url: '/', display: 'minimal-ui' });
+  for (const icon of app.icons) expect((await worker.fetch(new Request('https://chat.flisk.si' + icon.src), {})).status).toBe(200);
+  expect(chatPage({})).toContain('<title>Flisk Chat: make a website or app from one sentence</title>');
 });

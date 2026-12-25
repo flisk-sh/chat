@@ -3,6 +3,7 @@ import { langScript } from '../src/i18n-script.js';
 import { i18nScript } from '../src/i18n.js';
 import { approvePending } from '../web/src/connector-commands.js';
 import { resetText } from '../web/src/events.js';
+import { PLUGINS } from '../web/src/Plugins.jsx';
 
 // The approve card, the daily limit, "Delete my data", the HEIC and Sign PDF dialogs and the toasts, on every translated page.
 const SENTENCES = [
@@ -23,7 +24,10 @@ const SENTENCES = [
   'PDF is missing its root catalog.', 'PDF is missing its pages tree.', 'This PDF has no pages.',
   'This browser cannot decompress compressed PDF streams.', 'Encrypted or password-protected PDFs cannot be signed in the browser.',
   'Could not copy. Select the text and press Ctrl or ⌘ + C.', 'Deleted "42"', 'Duplicated "42"', 'Copied', 'Copied the last answer',
-  'Copied as Markdown', 'Copied interface code', 'Preview open', 'Pin chat: 42', 'Unpin chat: 42', 'Rename chat: 42', 'Signed', 'ready', 'coming soon', '· 2 account connectors', 'Use The free AI', 'Free allowance today', 'Dismiss notification', 'Loading',
+  'Copied as Markdown', 'Copied interface code', 'Preview open', 'Pin chat: 42', 'Unpin chat: 42', 'Rename chat: 42', 'Signed', 'ready', '· 2 account connectors', 'Use The free AI', 'Free allowance today', 'Dismiss notification', 'Loading',
+  'Edit photos and PDFs, and more: 29 plugins', 'This chat is not in this browser. A chat opens only in the browser it was made in.',
+  'Type a request and chat answers it straight from the service, without the model.',
+  ...PLUGINS.filter((p) => !['github', 'linear'].includes(p.id)).map((p) => p.title),
 ];
 const ENGLISH = /\b(the|your|that|this|you|and|again|about|less than|hours?|is missing|cannot|deleted|free|signed|soon|chat:|account connectors)\b/i;
 

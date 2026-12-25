@@ -17,7 +17,6 @@ import { parseWeatherCommand } from 'flisk-connectors/client/weather.js';
 const PARSERS = { slack: parseSlackCommand, linear: parseLinearCommand, github: parseGithubCommand, 'google-drive': parseGdriveCommand, notion: parseNotionCommand, search: parseSearchCommand, maps: parseMapsCommand, weather: parseWeatherCommand, commerce: parseCommerceCommand };
 
 export const CONNECTORS = catalog.plugins.filter((p) => p.group === 'Connectors');
-export const SOON_CONNECTORS = CONNECTORS.filter((p) => p.status === 'soon');
 export const SETUP_FREE_CONNECTORS = CONNECTORS.filter((p) => p.status === 'ready' && p.id !== 'github' && p.id !== 'linear');
 
 // { id, title, live, action, args } or null. args is what the parser read (cmd plus its fields); live says the server can run it.
@@ -31,7 +30,7 @@ export function parseConnectorCommand(text) {
   return null;
 }
 
-export const connectorReply = (c) => `${c.title} is not connected to Flisk Chat yet, so nothing was sent or read. It is listed as coming soon in Plugins.`;
+export const connectorReply = (c) => `${c.title} is not connected to Flisk Chat yet, so nothing was sent or read.`;
 export const connectorWorking = (c) => `Asking ${c.title}…`;
 
 // Runs a live connector on the server. Always gives { ok, text } (markdown), also when the network or the server fails.

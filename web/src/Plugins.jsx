@@ -16,9 +16,9 @@ import {
 import catalog from '../../plugins/catalog.json';
 import {countPlugins, pluginStatus} from './plugin-status.js';
 
-// The plugin picker behind the + menu: the whole catalog (plugins/catalog.json), ready ones first, so nothing is offered that is not there.
-// A ready Studio plugin opens the Studio panel (studio.heic and studio.sign-pdf open their own in-browser tools, studio.ocr reads an attached photo or PDF); chat.alt-text starts an alt-text request; chat.history-search starts a chat history search; other ready ones put their phrase in the message box. Coming soon ones are listed and not clickable.
-export const PLUGINS = catalog.plugins;
+// The plugin picker behind the + menu: only what works (docs/adr/0026). plugins/catalog.json also holds the plan; those entries are not listed.
+// A ready Studio plugin opens the Studio panel (studio.heic and studio.sign-pdf open their own in-browser tools, studio.ocr reads an attached photo or PDF); chat.alt-text starts an alt-text request; chat.history-search starts a chat history search; other ready ones put their phrase in the message box.
+export const PLUGINS = catalog.plugins.filter((p) => p.status === 'ready');
 export const opensStudio = (p) => p.status === 'ready' && p.id.startsWith('studio.') && p.id !== 'studio.icons' && p.id !== 'studio.ocr';
 const isSignPdf = (p) => p.status === 'ready' && p.id === 'studio.sign-pdf';
 
@@ -42,11 +42,10 @@ const TABS = [
 ];
 
 function Tile({p}) {
-  const ready = p.status === 'ready';
   return (
     <span style={{width: 36, height: 36, borderRadius: 'var(--radius)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-      background: ready ? 'var(--color-background-accent-subtle, #6aa1ff22)' : 'var(--color-background-secondary, #8882)'}}>
-      <Icon icon={iconOf(p)} size="sm" color={ready ? 'accent' : 'secondary'} />
+      background: 'var(--color-background-accent-subtle, #6aa1ff22)'}}>
+      <Icon icon={iconOf(p)} size="sm" color="accent" />
     </span>
   );
 }
@@ -98,8 +97,7 @@ export function PluginsDialog({open, startTab = 'all', onClose, ...on}) {
   const rows = useMemo(() => {
     const s = q.trim().toLowerCase();
     const has = TABS.find((t) => t.id === tab).has;
-    return PLUGINS.filter((p) => has(p) && (!s || (p.title + ' ' + p.group + ' ' + p.voice.join(' ')).toLowerCase().includes(s)))
-      .sort((a, b) => (a.status === b.status ? 0 : a.status === 'ready' ? -1 : 1));
+    return PLUGINS.filter((p) => has(p) && (!s || (p.title + ' ' + p.group + ' ' + p.voice.join(' ')).toLowerCase().includes(s)));
   }, [q, tab]);
   const counts = countPlugins(rows);
   return (
@@ -116,22 +114,22 @@ export function PluginsDialog({open, startTab = 'all', onClose, ...on}) {
         <SegmentedControl size="sm" className="plug-tabs" value={tab} onChange={setTab} label="Show plugins">
           {TABS.map((t) => <SegmentedControlItem key={t.id} value={t.id} label={t.label} icon={<Icon icon={t.icon} size="sm" />} />)}
         </SegmentedControl>
-        <Text type="caption" color="secondary">{counts.ready} ready{counts.account > 0 && ` · ${counts.account} account connectors`} · {counts.soon} coming soon</Text>
+        <Text type="caption" color="secondary">{counts.ready} ready{counts.account > 0 && ` · ${counts.account} account connectors`}</Text>
         {problem && tab !== 'studio' && tab !== 'flisk' && <HStack gap={2} align="center" wrap="wrap">
           <Text role="alert" color="error">{problem === 'load' ? 'Could not load your settings.' : 'That did not work. Try again in a minute.'}</Text>
           {problem === 'load' && <Button label="Try again" variant="secondary" size="sm" onClick={loadAcct} />}
         </HStack>}
         <div role="list" aria-label="Plugins" style={{overflowY: 'auto', minHeight: 0, flex: 1}}>
           {rows.map((p) => (
-            <div role="listitem" key={p.id} style={{opacity: p.status === 'ready' ? 1 : 0.55}}>
+            <div role="listitem" key={p.id}>
               <div className="plug-line">
-                <button type="button" className="plug-row" disabled={p.status !== 'ready'} onClick={() => pickPlugin(p, {...on, onClose})} style={{cursor: p.status === 'ready' ? 'pointer' : 'default'}}>
+                <button type="button" className="plug-row" onClick={() => pickPlugin(p, {...on, onClose})}>
                   <Tile p={p} />
                   <span style={{flex: 1, minWidth: 0}}>
                     <Text weight="semibold" style={{display: 'block'}}>{p.title}</Text>
                     <Text type="supporting" color="secondary" style={{display: 'block'}}>{account(p)?.on ? 'Connected. Say "' + p.voice[0] + '"' : 'Say "' + p.voice[0] + '"'}</Text>
                   </span>
-                  {pluginStatus(p) === 'ready' ? <Badge label={opensStudio(p) || p.id === 'studio.heic' ? 'Open' : 'Ready'} variant="success" /> : pluginStatus(p) === 'soon' ? <Badge label="Soon" /> : null}
+                  {pluginStatus(p) === 'ready' ? <Badge label={opensStudio(p) || p.id === 'studio.heic' ? 'Open' : 'Ready'} variant="success" /> : null}
                 </button>
                 {account(p) && (account(p).on
                   ? <Button label={account(p).label} variant="secondary" size="sm" isDisabled={busy === p.id} onClick={() => disconnect(p.id)} />

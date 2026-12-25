@@ -91,6 +91,12 @@ Preferred-Languages: en
 Canonical: https://chat.flisk.si/.well-known/security.txt
 `;
 
+// Lets a phone or computer put chat among its apps (#603). "minimal-ui" keeps the Back button.
+const MANIFEST = JSON.stringify({
+  name: 'Flisk Chat', short_name: 'Chat', id: '/', start_url: '/', scope: '/', display: 'minimal-ui', background_color: '#000000', theme_color: '#000000',
+  icons: [{ src: '/favicon.ico', sizes: 'any', type: 'image/svg+xml' }, { src: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+});
+
 const LLMS_TXT = `# Flisk Chat
 
 > Describe a website or app, get a live link. No account is needed to start.
@@ -588,6 +594,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     return out;
   }
 
+  if (request.method === 'GET' && path === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/og.png') return new Response(OG_PNG, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/apple-touch-icon.png') {
     touchIconETag ??= bodyETag(TOUCH_ICON_PNG);
@@ -1433,7 +1440,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
 const GET_ROUTES = new Set([
   '/', '/ja', '/zh', '/hi', '/de', '/uk', '/nl', '/ar', '/fr', '/es',
   '/next', '/classic', '/embed', '/settings', '/settings/data', '/settings/panel', '/reviews', '/voice',
-  '/privacy', '/PRIVACY.md', '/og.png', '/apple-touch-icon.png', '/favicon.ico', '/robots.txt', '/llms.txt', '/.well-known/security.txt', '/sitemap.xml',
+  '/privacy', '/PRIVACY.md', '/og.png', '/manifest.webmanifest', '/apple-touch-icon.png', '/favicon.ico', '/robots.txt', '/llms.txt', '/.well-known/security.txt', '/sitemap.xml',
   '/health', '/alexa/voice', '/_kit/astryx.css',
   '/auth/start', '/auth/done', '/auth/callback', '/auth/signout',
   '/connect/linear/start', '/connect/linear/callback',

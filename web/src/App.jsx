@@ -47,7 +47,6 @@ import {useCopy} from './use-copy.js';
 import {StudioPanel, sendToStudio} from './Studio.jsx';
 import {keepInWindow} from './embed.js';
 import {PLUGINS, PluginsDialog} from './Plugins.jsx';
-import {countPlugins} from './plugin-status.js';
 import {PlusHeader, PlusFooter, plusParts, useUsage} from './PlusMenu.jsx';
 import {withStarter} from './plus-starters.js';
 import {FaviconsDialog} from './Favicons.jsx';
@@ -108,7 +107,6 @@ const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)
 const MODES = {ask: ['chat', 'answer'], build: ['build', 'website'], search: ['search', 'answer'], video: ['create', 'video'], computer: ['computer', 'answer']};
 const TEXTY = /\.(txt|md|json|csv|js|mjs|ts|tsx|jsx|py|html|css|yml|yaml|toml|xml|sh|sql|go|rs|java|c|h|cpp|rb|php|log|env)$/i;
 const ICON = {Globe: GlobeAltIcon, Cloud: CloudIcon, Chart: ChartBarIcon, Film: FilmIcon, Server: ServerStackIcon};
-const {ready: pluginReady} = countPlugins(PLUGINS);
 const WOLF = {id: 'flisk-wolf-chat', name: 'The free AI', provider: 'flisk', providerName: 'Flisk', description: '', free: true, key: '', model: 'flisk-wolf-chat'};
 
 // A shortcut in a menu row: its keycaps, then the small live scene when the row has one.
@@ -1405,6 +1403,37 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     setTurns(back.turns); };
   // The chat that is already open stays as it is: opening it again would stop its running answer.
   const openRow = (c) => { if (c.id === chatIdRef.current) setNavOpen(false); else openChat(c); };
+  // The address and the tab name the open chat (docs/adr/0027). The part after # is never sent to a server, and the chat is only in this browser.
+  const strangeChat = () => {
+    history.replaceState(null, '', location.pathname + location.search);
+    setNotice('This chat is not in this browser. A chat opens only in the browser it was made in.');
+  };
+  const curChat = chats.find((c) => c.id === chatId);
+  const openName = curChat ? chatLabel(curChat) : '';
+  const named = useRef({title: document.title, chat: null});
+  useEffect(() => { if (!BOOT.embed) document.title = openName ? openName.slice(0, 60) + ' · Flisk Chat' : named.current.title; }, [openName]);
+  useEffect(() => {
+    const before = named.current.chat;
+    named.current.chat = chatId;
+    // The first run is before a #chat= link is read. On /settings the part after # is a section.
+    if (before === null || BOOT.embed || setOpen || (location.hash && !/^#chat=/.test(location.hash))) return;
+    const hash = openName ? '#chat=' + encodeURIComponent(chatId) : '';
+    if (location.hash === hash) return;
+    // A new chat that gets its first answer is the same place in the browser's history; another chat is a new one.
+    history[before === chatId ? 'replaceState' : 'pushState'](null, '', location.pathname + location.search + hash);
+  }, [chatId, !openName, setOpen]);
+  const goBack = useRef(null);
+  goBack.current = () => {
+    const m = /^#chat=([\w-]+)$/.exec(location.hash);
+    if (BOOT.embed || (location.hash && !m)) return;
+    const id = m ? m[1] : '';
+    if (id ? id === chatIdRef.current : !curChat) return;
+    if (!id) { newChat(); return; }
+    runnerRef.current.saveOnLeave();
+    const c = loadChats().find((x) => x.id === id);
+    if (c) openChat(c); else strangeChat();
+  };
+  useEffect(() => { const back = () => goBack.current(); addEventListener('popstate', back); return () => removeEventListener('popstate', back); }, []);
   useEffect(() => {
     const out = () => {
       const id = runnerRef.current.saveOnLeave();
@@ -1424,6 +1453,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     const id = moved ? moved.chat : m ? decodeURIComponent(m[1]) : interrupted;
     const c = id && loadChats().find((x) => x.id === id);
     if (c) openChat(c);
+    else if (m && !moved) strangeChat();
     if (moved?.text) setValue(moved.text);
     if (moved?.files.length) setFiles(moved.files);
   }, []);
@@ -1494,7 +1524,6 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (inDrawer) setNavOpen(true); else setRailShut(false);
     setSearching(true); setSearchAsked((n) => n + 1);
   };
-  const curChat = chats.find((c) => c.id === chatId);
   const goChat = (d) => {
     if (!flat.length) return;
     const at = flat.findIndex((c) => c.id === chatId);
@@ -1661,7 +1690,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                     <PlusFooter free={brandOf(sel.provider) === 'wolf'} onDictate={() => { setPlusOpen(false); dictate().catch(() => {}); }} onComputers={() => { setPlusOpen(false); setPcOpen(true); }} onModel={() => { setPlusOpen(false); setMdlOpen(true); }} />)}
                   items={[
                     {label: 'Attach files', description: <span>Up to 10 files, 5 MB in all</span>, icon: PaperClipIcon, endContent: kd(KEYS.attach, <Demo kind="attach" />), onClick: () => fileIn.current && fileIn.current.click()},
-                    {label: 'Plugins', description: <span>{`Edit photos and PDFs, and more: ${PLUGINS.length} plugins, ${pluginReady} ready`}</span>, icon: PhotoIcon, endContent: kd(KEYS.plugins), onClick: () => { setPlugTab('all'); setPlugOpen(true); }},
+                    {label: 'Plugins', description: <span>{`Edit photos and PDFs, and more: ${PLUGINS.length} plugins`}</span>, icon: PhotoIcon, endContent: kd(KEYS.plugins), onClick: () => { setPlugTab('all'); setPlugOpen(true); }},
                     {label: 'Connectors', description: <span>GitHub, Linear, web search, maps and more</span>, icon: LinkIcon, onClick: () => { setPlugTab('connect'); setPlugOpen(true); }},
                     ...(BOOT.mailbox && !BOOT.embed ? [{label: 'Mail address', description: <span>For a code or a link from a site</span>, icon: EnvelopeIcon, onClick: () => { setPlusOpen(false); void toMailbox(window.__t?.(ASK_WORDS) || ASK_WORDS); }}] : []),
                   ]} /></span></Tip>
