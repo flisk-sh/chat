@@ -162,16 +162,19 @@ function KeepPage({id}) {
   const [kept, setKept] = useState(() => keptPage(id));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Keep and Stop are two buttons: the pressed one leaves the page, so a keyboard goes on from the other one, not from the top.
+  const row = useRef(null), refocus = useRef(false);
+  useEffect(() => { if (refocus.current) { refocus.current = false; row.current?.querySelector('button')?.focus(); } }, [kept]);
   const press = async (on) => {
     setBusy(true); setError('');
     const r = await keepPage(id, on);
     setBusy(false);
-    if (r.ok) setKept(r.kept ? {until: r.until} : null); else setError(r.error);
+    if (r.ok) { refocus.current = !!row.current?.contains(document.activeElement); setKept(r.kept ? {until: r.until} : null); } else setError(r.error);
   };
   const date = kept && kept.until ? new Date(kept.until).toLocaleDateString(document.documentElement.lang || undefined, {day: 'numeric', month: 'long', year: 'numeric'}) : '';
   return (
     <VStack gap={1}>
-      <HStack gap={2} wrap="wrap" align="center" role="status">
+      <HStack ref={row} gap={2} wrap="wrap" align="center" role="status">
         {kept
           ? <><Text weight="semibold">{date ? 'Yours. This link stays up until' : 'Yours. This link stays up.'}</Text>{date && <Text weight="semibold">{date}</Text>}</>
           : <Text>This link works for 7 days.</Text>}
@@ -186,6 +189,11 @@ function KeepPage({id}) {
 
 export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl, onOpenChat, onQuote, onShopStore, onShopAsk, shopBusy, ui = {}}) {
   const owner = !!BOOT.login && !BOOT.anon;
+  const toast = useToast();
+  const copyLink = (u) => {
+    const bad = () => toast({body: 'Could not copy. Select the text and press Ctrl or ⌘ + C.', type: 'error'});
+    if (navigator.clipboard) navigator.clipboard.writeText(u).then(() => toast({body: 'Copied', autoHideDuration: 2000, uniqueID: 'copied'}), bad); else bad();
+  };
   const text = shownText(t);
   const links = t.link ? [t.link] : [];
   // Which model answered means nothing to a student (docs/DESIGN.md).
@@ -227,14 +235,14 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
         const page = typeof location !== 'undefined' && (() => { try { const x = new URL(u, location.origin); return x.origin === location.origin && x.pathname.startsWith('/s/'); } catch { return false; } })();
         const shop = onShopStore && typeof location !== 'undefined' ? shopLinkOf(u, location.origin) : '';
         return (
-          <Card key={u}><VStack gap={2}>
+          <Card key={u} className="live-card"><VStack gap={2}>
             <HStack gap={2} align="center"><Badge label={t.linkError ? 'Script error' : shop ? 'Shop' : 'Live'} variant={t.linkError ? 'error' : shop ? 'neutral' : 'success'} /><Text type="supporting" color="secondary">{shop ? (t.shopMade === 'thor' ? 'Saved with your Thor store ids. Products and prices come from Thor if the store is public. A protected store shows the preview; a wrong id shows an error instead of products.' : 'Sample products until a public Thor store is connected. Connecting works on your own shops only.') : page ? 'Real link' : t.kept && t.kept.days ? 'Kept ' + t.kept.days + ' days' : 'Real link'}</Text></HStack>
             <Text weight="semibold" style={{wordBreak: 'break-all'}}>{u}</Text>
             {page && pageIdOf(u) && <KeepPage key={u} id={pageIdOf(u)} />}
             <HStack gap={2} wrap="wrap">
               {page && onPreview && <Button label={openUrl === u ? 'Preview open' : 'Preview'} variant="primary" onClick={() => onPreview(u)} />}
               <Tip text="Open the real thing in a new tab."><Button label="Open" variant="primary" href={u} target="_blank" icon={<Icon icon={ArrowTopRightOnSquareIcon} size="sm" />} /></Tip>
-              <Button label="Copy link" variant="secondary" onClick={() => copy(u)} />
+              <Button label="Copy link" variant="secondary" onClick={() => copyLink(u)} />
               {shop && <Tip text="Show products from a Thor store, if its project allows anonymous access."><Button label="Connect a store" variant="secondary" onClick={() => onShopStore(shop)} /></Tip>}
               {page && <Button label="Download" variant="secondary" href={u} download="index.html" icon={<Icon icon={ArrowDownTrayIcon} size="sm" />} />}
             </HStack>
