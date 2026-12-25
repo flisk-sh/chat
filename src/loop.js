@@ -189,11 +189,22 @@ export function readSiteSpec(html) {
     const raw = json ? JSON.parse(json) : null;
     const spec = raw && cleanSite(raw);
     // Chat wrote these from the person's own words. They are read again in the same strict form, so nothing else can stand there.
-    const contact = spec && raw.contact ? contactsIn(`${raw.contact.email || ''}\n${raw.contact.phone || ''}`) : null;
+    const contact = spec && raw.contact ? contactsIn(`${raw.contact.email || ''}\nphone: ${raw.contact.phone || ''}`) : null;
     return contact && Object.keys(contact).length ? { ...spec, contact } : spec;
   } catch { return null; }
 }
 export const lastSiteId = (history) => (Array.isArray(history) ? history : []).filter((m) => m?.role === 'assistant').map((m) => [...String(m.content ?? '').matchAll(/\/s\/([0-9a-f]{16})\b/g)].at(-1)?.[1]).filter(Boolean).at(-1) || '';
+// The ask, with what the person wrote before a question of chat's: "yes, go ahead" stands for the ask above it. Older messages stay out, so
+// an address typed for something else never gets on a page.
+export function askWords(past, task) {
+  const words = [String(task)];
+  for (let i = past.length - 1; i > 0; i -= 2) {
+    const said = past[i], ask = past[i - 1];
+    if (said?.role !== 'assistant' || ask?.role !== 'user' || !/[?？]\s*$/.test(String(said.content ?? '')) || /\/s\/[0-9a-f]{16}\b/.test(String(said.content))) break;
+    words.unshift(String(ask.content ?? ''));
+  }
+  return words.join('\n');
+}
 const NEW_LAYOUT = /\b(layout|template|redesign|from scratch|instead|landing|portfolio|menu page|event page|pricing page)\b/i;
 // The same page (same title) keeps its layout unless the person asks for another, and keeps every list the reply left out.
 export function keepSite(before, next, task) {
@@ -835,6 +846,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   // The kind the person picked in the + menu or the Build / Create mode. What they type is a description of that thing, however vague
   // ("something cool"), so it is never drawn as a picture and the model is told what was picked.
   const picked = BUILD_KINDS[String(kind || '').toLowerCase()] || '';
+  const asked = askWords(past, task);
   const siteId = loadSite ? lastSiteId(past) : '';
   const beforeHtml = siteId ? await Promise.resolve(loadSite(siteId)).catch(() => '') : '';
   const before = siteId ? readSiteSpec(beforeHtml) : null;
@@ -1033,7 +1045,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   if (factEdit) {
     const spec = cleanSite(factEdit);
     const kept = spec && keepSite(before, spec, task);
-    if (kept?.spec) kept.spec = withContacts(kept.spec, task, before);
+    if (kept?.spec) kept.spec = withContacts(kept.spec, task, before, { same: true });
     if (kept && !kept.error) {
       stats.firstAction = 'site';
       stats.quickEdit = true;
@@ -1642,7 +1654,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         const kept = keepSite(before, action.spec, task);
         if (kept.error) shown = { error: kept.error };
         else {
-        action.spec = withContacts(groundSchedule(groundPortfolio(kept.spec, task), task, before), task, before);
+        action.spec = withContacts(groundSchedule(groundPortfolio(kept.spec, task), asked, before), asked, before);
         stats.copy = true;
         emit({ type: 'site', layout: action.spec.layout, title: action.spec.title });
         // The photo is a nice extra: when it cannot be drawn the page is published with its plain hero.

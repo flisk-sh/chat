@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { MAX_LAYOUT_BYTES, parseAction, readSiteSpec, runTask, withSiteSpec } from '../src/loop.js';
+import { askWords, MAX_LAYOUT_BYTES, parseAction, readSiteSpec, runTask, withSiteSpec } from '../src/loop.js';
 import { SYSTEM } from '../src/prompt.js';
 import { BROWSER_NOTE } from '../src/browserpod.js';
 import { contrast } from '../src/colour.js';
@@ -130,6 +130,36 @@ describe('the page is safe and honest', () => {
     expect(withContacts(site, 'Open on 12.05.2027, 10 000 guests, 4 breads at 3.50').contact).toEqual({});
   });
 
+  test('contacts: a number is a phone only by itself, a new one wins, and another page starts without (#586)', () => {
+    const site = cleanSite(SAMPLES.menu), had = { ...site, contact: { email: 'old@x.example', phone: '12 3456 7890' } };
+    const of = (task, before = had, spec = site) => withContacts(spec, task, before).contact;
+    expect(of('Email anna@cafe.example, open 7:30-18:00', null)).toEqual({ email: 'anna@cafe.example' });
+    expect(of('Change my email from old@x.example to new@x.example').email).toBe('new@x.example');
+    expect(of('Remove old@x.example, use new@x.example').email).toBe('new@x.example');
+    expect(of('Remove old@x.example')).toEqual({ phone: '12 3456 7890' });
+    expect(of('Remove my email from the contact section')).toEqual({ phone: '12 3456 7890' });
+    expect(of('Remove the number of guests')).toEqual(had.contact);
+    expect(of('Remove the contact section')).toEqual({});
+    const other = { ...site, title: 'Friend Bakes' };
+    expect(of("Now make a page for my friend's bakery", had, other)).toEqual({});
+    expect(of('Rename it to Friend Bakes', had, other)).toEqual(had.contact);
+    // A number that was a phone only by its label is still one when the page is read again.
+    const first = withContacts(site, 'Phone: 12 3456 7890');
+    expect(readSiteSpec(withSiteSpec(renderSite(first), first)).contact).toEqual({ phone: '12 3456 7890' });
+  });
+
+  test('"yes, go ahead" stands for the ask before it, and older messages stay out', () => {
+    const u = (content) => ({ role: 'user', content }), a = (content) => ({ role: 'assistant', content });
+    expect(askWords([u('my private@x.example'), a('Saved.'), u('A menu, hi@x.example'), a('Which colour?')], 'Blue')).toBe('A menu, hi@x.example\nBlue');
+    expect(askWords([u('A menu, hi@x.example'), a('https://chat.flisk.si/s/0123456789abcdef Shall I change it?')], 'Yes')).toBe('Yes');
+  });
+
+  test('plans have a button only when there is a contact to lead to', () => {
+    const site = cleanSite(SAMPLES.prices);
+    expect(renderSite(site)).not.toMatch(/Choose |#contact/);
+    expect(renderSite({ ...site, contact: { email: 'hi@x.example' } })).toMatch(/href="#contact">Choose /);
+  });
+
   test('a button leads where its words say (#585)', () => {
     const page = (over, contact = { email: 'hello@crumb.example' }) => renderSite({ ...cleanSite({ ...SAMPLES.landing, ...over }), contact });
     expect(page({ button: 'View Menu' })).not.toContain('View Menu');
@@ -143,6 +173,12 @@ describe('the page is safe and honest', () => {
     const task = 'A wedding invitation for Sam and Priya on Saturday 14 March 2027 at 4:30 pm, Lakeside Pavilion';
     const site = cleanSite({ layout: 'event', title: 'Sam & Priya', schedule: [{ time: '16:30', title: 'Ceremony' }, { time: '6:00 pm', title: 'Cocktails' }, { time: '7:30 pm', title: 'Dinner at the pavilion' }, { time: 'After dinner', title: 'Dancing' }] });
     expect(groundSchedule(site, task).schedule.map((x) => [x.time, x.title])).toEqual([['16:30', 'Ceremony'], ['', 'Dinner at the pavilion'], ['After dinner', 'Dancing']]);
+    const at = (task, ...times) => groundSchedule({ ...site, schedule: times.map((time) => ({ time, title: 'Zz' })) }, task).schedule.map((x) => x.time);
+    expect(at('Doors at 7, dinner at 8', '19:00', '8:00 pm', '9:00 pm')).toEqual(['19:00', '8:00 pm']);
+    expect(at('Party from 7 to 10pm', '7:00 pm', '10:00 pm', '6 pm')).toEqual(['7:00 pm', '10:00 pm']);
+    expect(at('Початок о 18, вечеря 19 годин', '18:00', '19:00', '20:00')).toEqual(['18:00', '19:00']);
+    expect(at('RSVP by 1 February, 3 cakes', '1:00 pm', '3:00 pm')).toEqual([]);
+    expect(at('Shows on January 22, 2027', 'January 22, 2027 · 7:00 PM')).toEqual(['January 22, 2027']);
     expect(groundSchedule(site, 'Make it green', site).schedule).toHaveLength(4);
     expect(groundSchedule(site, 'Party 18:00, dinner 19.30').schedule.map((x) => x.title)).toEqual(['Cocktails', 'Dinner at the pavilion', 'Dancing']);
   });

@@ -58,7 +58,7 @@ export const SITE_HELP = `{"site": {"layout": "landing", "look": "<cinematic|edi
 "cinematic" is a black page with a full-screen photo (food, venues, products, launches); "editorial" is a ruled paper page (portfolios, studios, services, price lists).
 When the user asks for a colour ("more red", "make it blue"), set "accent" to that colour.
 A change these fields cannot express (the background, the font, moving a block): "write" your own index.html and "publish" it instead. Say in the reply only what really changed; if you cannot make a change, say that.
-Extra fields per layout (all optional, short words, only what the user gave or plain sensible text; never invent a phone number, email or street address, chat adds "Add your ... here" lines itself):
+Extra fields per layout (all optional, short words, only what the user gave or plain sensible text; never invent a phone number, email or street address; chat itself shows the email and phone number the user typed, and the page has no contact part without them):
 - landing: "button": "<call to action>", "features": [{"title": "", "text": ""}] (3 to 6)
 - portfolio: "skills": ["..."], "projects": [{"title": "", "text": "", "tag": ""}]. About a named person: no city, years, client counts or other numbers the user did not give; leave "about" empty instead. Use only supplied facts for package details. In the final reply identify any added copy or say none was added.
 - menu: "sections": [{"name": "Breakfast", "items": [{"name": "", "price": "£4.50", "text": ""}]}], "hours": ["Mon-Fri 8:00-18:00"] Use only prices the user supplied. Keep a range as a range on each applicable item, never invent individual prices within it. Leave unknown prices empty.
@@ -81,18 +81,33 @@ function clockTimes(text) {
   }
   return out;
 }
+// The hours a person types without minutes: "doors at 7", "from 7 to 10pm", "19h", "о 18", "19時". Not a day of a month ("by 1 February").
+const BARE_HOUR = /(?<![\p{L}\d])(?:at|from|to|until|till|by|around|um|ab|bis|à|dès|vers|las|alle|om|о|об|до|з|від|в|у|-|–)\s*(\d{1,2})(?![\d:.,]*\d)(?!\s*(?:st|nd|rd|th|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|січ|лют|бер|квіт|трав|чер|лип|сер|вер|жов|лис|гру|%))|(?<!\d)(\d{1,2})\s*(?:h\b|uhr|o'clock|годин|時|点)/giu;
+function saidTimes(text) {
+  const out = clockTimes(text);
+  for (const m of String(text || '').replace(/(\d)\s*[-–]\s*(\d)/g, '$1 - $2').matchAll(new RegExp(`${BARE_HOUR.source}|(?<![\\d:.])(\\d{1,2})(?= - \\d{1,2}(?::\\d{2})?\\s*[ap]\\.?m\\b)`, 'giu'))) {
+    const h = Number(m[1] ?? m[2] ?? m[3]);
+    if (h <= 23) { out.add(h * 60); if (h <= 12) out.add((h % 12) * 60).add((h % 12 + 12) * 60); }
+  }
+  return out;
+}
 const longWords = (text) => String(text || '').toLowerCase().match(/\p{L}{4,}/gu) || [];
+// The date of a time field stays when its hour goes: "January 22, 2027 · 7:00 PM".
+const withoutHour = (time) => {
+  const day = time.replace(TIME_OF_DAY, ' ').replace(/\s+/g, ' ').replace(/^[\s,;:·–-]+|(?:[\s,;:·–-]|\b(?:at|to|from))+$/g, '');
+  return /\p{L}|\d{4}/u.test(day) && !clockTimes(day).size ? day : '';
+};
 // A programme shows only times that the person gave, in this ask or on the page before it (#840). A point with an invented time loses the
 // time, and goes when the ask does not name it either.
 export function groundSchedule(spec, task = '', before = null) {
   if (spec?.layout !== 'event' || !spec.schedule?.length) return spec;
   const old = (before?.schedule || []).map((x) => `${x.time} ${x.title}`).join('\n');
-  const given = clockTimes(`${task}\n${before?.when || ''}\n${old}`);
+  const given = saidTimes(`${task}\n${before?.when || ''}\n${old}`);
   const named = new Set(longWords(`${task}\n${old}`));
   return { ...spec, schedule: spec.schedule.flatMap((x) => {
     const times = [...clockTimes(x.time)];
     if (!times.length || times.some((t) => given.has(t))) return [x];
-    return longWords(x.title).some((w) => named.has(w)) ? [{ ...x, time: '' }] : [];
+    return longWords(x.title).some((w) => named.has(w)) || withoutHour(x.time) ? [{ ...x, time: withoutHour(x.time) }] : [];
   }) };
 }
 
@@ -142,26 +157,41 @@ export const noContacts = (s) => s.replace(EMAIL, (word, host) => (host ? '' : w
   return PHONE_FORMAT.test(formatted) ? '' : number;
 });
 
-// The first email address and phone number in the person's own words.
-export function contactsIn(words) {
+// The email address and phone number in the person's own words. Of two, the one that is not on the page yet: "from old@x.com to new@x.com".
+export function contactsIn(words, had = {}) {
   const text = String(words || '');
-  const email = text.match(/(?<![^\s<>()"',;:])[a-z0-9][a-z0-9._%+-]{0,63}@[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})*\.[a-z]{2,24}\b/i)?.[0] || '';
-  let phone = '';
-  for (const m of text.matchAll(NUMBER_RUN)) {
-    if (m[0].replace(/\D/g, '').length <= 15 && noContacts(text.slice(Math.max(0, m.index - 24), m.index) + m[0]).length < Math.min(24, m.index) + m[0].length - 5) { phone = m[0].trim(); break; }
-  }
+  const pick = (all, old) => all.find((x) => x !== old) || all[0] || '';
+  const mail = /(?<![^\s<>()"',;:])[a-z0-9][a-z0-9._%+-]{0,63}@[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})*\.[a-z]{2,24}\b/gi;
+  const email = pick(text.match(mail) || [], had.email);
+  const plain = text.replace(EMAIL, (word, host) => (host ? ' ; ' : word));
+  const phones = [...plain.matchAll(NUMBER_RUN)].filter((m) => {
+    const digits = m[0].replace(/\D/g, '').length;
+    return digits >= 9 && digits <= 15 && !noContacts(plain.slice(Math.max(0, m.index - 24), m.index) + m[0]).endsWith(m[0]);
+  }).map((m) => m[0].trim());
+  const phone = pick(phones, had.phone);
   return { ...(email ? { email } : {}), ...(phone ? { phone } : {}) };
 }
-const GIVES_UP = /\b(?:remove|delete|hide|without|drop)\b|(?:прибери|приберіть|видали|видаліть|сховай|сховайте|без)(?!\p{L})/iu;
-// The page's contacts: from this ask, or else the ones the page before it had, unless the ask takes one off.
-export function withContacts(spec, task, before = null) {
+// "Remove the phone number", "without an email". The word and what goes stand in one sentence; "the number of guests" is no phone.
+const OFF = '(?:\\b(?:remove|delete|hide|without|drop)\\b|(?<!\\p{L})(?:прибери|приберіть|видали|видаліть|сховай|сховайте|без)(?!\\p{L}))';
+const taken = (task, words) => new RegExp(`${OFF}[^.;!?\\n]{0,40}(?:${words})`, 'iu').test(task);
+const EMAIL_WORD = 'e-?mail|пошт', PHONE_WORD = 'phone|number(?! of)|телефон|номер';
+const NEW_NAME = /\b(?:rename|(?:change|new|different)\s+(?:the\s+|its\s+|my\s+)?(?:name|title))\b|перейменуй|(?:зміни|поміняй)\s+(?:назву|заголовок)/iu;
+// The page's contacts: from this ask, or else the ones the same page had before, unless the ask takes one off. Another page (another name,
+// and the ask does not say that the name changes) starts without: a private number never moves to a friend's page.
+export function withContacts(spec, task, before = null, { same = false } = {}) {
   if (!spec || ['quiz', 'crm', 'app'].includes(spec.layout)) return spec;
-  const now = contactsIn(task), had = before?.contact || {};
-  const off = GIVES_UP.test(task);
-  const keep = (k, words) => (now[k] && !(off && now[k] === had[k]) ? now[k] : off && words.test(task) ? '' : had[k] || '');
-  const email = keep('email', /mail|пошт|contact|контакт/i), phone = keep('phone', /phone|number|телефон|номер|contact|контакт/i);
+  const kept = same || before?.title?.toLowerCase() === spec.title.toLowerCase() || NEW_NAME.test(task);
+  const had = (kept && before?.contact) || {}, now = contactsIn(task, had);
+  const all = taken(task, 'contact|контакт') && !taken(task, `${EMAIL_WORD}|${PHONE_WORD}`);
+  const value = (k, word) => {
+    if (now[k] && now[k] !== had[k]) return now[k];
+    return all || taken(task, word) || (now[k] && new RegExp(OFF, 'iu').test(task)) ? '' : had[k] || '';
+  };
+  const email = value('email', EMAIL_WORD), phone = value('phone', PHONE_WORD);
   return { ...spec, contact: { ...(email ? { email } : {}), ...(phone ? { phone } : {}) } };
 }
+
+const reachable = (s) => !!(s.contact?.email || s.contact?.phone);
 
 export const str = (v, max = 160) => {
   if (typeof v !== 'string' && typeof v !== 'number') return '';
@@ -388,7 +418,7 @@ function parts(s, label) {
   }
   if (s.layout === 'prices') {
     if (s.plans.length)
-      out.push(['Plans', 'Pick a plan', `<div class="grid plans">${s.plans.map((p) => `<div class="cell plan${p.best ? ' best' : ''}"><span class="n">${p.best ? 'Most popular' : esc(p.name)}</span>${p.best ? `<h3>${esc(p.name)}</h3>` : ''}<p class="price">${esc(money(p.price, s.currency))}${p.per ? `<small> / ${esc(p.per)}</small>` : ''}</p>${p.features.length ? `<ul class="ticks">${p.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}<a class="btn ${p.best ? '' : 'ghost'}" href="#contact">Choose ${esc(p.name)} <span aria-hidden="true">→</span></a></div>`).join('')}</div>`]);
+      out.push(['Plans', 'Pick a plan', `<div class="grid plans">${s.plans.map((p) => `<div class="cell plan${p.best ? ' best' : ''}"><span class="n">${p.best ? 'Most popular' : esc(p.name)}</span>${p.best ? `<h3>${esc(p.name)}</h3>` : ''}<p class="price">${esc(money(p.price, s.currency))}${p.per ? `<small> / ${esc(p.per)}</small>` : ''}</p>${p.features.length ? `<ul class="ticks">${p.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}${reachable(s) ? `<a class="btn ${p.best ? '' : 'ghost'}" href="#contact">Choose ${esc(p.name)} <span aria-hidden="true">→</span></a>` : ''}</div>`).join('')}</div>`]);
     if (s.about) out.push(['About', s.tagline && s.tagline !== s.title ? s.tagline : (s.title === 'About' ? 'Overview' : 'About'), lead]);
     if (s.faq.length) out.push(['Questions', 'Good to know', s.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')]);
   }
