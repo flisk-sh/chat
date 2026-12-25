@@ -240,7 +240,7 @@ export function ComputerDialog({open, onClose, connected, onConnected, picked, s
             <HStack gap={2} align="center">
               <Brand name={c.id} size={24} />
               <VStack gap={0}><Text weight="semibold">{c.label}</Text><Text type="supporting" color="secondary">{c.note}</Text></VStack>
-              {connected.includes(c.id) && <Badge label="Connected" variant="success" />}
+              {connected.includes(c.id) && <span style={{flexShrink: 0}}><Badge label="Connected" variant="success" /></span>}
             </HStack>
             {!connected.includes(c.id) && (
               <VStack gap={2}>

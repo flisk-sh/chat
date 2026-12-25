@@ -23,7 +23,7 @@ test('a guest who connects a computer is told to sign in, and the key is not sen
 });
 
 test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.js', import.meta.url)))(
-  'Computers on a phone: a key pasted while another computer connects is kept, buttons are 44px, the dialog has a name',
+  'Computers on a phone: a key pasted while another computer connects is kept, buttons are 44px, no label is cut, the dialog has a name',
   async () => {
     const browser = await chromium.launch({ executablePath });
     try {
@@ -56,6 +56,8 @@ test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.
       answer();
       await dialog.getByRole('button', { name: 'Run only on Daytona' }).waitFor();
       expect(await dialog.getByLabel('E2B key').inputValue()).toBe('my-e2b-key-1');
+      const cut = await dialog.getByText('Connected', { exact: true }).evaluate((el) => el.scrollWidth > el.clientWidth);
+      expect(cut).toBe(false); // it read "Conn…"
     } finally { await browser.close(); }
   },
   60000,
