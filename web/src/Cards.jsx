@@ -222,28 +222,34 @@ export function WorkerCard({ev}) {
   const [res, setRes] = useState(null);
   const [busy, setBusy] = useState(false);
   const wp = useRef(null);
+  const last = useRef(0);
   if (!BOOT.pod) return null;
   const paths = workerPaths(ev.code);
   const send = async (line) => {
+    const parts = line.trim().split(/\s+/);
+    const method = parts.length > 1 ? parts[0].toUpperCase() : 'GET';
+    const path = parts.length > 1 ? parts[1] : parts[0];
+    const init = {method};
+    if (!['GET', 'HEAD'].includes(method)) {
+      const b = prompt('Body to send (text, usually JSON)', '{}');
+      if (b == null) return; // Cancel sends nothing
+      init.body = b; init.headers = {'content-type': 'application/json'};
+    }
+    const n = ++last.current; // a slow older request must not write over the answer to a newer one
+    const show = (r) => { if (n === last.current) { setRes(r); setBusy(false); } };
     setBusy(true);
     const t0 = performance.now();
     try {
-      const parts = line.trim().split(/\s+/);
-      const method = parts.length > 1 ? parts[0].toUpperCase() : 'GET';
-      const path = parts.length > 1 ? parts[1] : parts[0];
       if (!wp.current) wp.current = runWorker(ev.code);
       const w = await wp.current;
-      const init = {method};
-      if (!['GET', 'HEAD'].includes(method)) { const b = prompt('Body to send (text, usually JSON)', '{}'); init.body = b == null ? '{}' : b; init.headers = {'content-type': 'application/json'}; }
       const r = await w.fetch('https://worker.local' + (path.startsWith('/') ? path : '/' + path), init);
       let text = await r.text();
       try { text = JSON.stringify(JSON.parse(text), null, 2); } catch (e) { /* not JSON */ }
-      setRes({ok: r.ok, label: r.status + (r.statusText ? ' ' + r.statusText : ''), ms: Math.round(performance.now() - t0), text: text.slice(0, 4000)});
+      show({ok: r.ok, label: r.status + (r.statusText ? ' ' + r.statusText : ''), ms: Math.round(performance.now() - t0), text: text.slice(0, 4000)});
     } catch (e) {
       wp.current = null;
-      setRes({ok: false, label: 'Error', ms: Math.round(performance.now() - t0), text: 'Could not run it: ' + String((e && e.message) || e)});
+      show({ok: false, label: 'Error', ms: Math.round(performance.now() - t0), text: 'Could not run it: ' + String((e && e.message) || e)});
     }
-    setBusy(false);
   };
   return (
     <div className="wcard">
@@ -317,7 +323,7 @@ export function BrowserAnswer({info}) {
   return (
     <>
       {text && <Markdown density="compact">{text}</Markdown>}
-      {!done && <div><Button label={label} variant="secondary" size="sm" isDisabled={busy} onClick={go} /></div>}
+      {!done && <div className="banswer"><Button label={label} variant="secondary" size="sm" isDisabled={busy} onClick={go} /></div>}
     </>
   );
 }
