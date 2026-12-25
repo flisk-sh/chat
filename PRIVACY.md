@@ -44,7 +44,7 @@ No sale of data, no advertising, no profile of you is made from any of these.
 
 ## Who receives what you type
 
-- The AI that answers. A task goes to our gateway, inference.flisk.si, which sends it to the model it picked: Cloudflare Workers AI, OpenRouter and other model providers it lists. If you use your own key (Claude, OpenAI, OpenRouter), the task goes to that provider with your key, which chat does not write down. An AI login that you start in the page answers inside your browser and never reaches chat's server.
+- The AI that answers. A task goes to our gateway, inference.flisk.si, which sends it to the model it picked: Cloudflare Workers AI, OpenRouter and other model providers it lists. If you use your own key (Claude, OpenAI, OpenRouter), the task goes to that provider with your key, which chat does not write down. An AI login that you start in the page answers inside your browser and never reaches chat's server. Photos of homework go the same way as the task: on the free AI, to a model at OpenRouter that can see pictures.
 - A computer, when a task needs one: fleet.flisk.si, and the computer provider it starts (for example Daytona or E2B). It sees the commands and files of that task.
 - Search and facts, when a question needs them: DuckDuckGo (search words), arXiv, Open-Meteo (a place name), and for a signed-in person connectors.flisk.si for weather, maps, search, GitHub, Linear and the rest.
 - Pictures: Cloudflare Workers AI (FLUX) and, when it cannot draw, image.pollinations.ai. The text that describes the picture goes there.

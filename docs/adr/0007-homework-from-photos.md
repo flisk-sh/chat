@@ -34,7 +34,7 @@ A person photographed six A4 pages of school tasks, and wanted the solutions wri
 
 ## Consequences
 
-- **It is off for people** (`HOMEWORK = "0"`) until it passes the mark in [0012](0012-homework-quality-mark.md).
+- **It is on for everybody since 2026-12-25** (`HOMEWORK = "1"`), after the task set passed the mark in [0012](0012-homework-quality-mark.md) with 137 of 141. "0" takes it back.
 - One homework question uses one of the day's free answers, and is given back when no model answered.
 - Photos of a free question go to OpenRouter's free models, as the words of a free question already do.
 - A small free model makes mistakes in maths. The prompt asks it to check each result, and the page says answers can be wrong.
