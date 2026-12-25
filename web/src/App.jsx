@@ -256,20 +256,21 @@ export function Answer({t, running = false, onAgain, onPick, onPreview, openUrl,
         <Text>The answer was interrupted.</Text>
         <Button label="Try again" variant="secondary" size="sm" onClick={() => onAgain()} />
       </VStack></Card>}
-      {t.error && <ErrorCard t={t} onPick={onPick} />}
+      {t.error && <ErrorCard t={t} onPick={onPick} onAgain={onAgain} />}
       {t.needPod && <Card><VStack gap={2}><Text>This task needs a computer, and this browser cannot start one. Connect your own.</Text>
         <HStack gap={2}><Button label="Connect my own" variant="primary" onClick={() => onPick('connect-computer')} /></HStack></VStack></Card>}
     </>
   );
 }
 
-function ErrorCard({t, onPick}) {
+// Try again belongs to the turn that failed, also when newer turns follow it.
+function ErrorCard({t, onPick, onAgain}) {
   const choices = nextSteps(t.error.kind, onPick.free);
   const label = {'setup-key': 'Add my API key', 'choose-model': 'Choose another model', wolf: 'Use the free AI', 'change-provider': 'Change the AI', 'connect-computer': 'Connect a computer', retry: 'Try again', openrouter: 'Log in with OpenRouter, free', discord: 'Ask on Discord', 'change-model': 'Change the AI'};
   return (
     <Card role="alert"><VStack gap={2}>
       <Text weight="semibold">{t.error.message}</Text>
-      <HStack gap={2} wrap="wrap">{choices.map((c, i) => <Button key={c} label={label[c]} variant={i === 0 ? 'primary' : 'secondary'} size="sm" onClick={() => onPick(c)} />)}</HStack>
+      <HStack gap={2} wrap="wrap">{choices.map((c, i) => <Button key={c} label={label[c]} variant={i === 0 ? 'primary' : 'secondary'} size="sm" onClick={() => (c === 'retry' ? onAgain() : onPick(c))} />)}</HStack>
     </VStack></Card>
   );
 }
