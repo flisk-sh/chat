@@ -4,6 +4,23 @@
 import { langScript } from './i18n-script.js';
 
 export const TR = {
+  "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "Fotoğraflarını tek PDF'de toplar, her birine bir sayfa. Hiçbir şey yüklenmez.",
+  "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "İstediğin sayfaları yaz ya da her sayfayı ayrı dosya olarak al. Hiçbir şey yüklenmez.",
+  "Move pages up or down, or take them out. Nothing is uploaded.": "Sayfaları yukarı veya aşağı taşı ya da çıkar. Hiçbir şey yüklenmez.",
+  "Choose photos": "Fotoğraf seç",
+  "Add more photos": "Daha fazla fotoğraf ekle",
+  "Look at the PDF": "PDF'ye bak",
+  "Page size": "Sayfa boyutu",
+  "A4 pages": "A4 sayfalar",
+  "As the photo": "Fotoğraf gibi",
+  "Photos in the PDF": "PDF'deki fotoğraflar",
+  "Pages in the PDF": "PDF'deki sayfalar",
+  "Pages to keep": "Kalacak sayfalar",
+  "Working on it…": "Çalışıyor…",
+  "Download PDF": "PDF'yi indir",
+  "Download these pages": "Bu sayfaları indir",
+  "Every page as a file (ZIP)": "Her sayfa ayrı dosya (ZIP)",
+  "This PDF is locked with a password. Unlock it first, then try again.": "Bu PDF parolayla kilitli. Önce kilidini aç, sonra tekrar dene.",
   "Crop": "Kırp",
   "Rotate and flip": "Döndür ve çevir",
   "Adjust light and colour": "Işığı ve rengi ayarla",
@@ -1014,6 +1031,9 @@ export const TR = {
 };
 
 export const TR_PATTERNS = [
+  [/^Page (\d+)$/, (m) => `Sayfa ${m[1]}`],
+  [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': 'Yukarı taşı: ', 'Move down': 'Aşağı taşı: ', Remove: 'Çıkar: ' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'Sayfa ')],
+  [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `1 ile ${m[1]} arasında sayfa numaraları yaz, örneğin 2-4, 7.`],
   [/^Edit photos and PDFs, and more: (\d+) plugins$/, (m) => `Fotoğrafları ve PDF'leri düzenle, dahası da var: ${m[1]} eklenti`],
   // The quoted words stay English: they are what chat understands.
   [/^Say "(.+)"$/, (m) => `Şöyle de: "${m[1]}"`],

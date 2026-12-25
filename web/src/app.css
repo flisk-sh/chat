@@ -390,6 +390,12 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 /* The HEIC converter is the same on a phone: 44px buttons, and quality names that fit without being cut. */
 @media (pointer:coarse){.heic-dialog button{min-height:44px;min-width:44px}}
 @media (max-width:480px){.heic-dialog .astryx-segmented-control-item{padding-inline:4px!important}}
+/* Photo to PDF, split and reorder: the same, and a list of pages that scrolls by itself. */
+@media (pointer:coarse){.pdf-tool button,.pdf-tool input{min-height:44px;min-width:44px}}
+.pdf-rows{overflow-y:auto;min-height:88px;flex:1;border:1px solid var(--color-border-subtle,#8884);border-radius:var(--radius)}
+.pdf-row img{margin-inline-end:8px}
+.pdf-row{display:flex;gap:4px;align-items:center;padding:4px 4px 4px 12px}
+.pdf-row+.pdf-row{border-top:1px solid var(--color-border-subtle,#8884)}
 /* The favicon dialog too: a phone closes it only with its Close button. */
 @media (pointer:coarse){.favicons-dialog button{min-height:44px;min-width:44px}}
 .plug-line { display: flex; align-items: center; gap: 8px; }

@@ -4,6 +4,23 @@
 import { langScript } from './i18n-script.js';
 
 export const UK = {
+  "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "Складає твої фото в один PDF, кожне на своїй сторінці. Нічого не завантажується в мережу.",
+  "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "Напиши потрібні сторінки або отримай кожну окремим файлом. Нічого не завантажується в мережу.",
+  "Move pages up or down, or take them out. Nothing is uploaded.": "Переставляй сторінки вгору чи вниз або прибирай їх. Нічого не завантажується в мережу.",
+  "Choose photos": "Вибрати фото",
+  "Add more photos": "Додати ще фото",
+  "Look at the PDF": "Подивитися PDF",
+  "Page size": "Розмір сторінки",
+  "A4 pages": "Сторінки A4",
+  "As the photo": "Як фото",
+  "Photos in the PDF": "Фото в PDF",
+  "Pages in the PDF": "Сторінки в PDF",
+  "Pages to keep": "Які сторінки залишити",
+  "Working on it…": "Працюю…",
+  "Download PDF": "Завантажити PDF",
+  "Download these pages": "Завантажити ці сторінки",
+  "Every page as a file (ZIP)": "Кожна сторінка окремо (ZIP)",
+  "This PDF is locked with a password. Unlock it first, then try again.": "Цей PDF захищено паролем. Спершу зніми захист і спробуй ще раз.",
   "Crop": "Обрізати",
   "Rotate and flip": "Повернути й віддзеркалити",
   "Adjust light and colour": "Налаштувати світло й колір",
@@ -1014,6 +1031,9 @@ export const UK = {
 };
 
 export const UK_PATTERNS = [
+  [/^Page (\d+)$/, (m) => `Сторінка ${m[1]}`],
+  [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': 'Вище: ', 'Move down': 'Нижче: ', Remove: 'Прибрати: ' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'Сторінка ')],
+  [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `Номери сторінок від 1 до ${m[1]}, наприклад 2-4, 7.`],
   [/^Edit photos and PDFs, and more: (\d+) plugins$/, (m) => `Редагування фото та PDF і не тільки: плагінів ${m[1]}`],
   // The quoted words stay English: they are what chat understands.
   [/^Say "(.+)"$/, (m) => `Скажи "${m[1]}"`],

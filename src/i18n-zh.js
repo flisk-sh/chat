@@ -2,6 +2,23 @@
 // knows for the Chinese one (text, placeholder, title, aria-label). Patterns handle strings with a number or a name inside.
 
 export const ZH = {
+  "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "把照片合成一个 PDF，每张一页。不会上传任何内容。",
+  "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "输入想要的页面，或把每一页存成单独的文件。不会上传任何内容。",
+  "Move pages up or down, or take them out. Nothing is uploaded.": "上下移动页面，或将其移除。不会上传任何内容。",
+  "Choose photos": "选择照片",
+  "Add more photos": "添加更多照片",
+  "Look at the PDF": "查看 PDF",
+  "Page size": "页面大小",
+  "A4 pages": "A4 页面",
+  "As the photo": "与照片相同",
+  "Photos in the PDF": "PDF 中的照片",
+  "Pages in the PDF": "PDF 中的页面",
+  "Pages to keep": "保留的页面",
+  "Working on it…": "处理中…",
+  "Download PDF": "下载 PDF",
+  "Download these pages": "下载这些页面",
+  "Every page as a file (ZIP)": "每页一个文件 (ZIP)",
+  "This PDF is locked with a password. Unlock it first, then try again.": "此 PDF 有密码保护。请先解锁，然后重试。",
   "Crop": "裁剪",
   "Rotate and flip": "旋转和翻转",
   "Adjust light and colour": "调整光线和颜色",
@@ -1057,6 +1074,9 @@ const part = (s) => (typeof window !== 'undefined' && window.__t ? window.__t(s)
 
 export const ZH_HELPERS = { dur, part };
 export const ZH_PATTERNS = [
+  [/^Page (\d+)$/, (m) => `页面 ${m[1]}`],
+  [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': '上移：', 'Move down': '下移：', Remove: '移除：' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, '页面 ')],
+  [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `请输入 1 到 ${m[1]} 之间的页码，例如 2-4, 7。`],
   [/^Edit photos and PDFs, and more: (\d+) plugins$/, (m) => `编辑照片和 PDF 等：${m[1]} 个插件`],
   // The quoted words stay English: they are what chat understands.
   [/^Say "(.+)"$/, (m) => `说 "${m[1]}"`],

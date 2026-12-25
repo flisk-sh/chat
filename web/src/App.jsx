@@ -57,6 +57,8 @@ import {shopLinkOf, createShop, shopStateOf} from './shop-store.js';
 import {parseHeicCommand, isConvertibleFile} from './heic.js';
 import {SignPdfDialog} from './SignPdf.jsx';
 import {parseSignPdfCommand} from './sign-pdf.js';
+import {PdfToolsDialog} from './PdfTools.jsx';
+import {pdfJob} from './pdf-commands.js';
 import {isEditor, parsePluginPhrase} from './plugin-phrases.js';
 import {parseStudioCommand} from './studio-commands.js';
 import {parseChatCommand} from './chat-commands.js';
@@ -848,6 +850,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [heicFiles, setHeicFiles] = useState([]);
   const [signPdfOpen, setSignPdfOpen] = useState(false);
   const [signPdfFile, setSignPdfFile] = useState(null);
+  const [pdfTool, setPdfTool] = useState(null);
   // How the person wants the answer: Quick (default), Ask me first, Take your time. docs/adr/0002.
   const [answer, setAnswerRaw] = useState(() => { try { const v = sessionStorage.getItem('chat_answer'); return ['fast', 'ask', 'long'].includes(v) ? v : 'fast'; } catch (e) { return 'fast'; } });
   const setAnswer = useCallback((v) => { setAnswerRaw(v); try { sessionStorage.setItem('chat_answer', v); } catch (e) { /* storage blocked */ } }, []);
@@ -1064,6 +1067,18 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     else setNotice('Sign a PDF');
     return true;
   };
+  // Photo to PDF, split and reorder. In words only with a fitting file attached or when the words name it: "delete page 3" alone can be about a website.
+  const openPdfTool = (tool, fs = filesRef.current) => {
+    const mine = (fs || []).filter(tool === 'photo' ? isConvertibleFile : isPdfFile);
+    setPdfTool({tool, files: mine});
+  };
+  const toPdfTool = (text, fs = filesRef.current) => {
+    const job = pdfJob(text, {photos: (fs || []).filter((f) => f.b64 && isConvertibleFile(f)), pdfs: (fs || []).filter(isPdfFile)});
+    if (!job) return false;
+    setPdfTool(job);
+    if (job.files.length) setFiles([]);
+    return true;
+  };
   // With Studio open, "remove the background", "crop to square", "make it an instagram story" or "make a meme", spoken or typed, goes to the editor, not to the chat.
   const isImageFile = (f) => !!(f && f.b64 && (/^image\//.test(f.type || '') || /\.(png|jpe?g|webp|gif|svg|bmp|ico|avif)$/i.test(f.name || '')));
   const openIcons = (fs = filesRef.current) => {
@@ -1239,6 +1254,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
         const vc = text && parseVoiceCommand(text);
         if (text && toHeic(text, filesRef.current)) { /* openHeic opens the converter dialog */ }
         else if (text && toSignPdf(text, filesRef.current)) { /* openSignPdf opens the Sign a PDF dialog */ }
+        else if (text && toPdfTool(text, filesRef.current)) { /* openPdfTool opens its dialog */ }
         else if (text && toIcons(text, filesRef.current)) { /* openIcons opens the icon set dialog */ }
         else if (text && toOcr(text, filesRef.current)) { /* toOcr reads the attached file */ }
         else if (text && toStudio(text)) setNotice('Studio: ' + text);
@@ -1307,6 +1323,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (BOOT.mailbox && !files.length && asksMailAddress(task)) { setValue(''); void toMailbox(task); return; }
     if (toHeic(task, files)) { setValue(''); return; }
     if (toSignPdf(task, files)) { setValue(''); return; }
+    if (toPdfTool(task, files)) { setValue(''); return; }
     if (toIcons(task, files)) { setValue(''); return; }
     if (!files.length && toStudio(task)) { setValue(''); return; }
     if (toOcr(task, files)) return;
@@ -1751,10 +1768,11 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     </AppShell>
     </div>
       <SettingsDialog open={setOpen} onClose={closeSettings} section={setSec} onSection={setSetSec} scheme={scheme} setScheme={setScheme} explain={explain} onExplain={() => { setExplain((e) => !e); setCaption(''); }} onModel={() => setMdlOpen(true)} />
-      <PluginsDialog open={plugOpen} startTab={plugTab} onClose={() => { setPlugOpen(false); setPlugTab('all'); }} onStudio={setStudio} onSay={(t) => { setValue(t); focusComposerEnd(); }} onAltText={(p) => { if (files.some(isPhoto)) toChatPlugin(p.voice[0], files); else { setValue(p.voice[0]); setNotice('Attach a photo first (+ -> Attach files), then send.'); fileIn.current && fileIn.current.click(); } }} onHistorySearch={() => { if (value.trim()) { const q = value.trim(); setValue(''); runHistorySearch(q); } else runHistorySearch(''); }} onReadAloud={readResult} onVoiceCommands={() => setTalk(true)} onSignPdf={() => openSignPdf(files)} onIcons={() => openIcons(files)} onHeic={() => openHeic(files)} onOcr={(p) => { if (!toOcr(p.voice[0], files)) { setValue(p.voice[0]); setNotice('Attach a photo or PDF first (+ -> Attach files), then send.'); fileIn.current && fileIn.current.click(); } }} />
+      <PluginsDialog open={plugOpen} startTab={plugTab} onClose={() => { setPlugOpen(false); setPlugTab('all'); }} onStudio={setStudio} onSay={(t) => { setValue(t); focusComposerEnd(); }} onAltText={(p) => { if (files.some(isPhoto)) toChatPlugin(p.voice[0], files); else { setValue(p.voice[0]); setNotice('Attach a photo first (+ -> Attach files), then send.'); fileIn.current && fileIn.current.click(); } }} onHistorySearch={() => { if (value.trim()) { const q = value.trim(); setValue(''); runHistorySearch(q); } else runHistorySearch(''); }} onReadAloud={readResult} onVoiceCommands={() => setTalk(true)} onSignPdf={() => openSignPdf(files)} onPdfTool={(tool) => openPdfTool(tool, files)} onIcons={() => openIcons(files)} onHeic={() => openHeic(files)} onOcr={(p) => { if (!toOcr(p.voice[0], files)) { setValue(p.voice[0]); setNotice('Attach a photo or PDF first (+ -> Attach files), then send.'); fileIn.current && fileIn.current.click(); } }} />
       <SignPdfDialog open={signPdfOpen} onClose={() => { setSignPdfOpen(false); setSignPdfFile(null); focusIfLost(); }} initialFile={signPdfFile} />
       <ShopStoreDialog key={shopMake ? 'ask' + shopMake.turn : 'ask-closed'} open={!!shopMake} spec={shopMake ? shopMake.spec : null} onCreated={(r) => shopMake && shopMade(shopMake.turn, r, shopMake.chat)} onClose={() => setShopMake(null)} />
       <ShopStoreDialog key={shopStore} open={!!shopStore} shop={shopStore} onClose={() => setShopStore('')} />
+      <PdfToolsDialog job={pdfTool} onClose={() => { setPdfTool(null); focusIfLost(); }} />
       <HeicDialog open={heicOpen} onClose={() => { setHeicOpen(false); setHeicFiles([]); focusIfLost(); }} initialFiles={heicFiles} />
       <FaviconsDialog open={iconsOpen} onClose={() => { setIconsOpen(false); setIconsFile(null); focusIfLost(); }} initialFile={iconsFile} />
       <ModelDialog open={mdlOpen} onClose={() => { setMdlOpen(false); document.addEventListener('close', focusHeader, {capture: true, once: true}); }} models={BOOT.models || []} value={sel} onUse={setSel} />

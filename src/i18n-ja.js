@@ -7,6 +7,23 @@ export { langScript };
 // hreflang links) goes to /ja/ on purpose, and the "English" link on that page goes back to /.
 
 export const JA = {
+  "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "写真を1つのPDFにまとめます。1枚が1ページです。アップロードはされません。",
+  "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "必要なページを入力するか、1ページずつ別のファイルにします。アップロードはされません。",
+  "Move pages up or down, or take them out. Nothing is uploaded.": "ページを上下に動かすか、取り除きます。アップロードはされません。",
+  "Choose photos": "写真を選ぶ",
+  "Add more photos": "写真を追加",
+  "Look at the PDF": "PDFを見る",
+  "Page size": "ページサイズ",
+  "A4 pages": "A4ページ",
+  "As the photo": "写真に合わせる",
+  "Photos in the PDF": "PDFの写真",
+  "Pages in the PDF": "PDFのページ",
+  "Pages to keep": "残すページ",
+  "Working on it…": "処理中…",
+  "Download PDF": "PDFをダウンロード",
+  "Download these pages": "このページをダウンロード",
+  "Every page as a file (ZIP)": "全ページを別ファイルで (ZIP)",
+  "This PDF is locked with a password. Unlock it first, then try again.": "このPDFはパスワードでロックされています。先にロックを解除してから、もう一度お試しください。",
   "Crop": "切り抜き",
   "Rotate and flip": "回転と反転",
   "Adjust light and colour": "明るさと色の調整",
@@ -532,6 +549,9 @@ export const JA = {
 
 // Messages the app builds from a number or a name: the Japanese is rebuilt from the English shape.
 export const JA_PATTERNS = [
+  [/^Page (\d+)$/, (m) => `ページ ${m[1]}`],
+  [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': '上へ:', 'Move down': '下へ:', Remove: '取り除く:' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'ページ ')],
+  [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `1から${m[1]}までのページ番号を入力してください。例:2-4, 7`],
   [/^Edit photos and PDFs, and more: (\d+) plugins$/, (m) => `写真やPDFの編集など:${m[1]}個のプラグイン`],
   // The quoted words stay English: they are what chat understands.
   [/^Say "(.+)"$/, (m) => `こう言う: "${m[1]}"`],

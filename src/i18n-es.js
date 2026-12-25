@@ -4,6 +4,23 @@
 import { langScript } from './i18n-script.js';
 
 export const ES = {
+  "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "Pone tus fotos en un PDF, una página para cada una. No se sube nada.",
+  "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "Escribe las páginas que quieres, u obtén cada página en su propio archivo. No se sube nada.",
+  "Move pages up or down, or take them out. Nothing is uploaded.": "Mueve páginas arriba o abajo, o quítalas. No se sube nada.",
+  "Choose photos": "Elegir fotos",
+  "Add more photos": "Añadir más fotos",
+  "Look at the PDF": "Ver el PDF",
+  "Page size": "Tamaño de página",
+  "A4 pages": "Páginas A4",
+  "As the photo": "Como la foto",
+  "Photos in the PDF": "Fotos en el PDF",
+  "Pages in the PDF": "Páginas en el PDF",
+  "Pages to keep": "Páginas que se quedan",
+  "Working on it…": "En ello…",
+  "Download PDF": "Descargar PDF",
+  "Download these pages": "Descargar estas páginas",
+  "Every page as a file (ZIP)": "Cada página en un archivo (ZIP)",
+  "This PDF is locked with a password. Unlock it first, then try again.": "Este PDF está bloqueado con contraseña. Desbloquéalo primero y vuelve a intentarlo.",
   "Crop": "Recortar",
   "Rotate and flip": "Girar y voltear",
   "Adjust light and colour": "Ajustar luz y color",
@@ -1014,6 +1031,9 @@ export const ES = {
 };
 
 export const ES_PATTERNS = [
+  [/^Page (\d+)$/, (m) => `Página ${m[1]}`],
+  [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': 'Subir: ', 'Move down': 'Bajar: ', Remove: 'Quitar: ' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'Página ')],
+  [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `Usa números de página del 1 al ${m[1]}, por ejemplo 2-4, 7.`],
   [/^Edit photos and PDFs, and more: (\d+) plugins$/, (m) => `Edita fotos y PDFs, y más: ${m[1]} plugins`],
   // The quoted words stay English: they are what chat understands.
   [/^Say "(.+)"$/, (m) => `Di "${m[1]}"`],

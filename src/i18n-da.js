@@ -4,6 +4,23 @@
 import { langScript } from './i18n-script.js';
 
 export const DA = {
+  "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "Samler dine fotos i én PDF, med en side til hvert. Intet bliver uploadet.",
+  "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "Skriv de sider, du vil have, eller få hver side som sin egen fil. Intet bliver uploadet.",
+  "Move pages up or down, or take them out. Nothing is uploaded.": "Flyt sider op eller ned, eller tag dem ud. Intet bliver uploadet.",
+  "Choose photos": "Vælg fotos",
+  "Add more photos": "Tilføj flere fotos",
+  "Look at the PDF": "Se PDF'en",
+  "Page size": "Sidestørrelse",
+  "A4 pages": "A4-sider",
+  "As the photo": "Som fotoet",
+  "Photos in the PDF": "Fotos i PDF'en",
+  "Pages in the PDF": "Sider i PDF'en",
+  "Pages to keep": "Sider, der bliver",
+  "Working on it…": "Arbejder…",
+  "Download PDF": "Download som PDF",
+  "Download these pages": "Download disse sider",
+  "Every page as a file (ZIP)": "Hver side som en fil (ZIP)",
+  "This PDF is locked with a password. Unlock it first, then try again.": "Denne PDF er låst med en adgangskode. Lås den op først, og prøv igen.",
   "Crop": "Beskær",
   "Rotate and flip": "Drej og spejlvend",
   "Adjust light and colour": "Juster lys og farve",
@@ -1014,6 +1031,9 @@ export const DA = {
 };
 
 export const DA_PATTERNS = [
+  [/^Page (\d+)$/, (m) => `Side ${m[1]}`],
+  [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': 'Flyt op: ', 'Move down': 'Flyt ned: ', Remove: 'Fjern: ' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'Side ')],
+  [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `Brug sidetal fra 1 til ${m[1]}, for eksempel 2-4, 7.`],
   [/^Edit photos and PDFs, and more: (\d+) plugins$/, (m) => `Rediger fotos og PDF'er, og mere: ${m[1]} plugins`],
   // The quoted words stay English: they are what chat understands.
   [/^Say "(.+)"$/, (m) => `Sig "${m[1]}"`],

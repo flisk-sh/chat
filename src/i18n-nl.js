@@ -4,6 +4,23 @@
 import { langScript } from './i18n-script.js';
 
 export const NL = {
+  "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "Zet je foto's in één PDF, elk op een eigen pagina. Er wordt niets geüpload.",
+  "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "Typ de pagina's die je wilt, of krijg elke pagina als eigen bestand. Er wordt niets geüpload.",
+  "Move pages up or down, or take them out. Nothing is uploaded.": "Zet pagina's hoger of lager, of haal ze eruit. Er wordt niets geüpload.",
+  "Choose photos": "Foto's kiezen",
+  "Add more photos": "Meer foto's",
+  "Look at the PDF": "PDF bekijken",
+  "Page size": "Paginaformaat",
+  "A4 pages": "A4-pagina's",
+  "As the photo": "Zoals de foto",
+  "Photos in the PDF": "Foto's in de PDF",
+  "Pages in the PDF": "Pagina's in de PDF",
+  "Pages to keep": "Pagina's die blijven",
+  "Working on it…": "Bezig…",
+  "Download PDF": "PDF downloaden",
+  "Download these pages": "Deze pagina's downloaden",
+  "Every page as a file (ZIP)": "Elke pagina als bestand (ZIP)",
+  "This PDF is locked with a password. Unlock it first, then try again.": "Deze PDF is vergrendeld met een wachtwoord. Ontgrendel hem eerst en probeer het dan opnieuw.",
   "Crop": "Bijsnijden",
   "Rotate and flip": "Draaien en spiegelen",
   "Adjust light and colour": "Licht en kleur aanpassen",
@@ -1014,6 +1031,9 @@ export const NL = {
 };
 
 export const NL_PATTERNS = [
+  [/^Page (\d+)$/, (m) => `Pagina ${m[1]}`],
+  [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': 'Omhoog: ', 'Move down': 'Omlaag: ', Remove: 'Verwijderen: ' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'Pagina ')],
+  [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `Gebruik paginanummers van 1 tot ${m[1]}, bijvoorbeeld 2-4, 7.`],
   [/^Edit photos and PDFs, and more: (\d+) plugins$/, (m) => `Foto's en PDF's bewerken en meer: ${m[1]} plug-ins`],
   // The quoted words stay English: they are what chat understands.
   [/^Say "(.+)"$/, (m) => `Zeg "${m[1]}"`],

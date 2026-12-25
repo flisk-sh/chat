@@ -17,9 +17,10 @@ import catalog from '../../plugins/catalog.json';
 import {countPlugins, pluginStatus} from './plugin-status.js';
 
 // The plugin picker behind the + menu: only what works (docs/adr/0026). plugins/catalog.json also holds the plan; those entries are not listed.
-// A ready Studio plugin opens the Studio panel (studio.heic and studio.sign-pdf open their own in-browser tools, studio.ocr reads an attached photo or PDF); chat.alt-text starts an alt-text request; chat.history-search starts a chat history search; other ready ones put their phrase in the message box.
+// A ready Studio plugin opens the Studio panel (studio.heic, studio.sign-pdf and the PDF_TOOLS open their own in-browser tools, studio.ocr reads an attached photo or PDF); chat.alt-text starts an alt-text request; chat.history-search starts a chat history search; other ready ones put their phrase in the message box.
 export const PLUGINS = catalog.plugins.filter((p) => p.status === 'ready');
-export const opensStudio = (p) => p.status === 'ready' && p.id.startsWith('studio.') && p.id !== 'studio.icons' && p.id !== 'studio.ocr';
+const PDF_TOOLS = {'studio.photo-to-pdf': 'photo', 'studio.split-pdf': 'split', 'studio.reorder-pdf': 'order'};
+export const opensStudio = (p) => p.status === 'ready' && p.id.startsWith('studio.') && p.id !== 'studio.icons' && p.id !== 'studio.ocr' && !PDF_TOOLS[p.id];
 const isSignPdf = (p) => p.status === 'ready' && p.id === 'studio.sign-pdf';
 
 // One icon per plugin, matched on words in its id; anything unmatched gets the puzzle piece.
@@ -56,8 +57,9 @@ const STUDIO_VIEWS = {'studio.merge-pdf': 'merge', 'studio.shrink-pdf': 'shrink'
 export const studioView = (id) => STUDIO_VIEWS[id] || 'editor';
 
 // What a tap on a row does. A ready row without a tool of its own puts its phrase in the message box.
-export function pickPlugin(p, {onClose, onSay, onStudio, onIcons, onReadAloud, onAltText, onVoiceCommands, onHistorySearch, onSignPdf, onHeic, onOcr}) {
+export function pickPlugin(p, {onClose, onSay, onStudio, onIcons, onReadAloud, onAltText, onVoiceCommands, onHistorySearch, onSignPdf, onHeic, onOcr, onPdfTool}) {
   if (isSignPdf(p) && onSignPdf) { onClose(); onSignPdf(); }
+  else if (p.status === 'ready' && PDF_TOOLS[p.id] && onPdfTool) { onClose(); onPdfTool(PDF_TOOLS[p.id]); }
   else if (p.status === 'ready' && p.id === 'studio.heic' && onHeic) { onClose(); onHeic(); }
   else if (p.status === 'ready' && p.id === 'studio.icons' && onIcons) { onClose(); onIcons(); }
   else if (p.status === 'ready' && p.id === 'studio.ocr' && onOcr) { onClose(); onOcr(p); }
@@ -129,7 +131,7 @@ export function PluginsDialog({open, startTab = 'all', onClose, ...on}) {
                     <Text weight="semibold" style={{display: 'block'}}>{p.title}</Text>
                     <Text type="supporting" color="secondary" style={{display: 'block'}}>{account(p)?.on ? 'Connected. Say "' + p.voice[0] + '"' : 'Say "' + p.voice[0] + '"'}</Text>
                   </span>
-                  {pluginStatus(p) === 'ready' ? <Badge label={opensStudio(p) || p.id === 'studio.heic' ? 'Open' : 'Ready'} variant="success" /> : null}
+                  {pluginStatus(p) === 'ready' ? <Badge label={opensStudio(p) || PDF_TOOLS[p.id] || p.id === 'studio.heic' ? 'Open' : 'Ready'} variant="success" /> : null}
                 </button>
                 {account(p) && (account(p).on
                   ? <Button label={account(p).label} variant="secondary" size="sm" isDisabled={busy === p.id} onClick={() => disconnect(p.id)} />

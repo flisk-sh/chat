@@ -4,6 +4,23 @@
 import { langScript } from './i18n-script.js';
 
 export const FR = {
+  "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "Réunit tes photos dans un PDF, une page pour chacune. Rien n'est envoyé en ligne.",
+  "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "Écris les pages voulues, ou récupère chaque page dans son fichier. Rien n'est envoyé en ligne.",
+  "Move pages up or down, or take them out. Nothing is uploaded.": "Monte ou descends des pages, ou retire-les. Rien n'est envoyé en ligne.",
+  "Choose photos": "Choisir des photos",
+  "Add more photos": "Ajouter des photos",
+  "Look at the PDF": "Voir le PDF",
+  "Page size": "Taille des pages",
+  "A4 pages": "Pages A4",
+  "As the photo": "Comme la photo",
+  "Photos in the PDF": "Photos dans le PDF",
+  "Pages in the PDF": "Pages dans le PDF",
+  "Pages to keep": "Pages à garder",
+  "Working on it…": "En cours…",
+  "Download PDF": "Télécharger le PDF",
+  "Download these pages": "Télécharger ces pages",
+  "Every page as a file (ZIP)": "Chaque page en fichier (ZIP)",
+  "This PDF is locked with a password. Unlock it first, then try again.": "Ce PDF est protégé par un mot de passe. Déverrouille-le d'abord, puis réessaie.",
   "Crop": "Recadrer",
   "Rotate and flip": "Pivoter et retourner",
   "Adjust light and colour": "Régler la lumière et les couleurs",
@@ -1014,6 +1031,9 @@ export const FR = {
 };
 
 export const FR_PATTERNS = [
+  [/^Page (\d+)$/, (m) => `Page n° ${m[1]}`],
+  [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': 'Monter : ', 'Move down': 'Descendre : ', Remove: 'Retirer : ' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'Page n° ')],
+  [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `Utilise des numéros de page de 1 à ${m[1]}, par exemple 2-4, 7.`],
   [/^Edit photos and PDFs, and more: (\d+) plugins$/, (m) => `Modifier des photos et des PDF, et plus : ${m[1]} plugins`],
   // The quoted words stay English: they are what chat understands.
   [/^Say "(.+)"$/, (m) => `Dis "${m[1]}"`],

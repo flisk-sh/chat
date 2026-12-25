@@ -4,6 +4,23 @@
 import { langScript } from './i18n-ja.js';
 
 export const HI = {
+  "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "आपकी फ़ोटो एक PDF में रखता है, हर फ़ोटो एक पन्ने पर। कुछ भी अपलोड नहीं होता।",
+  "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "जो पन्ने चाहिए उन्हें लिखें, या हर पन्ना अलग फ़ाइल में लें। कुछ भी अपलोड नहीं होता।",
+  "Move pages up or down, or take them out. Nothing is uploaded.": "पन्नों को ऊपर या नीचे करें, या हटा दें। कुछ भी अपलोड नहीं होता।",
+  "Choose photos": "फ़ोटो चुनें",
+  "Add more photos": "और फ़ोटो जोड़ें",
+  "Look at the PDF": "PDF देखें",
+  "Page size": "पन्ने का आकार",
+  "A4 pages": "A4 पन्ने",
+  "As the photo": "फ़ोटो जितना",
+  "Photos in the PDF": "PDF की फ़ोटो",
+  "Pages in the PDF": "PDF के पन्ने",
+  "Pages to keep": "रखने वाले पन्ने",
+  "Working on it…": "काम हो रहा है…",
+  "Download PDF": "PDF डाउनलोड करें",
+  "Download these pages": "ये पन्ने डाउनलोड करें",
+  "Every page as a file (ZIP)": "हर पन्ना अलग फ़ाइल में (ZIP)",
+  "This PDF is locked with a password. Unlock it first, then try again.": "यह PDF पासवर्ड से बंद है। पहले इसे खोलें, फिर दोबारा कोशिश करें।",
   "Explain mode: tap anything to read what it does, without running it. Needed on phones, which have no hover.": "समझाने वाला मोड: किसी भी चीज़ पर टैप करके पढ़ें कि वह क्या करती है, बिना उसे चलाए।",
   "Look: tap to switch between Earth, light, dark and the same as your phone.": "रूप: पृथ्वी, हल्का, गहरा और फ़ोन जैसा रूप बदलने के लिए टैप करें।",
   "See how many free tasks you have left today, and choose the AI or add your own keys.": "देखें कि आज कितने मुफ़्त काम बचे हैं, AI चुनें या अपनी कुंजियाँ जोड़ें।",
@@ -589,6 +606,9 @@ export const HI = {
 };
 
 export const HI_PATTERNS = [
+  [/^Page (\d+)$/, (m) => `पन्ना ${m[1]}`],
+  [/^(Move up|Move down|Remove): (.+)$/, (m) => ({ 'Move up': 'ऊपर करें: ', 'Move down': 'नीचे करें: ', Remove: 'हटाएँ: ' })[m[1]] + m[2].replace(/^Page (?=\d+$)/, 'पन्ना ')],
+  [/^Use page numbers from 1 to (\d+), for example 2-4, 7\.$/, (m) => `1 से ${m[1]} तक के पन्ना नंबर लिखें, जैसे 2-4, 7।`],
   [/^Edit photos and PDFs, and more: (\d+) plugins$/, (m) => `फ़ोटो और PDF संपादन और भी बहुत कुछ: ${m[1]} प्लगइन`],
   // The quoted words stay English: they are what chat understands.
   [/^Say "(.+)"$/, (m) => `कहें "${m[1]}"`],
