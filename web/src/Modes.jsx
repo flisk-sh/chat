@@ -42,6 +42,21 @@ export function useHeldModifier() {
   return held;
 }
 
+// The second press of a double click on a button that opens a dialog lands on the dialog, or on the dimmed page around it, and would
+// close it or press something in it. It does nothing. A later click has detail 1 (the system's own double-click time), so it works at once.
+export function useDoubleClickGuard() {
+  useEffect(() => {
+    let before = [];
+    const modals = () => [...document.querySelectorAll('dialog:modal')];
+    const h = (e) => {
+      if (e.detail === 1) { if (e.type === 'mousedown') before = modals(); }
+      else if (e.detail > 1 && modals().some((d) => !before.includes(d))) { e.preventDefault(); e.stopPropagation(); }
+    };
+    window.addEventListener('mousedown', h, true); window.addEventListener('click', h, true);
+    return () => { window.removeEventListener('mousedown', h, true); window.removeEventListener('click', h, true); };
+  }, []);
+}
+
 // ⌘1, ⌘2, ⌘3 pick a mode, ⌘K opens the command menu.
 export function useAnswerKeys(onPick, onPalette) {
   useEffect(() => {
