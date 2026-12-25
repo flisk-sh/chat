@@ -3,7 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, test } from 'bun:test';
 import { chromium } from 'playwright';
-import { HANDOFF_MAX, OUT_OF_STEPS, bigTurn, bigWork, deviceOf, handoffText, isCut, openLink } from '../src/flisk-code.js';
+import { FLISK_CODE_MAC, HANDOFF_MAX, OUT_OF_STEPS, bigTurn, bigWork, deviceOf, handoffText, isCut, openLink } from '../src/flisk-code.js';
 import { runTask } from '../src/loop.js';
 import { applyEv, newTurn } from '../web/src/events.js';
 
@@ -151,15 +151,18 @@ describe('the text that goes along', () => {
 const executablePath = process.env.CHROMIUM_EXECUTABLE || process.env.CHROMIUM_PATH || chromium.executablePath();
 const asset = (name) => fileURLToPath(new URL('../web/dist/' + name, import.meta.url));
 
-test.skipIf(!existsSync(executablePath) || !existsSync(asset('app.js')))('Copy the task says Copied only while that text is on the clipboard, and says so when it could not copy', async () => {
+const noPage = !existsSync(executablePath) || !existsSync(asset('app.js'));
+// The page with a stand-in server, after a task that brings the card.
+const withCard = async (platform, use) => {
   const browser = await chromium.launch({ executablePath });
   try {
     const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
     page.setDefaultTimeout(10000);
-    await page.addInitScript(() => {
+    await page.addInitScript((platform) => {
+      Object.defineProperty(navigator, 'platform', { value: platform });
       window.__BOOT__ = { login: 'guest', anon: true };
       Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (s) => { if (window.refuse) throw new Error('refused'); window.clip = s; } } });
-    });
+    }, platform);
     await page.route('**/*', (route) => {
       const path = new URL(route.request().url()).pathname;
       if (['/', '/app.js', '/app.css'].includes(path)) return route.fulfill({ path: asset(path === '/' ? 'index.html' : path.slice(1)) });
@@ -170,20 +173,36 @@ test.skipIf(!existsSync(executablePath) || !existsSync(asset('app.js')))('Copy t
     await page.goto('http://localhost/');
     const box = page.getByLabel('Message input', { exact: true });
     const card = page.getByRole('group', { name: 'Flisk Code', exact: true });
-    const copy = card.getByRole('button', { name: 'Copy the task', exact: true });
-    await box.fill('Build this house in Archicad');
+    await box.fill('Build this house on my laptop, in my project folder');
     await box.press('Enter');
-    await copy.click();
-    await card.getByRole('button', { name: 'Copied', exact: true }).waitFor();
-    await box.fill('Add a garage');
-    await box.press('Enter');
-    await page.getByText('Answer to Add a garage', { exact: true }).first().waitFor();
-    await copy.click(); // the text has grown, so the button offers it again
-    await card.getByRole('button', { name: 'Copied', exact: true }).waitFor();
-    expect(await page.evaluate(() => window.clip)).toContain('- Add a garage');
-    await page.evaluate(() => { window.refuse = true; });
-    await card.getByRole('button', { name: 'Copied', exact: true }).click();
-    await page.getByText(/^Could not copy/).first().waitFor();
-    await copy.waitFor();
+    await use({ page, box, card });
   } finally { await browser.close(); }
-}, 45000);
+};
+
+test.skipIf(noPage)('Copy the task says Copied only while that text is on the clipboard, and says so when it could not copy', () => withCard('Linux x86_64', async ({ page, box, card }) => {
+  const copy = card.getByRole('button', { name: 'Copy the task', exact: true });
+  await copy.click();
+  await card.getByRole('button', { name: 'Copied', exact: true }).waitFor();
+  await box.fill('Add a garage');
+  await box.press('Enter');
+  await page.getByText('Answer to Add a garage', { exact: true }).first().waitFor();
+  await copy.click(); // the text has grown, so the button offers it again
+  await card.getByRole('button', { name: 'Copied', exact: true }).waitFor();
+  expect(await page.evaluate(() => window.clip)).toContain('- Add a garage');
+  await page.evaluate(() => { window.refuse = true; });
+  await card.getByRole('button', { name: 'Copied', exact: true }).click();
+  await page.getByText(/^Could not copy/).first().waitFor();
+  await copy.waitFor();
+}), 45000);
+
+test.skipIf(noPage)('on a Mac the card gives the one-line install and a Flisk sign-in, and asks for no key', () => withCard('MacIntel', async ({ page, card }) => {
+  await card.getByText(FLISK_CODE_MAC, { exact: true }).waitFor();
+  await card.getByText(/sign in with your Flisk account/).waitFor();
+  expect(await card.innerText()).not.toMatch(/\bkey\b/i);
+  await card.getByRole('button', { name: 'Copy the install line', exact: true }).click();
+  await card.getByRole('button', { name: 'Copied', exact: true }).waitFor();
+  expect(await page.evaluate(() => window.clip)).toBe('curl -fsSL https://code.flisk.si/site/install.sh | sh');
+  await card.getByRole('button', { name: 'Copy the task', exact: true }).click();
+  await card.getByRole('button', { name: 'Copy the install line', exact: true }).waitFor(); // only one of the two is on the clipboard
+  expect(await page.evaluate(() => window.clip)).toContain('Build this house');
+}), 45000);
