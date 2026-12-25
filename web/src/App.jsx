@@ -413,7 +413,7 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings, onLang}) {
     <HStack gap={1}>
       <Tip passThrough keys={KEYS.explain} text="Explain mode: tap anything to read what it does, without running it. Needed on phones, which have no hover."><Button label={explain ? 'Leave explain mode' : 'Explain'} variant={explain ? 'primary' : 'ghost'} size="sm" isIconOnly={!explain} icon={<Icon icon={QuestionMarkCircleIcon} size="sm" />} onClick={onExplain} /></Tip>
       <Tip title="Look of the page" keys={KEYS.look} text="Look: tap to switch between Earth, light, dark and the same as your phone."><Button label={'Look of the page: ' + scheme} variant="ghost" size="sm" isIconOnly icon={<Icon icon={SunIcon} size="sm" />} onClick={onLook} /></Tip>
-      <Tip title="Settings and usage" scene="model" keys={KEYS.settings} text="See how many free tasks you have left today, and choose the AI or add your own keys."><Button label="Settings and usage" variant="ghost" size="sm" isIconOnly icon={<Icon icon={Cog6ToothIcon} size="sm" />} onClick={onSettings} /></Tip>
+      <Tip title="Settings and usage" scene="model" keys={KEYS.settings} text="See how many free tasks you have left today, and choose the AI or add your own keys."><Button data-settings="" label="Settings and usage" variant="ghost" size="sm" isIconOnly icon={<Icon icon={Cog6ToothIcon} size="sm" />} onClick={onSettings} /></Tip>
       <LangPill onLeave={onLang} />
       {BOOT.login ? <Tip text="Free tasks run on the free AI. The count resets every day."><span hidden={guest}><Badge label={userLabel()} /></span></Tip> : <Button label="Start free with GitHub" size="sm" variant="primary" href={HERO_SIGNIN} />}
       {BOOT.anon && <Tip text="No card. Sign in with GitHub to keep your chats and get more free tasks."><Button label="Start free with GitHub" size="sm" variant="primary" className="next-cta" data-next-cta="" href={HERO_SIGNIN} /></Tip>}
@@ -772,7 +772,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [setSec, setSetSec] = useState(() => { const q = new URLSearchParams(location.search), h = location.hash.slice(1); return location.pathname === '/reviews' && !q.get('ok') && !h ? 'github' : q.get('ok') ? 'ai' : settingsSection(h === 'account' ? 'profile' : h || q.get('section')); });
   const openSettings = (sec) => { if (sec) setSetSec(sec); setSetOpen(true); };
   // On a phone the More sheet that opened Settings is gone by now, so focus would fall to the page: give it to the More button.
-  const closeSettings = () => { setSetOpen(false); setTimeout(() => { if (document.activeElement === document.body) document.querySelector('.chat-head-end > button:last-of-type')?.focus({preventScroll: true}); }, 0); if (/^\/(settings|reviews)$/.test(location.pathname)) { try { history.replaceState(null, '', '/'); } catch (_) {} } };
+  // The same when the AI dialog was opened from Settings; a wide window has the Settings button instead of More.
+  const focusHeader = () => { const at = document.activeElement; if (at === document.body || at?.id === 'root') document.querySelector('.chat-head-end > button:last-of-type, .chat-head [data-settings]')?.focus({preventScroll: true}); };
+  const closeSettings = () => { setSetOpen(false); setTimeout(focusHeader, 0); if (/^\/(settings|reviews)$/.test(location.pathname)) { try { history.replaceState(null, '', '/'); } catch (_) {} } };
   // The settings dialog (outside React) asks for the AI picker with this event.
   useEffect(() => { const open = () => setMdlOpen(true); window.addEventListener('flisk:model', open); return () => window.removeEventListener('flisk:model', open); }, []);
   const [pcOpen, setPcOpen] = useState(false);
@@ -1648,7 +1650,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       <ShopStoreDialog key={shopStore} open={!!shopStore} shop={shopStore} onClose={() => setShopStore('')} />
       <HeicDialog open={heicOpen} onClose={() => { setHeicOpen(false); setHeicFiles([]); }} initialFiles={heicFiles} />
       <FaviconsDialog open={iconsOpen} onClose={() => { setIconsOpen(false); setIconsFile(null); }} initialFile={iconsFile} />
-      <ModelDialog open={mdlOpen} onClose={() => setMdlOpen(false)} models={BOOT.models || []} value={sel} onUse={setSel} />
+      <ModelDialog open={mdlOpen} onClose={() => { setMdlOpen(false); document.addEventListener('close', focusHeader, {capture: true, once: true}); }} models={BOOT.models || []} value={sel} onUse={setSel} />
       <Oracle open={talk && !sel.runner} onClose={() => setTalk(false)} aiBlock={aiBlock}
         onBuild={(t) => { run(t).catch(() => {}); }}
         onKeep={(ts) => {

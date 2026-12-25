@@ -17,7 +17,7 @@ async function withPage(path, viewport, run) {
       const url = new URL(route.request().url());
       if (url.hostname === 'localhost') {
         if (['/', '/settings'].includes(url.pathname)) return route.fulfill({ contentType: 'text/html', body: chatPage({ login: 'ada' }) });
-        if (url.pathname === '/settings/data') return route.fulfill({ json: { named: true, login: 'ada', usage: [] } });
+        if (url.pathname === '/settings/data') return route.fulfill({ json: { named: true, login: 'ada', canDelete: true, usage: [] } });
         const asset = appAsset(url.pathname);
         if (asset) return route.fulfill({ contentType: asset.headers.get('content-type'), body: Buffer.from(await asset.arrayBuffer()) });
       }
@@ -58,3 +58,37 @@ test.skipIf(skip)('closing Settings opened from the More sheet puts the focus on
   await page.getByRole('button', { name: 'Close settings' }).tap();
   await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'More: explain, look, AI model', null, { timeout: 5000 });
 }), 30000);
+
+test.skipIf(skip)('Profile: 44px controls, Delete asks once, Explain mode closes Settings, and the AI dialog gives the focus back', async () => {
+  await withPage('/settings', { width: 390, height: 844 }, async (page) => {
+    const settings = page.locator('dialog[open]:has(.settings-dialog)');
+    const del = settings.getByRole('button', { name: 'Delete my data' });
+    await del.waitFor();
+    const heights = await page.locator('.srow-ctl :is(a,button,input[role=switch])').evaluateAll((els) => els.map((el) => el.offsetHeight));
+    expect(heights.length).toBe(5);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
+
+    let posts = 0, answer;
+    const held = new Promise((resolve) => { answer = resolve; });
+    await page.route('**/account/delete', async (route) => { posts++; await held; await route.fulfill({ status: 500, json: {} }); });
+    page.on('dialog', (d) => d.accept());
+    await del.tap();
+    await page.waitForFunction(() => document.querySelector('.srow-ctl button[aria-busy=true]'), null, { timeout: 5000 });
+    await del.tap({ force: true });
+    answer();
+    await page.waitForFunction(() => !document.querySelector('.srow-ctl button[aria-busy=true]'), null, { timeout: 5000 });
+    expect(posts).toBe(1);
+
+    await settings.getByRole('switch', { name: 'Explain mode' }).tap();
+    await settings.waitFor({ state: 'hidden' });
+    await page.getByText('Nothing will run.').waitFor();
+  });
+  for (const [width, label] of [[390, 'More: explain, look, AI model'], [1280, 'Settings and usage']]) {
+    await withPage('/settings', { width, height: 844 }, async (page) => {
+      await page.getByRole('button', { name: 'Choose the AI' }).tap();
+      await page.locator('.model-dialog').waitFor();
+      await page.keyboard.press('Escape');
+      await page.waitForFunction((l) => document.activeElement?.getAttribute('aria-label') === l, label, { timeout: 5000 });
+    });
+  }
+}, 60000);
