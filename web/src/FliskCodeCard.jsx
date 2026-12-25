@@ -4,6 +4,7 @@ import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
 import {Text} from '@astryxdesign/core/Text';
+import {useToast} from '@astryxdesign/core/Toast';
 import {FLISK_CODE_INSTALL, FLISK_CODE_LINUX, FLISK_CODE_MAC, HANDOFF_MAX, deviceOf, handoffText, openLink} from '../../src/flisk-code.js';
 import {countView} from './engaged.js';
 
@@ -23,14 +24,18 @@ const close = (chatId) => { try { localStorage.setItem(CLOSED, JSON.stringify([.
 export function FliskCodeCard({why, turns, at, chatId, device = deviceOf(navigator)}) {
   const [closed, setClosed] = useState(() => isClosed(chatId));
   const [edited, setEdited] = useState(null); // null: the person has not changed the text, so it follows the conversation
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState(null); // the text on the clipboard: "Copied" is true only while the card still holds the same text
+  const toast = useToast();
   if (closed) return null;
   // A program with no Linux version is no help on Linux: that person needs a Mac, like somebody on a phone.
   const on = device === 'linux' && why === 'program' ? 'phone' : device;
   const text = edited ?? handoffText(turns, at, (s) => window.__t?.(s) ?? s);
   const copy = async () => {
     countView('/flisk-code/copy');
-    try { await navigator.clipboard.writeText(text); setCopied(true); } catch { setCopied(false); }
+    try { await navigator.clipboard.writeText(text); setCopied(text); } catch {
+      setCopied(null);
+      toast({body: 'Could not copy. Select the text and press Ctrl or ⌘ + C.', type: 'error'});
+    }
   };
   return (
     <Card role="group" aria-label="Flisk Code" className="flisk-code-card" ref={(el) => { if (el) countView('/flisk-code/card'); }}><VStack gap={3}>
@@ -49,14 +54,14 @@ export function FliskCodeCard({why, turns, at, chatId, device = deviceOf(navigat
       <HStack gap={2} wrap="wrap">
         {on === 'mac' && <Button label="Download for Mac" variant="primary" href={FLISK_CODE_MAC} onClick={() => countView('/flisk-code/download')} />}
         {on === 'mac' && <Button label="Open in Flisk Code" variant="secondary" href={openLink(text)} onClick={() => countView('/flisk-code/open')} />}
-        {on !== 'windows' && <Button label={copied ? 'Copied' : 'Copy the task'} variant={on === 'mac' ? 'secondary' : 'primary'} onClick={copy} />}
+        {on !== 'windows' && <Button label={copied === text ? 'Copied' : 'Copy the task'} variant={on === 'mac' ? 'secondary' : 'primary'} onClick={copy} />}
         {on !== 'windows' && <Button label="How to install" variant="ghost" href={FLISK_CODE_INSTALL} target="_blank" rel="noopener" />}
         <Button label="Close" variant="ghost" onClick={() => { close(chatId); setClosed(true); }} />
       </HStack>
       {on === 'mac' && <Text type="supporting" color="secondary">If nothing opens, install the app first.</Text>}
       {on !== 'windows' && <details className="flisk-code-text">
         <summary>See and change the text that goes along</summary>
-        <textarea dir="auto" aria-label="The text that goes along" rows={10} maxLength={HANDOFF_MAX} value={text} onChange={(e) => { setEdited(e.target.value); setCopied(false); }} />
+        <textarea dir="auto" aria-label="The text that goes along" rows={10} maxLength={HANDOFF_MAX} value={text} onChange={(e) => setEdited(e.target.value)} />
       </details>}
     </VStack></Card>
   );
