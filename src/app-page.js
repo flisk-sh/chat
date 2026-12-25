@@ -83,8 +83,8 @@ ${embed ? '' : `<script src="https://flisk.si/assets/bar.js" data-product="Chat"
 ${embed ? '' : `<script src="${EARTH_PATH}"></script>\n<script>${BAR_JS}</script>`}${pageLangScript(lang, geo, acceptLanguage)}</body></html>`;
 }
 
-// The embedded chat can be framed by grow.flisk.si (and analytics, as everywhere); nothing else.
-export const embedCsp = (csp) => csp.replace(/frame-ancestors [^;]*/, 'frame-ancestors https://grow.flisk.si https://analytics.flisk.si https://founder.flisk.si');
+// The embedded chat can be framed by grow, founder and platform.flisk.si (and analytics, as everywhere); nothing else.
+export const embedCsp = (csp) => csp.replace(/frame-ancestors [^;]*/, 'frame-ancestors https://grow.flisk.si https://analytics.flisk.si https://founder.flisk.si https://platform.flisk.si');
 
 // The app's own files (JS, CSS, fonts) come from this origin, so the page policy allows 'self' for them.
 // The new app also frames studio.flisk.si: the Studio plugin (photo editor) runs there and chat sends it commands with postMessage. /classic does not.

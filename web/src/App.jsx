@@ -41,6 +41,7 @@ import {markOwned} from './owned.js';
 import {Widget, WorkerCard, BrowserAnswer} from './Cards.jsx';
 import {PagePanel} from './Panel.jsx';
 import {StudioPanel, sendToStudio} from './Studio.jsx';
+import {keepInWindow} from './embed.js';
 import {PLUGINS, PluginsDialog} from './Plugins.jsx';
 import {countPlugins} from './plugin-status.js';
 import {PlusHeader, PlusFooter, plusParts, useUsage} from './PlusMenu.jsx';
@@ -94,7 +95,7 @@ const SLASH = [{character: '/', menuLabel: 'Answer modes', emptySearchText: 'No 
   renderItem: (i) => <HStack gap={2}><Text weight="semibold">{'/' + i.label}</Text><Text color="secondary">{i.description}</Text></HStack>,
   onSelect: (i) => '/' + i.label + ' '}];
 // The sites that frame /embed (see embedCsp in src/app-page.js) and may send it context or a question.
-const EMBED_PARENTS = ['https://grow.flisk.si', 'https://founder.flisk.si'];
+const EMBED_PARENTS = ['https://grow.flisk.si', 'https://founder.flisk.si', 'https://platform.flisk.si'];
 
 const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const MODES = {ask: ['chat', 'answer'], build: ['build', 'website'], search: ['search', 'answer'], video: ['create', 'video'], computer: ['computer', 'answer']};
@@ -825,9 +826,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [filter, setFilter] = useState('');
   const hist = useRef([]);
   const memo = useRef({text: '', n: 0, busy: false});
-  // Embedded in grow.flisk.si or founder.flisk.si: the page sends what it shows (a plan, a business) and some things worth asking.
+  // Embedded in grow.flisk.si, founder.flisk.si or platform.flisk.si: the page sends what it shows (a plan, a business) and some things worth asking.
   // The context seeds the chat's memory, so every answer knows it; the suggestions rotate in the box as the placeholder.
-  // 'chat:fill' puts a question in the box for the person to send (never sends it). Only these two sites may talk to the embed.
+  // 'chat:fill' puts a question in the box for the person to send (never sends it). Only these sites may talk to the embed.
   const [hints, setHints] = useState([]);
   const [hintAt, setHintAt] = useState(0);
   useEffect(() => {
@@ -845,6 +846,17 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (parent !== window) for (const o of EMBED_PARENTS) parent.postMessage({type: 'chat:ready'}, o);
     return () => removeEventListener('message', on);
   }, []);
+  // In the window, links open in a tab of their own. After a sign-in there the window loads again, as the full page does: it knows the
+  // person, and a task that the sign-in stopped goes on. Never over a running answer, a chat or something half written; the next task
+  // carries the new session anyway, and the stopped one is dropped so that it cannot start by itself later.
+  const signedInNow = useRef(() => {});
+  signedInNow.current = () => {
+    let stopped = '';
+    try { stopped = sessionStorage.getItem('chat_pending') || ''; } catch (e) { /* storage blocked */ }
+    if (!busy && !asking && !value.trim() && !files.length && (stopped || !turns.length)) { location.reload(); return; }
+    try { sessionStorage.removeItem('chat_pending'); sessionStorage.removeItem('chat_pending_files'); } catch (e) { /* storage blocked */ }
+  };
+  useEffect(() => (BOOT.embed ? keepInWindow(() => signedInNow.current()) : undefined), []);
   useEffect(() => { if (hints.length < 2) return undefined; const t = setInterval(() => setHintAt((n) => n + 1), 4000); return () => clearInterval(t); }, [hints]);
   const ctl = useRef(null);
   const fileIn = useRef(null);

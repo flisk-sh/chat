@@ -227,6 +227,8 @@ const b64u = (u) => btoa(String.fromCharCode(...new Uint8Array(u))).replace(/[+]
 export const OR_FREE = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-lightning:free', 'nvidia/nemotron-3-ultra-550b-a55b:free'];
 
 export async function orStartLogin(task) {
+  // OpenRouter refuses to be framed, so from the window (/embed) it starts on the full page, with the task in the box.
+  if (BOOT.embed) { window.open('/' + (task ? '?q=' + encodeURIComponent(task.slice(0, 1500)) : ''), '_blank', 'noopener'); return; }
   const v = b64u(crypto.getRandomValues(new Uint8Array(32)));
   const ch = b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
   try { sessionStorage.setItem('chat_or_v', v); sessionStorage.setItem('chat_or_task', task || ''); } catch (e) { /* private mode */ }
