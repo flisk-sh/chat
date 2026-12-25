@@ -621,7 +621,7 @@ export const AR = {
   "Everything extra lives here. The AI works out whether you want an answer, a website, a video or a picture, so there is no mode to pick.": "كل ما هو إضافي موجود هنا. يحدد الذكاء الاصطناعي ما إذا كنت تريد إجابة أو موقعاً أو فيديو أو صورة، لذلك لا يوجد وضع تختاره.",
   "Pastes the key you copied, with stray spaces and line breaks removed.": "يلصق المفتاح الذي نسخته، مع حذف المسافات وفواصل الأسطر الزائدة.",
   "Show or hide the key so you can check it pasted right.": "أظهر المفتاح أو أخفه لتتحقق من أنه لُصق بشكل صحيح.",
-  "English": "الإنجليزية",
+  "English": "English",
   "Create image": "أنشئ صورة",
   "Draw a picture of ": "ارسم صورة لـ ",
   "Free tasks (chat, sites, video)": "المهام المجانية (الدردشة، المواقع، الفيديو)",

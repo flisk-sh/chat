@@ -621,7 +621,7 @@ export const DA = {
   "Everything extra lives here. The AI works out whether you want an answer, a website, a video or a picture, so there is no mode to pick.": "Alt det ekstra findes her. AI'en finder selv ud af, om du vil have et svar, en hjemmeside, en video eller et billede, så der er ingen tilstand at vælge.",
   "Pastes the key you copied, with stray spaces and line breaks removed.": "Indsætter den nøgle, du kopierede, med løse mellemrum og linjeskift fjernet.",
   "Show or hide the key so you can check it pasted right.": "Vis eller skjul nøglen, så du kan tjekke, at den blev indsat rigtigt.",
-  "English": "Engelsk",
+  "English": "English",
   "Create image": "Opret billede",
   "Draw a picture of ": "Tegn et billede af ",
   "Free tasks (chat, sites, video)": "Gratis opgaver (chat, sites, video)",
