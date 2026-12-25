@@ -33,8 +33,8 @@ export function streamDeadline(until, what = 'the call', onLate = () => {}) {
 }
 
 // first: until the first sign of life of a streamed answer. idle: the longest pause between two pieces. whole: an answer that is not streamed.
-// word: until the first word of the answer, however busily the model thinks. Without it one step
-// showed only "Thinking" for almost five minutes before a backup was asked (2026-12-25).
+// word: until the first word of the answer, however busily the model thinks. Any piece of
+// thinking counts as a sign of life, so without this limit a model that only thinks is never given up.
 export const FREE_LIMITS = { first: 75_000, word: 90_000, idle: 45_000, whole: 120_000 };
 export const BACKUP_LIMITS = { first: 45_000, idle: 30_000, whole: 90_000 };
 export const OWN_KEY_LIMITS = { first: 240_000, idle: 120_000, whole: 300_000 };
