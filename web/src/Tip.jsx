@@ -60,9 +60,10 @@ export function Tip({text, title, brand, more, scene, scenes, passThrough, keys,
     cancel();
     if (held.current && e.timeStamp - downAt.current < HOLD_MS) { held.current = false; setPeek(null); }
   };
+  // No tooltip on a tap: it stayed open over the control above and took its taps. Press and hold explains on a touch screen.
   return (
     <>
-      <Tooltip content={keys ? <span style={{display: 'inline-flex', gap: 8, alignItems: 'center'}}>{text}<TipKeys keys={keys} /></span> : text} placement={placement}>
+      <Tooltip content={keys ? <span style={{display: 'inline-flex', gap: 8, alignItems: 'center'}}>{text}<TipKeys keys={keys} /></span> : text} placement={placement} touchTrigger="none">
         <span ref={el} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={cancel} onPointerLeave={cancel}
           onContextMenu={(e) => e.preventDefault()}
           onClickCapture={(e) => {if (held.current) {e.preventDefault(); e.stopPropagation(); held.current = false;}}}
