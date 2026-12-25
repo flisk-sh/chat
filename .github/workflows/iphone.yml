@@ -42,6 +42,8 @@ jobs:
             cat "$RUNNER_TEMP/sim.env"
             UDID=$(grep '^UDID=' "$RUNNER_TEMP/sim.env" | cut -d= -f2)
             xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b >/dev/null
+            xcrun simctl openurl "$UDID" about:blank || true   # the first start of Safari is the slow part: it happens before the driver's clock runs
+            sleep 30
             code=0
             UDID="$UDID" SHOT="${model// /-}" bun scripts/ios/safari-phone.mjs "$ADDRESS" || code=$?
             # 75: the simulator was too slow and Safari never opened the page. That is the Mac's fault, not this change's.

@@ -39,8 +39,10 @@ if (server) {
 }
 
 const driver = Bun.spawn(['safaridriver', '-p', String(DRIVER)], {stdout: 'inherit', stderr: 'inherit'});
+// The first Safari of a cold CI Mac took longer than three minutes to answer (2026-12-24), and the error did not say which call it was.
 const call = async (method, path, body) => {
-  const res = await fetch(`http://localhost:${DRIVER}${path}`, {method, body: body && JSON.stringify(body), headers: {'content-type': 'application/json'}, signal: AbortSignal.timeout(180_000)});
+  const res = await fetch(`http://localhost:${DRIVER}${path}`, {method, body: body && JSON.stringify(body), headers: {'content-type': 'application/json'}, signal: AbortSignal.timeout(420_000)})
+    .catch((e) => { throw new Error(`${method} ${path}: ${e.message}`); });
   const {value} = await res.json();
   if (value?.error) throw new Error(`${method} ${path}: ${value.error}: ${value.message}`);
   return value;
