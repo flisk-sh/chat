@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { MAX_LAYOUT_BYTES, parseAction, runTask } from '../src/loop.js';
+import { MAX_LAYOUT_BYTES, parseAction, readSiteSpec, runTask, withSiteSpec } from '../src/loop.js';
 import { SYSTEM } from '../src/prompt.js';
 import { BROWSER_NOTE } from '../src/browserpod.js';
 import { contrast } from '../src/colour.js';
-import { ACCENTS, accentColours, SITE_HELP, cleanSite, groundPortfolio, LAYOUTS, money, noContacts, photoPrompt, renderSite } from '../src/sites.js';
+import { ACCENTS, accentColours, SITE_HELP, cleanSite, groundPortfolio, groundSchedule, LAYOUTS, money, noContacts, photoPrompt, renderSite, withContacts } from '../src/sites.js';
 import { withPageLang } from '../src/lang.js';
 import { cheap } from './cheap.js';
 import { PHOTOS_PER_DAY, PHOTOS_PER_LOGIN, pollinationsPhoto, sitePhoto } from '../src/photo.js';
@@ -28,7 +28,7 @@ describe('every layout draws a full page', () => {
 
   for (const [name, raw] of Object.entries(SAMPLES)) {
     test(`${name}: a whole page with its title, phone styles, no scripts, nothing from elsewhere`, () => {
-      const html = renderSite(cleanSite(raw));
+      const html = renderSite({ ...cleanSite(raw), contact: { email: 'hi@moon.example', phone: '020 7946 0958' } });
       expect(html.startsWith('<!doctype html>')).toBe(true);
       expect(html).toContain('<meta name="viewport" content="width=device-width,initial-scale=1">');
       expect(html).toMatch(/@media \(max-width:7[26]0px\)/);
@@ -113,10 +113,38 @@ describe('the page is safe and honest', () => {
     expect(html).toContain('£12.50');
   });
 
-  test('the contact part only asks the owner to add their details', () => {
-    const html = renderSite(cleanSite(SAMPLES.menu));
-    expect(html).toContain('Add your address here');
-    expect(html).toContain('Add your phone number here');
+  test('the contact part shows what the person wrote, and is not there without it (#586)', () => {
+    const site = cleanSite({ ...SAMPLES.menu, contact: { email: 'made@up.example' } });
+    const none = renderSite(site);
+    expect(none).not.toMatch(/Add your|made@up|id="contact"|#contact/);
+    const given = withContacts(site, 'A bakery menu. Write to hello@crumb.example or call +44 20 7946 0958.');
+    expect(given.contact).toEqual({ email: 'hello@crumb.example', phone: '+44 20 7946 0958' });
+    const html = renderSite(given);
+    expect(html).toContain('<a href="mailto:hello@crumb.example" dir="ltr">');
+    expect(html).toContain('<a href="tel:+442079460958" dir="ltr">');
+    // The next change of the page keeps them, and nothing but an address and a number can stand there.
+    expect(readSiteSpec(withSiteSpec(html, given)).contact).toEqual(given.contact);
+    expect(readSiteSpec(withSiteSpec(none, { ...site, contact: { email: 'x" onclick="a', phone: '<b>' } })).contact).toBeUndefined();
+    expect(withContacts(site, 'Make it blue', given).contact).toEqual(given.contact);
+    expect(withContacts(site, 'Remove the phone number', given).contact).toEqual({ email: 'hello@crumb.example' });
+    expect(withContacts(site, 'Open on 12.05.2027, 10 000 guests, 4 breads at 3.50').contact).toEqual({});
+  });
+
+  test('a button leads where its words say (#585)', () => {
+    const page = (over, contact = { email: 'hello@crumb.example' }) => renderSite({ ...cleanSite({ ...SAMPLES.landing, ...over }), contact });
+    expect(page({ button: 'View Menu' })).not.toContain('View Menu');
+    expect(page({ button: 'Explore our coffee' })).toMatch(/href="#more">Explore our coffee/);
+    expect(page({ button: 'Visit us' })).toMatch(/href="#contact">Visit us/);
+    expect(page({ button: 'Visit us' }, {})).not.toMatch(/Visit us|#contact/);
+    expect(renderSite({ ...cleanSite({ ...SAMPLES.menu, button: 'View Menu' }), contact: {} })).toMatch(/href="#more">View Menu/);
+  });
+
+  test('a programme has no times that the person did not give (#840)', () => {
+    const task = 'A wedding invitation for Sam and Priya on Saturday 14 March 2027 at 4:30 pm, Lakeside Pavilion';
+    const site = cleanSite({ layout: 'event', title: 'Sam & Priya', schedule: [{ time: '16:30', title: 'Ceremony' }, { time: '6:00 pm', title: 'Cocktails' }, { time: '7:30 pm', title: 'Dinner at the pavilion' }, { time: 'After dinner', title: 'Dancing' }] });
+    expect(groundSchedule(site, task).schedule.map((x) => [x.time, x.title])).toEqual([['16:30', 'Ceremony'], ['', 'Dinner at the pavilion'], ['After dinner', 'Dancing']]);
+    expect(groundSchedule(site, 'Make it green', site).schedule).toHaveLength(4);
+    expect(groundSchedule(site, 'Party 18:00, dinner 19.30').schedule.map((x) => x.title)).toEqual(['Cocktails', 'Dinner at the pavilion', 'Dancing']);
   });
 
   test('an unknown layout or a missing title is refused', () => {
@@ -196,7 +224,7 @@ describe('the model can ask for a layout', () => {
     const events = [];
     const model = scripted(JSON.stringify({ site: SAMPLES.menu }), '{"say": "Your bakery page: https://chat.flisk.si/s/abc"}');
     const r = await runTask({ task: 'a menu page for my bakery', model, computer, emit: (e) => events.push(e), publish: async (html) => (published.push(html), { url: 'https://chat.flisk.si/s/abc', warning: 'large layout' }) });
-    expect(events).toContainEqual({ type: 'output', published: 'https://chat.flisk.si/s/abc', warning: 'large layout' });
+    expect(events).toContainEqual({ type: 'output', published: 'https://chat.flisk.si/s/abc', warning: expect.stringMatching(/^large layout\. The page has no contact part/) });
     expect(started).toBe(0);
     expect(published).toHaveLength(1);
     expect(published[0]).toContain('Sourdough');
@@ -593,9 +621,10 @@ test.each(['cinematic', 'editorial'])('localizes Japanese café labels in the %s
     about: '静かな街角のカフェです。',
     features: [{ title: 'コーヒー', text: '毎日焙煎しています。' }],
   });
+  site.contact = { email: 'hi@moon.example' };
   const html = renderSite(site);
   expect(html).toContain('<html lang="ja">');
-  for (const label of ['ご紹介', '詳しく見る', '概要', 'こだわり', 'お問い合わせ', 'メールアドレスを追加']) {
+  for (const label of ['ご紹介', '詳しく見る', '概要', 'こだわり', 'お問い合わせ', 'メール']) {
     expect(html).toContain(label);
   }
   for (const label of ['Introducing', 'Learn more', 'What you get', 'Made with care', 'Get in touch', 'Add your email here']) {
@@ -610,8 +639,9 @@ test('localizes menu controls without translating the menu itself', () => {
     layout: 'menu', title: 'さくらカフェ', sections: [{ name: 'お飲み物', items: [{ name: 'コーヒー' }] }],
     hours: ['月曜日 9:00-17:00'],
   });
+  site.contact = { phone: '020 7946 0958' };
   const html = renderSite(site, '', 'ja');
-  for (const label of ['ご来店ください', 'メニューを見る', '営業時間', '住所を追加', '電話番号を追加', 'お飲み物', 'コーヒー']) {
+  for (const label of ['ご来店ください', 'メニューを見る', '営業時間', '電話', 'お飲み物', 'コーヒー']) {
     expect(html).toContain(label);
   }
 });

@@ -7,8 +7,9 @@
 // Inter and a full-bleed photo, and "editorial", the ruled paper page of inference.flisk.si with Fraunces headlines and
 // mono labels. A photo drawn for the page (photo.js) sits in the hero; without one the hero is a dark glow.
 //
-// Contact details are never taken from the model: every page ends with "Add your ... here" placeholders, and anything that
-// looks like an email address or a phone number is removed from the words, so a page never shows invented contacts.
+// Contact details are never taken from the model: anything that looks like an email address or a phone number is removed from its words,
+// so a page never shows invented contacts. The contact part shows the email and the phone that the person wrote in the ask itself; without
+// one there is no contact part, and chat asks for it in the answer. A visitor never reads a note meant for the maker (#586).
 
 import { trimEndChars } from './trim-end.js';
 import { FRAUNCES, INTER, MONO } from './fonts.js';
@@ -69,6 +70,32 @@ Every price carries its currency symbol ("€29", "£4.50"); a bare number ("29"
 
 // A portfolio is about a real person: a place, a count or a career claim the user never typed is dropped (#842).
 const CLAIM = /\d|\b(?:based|located|living|lives|born|working|from|across|throughout)\s+(?:in|out of|the|\p{Lu})\s*\p{Lu}/u;
+// The times of day in a text, in minutes. "7:30" without am or pm can be both.
+function clockTimes(text) {
+  const out = new Set();
+  for (const m of String(text || '').matchAll(/(?<![\d.:])(\d{1,2})(?:[:.](\d{2}))?\s*([ap])\.?m\b|(?<![\d.:])(\d{1,2})[:.](\d{2})(?![\d:.])/gi)) {
+    const h = Number(m[1] ?? m[4]), min = Number(m[2] ?? m[5] ?? 0);
+    if (h > 23 || min > 59) continue;
+    if (m[3]) out.add(((h % 12) + (/p/i.test(m[3]) ? 12 : 0)) * 60 + min);
+    else { out.add(h * 60 + min); if (h <= 12) out.add((h % 12) * 60 + min).add((h % 12 + 12) * 60 + min); }
+  }
+  return out;
+}
+const longWords = (text) => String(text || '').toLowerCase().match(/\p{L}{4,}/gu) || [];
+// A programme shows only times that the person gave, in this ask or on the page before it (#840). A point with an invented time loses the
+// time, and goes when the ask does not name it either.
+export function groundSchedule(spec, task = '', before = null) {
+  if (spec?.layout !== 'event' || !spec.schedule?.length) return spec;
+  const old = (before?.schedule || []).map((x) => `${x.time} ${x.title}`).join('\n');
+  const given = clockTimes(`${task}\n${before?.when || ''}\n${old}`);
+  const named = new Set(longWords(`${task}\n${old}`));
+  return { ...spec, schedule: spec.schedule.flatMap((x) => {
+    const times = [...clockTimes(x.time)];
+    if (!times.length || times.some((t) => given.has(t))) return [x];
+    return longWords(x.title).some((w) => named.has(w)) ? [{ ...x, time: '' }] : [];
+  }) };
+}
+
 export function groundPortfolio(spec, task = '') {
   if (!spec || spec.layout !== 'portfolio') return spec;
   const given = String(task).toLowerCase();
@@ -114,6 +141,27 @@ export const noContacts = (s) => s.replace(EMAIL, (word, host) => (host ? '' : w
   if (/\bISBN(?:-1[03])?\s*:?\s*$/i.test(before) && validIsbn(digits, text.slice(at + number.length, at + number.length + 2))) return number;
   return PHONE_FORMAT.test(formatted) ? '' : number;
 });
+
+// The first email address and phone number in the person's own words.
+export function contactsIn(words) {
+  const text = String(words || '');
+  const email = text.match(/(?<![^\s<>()"',;:])[a-z0-9][a-z0-9._%+-]{0,63}@[a-z0-9-]{1,63}(?:\.[a-z0-9-]{1,63})*\.[a-z]{2,24}\b/i)?.[0] || '';
+  let phone = '';
+  for (const m of text.matchAll(NUMBER_RUN)) {
+    if (m[0].replace(/\D/g, '').length <= 15 && noContacts(text.slice(Math.max(0, m.index - 24), m.index) + m[0]).length < Math.min(24, m.index) + m[0].length - 5) { phone = m[0].trim(); break; }
+  }
+  return { ...(email ? { email } : {}), ...(phone ? { phone } : {}) };
+}
+const GIVES_UP = /\b(?:remove|delete|hide|without|drop)\b|(?:прибери|приберіть|видали|видаліть|сховай|сховайте|без)(?!\p{L})/iu;
+// The page's contacts: from this ask, or else the ones the page before it had, unless the ask takes one off.
+export function withContacts(spec, task, before = null) {
+  if (!spec || ['quiz', 'crm', 'app'].includes(spec.layout)) return spec;
+  const now = contactsIn(task), had = before?.contact || {};
+  const off = GIVES_UP.test(task);
+  const keep = (k, words) => (now[k] && !(off && now[k] === had[k]) ? now[k] : off && words.test(task) ? '' : had[k] || '');
+  const email = keep('email', /mail|пошт|contact|контакт/i), phone = keep('phone', /phone|number|телефон|номер|contact|контакт/i);
+  return { ...spec, contact: { ...(email ? { email } : {}), ...(phone ? { phone } : {}) } };
+}
 
 export const str = (v, max = 160) => {
   if (typeof v !== 'string' && typeof v !== 'number') return '';
@@ -289,22 +337,17 @@ const rgba = (hex, a) => {
 };
 const pad = (i) => String(i + 1).padStart(2, '0');
 
-// Contact lines a person fills in later: chat never writes real-looking contact details.
-const CONTACT = {
-  landing: ['Add your email here'],
-  portfolio: ['Add your email here', 'Add your links here'],
-  menu: ['Add your address here', 'Add your phone number here'],
-  event: ['Add the venue address here', 'Add your email here'],
-  prices: ['Add your email here'],
-};
+// Button words that show something on the page, in the languages chat writes most.
+const MENU_WORD = /\bmen[uúü]\b|меню|メニュー|菜单|قائمة/i;
+const SHOWS = /\bmen[uúü]\b|\b(?:view|see|explore|discover|browse|learn|read|programme|program|schedule|gallery)\b|меню|дивит|перегля|дізна|メニュー|見る|菜单|قائمة/i;
 const KIND = { landing: 'Introducing', portfolio: 'Portfolio', menu: 'Menu', event: 'Event', prices: 'Plans and prices', crm: 'CRM' };
 const JAPANESE_SITE_LABELS = {
   Introducing: 'ご紹介', About: '概要', Overview: '概要', 'What you get': 'サービス',
   'Made with care': 'こだわり', Menu: 'メニュー', Visit: 'ご来店案内', 'Opening hours': '営業時間',
   Contact: 'お問い合わせ', 'Get in touch': 'お問い合わせ', 'Learn more': '詳しく見る',
   'Book a table': '席を予約する', 'Visit us': 'ご来店ください', 'See the menu': 'メニューを見る',
-  'Add your email here': 'メールアドレスを追加', 'Add your address here': '住所を追加',
-  'Add your phone number here': '電話番号を追加', 'Made with': '制作ツール',
+  Email: 'メール', Phone: '電話',
+  'Made with': '制作ツール',
 };
 
 // The sections under the hero, as [label, heading, inner html]. Both looks draw the same parts in their own way.
@@ -409,7 +452,7 @@ h1{font-weight:300;font-size:clamp(48px,8.4vw,116px);line-height:.98;letter-spac
 .price{font-size:52px;font-weight:300;letter-spacing:-.04em;margin:0 0 20px;color:var(--ink)!important}.price small{font-size:16px;color:var(--dim);letter-spacing:0}
 .ticks{list-style:none;padding:0;margin:0 0 28px;flex:1}.ticks li{padding:9px 0;border-top:1px solid var(--line);color:#C9C9CD}.plan .btn{align-self:flex-start}
 details{border-top:1px solid var(--line);padding:22px 0}details:last-child{border-bottom:1px solid var(--line)}summary{cursor:pointer;font-size:19px;list-style:none;display:flex;justify-content:space-between;gap:16px}summary::-webkit-details-marker{display:none}summary:after{content:"+";color:var(--dim)}details[open] summary:after{content:"−"}details p{margin:12px 0 0;color:var(--dim);max-width:60ch}
-.contact .rows .r{grid-template-columns:minmax(80px,180px) minmax(0,1fr)}.contact .r b{color:var(--dim);font-style:italic}
+.contact .rows .r{grid-template-columns:minmax(80px,180px) minmax(0,1fr)}.contact .r a{color:inherit;display:inline-flex;align-items:center;min-height:44px;overflow-wrap:anywhere}
 footer{border-top:1px solid var(--line);padding:36px 0 56px;font-size:14px;color:var(--dim)}footer .w{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}footer a{display:inline-flex;align-items:center;min-width:24px;min-height:24px;text-decoration:none}footer a:hover{color:var(--ink)}
 @keyframes rise{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}@keyframes drift{from{transform:scale(1.07)}to{transform:scale(1)}}
 @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hc,.ph{animation:none}}
@@ -458,7 +501,7 @@ h2{font-family:Fraunces,Georgia,serif;font-weight:800;font-size:clamp(32px,4.4vw
 .price{font-family:Fraunces,Georgia,serif;font-weight:800;font-size:60px;line-height:1;letter-spacing:-.04em;margin:0 0 22px;color:var(--ink)!important}.price small{font:500 12px ${MONOS};letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 .ticks{list-style:none;padding:0;margin:0 0 26px;flex:1;border-top:1px solid var(--soft)}.ticks li{padding:9px 0 9px 24px;border-bottom:1px solid var(--soft);position:relative}.ticks li:before{content:"→";position:absolute;left:0;color:var(--accp)}.plan .btn{align-self:flex-start}
 details{border-bottom:1px solid var(--soft);padding:18px 0}details:first-of-type{border-top:1px solid var(--line)}summary{cursor:pointer;font-weight:600;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:16px}summary::-webkit-details-marker{display:none}summary:after{content:"+";font-family:${MONOS}}details[open] summary:after{content:"−"}details p{margin:10px 0 0;color:var(--dim);max-width:60ch}
-.contact .r{grid-template-columns:minmax(70px,150px) minmax(0,1fr)}.contact .r b{font-weight:400;color:var(--dim);font-style:italic}
+.contact .r{grid-template-columns:minmax(70px,150px) minmax(0,1fr)}.contact .r a{color:inherit;display:inline-flex;align-items:center;min-height:44px;overflow-wrap:anywhere}
 footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;padding:22px clamp(18px,3vw,32px) 40px;color:var(--dim)}footer a{display:inline-flex;align-items:center;min-width:24px;min-height:24px;text-decoration:none}footer a:hover{color:var(--accp)}
 @keyframes rise{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.hc{animation:none}}
 @media (max-width:760px){.fr{border:0}.hero{grid-template-columns:1fr}.hc{border-right:0;border-bottom:1px solid var(--line);order:2}.pic{order:1;min-height:62vw}.facts{grid-template-columns:1fr 1fr}.facts li{border-bottom:1px solid var(--soft);margin-bottom:-1px}.sec{grid-template-columns:1fr}.side{border-right:0;border-bottom:1px solid var(--soft);padding-bottom:14px}.r,.contact .r{grid-template-columns:1fr;gap:2px}}`;
@@ -478,9 +521,21 @@ export function renderSite(s, photo = '', lang = '') {
   const fl = facts(s);
   const crm = s.layout === 'crm';
   const ps = parts(s, label);
-  const btns = crm ? '' : `<div class="bt"><a class="btn" href="#contact">${esc(s.button || label(s.layout === 'menu' ? 'Visit us' : s.layout === 'portfolio' ? 'Work with me' : s.layout === 'prices' ? 'Get started' : 'Get in touch'))} <span aria-hidden="true">${s.look === 'editorial' ? '→' : '›'}</span></a>${ps.length ? `<a class="btn ghost" href="#more">${label(s.layout === 'menu' ? 'See the menu' : s.layout === 'event' ? 'The programme' : 'Learn more')} <span aria-hidden="true">${s.look === 'editorial' ? '↓' : '›'}</span></a>` : ''}</div>`;
-  const contact = (CONTACT[s.layout] || []).map((c, i) => ({ n: pad(i), t: label(c) }));
-  const contactRows = `<div class="rows">${contact.map((r) => `<div class="r"><span class="n">${r.n}</span><b>${esc(r.t)}</b></div>`).join('')}</div>`;
+  const { email = '', phone = '' } = s.contact || {};
+  const contact = crm ? [] : [
+    ...(email ? [{ n: label('Email'), t: email, to: `mailto:${email}` }] : []),
+    ...(phone ? [{ n: label('Phone'), t: phone, to: `tel:${phone.replace(/[^\d+]/g, '')}` }] : []),
+  ];
+  const contactRows = `<div class="rows">${contact.map((r) => `<div class="r"><span class="n">${esc(r.n)}</span><b><a href="${esc(r.to)}" dir="ltr">${esc(r.t)}</a></b></div>`).join('')}</div>`;
+  const arrow = (to) => `<span aria-hidden="true">${s.look === 'editorial' ? to : '›'}</span>`;
+  // A button goes where its words say: words about the page's own content lead to that content, and a menu that is not there is not
+  // promised (#585). Without contact details nothing leads to them.
+  const own = SHOWS.test(s.button || '') ? (MENU_WORD.test(s.button) && s.layout !== 'menu' ? '' : 'more') : s.button ? 'contact' : '';
+  const more = label(s.layout === 'menu' ? 'See the menu' : s.layout === 'event' ? 'The programme' : 'Learn more');
+  const first = label(s.layout === 'menu' ? 'Visit us' : s.layout === 'portfolio' ? 'Work with me' : s.layout === 'prices' ? 'Get started' : 'Get in touch');
+  const down = ps.length ? `<a class="btn${contact.length ? ' ghost' : ''}" href="#more">${esc(own === 'more' ? s.button : more)} ${arrow('↓')}</a>` : '';
+  const reach = contact.length ? `<a class="btn" href="#contact">${esc(own === 'contact' ? s.button : first)} ${arrow('→')}</a>` : '';
+  const btns = !crm && (reach || down) ? `<div class="bt">${reach}${down}</div>` : '';
   const vars = hasPhoto ? `:root{--photo:url(${photo})}` : '';
   const head = (css) =>
     `<!doctype html><html ${pageLangAttr(pageLang)}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${s.look === 'editorial' ? '#EEECE5' : accentColours(s.accent)[4]}"><title>${esc(s.title)}</title><meta name="description" content="${esc(desc)}"><style>${vars}${css}${crm ? CRM_CSS : ''}</style></head><body>`;
@@ -492,18 +547,18 @@ export function renderSite(s, photo = '', lang = '') {
     const sec = (lb, h, inner, i, extra = '') =>
       `<section class="sec ${extra}"${i === 0 ? ' id="more"' : ''}${extra === 'contact' ? ' id="contact"' : ''}><div class="side"><p class="lb"><b>${pad(i)} /</b> ${esc(lb)}</p></div><div class="main"><h2>${esc(h)}</h2>${inner}</div></section>`;
     return `${head(css)}<div class="fr">
-<nav><a class="mark" href="#">${esc(s.title)}</a>${crm ? '' : `<a class="nl" href="#contact">${label('Contact')} →</a>`}</nav>
+<nav><a class="mark" href="#">${esc(s.title)}</a>${!contact.length ? '' : `<a class="nl" href="#contact">${label('Contact')} →</a>`}</nav>
 <header class="hero"><div class="hc"><p class="eb">${esc(meta)}</p><h1>${esc(s.title)}</h1>${s.tagline ? `<p class="tl">${esc(s.tagline)}</p>` : ''}${btns}</div><div class="pic" role="img" aria-label="${esc(s.photo || s.title)}"></div></header>
 ${fl.length ? `<ul class="facts">${fl.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}<div class="hatch"></div>
-<main>${ps.map(([lb, h, inner], i) => sec(lb, h, inner, i)).join('')}${crm ? '' : sec(label('Contact'), label('Get in touch'), contactRows, ps.length, 'contact')}</main>
+<main>${ps.map(([lb, h, inner], i) => sec(lb, h, inner, i)).join('')}${!contact.length ? '' : sec(label('Contact'), label('Get in touch'), contactRows, ps.length, 'contact')}</main>
 ${foot}</div>${crm ? crmScript(s) : ''}</body></html>`;
   }
 
   const sec = (lb, h, inner, i, extra = '') =>
     `<section class="sec ${extra}"${i === 0 ? ' id="more"' : ''}${extra === 'contact' ? ' id="contact"' : ''}><div class="w"><p class="lb">${esc(lb)}</p><h2>${esc(h)}</h2>${inner}${i === 0 && hasPhoto ? '<div class="band" role="img" aria-hidden="true"></div>' : ''}</div></section>`;
   return `${head(cinematicCss(s, hasPhoto))}
-<nav><div class="w"><a class="mark" href="#">${esc(s.title)}</a>${crm ? '' : `<a class="nl" href="#contact">${label('Contact')}</a>`}</div></nav>
+<nav><div class="w"><a class="mark" href="#">${esc(s.title)}</a>${!contact.length ? '' : `<a class="nl" href="#contact">${label('Contact')}</a>`}</div></nav>
 <header class="hero"><div class="ph" role="img" aria-label="${esc(s.photo || s.title)}"></div><div class="hc"><div class="w"><p class="eb">${esc(meta)}</p><h1>${esc(s.title)}</h1>${s.tagline ? `<p class="tl">${esc(s.tagline)}</p>` : ''}${btns}${fl.length ? `<ul class="facts">${fl.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}</div></div></header>
-<main>${ps.map(([lb, h, inner], i) => sec(lb, h, inner, i)).join('')}${crm ? '' : sec(label('Contact'), label('Get in touch'), contactRows, ps.length, 'contact')}</main>
+<main>${ps.map(([lb, h, inner], i) => sec(lb, h, inner, i)).join('')}${!contact.length ? '' : sec(label('Contact'), label('Get in touch'), contactRows, ps.length, 'contact')}</main>
 ${foot}${crm ? crmScript(s) : ''}</body></html>`;
 }
