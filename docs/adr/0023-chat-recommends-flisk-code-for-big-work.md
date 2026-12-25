@@ -46,7 +46,7 @@ One half of the way exists. The Mac app opens `flisk-code://new?q=<text>`: a new
 
    | The person is on | The card offers |
    | --- | --- |
-   | A Mac | "Download for Mac" and "Open in Flisk Code" |
+   | A Mac | The install line, "Copy the install line" and "Open in Flisk Code" |
    | Linux | The two install commands, and "Copy the task" |
    | A phone or tablet | "Copy the task", and the address code.flisk.si to open on a computer |
    | Windows | No recommendation to install: there is no version. Chat says so, and offers a smaller first part |
@@ -77,7 +77,7 @@ One half of the way exists. The Mac app opens `flisk-code://new?q=<text>`: a new
    | 4 | A Mac app that opens without a terminal command (signed and notarized) | code | It opens after a normal download |
    | 5 | Connectors and language | code, connectors | The six rows above are true, each shown with a task |
 
-   Until steps 3 and 4 are done, the card says plainly that it is early software, needs a key, and needs one command in the terminal on a Mac.
+   Step 3 is live since 2026-12-25 (flisk-sh/code ADR-170). Until step 4 is done, the card says plainly that it is early software, and on a Mac it shows the one line for Terminal that installs it.
 
 ## What this changes in earlier decisions
 
