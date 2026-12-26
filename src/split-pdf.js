@@ -6,7 +6,7 @@ export function parseSplitPdfCommand(text) {
   const t = String(text || '').toLowerCase().replace(/[.,!?]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (!t || t.length > 100 || QUESTION.test(t) || NON_PDF.test(t)) return null;
 
-  const rangeMatch = t.match(/^(?:please\s+|can you\s+|could you\s+)?(?:extract|split)\s+pages?\s+(\d+)\s*(?:-|to|through)\s*(\d+)(?:\s+(?:from|of)\s+(?:this|the|my)?\s*pdf)?$/);
+  const rangeMatch = t.match(/^(?:please\s+|can you\s+|could you\s+)?(?:extract|split|take|keep)\s+pages?\s+(\d+)\s*(?:-|to|through)\s*(\d+)(?:\s+(?:from|of)\s+(?:this|the|my)?\s*pdf)?$/);
   if (rangeMatch) {
     const start = Number.parseInt(rangeMatch[1], 10);
     const end = Number.parseInt(rangeMatch[2], 10);

@@ -100,7 +100,7 @@ export function restoreTurns(msgs, newTurn, newId) {
     let a = linked[i + 1]?.role === 'assistant' ? linked[i + 1] : null;
     if (a && !a.uid && !m.mail && hasUi(a.content)) a = linked[i + 1] = {...a, uid: newId()};
     turns.push({old: true, ...(m.own || a?.own ? {own: true} : {}), ...(m.mail ? {mail: m.mail} : {}), ...(m.ctx ? {ctx: m.ctx, fromUi: true} : {}), ...(m.how ? {how: m.how} : {}), ...(m.send ? {send: m.send} : {}), ...(a?.uid ? {uid: a.uid, ...(a.ui ? {ui: a.ui} : {})} : {}),
-      task: m.content, files: [], t: {...newTurn(m.content), ...(m.mail ? {mail: true} : {}), ...(m.mailbox ? {mailbox: m.mailbox} : {}), answer: a ? a.content : '', link: publishedPageLink(m.publishedPage), ...(m.interrupted && !a ? {interrupted: true} : {}), status: 'Done'}});
+      task: m.content, files: [], t: {...newTurn(m.content), ...(m.mail ? {mail: true} : {}), ...(m.mailbox ? {mailbox: m.mailbox} : {}), answer: a ? a.content : '', link: publishedPageLink(m.publishedPage), linkAt: Number(m.publishedAt) || 0, ...(m.interrupted && !a ? {interrupted: true} : {}), status: 'Done'}});
   }
   return {msgs: linked, turns};
 }

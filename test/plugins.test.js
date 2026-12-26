@@ -40,10 +40,14 @@ describe('plugin picker', () => {
     const dlg = await Bun.file(new URL('../web/src/Plugins.jsx', import.meta.url)).text();
     expect(dlg).toContain('plugins/catalog.json');
   });
+  test('lists only what works (docs/adr/0026)', async () => {
+    const { PLUGINS } = await import('../web/src/Plugins.jsx');
+    expect(PLUGINS.length).toBeGreaterThan(20);
+    expect(PLUGINS.filter((p) => p.status !== 'ready')).toEqual([]);
+  });
   test('the menu text names the real counts', async () => {
     const app = await Bun.file(new URL('../web/src/App.jsx', import.meta.url)).text();
-    expect(app).toContain('countPlugins(PLUGINS)');
-    expect(app).toContain('${PLUGINS.length} plugins, ${pluginReady} ready');
+    expect(app).toContain('${PLUGINS.length} plugins`');
   });
 });
 

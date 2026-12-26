@@ -16,7 +16,7 @@ export function parsePluginPhrase(text, {studio = ''} = {}) {
   const said = plain(text);
   const p = said && catalog.plugins.find((x) => x.group !== 'Connectors' && (x.voice || []).some((v) => plain(v) === said));
   if (!p) return null;
-  if (p.status === 'soon') return {answer: `${p.title} is not in Flisk Chat yet, so nothing was done. It is listed as coming soon in Plugins.`};
+  if (p.status === 'soon') return {answer: `${p.title} is not in Flisk Chat yet, so nothing was done.`};
   if (VIEWS[p.id]) return {view: VIEWS[p.id], answer: `Opened ${p.title} in the Studio panel. Add your files there: they stay in your browser.`};
   if (isEditor(studio) && EDITOR_ONLY.includes(p.id)) return {answer: `Studio does not take this from chat yet, so nothing changed. Use ${p.title} in the Studio panel.`};
   return null;
