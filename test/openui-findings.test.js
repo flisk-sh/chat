@@ -167,7 +167,7 @@ describe('the server', () => {
     expect(chart.messages[0].content).toContain('## Interactive interface');
     expect(chart.messages[0].content.length).toBeLessThan(14000);
     const plain = await ask('hello');
-    expect(plain.max_tokens).toBe(1024);
+    expect(plain.max_tokens).toBe(2048); // a model that thinks first needs the room, or the answer stops in the middle
     expect(plain.messages[0].content).toBe('base');
   });
 });
