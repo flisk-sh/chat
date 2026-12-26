@@ -65,7 +65,10 @@
     "crawl-loop": "report",
     "redundant-npm-install": "report",
     "said-untested": "report",
-    "browser-tests-run": "report"
+    "browser-tests-run": "report",
+    "file-url-path": "report",
+    "path-outside": "report",
+    "unread-page": "report"
   },
   "north_star": {
     "metric": "bounce rate of chat.flisk.si visits (last 7 days, Flisk Analytics)",
