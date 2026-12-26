@@ -125,7 +125,7 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
   const model = chosen.free ? env.INFERENCE_MODEL || 'flisk-wolf-chat' : chosen.model;
   const key = chosen.free ? env.INFERENCE_KEY : chosen.key;
   // Claude 5 thinks before it answers and thinking counts against max_tokens, so a Claude key gets room for both.
-  const maxTokens = chosen.maxTokens || (chosen.free ? 2048 : chosen.referer ? 1024 /* 2048 for an interface */ : chosen.ai === 'anthropic' ? 16000 : 4096);
+  const maxTokens = chosen.maxTokens || (chosen.free ? 2048 : chosen.referer ? 2048 : chosen.ai === 'anthropic' ? 16000 : 4096);
   // A model that goes quiet is given up, so the next one can answer (docs/adr/0009). OpenRouter sends ": OPENROUTER PROCESSING"
   // comments while it only queues the request, so for a backup a comment is no sign of life.
   const limits = chosen.free ? FREE_LIMITS : chosen.referer || chosen.ms ? BACKUP_LIMITS : OWN_KEY_LIMITS;
@@ -135,14 +135,10 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
   // (error 1033), so the call goes through a service binding when there is one.
   const call = chosen.free && env.INFERENCE ? (u, init) => env.INFERENCE.fetch(u, init) : fetchImpl;
   return async (asked, o = {}) => {
-    // A backup (referer) stops at 1024 tokens, too few for a program. An ask that wants an interface gets 2048 and
-    // the small instructions; any other ask gets none.
-    let wantsUi = false;
+    // An ask that wants an interface gets the small instructions from a backup (referer); any other ask gets none.
     const messages = !chosen.referer ? asked : asked.map((m) => {
       if (m.role !== 'system' || typeof m.content !== 'string') return m;
-      const r = backupUiSystem(m.content);
-      wantsUi ||= r.ui;
-      return { ...m, content: r.system };
+      return { ...m, content: backupUiSystem(m.content).system };
     });
     if (!key) return { error: 'chat has no model key yet (INFERENCE_KEY)' };
     // Voice talk and the chat page show the answer while it is still being written. The free AI streams too since
@@ -161,7 +157,7 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
       const r = await withDeadline(call(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}`, 'user-agent': 'flisk-chat', ...(chosen.referer ? { 'http-referer': 'https://chat.flisk.si', 'x-title': 'Flisk Chat' } : {}) },
-        body: JSON.stringify({ ...(chosen.models?.length > 1 ? { models: chosen.models } : { model }), messages, [opts.completion ? 'max_completion_tokens' : 'max_tokens']: chosen.referer && wantsUi ? 2048 : maxTokens, ...(opts.temperature ? { temperature: 0 } : {}), ...(chosen.free ? { reasoning_effort: o.effort === 'medium' ? 'medium' : 'low' } : {}), ...(chosen.reasoning ? { reasoning: chosen.reasoning } : {}), ...(stream ? { stream: true } : {}) }),
+        body: JSON.stringify({ ...(chosen.models?.length > 1 ? { models: chosen.models } : { model }), messages, [opts.completion ? 'max_completion_tokens' : 'max_tokens']: maxTokens, ...(opts.temperature ? { temperature: 0 } : {}), ...(chosen.free ? { reasoning_effort: o.effort === 'medium' ? 'medium' : 'low' } : {}), ...(chosen.reasoning ? { reasoning: chosen.reasoning } : {}), ...(stream ? { stream: true } : {}) }),
         signal: ac.signal,
       }), ms, 'the model', quit);
       const isSse = stream && r.ok && (r.headers?.get('content-type') || '').includes('text/event-stream');
