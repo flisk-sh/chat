@@ -819,7 +819,9 @@ export function cleanHistory(history) {
 
 // computer: { start, run, write, read, share, stop } (fleet.js, or the visitor's browser: browserpod.js). note: extra instructions about that computer. track: optional { started(podId), kept(podId, url), stopped(podId) }. publish(html, { limit }) -> url. photo(prompt) -> a data: URL or ''. emit(event) gets every step.
 const USED_UP = [FREE_NEARLY_GONE, FREE_KEPT]; // asking again today will most likely not help
-// Waits before going round the free models again when every one is busy.
+// Waits before going round the free models again when every one is busy. A round that took longer than SLOW_ROUND_MS already waited for
+// each of them: on 2026-12-26 three such rounds took four minutes and ended without an answer.
+const SLOW_ROUND_MS = 60_000;
 export const BUSY_WAITS = [5000, 15000];
 const SCAFFOLD = /\bflisk\s+create\b|flisk\.sh\/install\.sh/;
 
@@ -1161,6 +1163,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       // Words go out as the model writes them (Workers AI streams); the finished answer then replaces them on the page.
       const say = stream ? sayStreamer(emit) : null;
       if (say) say.proseOnly = !genui;
+      const askedAt = Date.now();
       const reply = await model(messages, { ...(lang ? { lang } : {}), ...(cutAnswer ? { effort: 'low' } : {}), ...(shorten ? { shorten } : {}), ...(say ? { onDelta: say } : {}), onReroute: (text) => { if (say?.sent()) { say.reset(); emit({ type: 'retry' }); } reroute(text); } });
       // A backup model answered: the page names it once, so the person knows who wrote the answer.
       const byName = reply.error ? '' : modelShown(reply.by);
@@ -1193,7 +1196,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       // Every free model busy at once is short-lived (rate limits reset within the minute): wait and go round again, twice, instead
       // of showing an error the person can do nothing about.
       // (Not when the web already answered: Search mode has its results, so show them now instead of making the person wait 20 s.)
-      if (reply.kind === 'busy' && reply.error !== FREE_KEPT && busyRetries < BUSY_WAITS.length && !webResults?.length) {
+      if (reply.kind === 'busy' && !USED_UP.includes(reply.error) && Date.now() - askedAt < SLOW_ROUND_MS && busyRetries < BUSY_WAITS.length && !webResults?.length) {
         const ms = BUSY_WAITS[busyRetries++];
         emit({ type: 'reroute', text: `Every free model is busy, trying again in ${Math.round(ms / 1000)} s` });
         emit({ type: 'retry' });
@@ -1204,7 +1207,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       // No AI at all (every free model busy or out of budget): a question is still answered from the web, with sources,
       // instead of ending on "the free AI is busy". Search mode already has the results; a plain question searches now.
       if (reply.error && ['busy', 'limit', 'provider', 'empty'].includes(reply.kind) && !podId && !files.length) {
-        const askedWeb = mode === 'search' || (mode === 'chat' && !building && !namesComputer(task) && wantsLookup(task, { building, files: files.length }));
+        const askedWeb = mode === 'search' || (mode === 'chat' && !building && !smallSum && !namesComputer(task) && wantsLookup(task, { building, files: files.length }));
         let results = webResults;
         if (askedWeb && !results) {
           const q = cleanQuery(searchWords(task) || task);

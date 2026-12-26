@@ -1,5 +1,6 @@
-import { expect, test } from 'bun:test';
+import { expect, spyOn, test } from 'bun:test';
 import { runTask } from '../src/loop.js';
+import { FREE_BUSY, FREE_NEARLY_GONE } from '../src/model.js';
 import { isSmallSum, sumsRules, taskPrompt } from '../src/prompt.js';
 
 const LAB = 'My three times for 10 swings are 10.1 s, 14.2 s and 20.1 s for 25, 50 and 100 cm. Finish the report with g.';
@@ -33,4 +34,24 @@ test('a small sum that asks for a computer is sent back once, and the report com
 
 test('asked for a second time, the computer starts', async () => {
   expect((await go(['{"run":"echo 1"}', '{"run":"echo 1"}'])).started).toEqual([1]);
+});
+
+// 2026-12-26, live site, every free model used up: the lab report waited four minutes and was answered with three papers from arXiv.
+const usedUp = async (error, slow = false) => {
+  const waits = [], events = [];
+  let searched = 0, now = 0;
+  const clock = spyOn(Date, 'now').mockImplementation(() => now);
+  try {
+    await runTask({ task: LAB, lang: 'en', model: async () => { if (slow) now += 90_000; return { error, kind: 'busy' }; }, computer: {}, wait: async (ms) => { waits.push(ms); }, search: async () => { searched++; return { results: [{ title: 'Fill', url: 'https://a.test/', snippet: 'x' }] }; }, emit: (e) => events.push(e) });
+  } finally { clock.mockRestore(); }
+  return { waits, searched, error: events.find((e) => e.type === 'error')?.error };
+};
+
+test('a sum is never answered from a web search', async () => {
+  expect(await usedUp(FREE_BUSY)).toEqual({ waits: [5000, 15000], searched: 0, error: FREE_BUSY });
+});
+
+test('no more rounds when the day is used up, or when one round took over a minute', async () => {
+  expect(await usedUp(FREE_NEARLY_GONE)).toEqual({ waits: [], searched: 0, error: FREE_NEARLY_GONE });
+  expect(await usedUp(FREE_BUSY, true)).toEqual({ waits: [], searched: 0, error: FREE_BUSY });
 });
