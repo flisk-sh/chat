@@ -86,10 +86,11 @@ test('size budget: the page, the app and its fonts stay small (#351)', () => {
   // JS limit 615 -> 620 KB on 2026-12-25: main was at 612.9 KB after round 2 of every button; the mail address of a conversation
   // (docs/adr/0022: the card, the chip in the box) adds 2.6 KB.
   // JS limit 620 -> 625 KB on 2026-12-25: photo to PDF, split and reorder run in the browser and add about 5 KB (621.5 KB now).
+  // JS limit 625 -> 628 KB on 2026-12-25: the card of a change to code, and the line that names the repository (625.6 KB now).
   const gz = (s) => gzipSync(s).length;
   const fonts = Object.values(APP_FONTS).reduce((n, b) => n + Math.floor((b.length * 3) / 4), 0);
   const html = chatPage({ login: 'ada', models: [{ id: 'm' }] });
-  expect({ html: html.length < 34 * 1024, js: gz(APP_JS) < 625 * 1024, css: gz(APP_CSS) < 70 * 1024, fonts: fonts < 100 * 1024 })
+  expect({ html: html.length < 34 * 1024, js: gz(APP_JS) < 628 * 1024, css: gz(APP_CSS) < 70 * 1024, fonts: fonts < 100 * 1024 })
     .toEqual({ html: true, js: true, css: true, fonts: true });
 });
 

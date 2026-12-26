@@ -48,6 +48,7 @@ import { auth, clearGuest, forgetCookies, GUEST_PENDING, guestCookie, isAnon, ne
 import { speakStream, MAX_SPEAK } from './tts.js';
 import { speakViaGateway } from './connectors-studio.js';
 import { sentenceSplitter, splitReply } from './talk-stream.js';
+import { repoLevel, repoOf, runRepo } from './repo-task.js';
 import { MAIL_PATH, mailAction, mailForModel, mailboxOn, offline, runMail } from './mailbox.js';
 import { COGITO_TYPE, cogitoStream, wantsCogito } from './cogito.js';
 const EARLY_EVENTS = new Set(['delta', 'retry', 'thinking', 'sources']);
@@ -59,11 +60,11 @@ import { MAX_SHOP_BYTES } from './shop.js';
 import { asksBuild, MAX_TALK_SENTENCES, spokenReply, talkMessages, talkReply, transcribe } from './voice.js';
 export * from './voice.js';
 import { buildOutcome, runEvents, runDetail, sampleRate, sendTrace } from './trace.js';
-import { madeNothing, SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, limitOf, overBurstLimit, overDailyLimit, overQuota, refundQuota, taskLimitBody } from './limits.js';
+import { FIRST_ANSWERS, madeNothing, SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, limitOf, overBurstLimit, overDailyLimit, overQuota, refundQuota, taskLimitBody } from './limits.js';
 import { claimName, fillPeople, ownsName } from './people.js';
 import { thorGatewayStart, thorGatewayStores } from './connect-thor.js';
 import { forgetAllConnectorGrants } from './connector-grants.js';
-import { approve as gatewayApprove, connections as gatewayConnections, gatewayOn, isConnected as gatewayIsConnected, revoke as gatewayRevoke, revokeAll as gatewayRevokeAll, usesGateway } from './connectors-gateway.js';
+import { approve as gatewayApprove, call as gatewayCall, closeForChat, pendingOf, refuse as gatewayRefuse, connections as gatewayConnections, gatewayOn, isConnected as gatewayIsConnected, revoke as gatewayRevoke, revokeAll as gatewayRevokeAll, usesGateway } from './connectors-gateway.js';
 import { connectGatewayPage } from './connect-generic.js';
 import { gatewayLookup, gatewayRead, gatewaySearchChat, viaGateway } from './web-search-gateway.js';
 import { trimSlashes } from './trim-slashes.js';
@@ -664,7 +665,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   // GitHub App: "@flisk-chat review" on a pull request (signed webhook, no session).
   if (path === '/github/webhook') {
     if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST' } });
-    return githubWebhook(request, { ...env, PUBLIC_ORIGIN: origin, freeModelLimit: freeModelOpts(env).overLimit }, { fetchImpl, waitUntil, overLimit: (login) => overDailyLimit(login, { cache: env.LIMIT_CACHE, limit: REVIEWS_PER_DAY, scope: 'review-limit' }) });
+    return githubWebhook(request, { ...env, PUBLIC_ORIGIN: origin, freeModelOpts: freeModelOpts(env) }, { fetchImpl, waitUntil, overLimit: (login) => overDailyLimit(login, { cache: env.LIMIT_CACHE, limit: REVIEWS_PER_DAY, scope: 'review-limit' }) });
   }
 
   // Alexa skill (Echo speaker at home): public URL guarded by ?key=ALEXA_KEY, see src/alexa.js.
@@ -850,6 +851,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (request.headers.get('sec-fetch-site') === 'cross-site') return redirect('/');
     const was = await readSession(env, request);
     if (was && !isAnon(was.login)) { await Promise.resolve(forgetGithubToken(env, was.login)).catch(() => {}); await forgetLinearKey(env, was.login); await forgetAllConnectorGrants(env, was.login); }
+    // GitHub ends here, for chat only: this key can write to code (docs/adr/0028). Signing out never waits on it, nor fails with it.
+    if (was && !isAnon(was.login) && repoLevel(env) === 2) await closeForChat(env, was.login, 'github', fetchImpl).catch(() => {});
     // Signing out of chat no longer revokes connectors.flisk.si connections (ADR 0128, changing 0007): an outside agent signed in
     // by the same person would stop working without a word. The person ends connections on account.flisk.si.
     const res = redirect('/');
@@ -876,7 +879,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     '/api/memo',
     '/api/ui-tool',
     '/api/ui-fix',
-  ]).has(path) || /^\/api\/connectors\/pending\/[A-Za-z0-9_-]{1,64}\/approve$/.test(path) || MAIL_PATH.test(path);
+  ]).has(path) || /^\/api\/connectors\/pending\/[A-Za-z0-9_-]{1,64}\/(?:approve|refuse)$/.test(path) || MAIL_PATH.test(path);
 
   if (apiPath && !knownApiPath) return json(404, { error: 'not found' });
 
@@ -884,6 +887,24 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     return new Response(null, { status: 204 });
   }
   const session = await readSession(env, request);
+  // The answer of a run that has no computer: its events as they come, and the free task back when the free AI never answered.
+  const streamed = (work, refund) => {
+    const { readable, writable } = new TransformStream();
+    const w = writable.getWriter();
+    const enc = new TextEncoder();
+    const tr = wantsCogito(request) ? cogitoStream() : null;
+    const put = (s) => { w.write(enc.encode(s)).catch(() => {}); };
+    if (tr) put(tr.hello());
+    const send = (e) => put(tr ? tr.encode(e) : JSON.stringify(e) + '\n');
+    const stopPing = heartbeat(() => send({ type: 'ping' }), PING_MS);
+    const t0 = Date.now();
+    const job = work(send)
+      .then(() => send({ type: 'done', ms: Date.now() - t0 }))
+      .catch(() => send({ type: 'error', error: 'chat failed', kind: 'other' }))
+      .finally(async () => { stopPing(); await refund(); await w.close().catch(() => {}); });
+    if (waitUntil) waitUntil(job);
+    return new Response(readable, { headers: { 'content-type': tr ? COGITO_TYPE : 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no', ...(tr ? { vary: 'Accept' } : {}) } });
+  };
   // POST /api/run with a mail the person chose. No row and no trace: nothing of a mail is kept by chat's server.
   const answerMail = async (body, task) => {
     if (!mailboxOn(env)) return json(404, { error: 'not found' });
@@ -894,31 +915,49 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (!mail.text) return json(mail.status, mail.body);
     const admitted = await admitTask(session.login, offline(chosen), '');
     if (admitted.refuse) return json(429, admitted.refuse);
-    const { readable, writable } = new TransformStream();
-    const w = writable.getWriter();
-    const enc = new TextEncoder();
-    const tr = wantsCogito(request) ? cogitoStream() : null;
-    const put = (s) => { w.write(enc.encode(s)).catch(() => {}); };
-    if (tr) put(tr.hello());
-    const send = (e) => put(tr ? tr.encode(e) : JSON.stringify(e) + '\n');
-    const stopPing = heartbeat(() => send({ type: 'ping' }), PING_MS);
-    const t0 = Date.now();
-    const job = runMail({ task, mail: mail.text, history: body.history, ask: admitted.m.ask, emit: send })
-      .then(() => send({ type: 'done', ms: Date.now() - t0 }))
-      .catch(() => send({ type: 'error', error: 'chat failed', kind: 'other' }))
-      .finally(async () => { stopPing(); await admitted.refund(); await w.close().catch(() => {}); });
-    if (waitUntil) waitUntil(job);
-    return new Response(readable, { headers: { 'content-type': tr ? COGITO_TYPE : 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no', ...(tr ? { vary: 'Accept' } : {}) } });
+    return streamed((send) => runMail({ task, mail: mail.text, history: body.history, ask: admitted.m.ask, emit: send }), admitted.refund);
+  };
+  // A message about the code of one repository (docs/adr/0028). Like a mail, it never reaches the code that has a computer or a token.
+  const answerRepo = async (body, task) => {
+    const repo = repoOf(body.repo);
+    if (repoLevel(env) !== 2 || !gatewayOn(env)) return json(404, { error: 'not found' });
+    if (!repo) return json(400, { error: 'not allowed' });
+    if (anon) return json(403, { error: 'sign in with GitHub first' });
+    const chosen = resolveModel(body.ai);
+    if (chosen.error) return json(400, { error: chosen.error, kind: chosen.kind });
+    const { login } = session;
+    const admitted = await admitTask(login, offline(chosen), '');
+    if (admitted.refuse) return json(429, admitted.refuse);
+    const call = (action, args) => gatewayCall(env, login, 'github', action, args, fetchImpl);
+    return streamed((send) => runRepo({ task, repo, history: body.history, ask: admitted.m.ask, call, held: pendingOf, emit: send }), admitted.refund);
   };
   // Signing in with GitHub is optional: a visitor with no session gets a private anonymous one on the home page.
   const anon = !!session && isAnon(session.login);
   const who = async (login) => (isAnon(login) ? `ip-${[...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(request.headers.get('cf-connecting-ip') || 'unknown')))].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('')}` : login);
+  // The free AI for this visitor. After their first answers of the day, tasks and voice together, they leave half of each pot for others.
+  const freeOpts = async (login, req = '') => {
+    const id = await who(login);
+    const spent = await Promise.all([usageOf(env, 'chat', { anon, id: login }), usageOf(env, 'talk', { anon, id })].map((p) => p.then((u) => u.used).catch(() => 0)));
+    return freeModelOpts(env, login, anon, req, { later: spent[0] + spent[1] > FIRST_ANSWERS });
+  };
   // One gate for a task, whichever way it arrives (POST /api/run or the browser-computer WebSocket): the daily cap for the shared
   // free model, the model that answers, and the refund of a free task the free AI never answered (or that needs a computer).
   const admitTask = async (login, chosen, req) => {
-    if (chosen.free && (await overQuota(env, 'chat', { anon, id: await who(login) }))) return { refuse: taskLimitBody(anon) };
-    const m = answeredModel(modelFrom(env, fetchImpl, chosen, freeModelOpts(env, await who(login), anon, req)));
-    const refund = async (force = false, result = null) => chosen.free && (force || !m.answered() || madeNothing(result)) && refundQuota(env, 'chat', { anon, id: await who(login) });
+    // A guest is counted by their own cookie, so nobody else's answers count for them; the network only has a ceiling.
+    const network = anon ? { anon, id: await who(login) } : null;
+    if (chosen.free) {
+      if (await overQuota(env, 'chat', { anon, id: login })) return { refuse: taskLimitBody(anon) };
+      if (network && (await overQuota(env, 'network', network))) {
+        await Promise.all([refundQuota(env, 'chat', { anon, id: login }), refundQuota(env, 'network', network)]);
+        return { refuse: taskLimitBody(anon, new Date(), { network: true }) };
+      }
+    }
+    const m = answeredModel(modelFrom(env, fetchImpl, chosen, chosen.free ? await freeOpts(login, req) : {}));
+    const refund = async (force = false, result = null) => {
+      if (!chosen.free || !(force || !m.answered() || madeNothing(result))) return false;
+      await Promise.all([refundQuota(env, 'chat', { anon, id: login }), network && refundQuota(env, 'network', network)]);
+      return true;
+    };
     return { m, refund };
   };
   // One address per page: repeated slashes (#637) and a language page without its slash (#624) move to the canonical one.
@@ -950,7 +989,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const page = (opts) => {
       const inf = inferenceOrigin(env);
       const csp = withFrame(cspWithPod(pod, origin), inf);
-      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), models: [...models, ...logins], theme: embed ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), lang: path === '/ja' ? 'ja' : path === '/zh' ? 'zh' : path === '/hi' ? 'hi' : path === '/de' ? 'de' : ['uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'].find((c) => path === '/' + c) || 'en', geo, acceptLanguage: request.headers.get('accept-language') || '' })), 200, { 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
+      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), repoLevel: gatewayOn(env) ? repoLevel(env) : 0, models: [...models, ...logins], theme: embed ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), lang: path === '/ja' ? 'ja' : path === '/zh' ? 'zh' : path === '/hi' ? 'hi' : path === '/de' ? 'de' : ['uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'].find((c) => path === '/' + c) || 'en', geo, acceptLanguage: request.headers.get('accept-language') || '' })), 200, { 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
       let body = appPage({ ...opts, models, theme, here, pod, inf, names });
       if (geo === 'UA') body = body.replace('<head>', `<head><script>window.__GEO="UA"</script>`);
       // /classic is the previous page at its own address: it is not for search (#629).
@@ -967,7 +1006,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
 
   // The inside of the settings dialog for this visitor. Anyone can open it: a guest sees the account and help sections, a signed-in
   // visitor also their AI for reviews. Only the AI's name and model come back, never its key.
-  // What this visitor has used today, read only: the free tasks and voice chats (counted per login, or per network address for a guest)
+  // What this visitor has used today, read only: the free tasks and voice chats (counted per login, or per cookie for a guest; the computer and voice per network address)
     // and the pictures (counted per login in D1). The same counters the gates use, so the numbers match what will be refused.
     const usageToday = async (named) => {
       const login = session?.login || 'anon-none';
@@ -976,7 +1015,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       // unavailable: a row that vanished or read as unused would both mislead.
       const safe = (key, limit, p) => p.then((v) => ({ key, ...v })).catch((e) => { console.error(`usage: cannot read ${key}:`, e?.message || e); return { key, limit, unavailable: true }; });
       const rows = await Promise.all([
-        safe('tasks', limitOf('chat', !named), usageOf(env, 'chat', { anon: !named, id })),
+        safe('tasks', limitOf('chat', !named), usageOf(env, 'chat', { anon: !named, id: login })),
         safe('computer', limitOf('computer', !named), usageOf(env, 'computer', { anon: !named, id })),
         safe('pictures', PHOTOS_PER_LOGIN, (session ? photosUsed(env, session.login, undefined, true) : Promise.resolve(0)).then((used) => ({ used, limit: PHOTOS_PER_LOGIN }))),
         safe('talk', limitOf('talk', !named), usageOf(env, 'talk', { anon: !named, id })),
@@ -1111,12 +1150,13 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const { login } = session;
     const fleet = fleetClient(env, login, fetchImpl, { githubId: session.id });
 
-    // Approve a write or spend the gateway held for the person (ADR 0005). Only the page's Approve button calls this: signed-in, same-origin POST.
-    const pendingApprove = path.match(/^\/api\/connectors\/pending\/([A-Za-z0-9_-]{1,64})\/approve$/);
-    if (pendingApprove) {
+    // Approve or refuse a write or spend the gateway held for the person (ADR 0005, 0156). Only the buttons of the page's card call this:
+    // signed-in, same-origin POST.
+    const answered = path.match(/^\/api\/connectors\/pending\/([A-Za-z0-9_-]{1,64})\/(approve|refuse)$/);
+    if (answered) {
       if (!gatewayOn(env)) return json(404, { error: 'not found' });
       if (anon) return json(403, { error: 'sign in with GitHub first' });
-      const r = await gatewayApprove(env, login, pendingApprove[1], fetchImpl);
+      const r = await (answered[2] === 'approve' ? gatewayApprove : gatewayRefuse)(env, login, answered[1], fetchImpl);
       return json(r.status, r.body);
     }
 
@@ -1275,7 +1315,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
         const split = sentenceSplitter({ hold: asksBuild(last, { genui }) });
         let deltas = 0, saidCount = 0;
         const job = (async () => {
-          const r = await modelFrom(env, fetchImpl, chosen, freeModelOpts(env, await who(login), anon))(messages, { onDelta: (d) => { deltas++; for (const s of split.push(d)) { if (saidCount >= MAX_TALK_SENTENCES) break; const t = spokenReply(s); if (t) { saidCount++; void emit({ say: t }); } } } });
+          const r = await modelFrom(env, fetchImpl, chosen, await freeOpts(login))(messages, { onDelta: (d) => { deltas++; for (const s of split.push(d)) { if (saidCount >= MAX_TALK_SENTENCES) break; const t = spokenReply(s); if (t) { saidCount++; void emit({ say: t }); } } } });
           timed('llm', t1);
           if (r.error) { void emit({ error: r.error, kind: r.kind }); return; }
           const { text, build } = talkReply(r.text, heard || String(messages[messages.length - 1]?.content || ''), messages, { genui });
@@ -1291,7 +1331,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
         else void job;
         return new Response(readable, { headers: { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
       }
-      const r = await modelFrom(env, fetchImpl, chosen, freeModelOpts(env, await who(login), anon))(messages);
+      const r = await modelFrom(env, fetchImpl, chosen, await freeOpts(login))(messages);
       timed('llm', t1);
       // Server-Timing says which step of a slow turn was slow (Whisper or the model).
       const withTiming = (res) => { res.headers.set('server-timing', timing.join(', ')); return res; };
@@ -1307,7 +1347,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const chosen = resolveModel(body.ai);
       if (chosen.error) return json(400, { error: chosen.error, kind: chosen.kind });
       if (chosen.free && (await overQuota(env, 'memo', { anon, id: await who(login) }))) return json(429, { error: 'memo limit for today' });
-      const r = await modelFrom(env, fetchImpl, chosen, freeModelOpts(env, await who(login), anon))(memoMessages(body.memo, msgs));
+      const r = await modelFrom(env, fetchImpl, chosen, await freeOpts(login))(memoMessages(body.memo, msgs));
       if (r.error) return json(502, { error: r.error });
       const memo = cleanMemo(r.text);
       return memo ? json(200, { memo }) : json(502, { error: 'empty summary' });
@@ -1332,7 +1372,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const chosen = resolveModel(body.ai);
       if (chosen.error) return json(400, { error: chosen.error, kind: chosen.kind });
       if (chosen.free && (await overQuota(env, 'memo', { anon, id: await who(login) }))) return json(429, { error: 'memo limit for today' });
-      const r = await modelFrom(env, fetchImpl, chosen, freeModelOpts(env, await who(login), anon))(fixMessages({ program, errors, lang: String(body.lang || '').slice(0, 8) }));
+      const r = await modelFrom(env, fetchImpl, chosen, await freeOpts(login))(fixMessages({ program, errors, lang: String(body.lang || '').slice(0, 8) }));
       if (r.error) return json(502, { error: r.error, kind: r.kind });
       const patch = cleanPatch(r.text);
       return patch ? json(200, { patch }) : json(502, { error: 'the model sent an empty answer' });
@@ -1346,6 +1386,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       if (task.length > MAX_TASK) return json(400, { error: `keep the task under ${MAX_TASK} characters` });
       // A message that carries a mail leaves here: it never reaches the code that has a computer, a token or a connector (docs/adr/0022).
       if (body.mail !== undefined) return answerMail(body, task);
+      if (body.repo !== undefined) return answerRepo(body, task);
       // A signed-out guest has no GitHub login to sign for, so fleet is not asked: no computer is connected.
       const connections = isAnon(login) ? {} : await fleet.connections().catch(() => null);
       if (connections === null) return json(502, { error: 'chat could not reach fleet, try again in a minute' });
@@ -1373,7 +1414,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       let admitted;
       if (longOf && chosen.free && cache && (await cache.match(ridUrl(longOf)))) {
         await cache.delete(ridUrl(longOf));
-        admitted = { m: answeredModel(modelFrom(env, fetchImpl, chosen, freeModelOpts(env, whoId, anon, req))), refund: async () => false };
+        admitted = { m: answeredModel(modelFrom(env, fetchImpl, chosen, await freeOpts(login, req))), refund: async () => false };
       } else {
         admitted = await admitTask(login, chosen, req);
         if (!admitted.refuse && rid && chosen.free && cache) {
@@ -1398,7 +1439,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const emit = (e) => { if (noPod && !needPod && e.type === 'reroute') send({ type: 'status', text: e.text }); if (!noPod && e.type === 'pod_starting') who(login).then((id) => overQuota(env, 'computer', { anon, id })).catch(() => {}); if (!noPod || EARLY_EVENTS.has(e.type)) return send(e); if (needPod) return; if (e.type === 'pod_starting') { needPod = true; buffered = []; return; } buffered.push(e); };
       const computer = noPod ? { ...fleet, noServer: true, providers: [], guest: isAnon(login), start: async () => ({ error: ['needs', 'a computer'].join(' ') }) } : { ...fleet, providers: Object.keys(connections) };
       // A button's message is model text (docs/adr/0004): that turn gets no GitHub token.
-      const github = body.fromUi === true ? undefined : anon ? null : { login, ...((await loadGithubToken(env, login).catch(() => null)) || {}) };
+      // Nor does a message from the Chat page of a project with a repository: there only connectors saves to GitHub (docs/adr/0028).
+      const github = body.fromUi === true || (body.project === true && repoLevel(env) === 2) ? undefined : anon ? null : { login, ...((await loadGithubToken(env, login).catch(() => null)) || {}) };
       const heuristicLang = resolveLang({ text: task, sticky: String(body?.lang || '').slice(0, 8), ui: body?.ui });
       // Jev names the language and the kind of ask; the word lists only win when they are certain (Ukrainian vs Russian words).
       const files = cleanFiles(body.files);

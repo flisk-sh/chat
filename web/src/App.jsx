@@ -9,6 +9,9 @@ import {Tip, ExplainContext} from './Tip.jsx';
 import {ChatRow, focusRow, useCompact} from './ChatRow.jsx';
 import {AnswerActions} from './AnswerActions.jsx';
 import {PendingCard} from './PendingCard.jsx';
+import {CodeChange} from './CodeChange.jsx';
+import {ProjectRepo} from './ProjectRepo.jsx';
+import {repoOf} from './project-repo.js';
 import {TurnOutputs} from './TurnOutputs.jsx';
 import {FliskCodeCard} from './FliskCodeCard.jsx';
 import {bigTurn, bigWork, isCut} from '../../src/flisk-code.js';
@@ -104,7 +107,10 @@ const SLASH = [{character: '/', menuLabel: 'Answer modes', emptySearchText: 'No 
   renderItem: (i) => <HStack gap={2}><Text weight="semibold">{'/' + i.label}</Text><Text color="secondary">{i.description}</Text></HStack>,
   onSelect: (i) => '/' + i.label + ' '}];
 // The sites that frame /embed (see embedCsp in src/app-page.js) and may send it context or a question.
-const EMBED_PARENTS = ['https://grow.flisk.si', 'https://founder.flisk.si', 'https://platform.flisk.si'];
+const PLATFORM = 'https://platform.flisk.si';
+const EMBED_PARENTS = ['https://grow.flisk.si', 'https://founder.flisk.si', PLATFORM];
+const NO_LOGIN_CODE = 'Your AI login cannot work on code yet. Choose another AI.';
+const NO_FILES_CODE = 'Files cannot go with a message about code yet. Remove the file first.';
 
 const touch = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 const MODES = {ask: ['chat', 'answer'], build: ['build', 'website'], search: ['search', 'answer'], video: ['create', 'video'], computer: ['computer', 'answer']};
@@ -212,8 +218,9 @@ export function Answer({t, asked = '', running = false, onAgain, onPick, onPrevi
   const links = t.link ? [t.link] : [];
   // Which model answered means nothing to a student (docs/DESIGN.md).
   const steps = t.homework ? t.steps.filter((s) => s.name !== 'model') : t.steps;
-  // Words the AI wrote about a stranger's mail stay plain text: no link, no picture, no interface (docs/adr/0022).
-  const pics = t.mail ? [] : pictures(text);
+  // Words the AI wrote about a stranger's mail, or about the files of a repository (docs/adr/0028), stay plain text: no link, no picture,
+  // no interface (docs/adr/0022).
+  const pics = t.mail || t.repo ? [] : pictures(text);
   return (
     <>
       {steps.length > 0 && (
@@ -221,10 +228,10 @@ export function Answer({t, asked = '', running = false, onAgain, onPick, onPrevi
       )}
       <TurnOutputs outputs={t.outs} />
       {running && t.podStarted > 0 && <PodProgress startedAt={t.podStarted} />}
-      {text && <AnswerActions text={text} onAgain={onAgain} onQuote={onQuote}><ChatMessageBubble variant="ghost">{t.mail ? <pre className="mail-raw mail-answer" dir="auto">{text}</pre> : hasUi(text)
+      {text && <AnswerActions text={text} onAgain={onAgain} onQuote={onQuote}><ChatMessageBubble variant="ghost">{t.mail || t.repo ? <pre className="mail-raw mail-answer" dir="auto">{text}</pre> : hasUi(text)
         ? <UiAnswer key={ui.id} text={text} streaming={!!ui.streaming} previous={ui.previous || ''} state={ui.state} tools={ui.tools !== false} onSend={ui.onSend} onState={ui.onState} onErrors={ui.onErrors} />
         : <Markdown density="compact">{keepLines(ui.streaming ? stripUi(text) : text)}</Markdown>}</ChatMessageBubble></AnswerActions>}
-      {t.pending && <PendingCard pending={t.pending} />}
+      {t.pending && (t.pending.code ? <CodeChange key={t.pending.id} pending={t.pending} onAgain={onAgain} /> : <PendingCard pending={t.pending} />)}
       {t.historyResults && t.historyResults.length > 0 && onOpenChat && (
         <HStack gap={2} wrap="wrap" className="ans-links">
           {t.historyResults.slice(0, 6).map((r) => (
@@ -279,6 +286,7 @@ export function Answer({t, asked = '', running = false, onAgain, onPick, onPrevi
         <Text>The answer was interrupted.</Text>
         <Button label="Try again" variant="secondary" size="sm" onClick={() => onAgain()} />
       </VStack></Card>}
+      {t.connect && <HStack><Button label={t.connect === '/connect/github' ? 'Connect GitHub' : 'Choose the repository on GitHub'} variant="primary" href={t.connect} target="_blank" /></HStack>}
       {t.error && <ErrorCard t={t} onPick={onPick} onAgain={onAgain} />}
       {t.needPod && <Card><VStack gap={2}><Text>This task needs a computer, and this browser cannot start one. Connect your own.</Text>
         <HStack gap={2}><Button label="Connect my own" variant="primary" onClick={() => onPick('connect-computer')} /></HStack></VStack></Card>}
@@ -586,6 +594,9 @@ export function createChatRunner(deps) {
     // One mail the person chose (docs/adr/0022): {task, id, subject}. Its text is not here: the server reads it from connectors.
     const mail = opts.mail || askedAt?.mail || null;
     if (mail && sel.runner) { setNotice(NO_LOGIN); return; }
+    // The repository of the project this window stands in (docs/adr/0028). A turn that is sent again keeps its own.
+    const repo = mail ? '' : askedAt ? askedAt.repo || '' : opts.repo || '';
+    if (repo && sel.runner) { setNotice(NO_LOGIN_CODE); return; }
     const sendFiles = opts.files || (homework && !homework.again ? homework.files : []);
     const allFiles = homework ? homework.files : sendFiles;
     // Try again / Send again names the turn it was clicked on (opts.at); without one it means the newest turn.
@@ -600,7 +611,7 @@ export function createChatRunner(deps) {
       setValue(task);
       if (sendFiles.length) setFiles(sendFiles);
     };
-    let t = homework ? {...newTurn(task), homework: true, status: 'Sending the photos'} : mail ? {...newTurn(task), mail: true} : newTurn(task);
+    let t = homework ? {...newTurn(task), homework: true, status: 'Sending the photos'} : mail ? {...newTurn(task), mail: true} : repo ? {...newTurn(task), repo: true} : newTurn(task);
     // A button turn stays one when it is sent again: its words are still model text.
     const prior = opts.reuse ? turns[idx] : null;
     const ctx = opts.ctx || prior?.ctx || '';
@@ -608,13 +619,13 @@ export function createChatRunner(deps) {
     const uid = newId();
     // A retry is asked with the chat as it was before that turn: the rejected answer is not the interface to change.
     const before = opts.reuse ? historyBefore(hist.current, turns, idx) : hist.current;
-    const seen = serverMsgs(before, {mail: !!mail});
-    const previous = mail ? '' : previousProgram(sel.runner ? before.filter((m) => !m.connector && !m.mail).slice(-20) : seen.slice(-6));
+    const seen = serverMsgs(before, {mail: !!mail, repo});
+    const previous = mail || repo ? '' : previousProgram(sel.runner ? before.filter((m) => !m.connector && !m.mail && !m.repo).slice(-20) : seen.slice(-6));
     // Sent again, a turn keeps the way it was first sent: its answer choice, and the words with the "Ask me first" answers.
     const how = prior ? prior.how : opts.long ? 'long' : opts.fast ? 'fast' : '';
     const send = prior ? prior.send : opts.send;
     const sentAs = {...(how ? {how} : {}), ...(send && send !== task && !ctx ? {send} : {})};
-    const meta = {uid, previous, live: true, homework: homework || undefined, mail: mail || undefined, ...(fromUi ? {ctx, fromUi} : {}), ...sentAs};
+    const meta = {uid, previous, live: true, homework: homework || undefined, mail: mail || undefined, repo: repo || undefined, ...(fromUi ? {ctx, fromUi} : {}), ...sentAs};
     const ac = new AbortController();
     // #587: while the task runs, the chat is already in the sidebar. Only the list on screen shows it; nothing is saved until the answer
     // is there, so a stopped or refused task leaves no entry. When the wait ends, the list is read back from storage.
@@ -634,7 +645,7 @@ export function createChatRunner(deps) {
     setTurns((all) => (opts.reuse ? all.map((x, i) => (i === idx && x.task === task ? {...x, ...meta, ...(sel.runner ? {own: true} : {}), ui: undefined, fixed: false, ...(x.long?.switched ? {long: undefined} : {})} : x)) : [...all.map((x) => (x.t && x.t.shopAsk ? {...x, t: {...x.t, shopAsk: null}} : x)), {task, files: sendFiles.map((f) => f.name), t, ...meta, ...(sel.runner ? {own: true} : {})}]));
     setLimit(null); setRunAt(idx); setBusy(true);
     ctl.current = ac;
-    const mailed = mail ? {mail} : {};
+    const mailed = mail ? {mail} : repo ? {repo} : {};
     const pending = pendingTurn = opts.reuse ? null : {
       id: runChatId, controller: ac, following: [],
       message: {role: 'user', content: task, interrupted: true, ...(ctx ? {ctx} : {}), ...sentAs,
@@ -645,8 +656,8 @@ export function createChatRunner(deps) {
       listed = true;
       setChats(fitChats(withSaved(loadChats(), {id: runChatId, at: Date.now(), title: chatTitle(msgs), msgs: msgs.slice(-40), memo: memo.current.text, memoN: memo.current.n})).slice(0, 30));
     }
-    const payload = mail ? {task, mail: {task: mail.task, id: mail.id}, history: seen.slice(-6), ai: aiBlock()} : {genui: true, ...(fromUi ? {fromUi: true} : {}), mode: how === 'fast' && m === 'chat' ? 'fast' : m, pod: !!opts.pod, cat, task: send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: allFiles, ai: aiBlock(), ...(homework ? {homework: {way: homework.way, again: !!homework.again, ui: window.__LANG || '', ...(HOMEWORK_TRY ? {trial: true} : {})}} : {}), ...(opts.plugin ? {plugin: opts.plugin} : {})};
-    const rid = how === 'long' && !mail && !sel.runner ? crypto.randomUUID() : '';
+    const payload = mail ? {task, mail: {task: mail.task, id: mail.id}, history: seen.slice(-6), ai: aiBlock()} : repo ? {task, repo, history: seen.slice(-6), ai: aiBlock()} : {genui: true, ...(getState().inProject ? {project: true} : {}), ...(fromUi ? {fromUi: true} : {}), mode: how === 'fast' && m === 'chat' ? 'fast' : m, pod: !!opts.pod, cat, task: send || (ctx ? buttonSend(task, ctx) : task), history: seen.slice(-6), askShop: true, shopState: shopStateOf(hist.current, location.origin), lang: task.length > 3 ? lang(task) : '', memo: memo.current.text, ui: window.__LANG === 'uk' ? 'uk' : '', providers: picked, files: allFiles, ai: aiBlock(), ...(homework ? {homework: {way: homework.way, again: !!homework.again, ui: window.__LANG || '', ...(HOMEWORK_TRY ? {trial: true} : {})}} : {}), ...(opts.plugin ? {plugin: opts.plugin} : {})};
+    const rid = how === 'long' && !mail && !repo && !sel.runner ? crypto.randomUUID() : '';
     if (rid) startLong(idx, payload, rid);
     let res;
     const onEv = (ev) => put(applyEv(t, ev));
@@ -670,7 +681,8 @@ export function createChatRunner(deps) {
     if (res.status === 401) {
       // Keep the task (and its files) so it runs on its own once the visitor is back from GitHub sign-in, as on /classic.
       // Plain text we read back into the composer: control characters are dropped first, so only text lands in storage.
-      if (!fromUi) keepPending(task, sendFiles);
+      // A message about code goes back in the box: started by itself it would not know its repository.
+      if (repo) setValue(task); else if (!fromUi) keepPending(task, sendFiles);
       setTurns(dropTurn); setNotice('Sign in with GitHub to run tasks.'); return; }
     if (res.status === 429) { refused(res.body); return; }
     // No cloud computer connected: run the task on the small Linux in this tab, as /classic does. If the tab cannot start it,
@@ -716,7 +728,7 @@ export function createChatRunner(deps) {
       const hadFiles = sendFiles.length > 0 || before.some((x) => x.hadFiles);
       const at = modelPosition(hist.current, pending);
       if (!kept || hasResult) hist.current.splice(at, 0, {role: 'user', content: task, ...(ctx ? {ctx} : {}), ...sentAs, ...(hadFiles ? {hadFiles} : {}), ...(publishedPage ? {publishedPage, publishedAt: Date.now()} : {}), ...mailed, ...own});
-      if (reply) hist.current.splice(at + 1, 0, {role: 'assistant', content: capAnswer(reply), ...(!mail && hasUi(reply) ? {uid} : {}), ...mailed, ...own});
+      if (reply) hist.current.splice(at + 1, 0, {role: 'assistant', content: capAnswer(reply), ...(!mail && !repo && hasUi(reply) ? {uid} : {}), ...mailed, ...own});
     }
     if (pendingTurn === pending) pendingTurn = null;
     persist(runChatId); roll();
@@ -882,6 +894,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   // 'chat:fill' puts a question in the box for the person to send (never sends it). Only these sites may talk to the embed.
   const [hints, setHints] = useState([]);
   const [hintAt, setHintAt] = useState(0);
+  // The repository of the project (docs/adr/0028): only Platform may name one. `on: false` is the person's choice to ask without it.
+  const [project, setProject] = useState({repo: '', on: true});
+  const codeRepo = BOOT.repoLevel === 2 && project.on && BOOT.login && !BOOT.anon ? project.repo : '';
   useEffect(() => {
     if (!BOOT.embed) return undefined;
     const on = (e) => {
@@ -890,6 +905,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       if (e.data.type !== 'grow:context' && e.data.type !== 'chat:context') return;
       const c = String(e.data.context || '').slice(0, 1500);
       if (c) memo.current = {...memo.current, text: c};
+      if (BOOT.repoLevel && e.data.type === 'chat:context' && e.origin === PLATFORM) { const repo = repoOf(e.data.repo); setProject((p) => (p.repo === repo ? p : {repo, on: true})); }
       if (Array.isArray(e.data.suggestions)) setHints(e.data.suggestions.map((x) => String(x).slice(0, 80)).filter(Boolean).slice(0, 8));
     };
     addEventListener('message', on);
@@ -1004,7 +1020,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     hist.current = withLongAnswer(hist.current, turns, i, reply ? {role: 'assistant', content: capAnswer(reply), ...(hasUi(reply) && x.uid ? {uid: x.uid} : {})} : null, page);
     persist(chatIdRef.current);
   };
-  stateRef.current = {busy, mode, turns, value, files, picked, sel, startLong, roll, aiBlock};
+  stateRef.current = {busy, mode, turns, value, files, picked, sel, startLong, roll, aiBlock, inProject: !!project.repo};
   runnerRef.current ||= createChatRunner({
     hist, memo, ctl, longCtl, runSeq, chatIdRef, readerRef,
     getState: () => stateRef.current,
@@ -1326,6 +1342,13 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       const {task: box, id, subject} = pickedMail;
       setValue(''); setMailPick(null);
       run(task, {mail: {task: box, id, subject}}).catch(() => {}); return;
+    }
+    if (codeRepo) {
+      if (files.length) { setNotice(NO_FILES_CODE); return; }
+      if (sel.runner) { setNotice(NO_LOGIN_CODE); return; }
+      if (busy) { setNotice(BUSY_NOTE); return; }
+      setValue('');
+      run(task, {repo: codeRepo}).catch(() => {}); return;
     }
     if (BOOT.mailbox && !files.length && asksMailAddress(task)) { setValue(''); void toMailbox(task); return; }
     if (toHeic(task, files)) { setValue(''); return; }
@@ -1679,6 +1702,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       <div className={'earth-content' + (turns.length || asking || limit ? '' : ' empty') + (HOMEWORK_ON && files.some(isPage) ? ' has-pages' : '')} style={{display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, flex: 1, minWidth: 0}}>
       <ChatLayout style={{flex: 1, minHeight: 0}} density="spacious"
         composer={<>
+          {project.repo && <ProjectRepo repo={project.repo} on={project.on} level={BOOT.repoLevel} computers={connected.length} onToggle={() => { setProject((p) => ({...p, on: !p.on})); setTimeout(focusComposer, 0); }} onComputer={() => setPcOpen(true)} />}
           <ChatComposer className="one-row" onClickCapture={skipLatePress} drawer={asking ? <ChatComposerDrawer label="Questions"><AskFirst task={asking.task} onDone={startAsked} onSkip={skipAsked} /></ChatComposerDrawer>
               : palette ? <ChatComposerDrawer label="Commands"><AnswerMenu onClose={closePalette} onPick={setAnswer} actions={[
             {id: 'new', label: 'New chat', run: newChat},

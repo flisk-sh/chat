@@ -6,6 +6,11 @@ const APP = 'chat';
 const TOKEN_TTL_S = 120;
 // A stalled connectors answer must not hold the settings page open: the call is cut off after this long and reads as a 502.
 const TIMEOUT_MS = 12000;
+// An approved change to code is several calls to GitHub, one after the other. Cut off early, it could be saved while the page says it failed.
+// Only with the switch of docs/adr/0028 on "2": until then nothing here takes so long.
+const APPROVE_TIMEOUT_MS = 60000;
+// Asking for a change to code reads the repository and works out every changed line, before the person sees the card.
+const PREPARE_TIMEOUT_MS = 30000;
 const SCOPE_NAMES = ['read', 'write', 'spend', 'approve', 'manage'];
 const LOGIN = /^[A-Za-z0-9-]{1,39}$/;
 
@@ -56,7 +61,7 @@ export async function mintGuestToken(env, login, scopes, now = Date.now()) {
 }
 
 // Calls the connectors API and returns { status, body }. A network or parse failure is a 502 for the caller to show.
-async function request(env, login, scopes, method, path, payload, fetchImpl, now) {
+async function request(env, login, scopes, method, path, payload, fetchImpl, now, timeoutMs = TIMEOUT_MS) {
   const token = GUEST.test(login) ? await mintGuestToken(env, login, scopes, now) : await mintAppToken(env, login, scopes, now);
   if (!token) return { status: 401, body: { error: 'sign in first' } };
   const headers = { authorization: `App ${token}`, accept: 'application/json' };
@@ -65,7 +70,7 @@ async function request(env, login, scopes, method, path, payload, fetchImpl, now
     // In production the CONNECTORS service binding carries the call: a Worker cannot fetch another Worker's public address on the
     // same zone (Cloudflare refuses it). Tests and local runs have no binding and use fetchImpl.
     const send = env.CONNECTORS && typeof env.CONNECTORS.fetch === 'function' ? (url, init) => env.CONNECTORS.fetch(url, init) : fetchImpl;
-    const res = await send(`${baseOf(env)}${path}`, { method, headers, body: payload === undefined ? undefined : JSON.stringify(payload), redirect: 'manual', signal: AbortSignal.timeout(TIMEOUT_MS) });
+    const res = await send(`${baseOf(env)}${path}`, { method, headers, body: payload === undefined ? undefined : JSON.stringify(payload), redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) });
     const body = await res.json().catch(() => ({ error: 'the connectors service sent no JSON' }));
     return { status: res.status, body };
   } catch {
@@ -90,7 +95,7 @@ export async function connections(env, login, fetchImpl = fetch, now = Date.now(
 // One action of one connector. Reads answer at once; write and spend answer 202 with a pending id the user approves.
 export async function call(env, login, connector, action, args, fetchImpl = fetch, now = Date.now()) {
   if (!gatewayOn(env)) return OFF;
-  return request(env, login, ['read', 'write', 'spend'], 'POST', '/api/call', { connector, action, args: args ?? {} }, fetchImpl, now);
+  return request(env, login, ['read', 'write', 'spend'], 'POST', '/api/call', { connector, action, args: args ?? {} }, fetchImpl, now, connector === 'github' && action === 'save_change' ? PREPARE_TIMEOUT_MS : TIMEOUT_MS);
 }
 
 // One read (scope read only) of one connector action, for a signed-in login or a guest. Reads answer 200 with {result: {untrusted, source, data}}.
@@ -103,6 +108,13 @@ export async function readAction(env, login, connector, action, args, fetchImpl 
 export async function revoke(env, login, connector, fetchImpl = fetch, now = Date.now()) {
   if (!gatewayOn(env)) return OFF;
   return request(env, login, ['manage'], 'POST', '/api/revoke', { connector }, fetchImpl, now);
+}
+
+// Sign-out: ends one connection for chat only, and an outside agent of the person that uses it goes on (connectors ADR 0160). A connectors
+// from before that (its pull request 442) does not know `only` and ends the connection for everybody, so no access is ever left open here.
+export async function closeForChat(env, login, connector, fetchImpl = fetch, now = Date.now()) {
+  if (!gatewayOn(env)) return OFF;
+  return request(env, login, ['manage'], 'POST', '/api/revoke', { connector, only: 'app' }, fetchImpl, now);
 }
 
 // True when connectors.flisk.si lists this connector as connected for the login; false on any failure.
@@ -136,7 +148,14 @@ const PENDING_ID = /^[A-Za-z0-9_-]{1,64}$/;
 export async function approve(env, login, id, fetchImpl = fetch, now = Date.now()) {
   if (!gatewayOn(env)) return OFF;
   if (typeof id !== 'string' || !PENDING_ID.test(id)) return { status: 400, body: { error: 'send the pending id' } };
-  return request(env, login, ['approve'], 'POST', `/api/pending/${id}/approve`, undefined, fetchImpl, now);
+  return request(env, login, ['approve'], 'POST', `/api/pending/${id}/approve`, undefined, fetchImpl, now, env.REPO_CODING === '2' ? APPROVE_TIMEOUT_MS : TIMEOUT_MS);
+}
+
+// The person's no (connectors ADR 0156): nothing runs, and the change can never be approved afterwards. 200, or 410 when it is over already.
+export async function refuse(env, login, id, fetchImpl = fetch, now = Date.now()) {
+  if (!gatewayOn(env)) return OFF;
+  if (typeof id !== 'string' || !PENDING_ID.test(id)) return { status: 400, body: { error: 'send the pending id' } };
+  return request(env, login, ['approve'], 'POST', `/api/pending/${id}/refuse`, undefined, fetchImpl, now);
 }
 
 // The held args the pending card shows. A key named token, secret or key is dropped at any depth, so a credential never reaches the page.
@@ -160,6 +179,22 @@ export function cardArgs(args, depth = 0) {
   return out;
 }
 
+// The changed lines of a change to code (connectors ADR 0161), as connectors made them. Nothing is cut and nothing is left out silently:
+// the person approves what they read. Null when it is not whole, and then the card has no button to save. Only a file that is deleted may
+// come without lines (a picture has none): the card says so.
+const PREVIEW_STATUS = ['added', 'changed', 'deleted'];
+export function previewOf(p) {
+  const words = ['repo', 'branch', 'into', 'title'];
+  if (!p || typeof p !== 'object' || words.some((k) => typeof p[k] !== 'string' || !p[k]) || !Array.isArray(p.files) || !p.files.length) return null;
+  if (p.files.some((f) => typeof f?.path !== 'string' || !f.path || !PREVIEW_STATUS.includes(f.status) || (typeof f.patch !== 'string' && f.status !== 'deleted'))) return null;
+  return {
+    ...Object.fromEntries(words.map((k) => [k, p[k]])),
+    private: p.private === true,
+    newBranch: p.newBranch === true,
+    files: p.files.map((f) => ({ path: f.path, status: f.status, added: Number(f.added) || 0, removed: Number(f.removed) || 0, patch: typeof f.patch === 'string' ? f.patch : null, hiddenCharacters: f.hiddenCharacters === true })),
+  };
+}
+
 // The pending card for a 202 answer of call(): { id, summary, args } the page can show, or null when the answer is not a pending one.
 // args holds the held arguments as text (see cardArgs); it is {} when the held action had none.
 export function pendingOf(r) {
@@ -169,5 +204,8 @@ export function pendingOf(r) {
   const clean = (s) => String(s).replace(/[\u0000-\u001f]/g, ' ').slice(0, 200);
   const own = typeof p.summary === 'string' ? clean(p.summary).trim() : '';
   const what = [p.connector, p.action].filter((x) => typeof x === 'string' && x).join(' ');
-  return { id: p.id, summary: own || clean(what || 'an action'), args: cardArgs(p.args) };
+  const summary = own || clean(what || 'an action');
+  // A change to code is shown whole or not at all: its arguments, cut to 200 characters, would say too little to decide on.
+  if (p.connector === 'github' && p.action === 'save_change') return { id: p.id, summary, args: {}, code: true, preview: previewOf(p.preview) };
+  return { id: p.id, summary, args: cardArgs(p.args) };
 }

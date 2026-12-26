@@ -32,7 +32,7 @@ All of it is in one database at Cloudflare. A person's rows are deleted by the b
 - `task_runs`: one row per task for finding what went wrong: the first 300 characters of the task, the first 400 of the answer, which AI answered, counts and the time. It has no login: only "guest" or "signed in". 90 days. This is the only place text you typed is kept, apart from your own pages and pictures.
 - `review_runs`: one row per pull request review you asked for: the repository, the pull request number, who asked, how it ended. 90 days.
 - `user_days`: which signed-in login used chat on which day, to count people who come back. No text. 90 days.
-- `limits`: the free allowance you used today, and one number for all of chat: how much of its free Workers AI share is used. 2 days. A guest's is counted against a hash of the network address, not the address. After you delete your data on account.flisk.si, the number of your GitHub account stays here for up to 2 days, because chat allows only a few deletions an hour.
+- `limits`: the free allowance you used today, and two numbers for all of chat: how much of its free Workers AI share is used, and a guess for the free AI that answers first. 2 days. A guest's free tasks are counted against their random session id, and a guest's everything else, and all tasks of one network together, against a hash of the network address, not the address. After you delete your data on account.flisk.si, the number of your GitHub account stays here for up to 2 days, because chat allows only a few deletions an hour.
 - `github_tokens`: your GitHub token from signing in (permission `public_repo`), sealed with a server secret, so a task's computer can open pull requests as you. Replaced at every sign-in, deleted at sign-out, and after 30 days at the latest.
 - `ai_settings`: the AI you picked for pull request reviews, and its key, sealed with a server secret. Until you delete it in Settings, or after a year without saving it again.
 - `linear_tokens`: your Linear key, sealed. Deleted at sign-out, and after a year without saving it again.
@@ -51,6 +51,16 @@ A signed-in person can ask for a mail address that belongs to one chat.
 - No AI reads a mail until you press "Use this mail" and send a message. Then that one mail goes to the AI that answers, together with your message. The answer stays in this browser with the rest of the chat.
 - Chat's server writes nothing of a mail, and nothing of a message that carries one, to its database or to its reports of problems.
 - Anyone who knows the address can send to it. Do not use it for an account you want to keep: after it is deleted you can no longer get a mail there.
+
+## The code of your project
+
+When you ask about the code of a project in Platform, Chat reads the list of files and the files it needs from the GitHub repository of that project. It reads and changes only repositories you chose at GitHub, public or private.
+
+- **Who gets it:** the AI that answers you, the same one that answers your other messages. It gets your message, up to 6 earlier messages of the same chat, the names of files and the text of the files it reads.
+- **What Chat keeps:** no copy of your files on its server. The answer stays in your chat, like every answer.
+- **What connectors.flisk.si keeps:** your GitHub sign-in, encrypted, for 30 days at most. The new text of a change, until you save it, refuse it, or about 75 minutes have passed. One line about each change: repository, branch, title, file names and time.
+- **Nothing is saved to GitHub before you press "Save to GitHub".** After that the change is on GitHub under your name, and deleting your data at Flisk does not remove it there.
+- **Signing out of Chat** ends the GitHub connection for Chat. If an outside agent that you connected also reads GitHub, it goes on until you disconnect it on account.flisk.si.
 
 ## Who receives what you type
 

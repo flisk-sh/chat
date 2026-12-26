@@ -83,6 +83,9 @@ export function applyEv(t, ev) {
     // `cut`: the steps ran out with nothing to open (docs/adr/0023).
     case 'answer': return { ...t, answer: ev.text, ...(ev.cut ? { cut: true } : {}) };
     case 'shopask': return ev.spec && typeof ev.spec === 'object' ? { ...t, shopAsk: ev.spec } : t;
+    // A change to code that waits for the person (docs/adr/0028), and what has to be connected first.
+    case 'pending': return ev.pending && typeof ev.pending === 'object' ? { ...t, pending: ev.pending } : t;
+    case 'connect': return ev.url === '/connect/github' || /^https:\/\/github\.com\//.test(String(ev.url || '')) ? { ...t, connect: ev.url } : t;
     case 'needcomputer': return { ...t, needPod: true };
     case 'browseranswer': return { ...t, browser: ev };
     case 'error': return { ...t, error: { message: ev.error, kind: ev.kind || 'other' } };

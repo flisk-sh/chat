@@ -94,7 +94,10 @@ function saidTimes(text) {
 const longWords = (text) => String(text || '').toLowerCase().match(/\p{L}{4,}/gu) || [];
 // The date of a time field stays when its hour goes: "January 22, 2027 · 7:00 PM".
 const withoutHour = (time) => {
-  const day = time.replace(TIME_OF_DAY, ' ').replace(/\s+/g, ' ').replace(/^[\s,;:·–-]+|(?:[\s,;:·–-]|\b(?:at|to|from))+$/g, '');
+  const words = time.replace(TIME_OF_DAY, ' ').split(/[\s,;:·–-]+/).filter(Boolean);
+  while (/^(?:at|to|from)$/i.test(words.at(-1) || '')) words.pop();
+  const last = words.length ? time.lastIndexOf(words.at(-1)) + words.at(-1).length : 0;
+  const day = time.slice(time.indexOf(words[0] || ''), last).replace(TIME_OF_DAY, ' ').replace(/\s+/g, ' ').trim();
   return /\p{L}|\d{4}/u.test(day) && !clockTimes(day).size ? day : '';
 };
 // A programme shows only times that the person gave, in this ask or on the page before it (#840). A point with an invented time loses the
