@@ -1,11 +1,18 @@
 import { sendTrace } from './trace.js';
 // Daily allowances. One place decides how much each kind of request may use per day, for a signed-in login or an
-// anonymous visitor (counted by network address, not by cookie: a cookie can be thrown away, so their share is smaller).
+// anonymous visitor (their tasks by cookie with a ceiling per network address, everything else by network address).
 // Counters live in Cloudflare's Cache API: no storage writes, and not exact across data centres.
 import { WORKERS_AI_PER_DAY } from './model.js';
 
 export const TASKS_PER_DAY = 20;
 export const ANON_TASKS_PER_DAY = 10;
+// Guests on one network (a family, an office, a phone company) each have their own 10, counted by their cookie. A thrown-away cookie would
+// give 10 more, so the network has a ceiling too (docs/adr/0028).
+export const NETWORK_TASKS_PER_DAY = 30;
+export const NETWORK_USED = 'This network has used its free tasks for today';
+// The free AI is one small pot for everybody. A person's first answers of a day may use all of it, later ones only the first half,
+// so somebody who asks a lot cannot leave nothing for somebody who has not asked yet.
+export const FIRST_ANSWERS = 3;
 // Tasks that ran on a computer (the one in the visitor's tab, or a cloud one). Shown in Usage today; it counts, it never refuses.
 export const COMPUTER_PER_DAY = 20;
 export const ANON_COMPUTER_PER_DAY = 10;
@@ -39,6 +46,7 @@ export const WORKERS_AI_PER_PERSON = 40;
 // kind -> [signed-in limit, anonymous limit, counter name for signed-in, counter name for anonymous]
 const KINDS = {
   chat: [TASKS_PER_DAY, ANON_TASKS_PER_DAY, 'chat-limit', 'chat-anon'],
+  network: [NETWORK_TASKS_PER_DAY, NETWORK_TASKS_PER_DAY, 'chat-network', 'chat-network'],
   computer: [COMPUTER_PER_DAY, ANON_COMPUTER_PER_DAY, 'computer-limit', 'computer-anon'],
   voice: [VOICE_PER_DAY, ANON_VOICE_PER_DAY, 'voice-limit', 'voice-anon'],
   'voice-part': [VOICE_PARTS_PER_DAY, ANON_VOICE_PARTS_PER_DAY, 'voice-part-limit', 'voice-part-anon'],
@@ -110,6 +118,17 @@ export async function refundDailyLimit(login, { cache = globalThis.caches?.defau
 export const overQuota = (env, kind, { anon, id, counter }) => overDailyLimit(id, { cache: env.LIMIT_CACHE, db: env.DB, counter, limit: limitOf(kind, anon), scope: scopeOf(kind, anon) });
 export const refundQuota = (env, kind, { anon, id, counter }) => refundDailyLimit(id, { cache: env.LIMIT_CACHE, db: env.DB, counter, scope: scopeOf(kind, anon) });
 
+// Part of a pot that everybody shares: adds `cost` when the day's total is still under `limit`, and says whether it did. Unlike
+// overDailyLimit a refused ask adds nothing, so it does not take from the people after it. Without a limit it only counts.
+export async function takeShare(env, pot, { cost = 1, limit, now = Date.now() }) {
+  if (!env.DB) return true; // no counter (tests): the provider's own limit still holds
+  const day = new Date(now).toISOString().slice(0, 10);
+  try {
+    const row = await env.DB.prepare("INSERT INTO limits (day, scope, id, n) VALUES (?1, ?2, '*', ?3) ON CONFLICT(day, scope, id) DO UPDATE SET n = n + ?3 WHERE n < ?4 RETURNING n").bind(day, pot, Math.ceil(cost), limit ?? Number.MAX_SAFE_INTEGER).first();
+    return limit === undefined || !!row;
+  } catch (e) { d1Failed(e); return true; }
+}
+
 // Short per-visitor burst limit to stop rapid/parallel floods on /api/talk.
 export async function overBurstLimit(id, { cache = globalThis.caches?.default, db, counter, now = Date.now(), limit = TALK_BURST_LIMIT, windowMs = TALK_BURST_WINDOW_MS, scope = 'talk-burst' } = {}) {
   const bucket = String(Math.floor(now / windowMs));
@@ -158,10 +177,10 @@ export async function usedToday(id, { cache = globalThis.caches?.default, db, co
 export const usageOf = async (env, kind, { anon, id, counter }) => ({ used: await usedToday(id, { cache: env.LIMIT_CACHE, db: env.DB, counter, scope: scopeOf(kind, anon), strict: true }), limit: limitOf(kind, anon) });
 
 // The 429 body of a used-up free-task day, with the time until the counters reset (midnight UTC).
-export function taskLimitBody(anon, now = new Date()) {
-  const limit = limitOf('chat', anon);
+export function taskLimitBody(anon, now = new Date(), { network = false } = {}) {
+  const limit = limitOf(network ? 'network' : 'chat', anon);
   const resetsIn = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime();
-  return { error: `That's your ${limit} free tasks for today`, limit, resetsIn, anon };
+  return { error: network ? NETWORK_USED : `That's your ${limit} free tasks for today`, limit, resetsIn, anon };
 }
 
 // Wraps a model so the task can tell, at its end, whether the model answered even once.
@@ -183,7 +202,9 @@ export function answeredModel(model, defaults = TASK_EFFORT) {
 // A run that ended in an error with no step that worked (no file written, nothing published, no computer started) built nothing: its free task is given back.
 export const madeNothing = (r) => !!r?.error && Array.isArray(r.steps) && r.steps.every((st) => st?.error);
 
-export const freeModelOpts = (env, login = '', anon = false, req = '') => ({
+export const freeModelOpts = (env, login = '', anon = false, req = '', { later = false } = {}) => ({
+  later,
+  share: (pot, o) => takeShare(env, pot, o),
   overLimit: async () => (login && (await overDailyLimit(login, { cache: env.LIMIT_CACHE, limit: anon ? ANON_PER_PERSON_BACKUP : WORKERS_AI_PER_PERSON, scope: anon ? 'workers-ai-anon' : 'workers-ai-person' }))) || overDailyLimit('everyone', { cache: env.LIMIT_CACHE, limit: WORKERS_AI_PER_DAY, scope: 'workers-ai-fallback' }),
   overVercel: (cap) => overDailyLimit('everyone', { cache: env.LIMIT_CACHE, limit: cap, scope: 'vercel-backup' }),
   log: (tried) => console.log('free model fallbacks all failed', JSON.stringify(tried).slice(0, 600)),

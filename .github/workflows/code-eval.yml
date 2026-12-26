@@ -1,0 +1,49 @@
+name: Code changes test
+
+# The 20 small code changes of docs/adr/0028 with a real free AI, in front of a GitHub in memory: no live site and no real
+# repository. Started by hand only: the free models' daily limit is shared with chat's visitors. The key comes from
+# flisk-sh/secrets (openrouter-tests), which also replaces it.
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Ids from evals/code/tasks.mjs, with commas between (empty for all 20)
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-eval
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: flisk-sh/connectors
+          path: connectors
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.4.4
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: The real github connector
+        working-directory: connectors/worker
+        run: |
+          bun install --frozen-lockfile --ignore-scripts
+          bun run build
+      - name: Run the changes
+        env:
+          OPENROUTER_KEY: ${{ secrets.CODE_EVAL_OPENROUTER_KEY }}
+          ONLY: ${{ inputs.only }}
+        run: bun evals/code/run.mjs --connectors=connectors ${ONLY:+"--only=$ONLY"}

@@ -55,10 +55,11 @@ const APPROVE_ERRORS = {
 
 // Approves a write or spend a connector held for the person (ADR 0005). Always gives { ok, text }; the server does the provider call once,
 // so with retry: true the card keeps its button: a second press can never run the action twice.
-export async function approvePending(id, fetchImpl = fetch) {
+export async function approvePending(id, fetchImpl = fetch, { code = false } = {}) {
   try {
     const res = await fetchImpl(`/api/connectors/pending/${encodeURIComponent(id)}/approve`, { method: 'POST' });
     const j = await res.json().catch(() => null);
+    if (code) return savedCode(res, j);
     if (res.ok) {
       const made = j?.result?.data ?? j?.result;
       const url = typeof made?.url === 'string' && made.url.startsWith('https://linear.app/') ? made.url : '';
@@ -69,6 +70,36 @@ export async function approvePending(id, fetchImpl = fetch) {
     const why = typeof j?.message === 'string' && j.message ? j.message.slice(0, 200) : APPROVE_ERRORS[j?.error] || (/\s/.test(j?.error || '') ? j.error : null); // a bare code ("rate_limited") tells a person nothing
     return typeof why === 'string' ? { ok: false, text: `Not approved: ${why}` } : { ok: false, retry: true, text: 'That did not work. Try again in a minute.' };
   } catch {
-    return { ok: false, retry: true, text: 'Could not reach chat. Check your connection and try again.' };
+    return code ? UNSURE : { ok: false, retry: true, text: 'Could not reach chat. Check your connection and try again.' };
   }
+}
+
+// What "Save to GitHub" did (docs/adr/0028). When no answer came, the change may be saved all the same: never "failed", never a second press.
+const UNSURE = { ok: false, text: 'No answer came, so it is not known whether this was saved. Look at the pull requests on GitHub before you ask again.' };
+const githubUrl = (u) => (typeof u === 'string' && u.startsWith('https://github.com/') ? u : '');
+function savedCode(res, j) {
+  if (res.ok) {
+    const made = j?.result?.data ?? j?.result;
+    const pull = githubUrl(made?.pullRequest?.url);
+    const url = pull || githubUrl(made?.openPullRequestAt);
+    return { ok: true, text: pull ? 'Saved to GitHub. It goes live only when you merge it there.' : 'Saved to GitHub on its own branch. Open the pull request there.', ...(url ? { url, label: 'Open the pull request' } : {}) };
+  }
+  const why = typeof j?.message === 'string' ? j.message.slice(0, 300) : '';
+  if (res.status === 410) return { ok: false, again: true, text: 'This change was not saved in 10 minutes, or it was answered already.' };
+  if (res.status === 409 && (j?.error === 'not_connected' || j?.error === 'needs_reconnect')) return { ok: false, url: '/connect/github', label: 'Connect GitHub', text: 'Nothing was saved, because GitHub is not connected any more.' };
+  if (res.status === 409) return { ok: false, again: true, text: 'Nothing was saved, because the branch changed in the meantime.' };
+  if (res.status === 503) return { ok: false, text: 'Nothing was saved. Saving to GitHub is not available yet.' };
+  if (res.status >= 500) return UNSURE;
+  let url = /https:\/\/github\.com\/[^\s"<>]+/.exec(why)?.[0] || '';
+  while (/[.,)]$/.test(url)) url = url.slice(0, -1);
+  return { ok: false, text: why || 'Nothing was saved. Ask again.', ...(url ? { url, label: 'Choose the repository on GitHub' } : {}) };
+}
+
+// The person's "Do not save": connectors forgets the change.
+export async function refusePending(id, fetchImpl = fetch) {
+  try {
+    const res = await fetchImpl(`/api/connectors/pending/${encodeURIComponent(id)}/refuse`, { method: 'POST' });
+    if (res.ok || res.status === 410) return { ok: res.ok, text: res.ok ? 'Not saved. Nothing changed on GitHub.' : 'This change was not saved in 10 minutes, or it was answered already.' };
+  } catch { /* said below */ }
+  return { ok: false, retry: true, text: 'That did not work. Try again in a minute.' };
 }
