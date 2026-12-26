@@ -127,10 +127,9 @@ test.skipIf(skip)('coming back to the tab looks once, a guest is told what to do
     a.box.arrive('ann', a.mailTask(), {from: 'x', subject: 'Код 7', text: 'сім'});
     await a.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await a.page.getByText('Код 7').waitFor();
-    // Reloaded and opened from the list of chats, the card is there again.
+    // The address names the chat, so a reload opens it again, with the card.
     await a.page.setViewportSize({width: 1280, height: 800});
     await a.page.reload();
-    await a.page.getByText('Дай мені адресу пошти').first().click();
     await a.page.getByText('amber-fox-4821@mail.flisk.si').waitFor();
     await a.page.getByText('Код 7').waitFor();
     expect(a.box.calls.filter((c) => c.method === 'POST')).toHaveLength(1);

@@ -1,7 +1,9 @@
 ---
-status: proposed
+status: accepted
 ---
 # Answers can carry an interface (OpenUI Lang)
+
+Built and live since 2026-12-07 (#922, #924). The status said "proposed" until 2026-12-25.
 
 A model answer is Markdown that may hold a fenced `openui-lang` block. The chat page draws that block with the official OpenUI packages ([thesysdev/openui](https://github.com/thesysdev/openui)): `@openuidev/react-lang` 1.2.1 and `@openuidev/react-ui` 0.20.3, pinned exactly. Chat does not reimplement the language or the components.
 

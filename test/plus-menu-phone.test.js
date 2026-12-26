@@ -41,7 +41,7 @@ test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.
         if (width < 600) expect(found.keycaps, lang).toBe(0);
         if (lang === 'uk') {
           expect(found.text).toContain('ще 6');
-          expect(found.text).toMatch(/плагінів \d+, готових до роботи \d+/);
+          expect(found.text).toMatch(/плагінів \d+/);
           expect(found.text).not.toMatch(/ left|plugins/);
         }
         await context.close();

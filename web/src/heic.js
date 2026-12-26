@@ -78,7 +78,7 @@ export function formatBytes(n) {
   return v + ' B';
 }
 
-function sourceToBlob(source) {
+export function sourceToBlob(source) {
   if (typeof Blob !== 'undefined' && source instanceof Blob) {
     if (source.type) return source;
     const type = isHeicFile(source) ? 'image/heic' : 'image/png';
@@ -94,7 +94,7 @@ function sourceToBlob(source) {
   throw new Error('No image provided.');
 }
 
-async function decodeImage(blob, source) {
+export async function decodeImage(blob, source) {
   const mime = blob.type || (isHeicFile(source) ? 'image/heic' : '');
   if (typeof ImageDecoder !== 'undefined' && mime) {
     try {
@@ -147,7 +147,7 @@ async function decodeImage(blob, source) {
   throw new Error('This browser cannot decode that image.');
 }
 
-function encodeCanvasJpeg(decoded, quality) {
+export function encodeCanvasJpeg(decoded, quality) {
   return new Promise((resolve, reject) => {
     const w = decoded.width;
     const h = decoded.height;

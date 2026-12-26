@@ -8,7 +8,10 @@ export function parseReorderPdfCommand(text) {
 
   const delMatch = t.match(/^(?:please\s+|can you\s+|could you\s+)?(?:delete|remove|drop)\s+pages?\s+([\d,\s-]+)(?:\s+(?:from|in|of)\s+(?:this|the|my)?\s*pdf)?$/);
   if (delMatch) {
-    const pages = delMatch[1].split(/[\s,]+/).map((n) => Number.parseInt(n, 10)).filter((n) => Number.isFinite(n) && n > 0);
+    const pages = [...delMatch[1].matchAll(/(\d+)(?:\s*-\s*(\d+))?/g)].flatMap(([, from, to]) => {
+      const first = Number(from), last = Number(to || from);
+      return first > 0 && last >= first && last - first < 1000 ? Array.from({ length: last - first + 1 }, (_, i) => first + i) : [];
+    });
     if (pages.length > 0) return { cmd: 'delete-pages', pages };
   }
 

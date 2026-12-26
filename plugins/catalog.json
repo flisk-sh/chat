@@ -319,7 +319,7 @@
       "id": "studio.photo-to-pdf",
       "title": "Photo to PDF",
       "group": "Studio next",
-      "status": "soon",
+      "status": "ready",
       "owner": "flisk",
       "voice": [
         "make this a pdf"
@@ -329,7 +329,7 @@
       "id": "studio.split-pdf",
       "title": "Split or extract PDF pages",
       "group": "Studio next",
-      "status": "soon",
+      "status": "ready",
       "owner": "flisk",
       "voice": [
         "take pages 2 to 4"
@@ -339,7 +339,7 @@
       "id": "studio.reorder-pdf",
       "title": "Reorder or delete PDF pages",
       "group": "Studio next",
-      "status": "soon",
+      "status": "ready",
       "owner": "flisk",
       "voice": [
         "delete page 3"

@@ -8,7 +8,8 @@ export function parsePhotoToPdfCommand(text) {
 
   if (
     /^(?:please\s+|can you\s+|could you\s+)?(?:convert|turn|save|export|make)\s+(?:this|the|my|these)?\s*(?:photo|photos|picture|pictures|image|images|pic|pics|scan|scans)\s+(?:to|into)\s+(?:a\s+)?pdf$/.test(t)
-    || /^(?:please\s+|can you\s+|could you\s+)?photo\s+to\s+pdf$/.test(t)
+    || /^(?:please\s+|can you\s+|could you\s+)?photos?\s+to\s+pdf$/.test(t)
+    || /^(?:please\s+|can you\s+|could you\s+)?(?:make|turn|convert|save)\s+(?:this|it|these|them)\s+(?:in)?(?:to\s+)?(?:a\s+|as\s+a\s+)?pdf$/.test(t)
   ) {
     return { cmd: 'photo-to-pdf' };
   }

@@ -22,7 +22,7 @@ test('the Astryx page links the app files and hands it the visitor facts', () =>
 
 test('a hostile value cannot close the boot script', () => {
   const html = chatPage({ login: '</script><script>alert(1)</script>' });
-  expect(html.match(/<\/script>/g).length).toBe(6); // analytics + bar + boot + app + Earth + bar offset, nothing more
+  expect(html.match(/<\/script>/g).length).toBe(7); // facts for search engines + analytics + bar + boot + app + Earth + bar offset, nothing more
 });
 
 test('the page policy allows the app files from this origin and no data: fonts (#351)', () => {
@@ -85,10 +85,11 @@ test('size budget: the page, the app and its fonts stay small (#351)', () => {
   // JS limit 610 -> 615 KB on 2026-12-25: main was at 607.6 KB; the fixes of 24 buttons (keeping typed words, keys and answers) add 2.9 KB.
   // JS limit 615 -> 620 KB on 2026-12-25: main was at 612.9 KB after round 2 of every button; the mail address of a conversation
   // (docs/adr/0022: the card, the chip in the box) adds 2.6 KB.
+  // JS limit 620 -> 625 KB on 2026-12-25: photo to PDF, split and reorder run in the browser and add about 5 KB (621.5 KB now).
   const gz = (s) => gzipSync(s).length;
   const fonts = Object.values(APP_FONTS).reduce((n, b) => n + Math.floor((b.length * 3) / 4), 0);
   const html = chatPage({ login: 'ada', models: [{ id: 'm' }] });
-  expect({ html: html.length < 34 * 1024, js: gz(APP_JS) < 620 * 1024, css: gz(APP_CSS) < 70 * 1024, fonts: fonts < 100 * 1024 })
+  expect({ html: html.length < 34 * 1024, js: gz(APP_JS) < 625 * 1024, css: gz(APP_CSS) < 70 * 1024, fonts: fonts < 100 * 1024 })
     .toEqual({ html: true, js: true, css: true, fonts: true });
 });
 
@@ -259,4 +260,18 @@ test('the page policy lets the shared bar load its fonts from flisk.si', async (
   const { default: worker } = await import('../src/index.js');
   const r = await worker.fetch(new Request('https://chat.test/'), { SESSION_SECRET: 'x'.repeat(32) });
   expect(r.headers.get('content-security-policy')).toMatch(/font-src [^;]*https:\/\/flisk\.si/);
+});
+
+test('the page can be installed, and tells search engines what it is (#603, #635)', async () => {
+  const html = chatPage({ lang: 'de' });
+  expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest">');
+  const facts = JSON.parse(html.match(/<script type="application\/ld\+json">([^<]*)<\/script>/)[1]);
+  expect(facts).toMatchObject({ '@type': 'WebApplication', name: 'Flisk Chat', url: 'https://chat.flisk.si/de/', inLanguage: 'de' });
+  const worker = (await import('../src/index.js')).default;
+  const res = await worker.fetch(new Request('https://chat.flisk.si/manifest.webmanifest'), {});
+  expect(res.headers.get('content-type')).toBe('application/manifest+json');
+  const app = await res.json();
+  expect(app).toMatchObject({ start_url: '/', display: 'minimal-ui' });
+  for (const icon of app.icons) expect((await worker.fetch(new Request('https://chat.flisk.si' + icon.src), {})).status).toBe(200);
+  expect(chatPage({})).toContain('<title>Flisk Chat: make a website or app from one sentence</title>');
 });

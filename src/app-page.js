@@ -17,7 +17,7 @@ import { DA, DA_PATTERNS } from './i18n-da.js';
 import { TR, TR_PATTERNS } from './i18n-tr.js';
 import { JA, JA_PATTERNS } from './i18n-ja.js';
 import { langScript, wantsAsian } from './i18n-script.js';
-import { CATS, ICON_HEAD, KEY_PAGES, PROVIDER_CARDS, PROVIDER_NAMES, GITHUB_APP_URL, seoHead, loginHook } from './page.js';
+import { CATS, ICON_HEAD, KEY_PAGES, PROVIDER_CARDS, PROVIDER_NAMES, GITHUB_APP_URL, EN_TITLE, seoHead, loginHook } from './page.js';
 
 const LS = new RegExp('[\\u2028\\u2029]', 'g');
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(LS, '');
@@ -29,7 +29,7 @@ const BAR_JS = `(function(){var r=document.documentElement,h;function find(){ret
 // The Ukrainian dictionary (about 40 KB) goes only to a visit from Ukraine or from a browser that asks for Ukrainian; everyone else keeps the small page.
 export const wantsUk = (geo, acceptLanguage) => geo === 'UA' || /(^|[,;\s])uk\b/i.test(String(acceptLanguage || ''));
 
-const TITLES = { tr: "Flisk Chat: tek cümleyle web sitesi ve uygulama yap", da: "Flisk Chat: byg en hjemmeside og app med én sætning", uk: "Flisk Chat: сайт і застосунок одним реченням", nl: "Flisk Chat: een website en app bouwen met één zin", ar: "Flisk Chat: بناء موقع وتطبيق بجملة واحدة", fr: "Flisk Chat : créer un site et une appli en une phrase", es: "Flisk Chat: crea una web y una app con una frase", de: 'Flisk Chat: Website und App aus einem Satz bauen', hi: 'Flisk Chat: एक वाक्य से वेबसाइट और ऐप बनाएँ', ja: 'Flisk Chat: 一言でウェブサイトとアプリを作る', zh: 'Flisk Chat: 一句话做出网站和应用' };
+const TITLES = { en: EN_TITLE, tr: "Flisk Chat: tek cümleyle web sitesi ve uygulama yap", da: "Flisk Chat: byg en hjemmeside og app med én sætning", uk: "Flisk Chat: сайт і застосунок одним реченням", nl: "Flisk Chat: een website en app bouwen met één zin", ar: "Flisk Chat: بناء موقع وتطبيق بجملة واحدة", fr: "Flisk Chat : créer un site et une appli en une phrase", es: "Flisk Chat: crea una web y una app con una frase", de: 'Flisk Chat: Website und App aus einem Satz bauen', hi: 'Flisk Chat: एक वाक्य से वेबसाइट और ऐप बनाएँ', ja: 'Flisk Chat: 一言でウェブサイトとアプリを作る', zh: 'Flisk Chat: 一句话做出网站和应用' };
 // The language script a page ships. /ja/ and /zh/ are in that language on purpose; at / the browser language (or, failing that, the
 // visitor's country) picks Ukrainian, Japanese or Chinese, and a saved "English" choice turns it off. English visitors get no dictionary.
 function pageLangScript(lang, geo, acceptLanguage) {
@@ -72,8 +72,8 @@ export function chatPage({ login = null, anon = false, connected = [], models = 
   const LANGS = ['ja', 'zh', 'hi', 'de', 'uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'];
   return `<!doctype html><html lang="${LANGS.includes(lang) ? lang : 'en'}"${RTL_LANGS.has(lang) ? ' dir="rtl"' : ''}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
-<title>${TITLES[lang] || 'Flisk Chat'}</title>${seoHead(lang, TITLES[lang] || 'Flisk Chat')}
-${ICON_HEAD}
+<title>${TITLES[lang] || TITLES.en}</title>${seoHead(lang, TITLES[lang] || TITLES.en)}
+${ICON_HEAD}<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="${theme === 'earth' ? '#000000' : '#F7F6F2'}">
 <script defer data-domain="chat.flisk.si" src="https://flisk.sh/a.js"></script>
 ${embed ? '' : `<script src="https://flisk.si/assets/bar.js" data-product="Chat" data-icon="chat" data-accent="#2F7D4A" data-free-key data-siblings="Cilytics,Ranker" data-text="Type a task and a computer does it." defer></script>`}
 <link rel="modulepreload" href="${APP_JS_PATH}"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2"><link rel="stylesheet" href="${APP_CSS_PATH}">
@@ -89,7 +89,7 @@ export const embedCsp = (csp) => csp.replace(/frame-ancestors [^;]*/, 'frame-anc
 // The app's own files (JS, CSS, fonts) come from this origin, so the page policy allows 'self' for them.
 // The new app also frames studio.flisk.si: the Studio plugin (photo editor) runs there and chat sends it commands with postMessage. /classic does not.
 export const STUDIO_ORIGIN = 'https://studio.flisk.si';
-export const appCsp = (csp) => csp.replace('script-src ', "script-src 'self' ").replace('style-src ', "style-src 'self' ").replace('font-src ', "font-src 'self' ").replace("frame-src 'self'", `frame-src 'self' ${STUDIO_ORIGIN}`);
+export const appCsp = (csp) => csp.replace('script-src ', "script-src 'self' ").replace('style-src ', "style-src 'self' ").replace('font-src ', "font-src 'self' ").replace("frame-src 'self'", `manifest-src 'self'; frame-src 'self' ${STUDIO_ORIGIN}`);
 
 // /_app/<name>.<hash>.<ext>: the app's files, kept by browsers for a year because the name changes with the content (#351).
 // A page from the version before a deploy can still ask for an old name for a moment; it gets today's file, not kept.

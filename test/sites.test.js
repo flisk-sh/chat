@@ -1,9 +1,9 @@
 import { describe, expect, test } from 'bun:test';
-import { MAX_LAYOUT_BYTES, parseAction, runTask } from '../src/loop.js';
+import { askWords, MAX_LAYOUT_BYTES, parseAction, readSiteSpec, runTask, withSiteSpec } from '../src/loop.js';
 import { SYSTEM } from '../src/prompt.js';
 import { BROWSER_NOTE } from '../src/browserpod.js';
 import { contrast } from '../src/colour.js';
-import { ACCENTS, accentColours, SITE_HELP, cleanSite, groundPortfolio, LAYOUTS, money, noContacts, photoPrompt, renderSite } from '../src/sites.js';
+import { ACCENTS, accentColours, SITE_HELP, cleanSite, groundPortfolio, groundSchedule, LAYOUTS, money, noContacts, photoPrompt, renderSite, withContacts } from '../src/sites.js';
 import { withPageLang } from '../src/lang.js';
 import { cheap } from './cheap.js';
 import { PHOTOS_PER_DAY, PHOTOS_PER_LOGIN, pollinationsPhoto, sitePhoto } from '../src/photo.js';
@@ -28,7 +28,7 @@ describe('every layout draws a full page', () => {
 
   for (const [name, raw] of Object.entries(SAMPLES)) {
     test(`${name}: a whole page with its title, phone styles, no scripts, nothing from elsewhere`, () => {
-      const html = renderSite(cleanSite(raw));
+      const html = renderSite({ ...cleanSite(raw), contact: { email: 'hi@moon.example', phone: '020 7946 0958' } });
       expect(html.startsWith('<!doctype html>')).toBe(true);
       expect(html).toContain('<meta name="viewport" content="width=device-width,initial-scale=1">');
       expect(html).toMatch(/@media \(max-width:7[26]0px\)/);
@@ -113,10 +113,74 @@ describe('the page is safe and honest', () => {
     expect(html).toContain('£12.50');
   });
 
-  test('the contact part only asks the owner to add their details', () => {
-    const html = renderSite(cleanSite(SAMPLES.menu));
-    expect(html).toContain('Add your address here');
-    expect(html).toContain('Add your phone number here');
+  test('the contact part shows what the person wrote, and is not there without it (#586)', () => {
+    const site = cleanSite({ ...SAMPLES.menu, contact: { email: 'made@up.example' } });
+    const none = renderSite(site);
+    expect(none).not.toMatch(/Add your|made@up|id="contact"|#contact/);
+    const given = withContacts(site, 'A bakery menu. Write to hello@crumb.example or call +44 20 7946 0958.');
+    expect(given.contact).toEqual({ email: 'hello@crumb.example', phone: '+44 20 7946 0958' });
+    const html = renderSite(given);
+    expect(html).toContain('<a href="mailto:hello@crumb.example" dir="ltr">');
+    expect(html).toContain('<a href="tel:+442079460958" dir="ltr">');
+    // The next change of the page keeps them, and nothing but an address and a number can stand there.
+    expect(readSiteSpec(withSiteSpec(html, given)).contact).toEqual(given.contact);
+    expect(readSiteSpec(withSiteSpec(none, { ...site, contact: { email: 'x" onclick="a', phone: '<b>' } })).contact).toBeUndefined();
+    expect(withContacts(site, 'Make it blue', given).contact).toEqual(given.contact);
+    expect(withContacts(site, 'Remove the phone number', given).contact).toEqual({ email: 'hello@crumb.example' });
+    expect(withContacts(site, 'Open on 12.05.2027, 10 000 guests, 4 breads at 3.50').contact).toEqual({});
+  });
+
+  test('contacts: a number is a phone only by itself, a new one wins, and another page starts without (#586)', () => {
+    const site = cleanSite(SAMPLES.menu), had = { ...site, contact: { email: 'old@x.example', phone: '12 3456 7890' } };
+    const of = (task, before = had, spec = site) => withContacts(spec, task, before).contact;
+    expect(of('Email anna@cafe.example, open 7:30-18:00', null)).toEqual({ email: 'anna@cafe.example' });
+    expect(of('Change my email from old@x.example to new@x.example').email).toBe('new@x.example');
+    expect(of('Remove old@x.example, use new@x.example').email).toBe('new@x.example');
+    expect(of('Remove old@x.example')).toEqual({ phone: '12 3456 7890' });
+    expect(of('Remove my email from the contact section')).toEqual({ phone: '12 3456 7890' });
+    expect(of('Remove the number of guests')).toEqual(had.contact);
+    expect(of('Remove the contact section')).toEqual({});
+    const other = { ...site, title: 'Friend Bakes' };
+    expect(of("Now make a page for my friend's bakery", had, other)).toEqual({});
+    expect(of('Rename it to Friend Bakes', had, other)).toEqual(had.contact);
+    // A number that was a phone only by its label is still one when the page is read again.
+    const first = withContacts(site, 'Phone: 12 3456 7890');
+    expect(readSiteSpec(withSiteSpec(renderSite(first), first)).contact).toEqual({ phone: '12 3456 7890' });
+  });
+
+  test('"yes, go ahead" stands for the ask before it, and older messages stay out', () => {
+    const u = (content) => ({ role: 'user', content }), a = (content) => ({ role: 'assistant', content });
+    expect(askWords([u('my private@x.example'), a('Saved.'), u('A menu, hi@x.example'), a('Which colour?')], 'Blue')).toBe('A menu, hi@x.example\nBlue');
+    expect(askWords([u('A menu, hi@x.example'), a('https://chat.flisk.si/s/0123456789abcdef Shall I change it?')], 'Yes')).toBe('Yes');
+  });
+
+  test('plans have a button only when there is a contact to lead to', () => {
+    const site = cleanSite(SAMPLES.prices);
+    expect(renderSite(site)).not.toMatch(/Choose |#contact/);
+    expect(renderSite({ ...site, contact: { email: 'hi@x.example' } })).toMatch(/href="#contact">Choose /);
+  });
+
+  test('a button leads where its words say (#585)', () => {
+    const page = (over, contact = { email: 'hello@crumb.example' }) => renderSite({ ...cleanSite({ ...SAMPLES.landing, ...over }), contact });
+    expect(page({ button: 'View Menu' })).not.toContain('View Menu');
+    expect(page({ button: 'Explore our coffee' })).toMatch(/href="#more">Explore our coffee/);
+    expect(page({ button: 'Visit us' })).toMatch(/href="#contact">Visit us/);
+    expect(page({ button: 'Visit us' }, {})).not.toMatch(/Visit us|#contact/);
+    expect(renderSite({ ...cleanSite({ ...SAMPLES.menu, button: 'View Menu' }), contact: {} })).toMatch(/href="#more">View Menu/);
+  });
+
+  test('a programme has no times that the person did not give (#840)', () => {
+    const task = 'A wedding invitation for Sam and Priya on Saturday 14 March 2027 at 4:30 pm, Lakeside Pavilion';
+    const site = cleanSite({ layout: 'event', title: 'Sam & Priya', schedule: [{ time: '16:30', title: 'Ceremony' }, { time: '6:00 pm', title: 'Cocktails' }, { time: '7:30 pm', title: 'Dinner at the pavilion' }, { time: 'After dinner', title: 'Dancing' }] });
+    expect(groundSchedule(site, task).schedule.map((x) => [x.time, x.title])).toEqual([['16:30', 'Ceremony'], ['', 'Dinner at the pavilion'], ['After dinner', 'Dancing']]);
+    const at = (task, ...times) => groundSchedule({ ...site, schedule: times.map((time) => ({ time, title: 'Zz' })) }, task).schedule.map((x) => x.time);
+    expect(at('Doors at 7, dinner at 8', '19:00', '8:00 pm', '9:00 pm')).toEqual(['19:00', '8:00 pm']);
+    expect(at('Party from 7 to 10pm', '7:00 pm', '10:00 pm', '6 pm')).toEqual(['7:00 pm', '10:00 pm']);
+    expect(at('Початок о 18, вечеря 19 годин', '18:00', '19:00', '20:00')).toEqual(['18:00', '19:00']);
+    expect(at('RSVP by 1 February, 3 cakes', '1:00 pm', '3:00 pm')).toEqual([]);
+    expect(at('Shows on January 22, 2027', 'January 22, 2027 · 7:00 PM')).toEqual(['January 22, 2027']);
+    expect(groundSchedule(site, 'Make it green', site).schedule).toHaveLength(4);
+    expect(groundSchedule(site, 'Party 18:00, dinner 19.30').schedule.map((x) => x.title)).toEqual(['Cocktails', 'Dinner at the pavilion', 'Dancing']);
   });
 
   test('an unknown layout or a missing title is refused', () => {
@@ -196,7 +260,7 @@ describe('the model can ask for a layout', () => {
     const events = [];
     const model = scripted(JSON.stringify({ site: SAMPLES.menu }), '{"say": "Your bakery page: https://chat.flisk.si/s/abc"}');
     const r = await runTask({ task: 'a menu page for my bakery', model, computer, emit: (e) => events.push(e), publish: async (html) => (published.push(html), { url: 'https://chat.flisk.si/s/abc', warning: 'large layout' }) });
-    expect(events).toContainEqual({ type: 'output', published: 'https://chat.flisk.si/s/abc', warning: 'large layout' });
+    expect(events).toContainEqual({ type: 'output', published: 'https://chat.flisk.si/s/abc', warning: expect.stringMatching(/^large layout\. The page has no contact part/) });
     expect(started).toBe(0);
     expect(published).toHaveLength(1);
     expect(published[0]).toContain('Sourdough');
@@ -593,9 +657,10 @@ test.each(['cinematic', 'editorial'])('localizes Japanese café labels in the %s
     about: '静かな街角のカフェです。',
     features: [{ title: 'コーヒー', text: '毎日焙煎しています。' }],
   });
+  site.contact = { email: 'hi@moon.example' };
   const html = renderSite(site);
   expect(html).toContain('<html lang="ja">');
-  for (const label of ['ご紹介', '詳しく見る', '概要', 'こだわり', 'お問い合わせ', 'メールアドレスを追加']) {
+  for (const label of ['ご紹介', '詳しく見る', '概要', 'こだわり', 'お問い合わせ', 'メール']) {
     expect(html).toContain(label);
   }
   for (const label of ['Introducing', 'Learn more', 'What you get', 'Made with care', 'Get in touch', 'Add your email here']) {
@@ -610,8 +675,9 @@ test('localizes menu controls without translating the menu itself', () => {
     layout: 'menu', title: 'さくらカフェ', sections: [{ name: 'お飲み物', items: [{ name: 'コーヒー' }] }],
     hours: ['月曜日 9:00-17:00'],
   });
+  site.contact = { phone: '020 7946 0958' };
   const html = renderSite(site, '', 'ja');
-  for (const label of ['ご来店ください', 'メニューを見る', '営業時間', '住所を追加', '電話番号を追加', 'お飲み物', 'コーヒー']) {
+  for (const label of ['ご来店ください', 'メニューを見る', '営業時間', '電話', 'お飲み物', 'コーヒー']) {
     expect(html).toContain(label);
   }
 });

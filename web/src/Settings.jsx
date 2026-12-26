@@ -18,7 +18,7 @@ import {
 import {BOOT} from './api.js';
 import {focusIfLost} from './autofocus.js';
 import {useCopy} from './use-copy.js';
-import {SETUP_FREE_CONNECTORS, SOON_CONNECTORS} from './connector-commands.js';
+import {SETUP_FREE_CONNECTORS} from './connector-commands.js';
 
 // The settings dialog, built like the Astryx "settings-dialog" template: a modal with a grouped section list on the left and, on
 // the right, the chosen section as headed cards of rows (icon, label, hint, control).
@@ -191,7 +191,6 @@ function GitHub() {
 }
 
 const CONNECTOR_ICONS = {search: MagnifyingGlassIcon, maps: MapPinIcon, weather: CloudIcon};
-const connectorNames = new Intl.ListFormat('en');
 
 // Ready connectors can run without setup unless they need sign-in. GitHub uses the sign-in, Linear needs the visitor's own API key (checked with
 // Linear, encrypted before it is stored, never shown again).
@@ -226,7 +225,6 @@ function Connectors({data, reload}) {
   return (
     <VStack gap={5} className="settings-connectors">
       <Text color="secondary">Type a request and chat answers it straight from the service, without the model.</Text>
-      {SOON_CONNECTORS.length > 0 && <Text color="secondary">Coming soon: {connectorNames.format(SOON_CONNECTORS.map((connector) => connector.title))}.</Text>}
       <Group title="Nothing to set up">
         {SETUP_FREE_CONNECTORS.map((connector) => <Row key={connector.id} icon={CONNECTOR_ICONS[connector.id] || LinkIcon} label={connector.title}
           description={connector.voice.map((example, i) => <span key={example}>{i > 0 && <br />}<code>{example}</code></span>)} />)}

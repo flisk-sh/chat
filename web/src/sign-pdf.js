@@ -67,7 +67,7 @@ const dec = new TextDecoder('latin1');
 const isWs = (b) => b === 0 || b === 9 || b === 10 || b === 12 || b === 13 || b === 32;
 const isDelim = (b) => b === 40 || b === 41 || b === 60 || b === 62 || b === 91 || b === 93 || b === 123 || b === 125 || b === 47 || b === 37;
 
-function skipWs(bytes, i, end = bytes.length) {
+export function skipWs(bytes, i, end = bytes.length) {
   while (i < end) {
     const b = bytes[i];
     if (isWs(b)) { i++; continue; }
@@ -80,7 +80,7 @@ function skipWs(bytes, i, end = bytes.length) {
   return i;
 }
 
-function readTokenEnd(bytes, i, end = bytes.length) {
+export function readTokenEnd(bytes, i, end = bytes.length) {
   if (i >= end) return i;
   const b = bytes[i];
   if (b === 40) { // (...) literal string
@@ -130,7 +130,7 @@ function readTokenEnd(bytes, i, end = bytes.length) {
   return i;
 }
 
-function parseDictEntries(bytes, start, end = bytes.length) {
+export function parseDictEntries(bytes, start, end = bytes.length) {
   let i = skipWs(bytes, start, end);
   if (bytes[i] !== 60 || bytes[i + 1] !== 60) return null;
   i += 2;
@@ -162,7 +162,7 @@ function parseDictEntries(bytes, start, end = bytes.length) {
   return null;
 }
 
-function parseArrayItems(bytes, start, end = bytes.length) {
+export function parseArrayItems(bytes, start, end = bytes.length) {
   let i = skipWs(bytes, start, end);
   if (bytes[i] !== 91) return null;
   i++;
@@ -188,7 +188,7 @@ function parseArrayItems(bytes, start, end = bytes.length) {
   return items;
 }
 
-const parseRef = (raw) => {
+export const parseRef = (raw) => {
   const m = String(raw || '').trim().match(/^(\d+)\s+(\d+)\s+R$/);
   return m ? Number(m[1]) : null;
 };
@@ -206,7 +206,7 @@ async function runStream(TransformCtor, bytes) {
   return new Uint8Array(await new Response(tr.readable).arrayBuffer());
 }
 
-async function inflateBytes(bytes) {
+export async function inflateBytes(bytes) {
   if (typeof DecompressionStream !== 'undefined') return runStream(DecompressionStream, bytes);
   throw new Error('This browser cannot decompress compressed PDF streams.');
 }
@@ -247,14 +247,14 @@ function unfilterPng(data, cols, predictor) {
   return out;
 }
 
-function findStreamBounds(bytes, dictEnd) {
+export function findStreamBounds(bytes, dictEnd) {
   const tail = dec.decode(bytes.subarray(dictEnd, Math.min(bytes.length, dictEnd + 64)));
   const m = tail.match(/^\s*stream(?:\r\n|\n|\r)/);
   if (!m) return null;
   return dictEnd + m[0].length;
 }
 
-function entryOf(dict, key) {
+export function entryOf(dict, key) {
   return dict?.entries.find((e) => e.key === key) || null;
 }
 
@@ -381,7 +381,16 @@ async function createObjectReader(bytes, xrefMap) {
     return parsed;
   }
 
-  return async function readObjectDict(objNum) {
+  // The bytes of one value kept in an object stream, or null.
+  readObjectDict.packed = async (loc) => {
+    const stm = await readObjStm(loc.stmId);
+    if (!stm || !stm.offsets[loc.idx]) return null;
+    const end = loc.idx + 1 < stm.offsets.length ? stm.offsets[loc.idx + 1].off : stm.raw.length;
+    return stm.raw.subarray(stm.offsets[loc.idx].off, end);
+  };
+  return readObjectDict;
+
+  async function readObjectDict(objNum) {
     const loc = xrefMap.get(objNum);
     if (!loc) return null;
     if (loc.type === 1) {
@@ -397,7 +406,7 @@ async function createObjectReader(bytes, xrefMap) {
     const end = loc.idx + 1 < stm.offsets.length ? stm.offsets[loc.idx + 1].off : stm.raw.length;
     const dict = parseDictEntries(stm.raw, start, end);
     return dict ? {dict, sourceBytes: stm.raw} : null;
-  };
+  }
 }
 
 export async function inspectPdf(input) {
@@ -423,6 +432,10 @@ export async function inspectPdf(input) {
     for (const [id, loc] of parsed.map.entries()) {
       if (!xrefMap.has(id)) xrefMap.set(id, loc);
     }
+    // A file for old and new readers keeps its packed objects in a second table.
+    const extra = classic && Number(entryOf(parsed.dict, 'XRefStm')?.raw);
+    const packed = extra > 0 && extra < bytes.length ? await parseXrefStream(bytes, extra) : null;
+    for (const [id, loc] of packed?.map || []) if (!xrefMap.has(id)) xrefMap.set(id, loc);
     const prevE = entryOf(parsed.dict, 'Prev');
     cur = prevE ? Number(prevE.raw.trim()) : -1;
   }
@@ -443,7 +456,7 @@ export async function inspectPdf(input) {
   if (!pagesId) throw new Error('PDF is missing its pages tree.');
 
   const pages = [];
-  async function walk(nodeId, inheritedBox, inheritedRes, inheritedRotate) {
+  async function walk(nodeId, inheritedBox, inheritedCrop, inheritedRes, inheritedRotate) {
     const obj = await readObjectDict(nodeId);
     if (!obj) return;
     const {dict, sourceBytes} = obj;
@@ -451,7 +464,7 @@ export async function inspectPdf(input) {
     const cbE = entryOf(dict, 'CropBox');
     const resE = entryOf(dict, 'Resources');
     const mediaBox = mbE ? parseNumArray(sourceBytes, mbE.valStart, mbE.valEnd) : inheritedBox;
-    const cropBox = cbE ? parseNumArray(sourceBytes, cbE.valStart, cbE.valEnd) : null;
+    const cropBox = cbE ? parseNumArray(sourceBytes, cbE.valStart, cbE.valEnd) : inheritedCrop;
     const resources = resE ? {entry: resE, sourceBytes} : inheritedRes;
     const rotate = Number(entryOf(dict, 'Rotate')?.raw.trim() ?? inheritedRotate) || 0;
     const type = entryOf(dict, 'Type')?.raw.trim();
@@ -460,7 +473,7 @@ export async function inspectPdf(input) {
       const kids = kidsE ? parseArrayItems(sourceBytes, kidsE.valStart, kidsE.valEnd) : [];
       for (const k of kids || []) {
         const kidId = parseRef(k);
-        if (kidId) await walk(kidId, mediaBox, resources, rotate);
+        if (kidId) await walk(kidId, mediaBox, cropBox, resources, rotate);
       }
       return;
     }
@@ -475,7 +488,7 @@ export async function inspectPdf(input) {
     });
   }
 
-  await walk(pagesId, [0, 0, 612, 792], null, 0);
+  await walk(pagesId, [0, 0, 612, 792], null, null, 0);
   if (!pages.length) throw new Error('This PDF has no pages.');
 
   return {
@@ -486,6 +499,8 @@ export async function inspectPdf(input) {
     startXref,
     isXrefStream,
     readObjectDict,
+    root: rootObj,
+    xrefMap,
     rawBytes: bytes,
   };
 }

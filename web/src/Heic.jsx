@@ -101,7 +101,7 @@ export function HeicDialog({open, onClose, initialFiles = []}) {
           if (picked.length) void runConvert(picked, quality);
           e.target.value = '';
         }} />
-        <SegmentedControl size="sm" value={quality} onChange={changeQuality} aria-label="JPEG quality">
+        <SegmentedControl size="sm" value={quality} onChange={changeQuality} label="JPEG quality">
           {QUALITIES.map((q) => <SegmentedControlItem key={q.id} value={q.id} label={q.label} />)}
         </SegmentedControl>
         <HStack gap={2} wrap="wrap" align="center">

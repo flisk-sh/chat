@@ -248,7 +248,7 @@ export function SignPdfDialog({open, onClose, initialFile}) {
           {pdfMeta && <Text type="supporting" weight="semibold">{pdfMeta.name} · {pdfMeta.pageCount + (pdfMeta.pageCount === 1 ? ' page' : ' pages')}</Text>}
         </HStack>
 
-        <SegmentedControl size="sm" value={sigMode} onChange={(m) => { setSigMode(m); clearPad(); }} aria-label="Signature method">
+        <SegmentedControl size="sm" value={sigMode} onChange={(m) => { setSigMode(m); clearPad(); }} label="Signature method">
           <SegmentedControlItem value="draw" label="Draw" icon={<Icon icon={PencilSquareIcon} size="sm" />} />
           <SegmentedControlItem value="type" label="Type" />
           <SegmentedControlItem value="upload" label="Upload image" icon={<Icon icon={PhotoIcon} size="sm" />} />
