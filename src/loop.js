@@ -637,6 +637,9 @@ function withoutClosing(body) {
   return t.endsWith('"') ? t.slice(0, -1) : t;
 }
 
+// Did a "say" stop before its end? The provider says so, or the closing brace is missing.
+const isCutOff = (reply) => !!reply.cut || !/\}\s*(?:```)?\s*$/.test(reply.text);
+
 // Pulls the words out of a broken {"say": "..."} reply. Returns null when the text is not a say action at all.
 export function salvageSay(s) {
   const m = /^\s*(?:```(?:json)?\s*)?\{\s*"say(?:"\s*:\s*"?)?/.exec(s);
@@ -935,6 +938,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   let pushedToBuild = false; // a show-only page ask answered with a question is sent back once
   let askedForComputer = false; // computer mode: a first answer with no computer used is sent back once
   let searches = prefetched ? 1 : 0;
+  let cutAnswer = ''; // the first part of an answer that hit the length limit: a complete, shorter one is asked for once
   let askedNoComputer = false; // search mode: a computer action is sent back once
   const MAX_SEARCHES = 2; // each search asks several sources, and Workers Free stops at 50 subrequests per run
   // Pages read with the web widget, for the same 50-call budget: a model that guesses addresses (a GitHub repo that 404s,
@@ -1157,7 +1161,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       // Words go out as the model writes them (Workers AI streams); the finished answer then replaces them on the page.
       const say = stream ? sayStreamer(emit) : null;
       if (say) say.proseOnly = !genui;
-      const reply = await model(messages, { ...(lang ? { lang } : {}), ...(shorten ? { shorten } : {}), ...(say ? { onDelta: say } : {}), onReroute: (text) => { if (say?.sent()) { say.reset(); emit({ type: 'retry' }); } reroute(text); } });
+      const reply = await model(messages, { ...(lang ? { lang } : {}), ...(cutAnswer ? { effort: 'low' } : {}), ...(shorten ? { shorten } : {}), ...(say ? { onDelta: say } : {}), onReroute: (text) => { if (say?.sent()) { say.reset(); emit({ type: 'retry' }); } reroute(text); } });
       // A backup model answered: the page names it once, so the person knows who wrote the answer.
       const byName = reply.error ? '' : modelShown(reply.by);
       if (byName && byName !== shownModel) { shownModel = byName; emit({ type: 'model', name: byName }); }
@@ -1180,6 +1184,11 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         await wait(providerRetries * 3000);
         step--;
         continue;
+      }
+      // No shorter answer came: the part that was written is better than an error. The dots say that it stops there.
+      if (reply.error && cutAnswer) {
+        emit({ type: 'answer', text: `${cutAnswer}…` });
+        return await finish(`${cutAnswer}…`);
       }
       // Every free model busy at once is short-lived (rate limits reset within the minute): wait and go round again, twice, instead
       // of showing an error the person can do nothing about.
@@ -1297,6 +1306,16 @@ export async function runTask({ grade = null, stream = false, decision = null, c
           ? 'That reply was cut off: it was longer than the answer limit, so the action was lost. Send a shorter action: "write" a smaller file (under about 12 KB) and put the rest in other files (styles in styles.css, scripts in app.js), one "write" at a time.'
           : action.why || 'That reply is not valid JSON. Send the same action again as one valid JSON object only (no tags, no XML, no explanations). Escape " as \\" inside strings.' });
         continue;
+      }
+      // An answer that ran into the length limit used to be shown as if it were whole ("T = 1", in a lab report). Ask once for a shorter one.
+      if (action.type === 'say' && action.salvaged && isCutOff(reply)) {
+        if (!cutAnswer && !last) {
+          cutAnswer = action.text;
+          emit({ type: 'retry' });
+          messages.push({ role: 'user', content: 'That answer was too long and stopped in the middle. Send the whole answer again as {"say": "..."}, at most half as long, with every result and the conclusion.' });
+          continue;
+        }
+        action.text += '…';
       }
       // A server was started on the computer but nothing was published: the computer stops with this answer, so the user
       // would get an app they cannot open and have to ask for the link. Ask for the published copy once.
