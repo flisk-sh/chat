@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 # Connect the AI you already have
 
@@ -57,14 +57,14 @@ Read on 2026-12-26. The terms change, so read them again before each step is bui
 
 ## Order of work
 
-ICE is impact × confidence × ease, each from 1 to 10. The numbers are estimates by Claude, for the owner to change.
+ICE is impact × confidence × ease, each from 1 to 10. The numbers are estimates by Claude. Only step 1 has a test behind it, so no other confidence is above 6. The owner accepted steps 1 to 4 on 2026-12-26.
 
 | | Step | I | C | E | ICE | Needs from the owner |
 | --- | --- | --- | --- | --- | --- | --- |
-| 1 | The login with OpenRouter really switches the AI (#1211) | 9 | 10 | 9 | **810** | A yes to merge |
-| 2 | Chat remembers the connected account | 7 | 9 | 9 | **567** | This ADR |
-| 3 | The window "Connect your AI", in every language | 8 | 8 | 6 | **384** | This ADR |
-| 4 | "Continue with ChatGPT" in Flisk Code | 9 | 7 | 5 | **315** | This ADR; an ADR in flisk-sh/code follows |
+| 1 | The login with OpenRouter really switches the AI ([a browser test](https://github.com/flisk-sh/chat/pull/1211) fails before the fix and passes after it) | 9 | 10 | 9 | **810** | Accepted |
+| 2 | Chat remembers the connected account | 7 | 6 | 9 | **378** | Accepted |
+| 3 | The window "Connect your AI", in every language | 8 | 6 | 6 | **288** | Accepted |
+| 4 | "Continue with ChatGPT" in Flisk Code | 9 | 6 | 5 | **270** | Accepted; an ADR in flisk-sh/code follows |
 | 5 | Ask OpenAI for access for chat | 9 | 3 | 9 | **243** | Sending the form |
 | 6 | GitHub Copilot in chat | 4 | 3 | 3 | **36** | Nothing now: not planned |
 
