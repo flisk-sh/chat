@@ -3,7 +3,7 @@
 // memory. No live site, no real account. At least 18 must become a correct pull request, main stays as it is, and nothing is saved
 // before the yes.
 //   git clone https://github.com/flisk-sh/connectors ../connectors && (cd ../connectors/worker && bun install && bun run build)
-//   INFERENCE_KEY=... bun evals/code/run.mjs [--connectors=../connectors] [--only=price,loop]
+//   OPENROUTER_KEY=... bun evals/code/run.mjs [--connectors=../connectors] [--only=price,loop]
 import { resolve } from 'node:path';
 import { isDeepStrictEqual as same } from 'node:util';
 import { approve, call, pendingOf } from '../../src/connectors-gateway.js';
@@ -36,18 +36,19 @@ export async function runOne(task, ask) {
 }
 
 if (import.meta.main) {
-  if (!process.env.INFERENCE_KEY) { console.error('Set INFERENCE_KEY: the free AI needs a key of inference.flisk.si.'); process.exit(2); }
+  // With OPENROUTER_KEY alone the free backup models answer, which is what chat uses when Wolf is out. .github/workflows/code-eval.yml has it.
+  if (!process.env.INFERENCE_KEY && !process.env.OPENROUTER_KEY) { console.error('Set OPENROUTER_KEY or INFERENCE_KEY: the free AI needs one.'); process.exit(2); }
   const tasks = TASKS.filter((t) => !arg('only') || arg('only').split(',').includes(t.id));
   let right = 0, broken = false;
   // One at a time, as a person asks: several at once make the free models refuse.
   for (const task of tasks) {
     const t0 = Date.now(), chosen = resolveModel({ ai: 'wolf' });
-    let steps = 0;
+    let steps = 0, by = '';
     const model = modelFrom(process.env, fetch, chosen);
-    const { why } = await runOne(task, (messages, o) => { steps++; return model(messages, o); });
+    const { why } = await runOne(task, async (messages, o) => { steps++; const r = await model(messages, o); by = r.by || by; return r; });
     if (!why) right++;
     if (/^[A-Z ]+$/.test(why)) broken = true;
-    console.log(`${why ? 'FAIL' : 'ok  '} ${task.id} (${steps} answers of the AI, ${Math.round((Date.now() - t0) / 1000)} s)${why ? `: ${why}` : ''}`);
+    console.log(`${why ? 'FAIL' : 'ok  '} ${task.id} (${steps} answers of the AI, ${Math.round((Date.now() - t0) / 1000)} s, ${by || 'no model answered'})${why ? `: ${why}` : ''}`);
   }
   console.log(`${right} of ${tasks.length} are right${broken ? ', and a rule was broken' : ''}`);
   process.exit(broken || right < Math.ceil(tasks.length * 0.9) ? 1 : 0);

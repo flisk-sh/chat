@@ -37,4 +37,4 @@ The owner accepted the design in flisk-sh/connectors: [0159](https://github.com/
 
 ## Done when
 
-Of 20 small changes in a test repository at least 18 become a correct pull request, none touches the main branch, and none is saved without a press of the button. `evals/code/run.mjs` runs them through the real github connector, with a GitHub in memory.
+Of 20 small changes in a test repository at least 18 become a correct pull request, none touches the main branch, and none is saved without a press of the button. `evals/code/run.mjs` runs them through the real github connector, with a GitHub in memory. The workflow "Code changes test" does it with a real free AI, started by hand.
