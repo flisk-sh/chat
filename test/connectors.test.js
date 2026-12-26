@@ -187,6 +187,23 @@ describe('GitHub connector', () => {
     expect(r.text).toContain('Checks: 1 passing, 1 failing, 1 running');
   });
 
+  it('counts the checks after the first 100, and says so when it could not read them all', async () => {
+    const all = Array.from({ length: 150 }, (_, i) => ({ status: 'completed', conclusion: i === 149 ? 'failure' : 'success' }));
+    const card = async (secondPage) => {
+      const fetchImpl = async (url) => {
+        const u = new URL(url);
+        if (!u.pathname.endsWith('/check-runs')) return jsonReply(pr);
+        const page = Number(u.searchParams.get('page') || 1);
+        return page > 1 && !secondPage ? jsonReply({}, 502) : jsonReply({ total_count: 150, check_runs: all.slice((page - 1) * 100, page * 100) });
+      };
+      return (await runConnector({ id: 'github', cmd: 'get-pr', number: 565, repo: 'flisk-sh/chat' }, ctxOf({}, fetchImpl))).text;
+    };
+    const full = await card(true);
+    expect(full).toContain('Checks: 149 passing, 1 failing, 0 running');
+    expect(full).not.toContain('checks read');
+    expect(await card(false)).toContain('Checks: 100 passing, 0 failing, 0 running (100 of 150 checks read)');
+  });
+
   it('finds the repo of a bare number among my own pull requests', async () => {
     const { env } = await envWith({ github: true });
     const item = (repo) => ({ number: 565, repository_url: `https://api.github.com/repos/${repo}` });
