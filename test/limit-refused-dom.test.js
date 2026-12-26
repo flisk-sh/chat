@@ -74,7 +74,7 @@ test.skipIf(skip)('on a phone the limit card fits, its links are 44px high, and 
     expect(await card.getByRole('link').first().evaluate((el) => getComputedStyle(el).textShadow)).toBe('none');
     // A long label, as in German, breaks into two lines and stays inside a 320px screen.
     await page.setViewportSize({width: 320, height: 844});
-    await card.getByText('Use my own key').first().evaluate((el) => { el.textContent = 'Meinen eigenen Schlüssel verwenden'; });
+    await card.getByText('Connect your AI').first().evaluate((el) => { el.textContent = 'Meine eigene künstliche Intelligenz verbinden'; });
     const wide = await card.boundingBox();
     expect(wide.x + wide.width).toBeLessThanOrEqual(320);
     await page.setViewportSize({width: 390, height: 844});

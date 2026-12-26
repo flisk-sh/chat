@@ -7,7 +7,7 @@ import {Text, Heading} from '@astryxdesign/core/Text';
 import {Badge} from '@astryxdesign/core/Badge';
 import {Brand} from './Brand.jsx';
 import {Tip} from './Tip.jsx';
-import {BOOT, keyFor, keyPersisted, modelFor, lsSet, saveSecret, vaultReady, orCatalogue, orStartLogin, connectComputer} from './api.js';
+import {BOOT, keyFor, keyPersisted, modelFor, forgetKey, vaultReady, orCatalogue, orStartLogin, connectComputer} from './api.js';
 import {modelKeyNotice, saveModelChoice} from './model-choice.js';
 
 // The Brand mark for a model row: the catalogue's provider names map to our marks.
@@ -205,7 +205,7 @@ export function ModelDialog({open, onClose, models, value, onUse}) {
         keyValue={key} onKey={setKey} onClearMsg={() => setMsg('')} msg={msg}
         hasKey={!!keyFor(draft.key)} savedInBrowser={keyPersisted(draft.key)}
         vaultHealthy={vaultHealthy} storageWarned={storageWarned} saving={saving}
-        onRemove={() => { void saveSecret('chat_key_' + draft.key, ''); lsSet('chat_model_' + draft.key, ''); setKey(''); setMsg(''); setPersistTick((x) => x + 1); keyBox.current?.querySelector('input')?.focus(); }}
+        onRemove={() => { forgetKey(draft.key); setKey(''); setMsg(''); setPersistTick((x) => x + 1); keyBox.current?.querySelector('input')?.focus(); }}
         onClose={onClose} onUse={useIt} onOpenRouterLogin={() => orStartLogin('')} keyBox={keyBox}
       />
     </Dialog>

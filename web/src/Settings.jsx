@@ -15,7 +15,8 @@ import {
   UserIcon, ChartBarIcon, SparklesIcon, CodeBracketSquareIcon, ComputerDesktopIcon, XMarkIcon, SunIcon, QuestionMarkCircleIcon,
   ClockIcon, KeyIcon, ArrowTopRightOnSquareIcon, ClipboardDocumentIcon, LinkIcon, MagnifyingGlassIcon, MapPinIcon, CloudIcon, TrashIcon,
 } from '@heroicons/react/24/outline';
-import {BOOT} from './api.js';
+import {BOOT, keyFor} from './api.js';
+import {useVault} from './Pickers.jsx';
 import {focusIfLost} from './autofocus.js';
 import {useCopy} from './use-copy.js';
 import {SETUP_FREE_CONNECTORS} from './connector-commands.js';
@@ -63,9 +64,12 @@ const Row = ({icon, label, description, control}) => (
 
 const SignIn = () => <Button label="Sign in with GitHub" variant="primary" href="/auth/start" />;
 
-function Profile({scheme, setScheme, explain, onExplain, onModel, onClose, data}) {
+function Profile({scheme, setScheme, explain, onExplain, onModel, onDisconnect, onClose, data}) {
   const named = !!data?.named;
   const [deleting, setDeleting] = useState(false);
+  useVault();
+  const [, redraw] = useState(0);
+  const ai = useRef(null);
   const deleteMine = async () => {
     if (!window.confirm(say('Delete everything chat stored under your login? This cannot be undone.'))) return;
     setDeleting(true);
@@ -95,7 +99,9 @@ function Profile({scheme, setScheme, explain, onExplain, onModel, onClose, data}
           control={<Switch label="Explain mode" isLabelHidden value={!!explain} onChange={() => { if (!explain) onClose(); onExplain(); }} />} />
       </Group>
       <Group title="AI">
-        <Row icon={SparklesIcon} label="AI model and keys" description="Use the free AI, or add your own key." control={<Button label="Choose the AI" variant="secondary" onClick={() => { onClose(); onModel(); }} />} />
+        <Row icon={SparklesIcon} label="AI model and keys" description="Use the free AI, or an account you already have." control={<span ref={ai}><Button label="Connect your AI" variant="secondary" onClick={() => { onClose(); onModel(); }} /></span>} />
+        {keyFor('openrouter') && <Row icon={KeyIcon} label="OpenRouter" description="Connected in this browser. You can end it at openrouter.ai/settings/keys too."
+          control={<Button label="Disconnect" aria-label="Disconnect OpenRouter" variant="secondary" onClick={() => { onDisconnect(); redraw((n) => n + 1); focusIfLost(() => ai.current?.querySelector('button')); }} />} />}
       </Group>
     </VStack>
   );
@@ -258,7 +264,7 @@ function Computers() {
     control={<Button label="Open Fleet" variant="primary" href={BOOT.computersUrl || 'https://fleet.flisk.si/console?section=providers'} target="_blank" icon={ic(ArrowTopRightOnSquareIcon)} />} /></Group>;
 }
 
-export function SettingsDialog({open, onClose, section, onSection, scheme, setScheme, explain, onExplain, onModel}) {
+export function SettingsDialog({open, onClose, section, onSection, scheme, setScheme, explain, onExplain, onModel, onDisconnect}) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(false);
   const load = useCallback(() => {
@@ -281,7 +287,7 @@ export function SettingsDialog({open, onClose, section, onSection, scheme, setSc
   if (cur === 'github') body = <GitHub />;
   else if (cur === 'computers') body = <Computers />;
   else if (failed) body = <VStack gap={3} align="start"><Text color="secondary">Could not load your settings.</Text><Button label="Try again" variant="secondary" onClick={load} /></VStack>;
-  else if (cur === 'profile') body = <Profile {...{scheme, setScheme, explain, onExplain, onModel, onClose, data}} />;
+  else if (cur === 'profile') body = <Profile {...{scheme, setScheme, explain, onExplain, onModel, onDisconnect, onClose, data}} />;
   else if (cur === 'usage') body = <Usage data={data} />;
   // Reviews gets a new key once the data is here, so its fields start with the saved AI and model.
   else if (cur === 'ai') body = <Reviews key={data ? 'loaded' : 'loading'} data={data} reload={load} />;
