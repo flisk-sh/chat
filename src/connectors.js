@@ -332,13 +332,21 @@ async function findRepo(ctx, gh, number, kind) {
 }
 
 async function checksLine(ctx, gh, repo, sha) {
-  const r = await ghGet(ctx.fetchImpl, gh.token, `/repos/${repo}/commits/${encodeURIComponent(sha)}/check-runs?per_page=100`);
-  const runs = r.status === 200 ? r.data?.check_runs || [] : [];
+  // GitHub gives at most 100 checks a page, and a failed one can be on page two. Five pages at most, so one card stays quick.
+  const runs = [];
+  let total = 0;
+  for (let page = 1; page <= 5; page++) {
+    const r = await ghGet(ctx.fetchImpl, gh.token, `/repos/${repo}/commits/${encodeURIComponent(sha)}/check-runs?per_page=100&page=${page}`);
+    const got = r.status === 200 ? r.data?.check_runs || [] : [];
+    runs.push(...got);
+    total = Math.max(total, r.data?.total_count || 0);
+    if (!got.length || runs.length >= total) break;
+  }
   if (!runs.length) return '';
   const done = runs.filter((c) => c.status === 'completed');
   const bad = done.filter((c) => ['failure', 'timed_out', 'cancelled', 'action_required'].includes(c.conclusion)).length;
   const good = done.length - bad;
-  return `Checks: ${good} passing, ${bad} failing, ${runs.length - done.length} running`;
+  return `Checks: ${good} passing, ${bad} failing, ${runs.length - done.length} running${runs.length < total ? ` (${runs.length} of ${total} checks read)` : ''}`;
 }
 
 async function showItem(ctx, gh, repo, number, kind) {
