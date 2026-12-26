@@ -1833,7 +1833,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       <FaviconsDialog open={iconsOpen} onClose={() => { setIconsOpen(false); setIconsFile(null); focusIfLost(); }} initialFile={iconsFile} />
       <ConnectAiDialog open={mdlOpen} onClose={closeAi} sel={sel} onModels={() => { setMdlOpen(false); setListOpen(true); }}
         onFree={() => { pick('wolf'); closeAi(); }}
-        onOpenRouter={() => { closeAi(); pick('openrouter', limit ? {task: limit.task, files: limit.files} : {task: value, files}); }}
+        onOpenRouter={() => { closeAi(); pick('openrouter', value || files.length || !limit ? {task: value, files} : {task: limit.task, files: limit.files}); }}
         onDisconnect={disconnectOpenRouter} />
       <ModelDialog open={listOpen} onClose={closeAi} models={BOOT.models || []} value={sel} onUse={choose} />
       <Oracle open={talk && !sel.runner} onClose={() => setTalk(false)} aiBlock={aiBlock}
