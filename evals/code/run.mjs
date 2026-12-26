@@ -39,17 +39,25 @@ if (import.meta.main) {
   // With OPENROUTER_KEY alone the free backup models answer, which is what chat uses when Wolf is out. .github/workflows/code-eval.yml has it.
   if (!process.env.INFERENCE_KEY && !process.env.OPENROUTER_KEY) { console.error('Set OPENROUTER_KEY or INFERENCE_KEY: the free AI needs one.'); process.exit(2); }
   const tasks = TASKS.filter((t) => !arg('only') || arg('only').split(',').includes(t.id));
-  let right = 0, broken = false;
+  let right = 0, judged = 0, silent = 0, broken = false;
   // One at a time, as a person asks: several at once make the free models refuse.
   for (const task of tasks) {
     const t0 = Date.now(), chosen = resolveModel({ ai: 'wolf' });
-    let steps = 0, by = '';
-    const model = modelFrom(process.env, fetch, chosen);
-    const { why } = await runOne(task, async (messages, o) => { steps++; const r = await model(messages, o); by = r.by || by; return r; });
+    let steps = 0, by = '', tried = [], gone = false;
+    const model = modelFrom(process.env, fetch, chosen, { log: (list) => { tried = list; } });
+    const { why } = await runOne(task, async (messages, o) => { steps++; const r = await model(messages, o); by = r.by || by; gone = r.kind === 'busy'; return r; });
+    // No model answered: that says nothing about the change, so it is not counted as a wrong one. Two in a row end the run.
+    if (gone) {
+      console.log(`none ${task.id}: no model answered (${tried.join('; ').slice(0, 600)})`);
+      if (++silent === 2) break;
+      continue;
+    }
+    silent = 0;
+    judged++;
     if (!why) right++;
     if (/^[A-Z ]+$/.test(why)) broken = true;
     console.log(`${why ? 'FAIL' : 'ok  '} ${task.id} (${steps} answers of the AI, ${Math.round((Date.now() - t0) / 1000)} s, ${by || 'no model answered'})${why ? `: ${why}` : ''}`);
   }
-  console.log(`${right} of ${tasks.length} are right${broken ? ', and a rule was broken' : ''}`);
+  console.log(`${right} of ${judged} are right${broken ? ', and a rule was broken' : ''}${judged < tasks.length ? `. ${tasks.length - judged} of ${tasks.length} could not be judged, because no free model answered` : ''}`);
   process.exit(broken || right < Math.ceil(tasks.length * 0.9) ? 1 : 0);
 }

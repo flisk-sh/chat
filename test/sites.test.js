@@ -830,3 +830,21 @@ test('a very long word from the model costs next to nothing', () => {
   for (const part of ['a', 'a.a1', '@a', 'a@a.', '1', '1 '])
     cheap(() => cleanSite({ layout: 'landing', title: 'A', about: part.repeat(100_000 / part.length) }));
 });
+
+test('the right answers of a quiz are not all in the same place (#784)', () => {
+  const quiz = (questions) => cleanSite({ layout: 'quiz', title: 'Q', questions }).questions;
+  const same = Array.from({ length: 5 }, (_, i) => ({ prompt: `Q${i}`, choices: [`right ${i}`, 'b', 'c', 'd'], correctIndex: 0 }));
+  const made = quiz(same);
+  expect(new Set(made.map((q) => q.correctIndex)).size).toBe(4);
+  made.forEach((q, i) => {
+    expect(q.choices[q.correctIndex]).toBe(`right ${i}`);
+    expect([...q.choices].sort()).toEqual([...same[i].choices].sort());
+  });
+  // A second cleaning, as a later change to the page does, moves nothing.
+  expect(quiz(made)).toEqual(made);
+  const mixed = same.map((q, i) => ({ ...q, correctIndex: i % 2 }));
+  expect(quiz(mixed)).toEqual(mixed);
+  const fixed = same.map((q) => ({ ...q, choices: ['True', 'False'] }));
+  expect(quiz(fixed)).toEqual(fixed);
+  expect(quiz(same.map((q) => ({ ...q, choices: ['a', 'b', 'All of the above'], correctIndex: 2 })))[0].correctIndex).toBe(2);
+});

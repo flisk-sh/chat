@@ -66,7 +66,12 @@ try {
 
   const finalChoice = await choices.first().elementHandle();
   await finalChoice.click();
+  // A wrong pick shows both the pick and the right answer, and stays long enough to read (#784).
+  assert.deepEqual(await choices.evaluateAll((all) => all.map((b) => b.className)), ['wrong', 'right']);
+  assert.equal(await feedback.textContent(), 'Incorrect. Correct answer: Paris');
   await page.clock.runFor(800);
+  assert.equal(await question.textContent(), questions[1].prompt);
+  await page.clock.runFor(1700);
   assert.equal(await question.textContent(), 'Quiz complete');
   assert.equal(await score.textContent(), 'Score: 1/2');
   await finalChoice.dispatchEvent('click');
