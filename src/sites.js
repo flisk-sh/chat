@@ -63,8 +63,8 @@ Extra fields per layout (all optional, short words, only what the user gave or p
 - portfolio: "skills": ["..."], "projects": [{"title": "", "text": "", "tag": ""}]. About a named person: no city, years, client counts or other numbers the user did not give; leave "about" empty instead. Use only supplied facts for package details. In the final reply identify any added copy or say none was added.
 - menu: "sections": [{"name": "Breakfast", "items": [{"name": "", "price": "£4.50", "text": ""}]}], "hours": ["Mon-Fri 8:00-18:00"] Use only prices the user supplied. Keep a range as a range on each applicable item, never invent individual prices within it. Leave unknown prices empty.
 - event: "when": "", "where": "<venue or city>", "button": "", "schedule": [{"time": "", "title": "", "text": ""}], "speakers": [{"name": "", "text": ""}] Only include supplied programme entries and times. Omit "schedule" when no programme was supplied. Put dress code and RSVP notes in "about" and mention them in the reply only if on the page.
-- prices: "currency": "<the symbol the user gave, e.g. £, €, $>", "plans": [{"name": "", "price": "€29", "per": "month", "features": [""], "best": true}], "faq": [{"q": "", "a": ""}]
-Every price carries its currency symbol ("€29", "£4.50"); a bare number ("29") is shown with the page's "currency" symbol instead.
+- prices: "currency": "<the symbol the user gave, e.g. £, €, $>", "plans": [{"name": "", "price": "€29", "per": "month", "yearly": "€290", "features": [""], "best": true}], "faq": [{"q": "", "a": ""}]
+Every price carries its currency symbol ("€29", "£4.50"); a bare number ("29") is shown with the page's "currency" symbol instead. "yearly" only when the user asked for monthly and yearly prices: the page then has a switch between them.
 - quiz: "questions": [{"prompt": "", "choices": ["...", "..."], "correctIndex": 0}] (required, 1 to 20 questions with 2 to 6 distinct choices and a zero-based correct index; no photo needed)
 - crm: a CRM demo with sample data (scoreboard, pipeline, contacts; changes are not saved): "currency": "$", "teams": [{"name": "", "contacts": [{"name": "", "role": "", "company": ""}], "deals": [{"name": "", "value": 12000, "stage": "Lead|Qualified|Proposal|Won"}]}] (1 to 4 teams, 3 contacts and 4 deals each is plenty, made-up data is fine, no emails or phone numbers)`;
 
@@ -231,6 +231,22 @@ const list = (v, n, fn) => (Array.isArray(v) ? v.slice(0, n).map((item) => fn(it
 // symbol ("£29") is left as the model wrote it (#826).
 const BARE_PRICE = /^\d[\d.,\s]*$/;
 export const money = (price, currency) => (currency && BARE_PRICE.test(price || '') ? `${currency}${price}` : price);
+const MONTHLY = /\bmonthly\b|\bper month\b|monatlich|mensual|mensuel|maandelijks|aylık|månedlig|міся(?:ць|ч)|месяц|месячн|月/iu;
+const YEARLY = /\byearly\b|\bannual(?:ly)?\b|\bper year\b|jährlich|\banual|annuel|jaarlijks|yıllık|årlig|(?<!\p{L})рік|річн|годов|(?<!\p{L})в год|年/iu;
+export const asksBothPrices = (task) => MONTHLY.test(String(task)) && YEARLY.test(String(task));
+const twelve = (price) => {
+  const m = /^(\D{0,5})(\d{1,6})(?:[.,](\d{1,2}))?(\D{0,5})$/.exec(price);
+  if (!m) return /\d/.test(price) ? '' : price; // "Free" stays "Free"
+  const cents = (Number(m[2]) * 100 + Number((m[3] || '').padEnd(2, '0'))) * 12;
+  return `${m[1]}${cents % 100 ? (cents / 100).toFixed(2) : cents / 100}${m[4]}`;
+};
+/** A price page for an ask with monthly and yearly prices has both for every plan, so the switch works (#824). A price the model left out is 12 months, with no made-up discount. */
+export function withYearly(spec, task) {
+  if (spec?.layout !== 'prices' || !spec.plans.length) return spec;
+  const plans = spec.plans.map((p) => ({ ...p, yearly: p.yearly || (asksBothPrices(task) && !/year|annual/i.test(p.per) ? twelve(p.price) : '') }));
+  if (plans.every((p) => p.yearly)) return { ...spec, plans };
+  return { ...spec, plans: spec.plans.map(({ yearly: _yearly, ...p }) => p) };
+}
 const card = (o) => {
   const title = str(o?.title ?? o?.name, 80);
   const text = str(o?.text, 280);
@@ -312,7 +328,7 @@ export function cleanSite(raw) {
   if (layout === 'prices') {
     s.plans = list(raw.plans, 4, (p) => {
       const name = str(p?.name, 40);
-      return name ? { name, price: str(p?.price, 20), per: str(p?.per, 20), features: list(p?.features, 8, (x) => str(x, 80)), best: p?.best === true } : null;
+      return name ? { name, price: str(p?.price, 20), per: str(p?.per, 20), ...(str(p?.yearly, 20) ? { yearly: str(p.yearly, 20) } : {}), features: list(p?.features, 8, (x) => str(x, 80)), best: p?.best === true } : null;
     });
     s.faq = list(raw.faq, 6, (o) => {
       const q = str(o?.q, 140);
@@ -377,6 +393,7 @@ const JAPANESE_SITE_LABELS = {
   Contact: 'お問い合わせ', 'Get in touch': 'お問い合わせ', 'Learn more': '詳しく見る',
   'Book a table': '席を予約する', 'Visit us': 'ご来店ください', 'See the menu': 'メニューを見る',
   Email: 'メール', Phone: '電話',
+  Prices: '料金', Monthly: '月払い', Yearly: '年払い',
   'Made with': '制作ツール',
 };
 
@@ -417,8 +434,13 @@ function parts(s, label) {
     if (s.speakers.length) out.push(['People', 'Who is there', `<div class="grid">${s.speakers.map((c, i) => `<div class="cell"><span class="n">${pad(i)}</span>${c.title ? `<h3>${esc(c.title)}</h3>` : ''}${c.text ? `<p>${esc(c.text)}</p>` : ''}</div>`).join('')}</div>`]);
   }
   if (s.layout === 'prices') {
+    const both = s.plans.length && s.plans.every((p) => p.yearly);
+    const price = (amount, per, cls) => `<p class="price${cls}">${esc(money(amount, s.currency))}${per ? `<small> / ${esc(per)}</small>` : ''}</p>`;
+    const amounts = (p) => (both ? price(p.price, p.per, ' mo') + price(p.yearly, /^(?:mo|months?|monthly)$/i.test(p.per) ? 'year' : '', ' yr') : price(p.price, p.per, ''));
+    // Two radio buttons and CSS, no script.
+    const bill = both ? `<div class="bill" role="radiogroup" aria-label="${label('Prices')}"><label><input type="radio" name="bill" checked> ${label('Monthly')}</label><label><input type="radio" name="bill" class="y"> ${label('Yearly')}</label></div>` : '';
     if (s.plans.length)
-      out.push(['Plans', 'Pick a plan', `<div class="grid plans">${s.plans.map((p) => `<div class="cell plan${p.best ? ' best' : ''}"><span class="n">${p.best ? 'Most popular' : esc(p.name)}</span>${p.best ? `<h3>${esc(p.name)}</h3>` : ''}<p class="price">${esc(money(p.price, s.currency))}${p.per ? `<small> / ${esc(p.per)}</small>` : ''}</p>${p.features.length ? `<ul class="ticks">${p.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}${reachable(s) ? `<a class="btn ${p.best ? '' : 'ghost'}" href="#contact">Choose ${esc(p.name)} <span aria-hidden="true">→</span></a>` : ''}</div>`).join('')}</div>`]);
+      out.push(['Plans', 'Pick a plan', `${bill}<div class="grid plans">${s.plans.map((p) => `<div class="cell plan${p.best ? ' best' : ''}"><span class="n">${p.best ? 'Most popular' : esc(p.name)}</span>${p.best ? `<h3>${esc(p.name)}</h3>` : ''}${amounts(p)}${p.features.length ? `<ul class="ticks">${p.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}${reachable(s) ? `<a class="btn ${p.best ? '' : 'ghost'}" href="#contact">Choose ${esc(p.name)} <span aria-hidden="true">→</span></a>` : ''}</div>`).join('')}</div>`]);
     if (s.about) out.push(['About', s.tagline && s.tagline !== s.title ? s.tagline : (s.title === 'About' ? 'Overview' : 'About'), lead]);
     if (s.faq.length) out.push(['Questions', 'Good to know', s.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')]);
   }
@@ -537,6 +559,9 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;paddin
 @media (max-width:760px){.fr{border:0}.hero{grid-template-columns:1fr}.hc{border-right:0;border-bottom:1px solid var(--line);order:2}.pic{order:1;min-height:62vw}.facts{grid-template-columns:1fr 1fr}.facts li{border-bottom:1px solid var(--soft);margin-bottom:-1px}.sec{grid-template-columns:1fr}.side{border-right:0;border-bottom:1px solid var(--soft);padding-bottom:14px}.r,.contact .r{grid-template-columns:1fr;gap:2px}}`;
 }
 
+const BILL_CSS = `.bill{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}.bill label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line);color:var(--ink);cursor:pointer}.bill label:has(:checked){border-color:var(--ink)}.bill label:has(:focus-visible){outline:2px solid var(--ink);outline-offset:2px}.bill input{width:18px;height:18px;margin:0;accent-color:var(--acc)}
+.yr{display:none}.sec:has(.bill .y:checked) .mo{display:none}.sec:has(.bill .y:checked) .yr{display:block}`;
+
 // The whole page: one self-contained HTML file with its fonts built in, no scripts and no outside requests.
 // photo is a data: URL (from photo.js) or empty; it is written once, as a CSS variable, and used by the hero and the band.
 export function renderSite(s, photo = '', lang = '') {
@@ -568,7 +593,7 @@ export function renderSite(s, photo = '', lang = '') {
   const btns = !crm && (reach || down) ? `<div class="bt">${reach}${down}</div>` : '';
   const vars = hasPhoto ? `:root{--photo:url(${photo})}` : '';
   const head = (css) =>
-    `<!doctype html><html ${pageLangAttr(pageLang)}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${s.look === 'editorial' ? '#EEECE5' : accentColours(s.accent)[4]}"><title>${esc(s.title)}</title><meta name="description" content="${esc(desc)}"><style>${vars}${css}${crm ? CRM_CSS : ''}</style></head><body>`;
+    `<!doctype html><html ${pageLangAttr(pageLang)}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${s.look === 'editorial' ? '#EEECE5' : accentColours(s.accent)[4]}"><title>${esc(s.title)}</title><meta name="description" content="${esc(desc)}"><style>${vars}${css}${crm ? CRM_CSS : ''}${s.plans?.length && s.plans.every((p) => p.yearly) ? BILL_CSS : ''}</style></head><body>`;
   const foot = `<footer>${s.look === 'editorial' ? '' : '<div class="w">'}<span>© ${esc(s.title)}</span><span>${label('Made with')} <a href="https://chat.flisk.si">Flisk Chat</a></span>${s.look === 'editorial' ? '' : '</div>'}</footer>`;
 
   if (s.look === 'editorial') {
