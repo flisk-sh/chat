@@ -1,6 +1,19 @@
 // gel:no-site-chrome draws a visitor's own site
 import { pageLangAttr } from './lang.js';
 
+// A model often writes the right answer first in every question, so always pressing the first button won the quiz. When all sit in one
+// place, each swaps with another one. Two choices ("True", "False") and "all of the above" keep their order.
+const FIXED = /\b(?:above|both|neither)\b/i;
+const spread = (questions) => {
+  if (questions.length < 3 || new Set(questions.map((q) => q.correctIndex)).size > 1) return questions;
+  return questions.map((q, i) => {
+    if (q.choices.length < 3 || q.choices.some((c) => FIXED.test(c))) return q;
+    const to = (i * 3 + 2) % q.choices.length, choices = [...q.choices];
+    [choices[q.correctIndex], choices[to]] = [choices[to], choices[q.correctIndex]];
+    return { ...q, choices, correctIndex: to };
+  });
+};
+
 export function cleanQuestions(raw, cleanText) {
   if (!Array.isArray(raw) || raw.length < 1 || raw.length > 20) return null;
   const questions = [];
@@ -13,7 +26,7 @@ export function cleanQuestions(raw, cleanText) {
     if (labels.some((label) => !label) || new Set(labels).size !== labels.length) return null;
     questions.push({ prompt, choices: labels, correctIndex });
   }
-  return questions;
+  return spread(questions);
 }
 
 export function renderQuiz(site, lang, esc, colour = '') {
@@ -28,6 +41,7 @@ main{max-width:40rem;margin:auto}
 #quiz-choices{display:grid;gap:.75rem}
 button{font:inherit;padding:.75rem;text-align:start;cursor:pointer}
 button:disabled{cursor:default}
+.right,.wrong{color:CanvasText;outline:3px solid #1a7f37}.wrong{outline-color:#cf222e}.right::after{content:" ✓"}.wrong::after{content:" ✗"}
 #quiz-feedback{min-height:1.5em}
 ${colour ? `h1{border-bottom:6px solid ${colour}}button{border:2px solid ${colour}}` : ''}
 </style></head><body>
@@ -92,6 +106,8 @@ function answer(index, item) {
   for (const button of choices.children) button.disabled = true;
 
   const correct = index === item.correctIndex;
+  choices.children[item.correctIndex].classList.add('right');
+  if (!correct) choices.children[index].classList.add('wrong');
   if (correct) score++;
   feedback.textContent = correct ? 'Correct!' : 'Incorrect. Correct answer: ' + item.choices[item.correctIndex];
   updateScore();
@@ -100,7 +116,7 @@ function answer(index, item) {
     pending = null;
     current++;
     render(true);
-  }, 800);
+  }, correct ? 800 : 2500); // a wrong pick leaves time to read the right answer
 }
 
 restart.addEventListener('click', () => {
