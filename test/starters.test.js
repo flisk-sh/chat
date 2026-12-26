@@ -183,3 +183,8 @@ describe('a menu page that the model leaves bare still fits a coffee shop or a b
     expect(renderSite({ ...{ ...spec, button: 'Book a table' }, contact: { phone: '020 7946 0958' } })).toContain('Book a table');
   });
 });
+
+test('a page asked for in another language of the site is a page to make at once, a shop, an app or a question is not (#757)', () => {
+  for (const t of ['أنشئ صفحة ويب لمتجر ورد صغير في دبي مع قائمة منتجات وأسعار ونموذج طلب', 'Зроби сайт для моєї кав’ярні', 'Створи сторінку для весілля', 'Сделай страницу для пекарни', 'Erstelle eine Website für meine Bäckerei', 'Haz una página web para mi cafetería', 'Crée un site pour mon restaurant', 'Maak een website voor mijn bakkerij', 'Lav en hjemmeside til min café', 'Kafem için web sitesi yap', 'मेरी बेकरी के लिए वेबसाइट बनाओ', 'カフェのホームページを作って', '为我的咖啡店做一个网站']) expect([t, asksShowSite(t)]).toEqual([t, true]);
+  for (const t of ['Зроби сайт інтернет-магазин з кошиком', 'Створи додаток для звичок', 'Erstelle eine Website mit Warenkorb', 'Crée une application', 'كيف أنشئ صفحة ويب؟', 'Як створити сайт?', 'なぜサイトを作るの？', 'Переклади цей текст']) expect([t, asksShowSite(t)]).toEqual([t, false]);
+});

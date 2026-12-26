@@ -46,15 +46,16 @@ const css = (t) => `${t.font === 'serif' ? `@font-face{font-family:Fraunces;src:
 :root{--paper:${t.paper};--ink:${t.ink};--accent:${t.accent};--line:color-mix(in srgb,var(--ink) 22%,transparent);--soft:color-mix(in srgb,var(--ink) 6%,var(--paper))}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 ${t.font === 'mono' ? FONT.mono[0] : 'ui-sans-serif,system-ui,sans-serif'};overflow-wrap:break-word}
 main{max-width:880px;margin:0 auto;padding:28px 16px}
-header{border-bottom:3px solid var(--accent);padding-bottom:14px}h1{font-family:${FONT[t.font][0]};font-weight:${FONT[t.font][1]};font-size:clamp(30px,7vw,52px);line-height:1.05;margin:0}header p{margin:8px 0 0;opacity:.75}
+:root[data-dark]{color-scheme:dark;--paper:#14171A;--ink:#F1F1EC;--accent:color-mix(in srgb,${t.accent} 50%,#fff)}
+header{border-bottom:3px solid var(--accent);padding-bottom:14px;display:flex;flex-wrap:wrap;gap:12px;align-items:flex-start;justify-content:space-between}header div{flex:1;min-width:200px}h1{font-family:${FONT[t.font][0]};font-weight:${FONT[t.font][1]};font-size:clamp(30px,7vw,52px);line-height:1.05;margin:0}header p{margin:8px 0 0;opacity:.75}
 button,input,select{font:inherit;color:inherit;min-height:44px;border:1px solid var(--line);background:var(--paper);border-radius:0;padding:8px 12px;max-width:100%}
 button{cursor:pointer}button.main{background:var(--accent);border-color:var(--accent);color:var(--paper);font-weight:700}
 nav{display:flex;gap:8px;overflow-x:auto;padding:14px 0}nav button{flex:none}nav [aria-pressed="true"]{background:var(--ink);color:var(--paper)}
 .stats{display:flex;flex-wrap:wrap;gap:10px}.stat{flex:1;min-width:130px;background:var(--soft);padding:12px 14px}.stat b{display:block;font:${FONT[t.font][1]} 28px ${FONT[t.font][0]};color:var(--accent)}
 form{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:16px 0;align-items:end}label{display:grid;gap:2px;font-size:13px}label input,label select{width:100%;font-size:16px}label input[type=checkbox]{width:24px}
 h2{font-size:13px;text-transform:uppercase;letter-spacing:.1em;margin:20px 0 8px}
-.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;border:1px solid var(--line);border-left:5px solid var(--accent);padding:10px 12px;margin-bottom:8px}.row b{flex:1;min-width:140px}.row.low{background:color-mix(in srgb,var(--accent) 14%,var(--paper))}.row.done b{text-decoration:line-through;opacity:.6}.row input[type=checkbox]{width:28px;height:28px;min-height:28px;accent-color:var(--accent)}
-pre{background:var(--soft);padding:12px;overflow:auto;font-size:12px}footer{margin-top:28px;font-size:13px;opacity:.7}
+.row{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;border:1px solid var(--line);border-left:5px solid var(--accent);padding:10px 12px;margin-bottom:8px}.row b{flex:1;min-width:140px}.row.low{background:color-mix(in srgb,var(--accent) 14%,var(--paper))}.row.done b{text-decoration:line-through;opacity:.6}.week{display:inline-flex;gap:3px}.week i{width:14px;height:14px;border:1px solid var(--line)}.week .on{background:var(--accent);border-color:var(--accent)}.row input[type=checkbox]{width:28px;height:28px;min-height:28px;accent-color:var(--accent)}
+pre{background:var(--soft);padding:12px;overflow:auto;font-size:12px}footer{margin-top:28px;font-size:13px;opacity:.7}footer a{color:inherit}
 @media print{nav,form,button,footer,#find{display:none!important}body{background:#fff;color:#000}.row{break-inside:avoid}}`;
 
 // Runs in the page. Every record is written with textContent, so nothing a visitor or the model typed is read as HTML.
@@ -62,6 +63,12 @@ const client = () => {
   const { bp, data, currency, key } = JSON.parse(document.getElementById('app-data').textContent);
   let state = data;
   try { state = JSON.parse(localStorage.getItem(key)) || data; } catch {}
+  // A habit keeps the days it was done, so "done today" is empty again tomorrow and the streak is counted, not typed.
+  const day = (back) => { const d = new Date(); d.setDate(d.getDate() - back); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-'); };
+  const habits = bp.id === 'habit-tracker';
+  const tick = (row) => { row.days = (row.days || []).filter((d) => d !== day(0)).concat(row.done ? day(0) : []).slice(-400); };
+  if (habits) for (const row of state.habits) { if (!row.days) tick(row); row.done = row.days.includes(day(0)); }
+  const streak = (row) => { let n = 0, back = row.days.includes(day(0)) ? 0 : 1; while (row.days.includes(day(back))) { n++; back++; } return n; };
   let tab = bp.parts[0].id;
   let find = '';
   const el = (tag, props = {}, ...kids) => {
@@ -97,11 +104,18 @@ const client = () => {
         const input = control(f, row[f.id]);
         input.setAttribute('aria-label', f.label);
         if (f.id === 'qty') input.style.width = '90px';
-        input.addEventListener('change', () => { row[f.id] = f.type === 'check' ? input.checked : f.type === 'number' ? Number(input.value) : input.value; save(); draw(); });
+        input.addEventListener('change', () => { row[f.id] = f.type === 'check' ? input.checked : f.type === 'number' ? Number(input.value) : input.value; if (habits) tick(row); save(); draw(); });
         node.append(input);
       } else if (row[f.id] !== '' && row[f.id] !== undefined) {
         node.append(el('span', { textContent: f.type === 'money' ? money(row[f.id]) : f.type === 'number' ? f.label + ': ' + row[f.id] : row[f.id] }));
       }
+    }
+    if (habits) {
+      const week = [6, 5, 4, 3, 2, 1, 0].map((back) => row.days.includes(day(back)));
+      const strip = el('span', { className: 'week' }, ...week.map((on) => el('i', { className: on ? 'on' : '' })));
+      strip.setAttribute('role', 'img');
+      strip.setAttribute('aria-label', 'Done on ' + week.filter(Boolean).length + ' of the last 7 days');
+      node.append(strip, el('span', { textContent: 'Streak: ' + streak(row) + (streak(row) === 1 ? ' day' : ' days') }));
     }
     node.append(el('button', { type: 'button', textContent: 'Delete', onclick: () => { state[part.id].splice(i, 1); save(); draw(); } }));
     return node;
@@ -134,14 +148,27 @@ const client = () => {
         const input = form.elements[f.id];
         return [f.id, f.type === 'check' ? input.checked : f.type === 'number' || f.type === 'money' ? Number(input.value) : input.value];
       })));
+      if (habits) tick(state[part.id].at(-1));
       save();
       draw();
     });
     const rows = el('div', {}, list(part));
     const search = el('input', { id: 'find', type: 'search', placeholder: 'Search ' + part.name.toLowerCase(), value: find });
     search.addEventListener('input', () => { find = search.value.toLowerCase(); rows.replaceChildren(list(part)); });
-    view.replaceChildren(stats(part, state[part.id]), form, search, rows, bp.id === 'invoice' ? el('button', { type: 'button', className: 'main', textContent: 'Print', onclick: () => print() }) : '');
+    // Two presses, because there is no way back.
+    const clear = el('button', { type: 'button', textContent: 'Clear all ' + part.name.toLowerCase() });
+    clear.addEventListener('click', () => {
+      if (!clear.dataset.sure) { clear.dataset.sure = '1'; clear.textContent = 'Press again to delete all ' + state[part.id].length; return; }
+      state[part.id] = [];
+      save();
+      draw();
+    });
+    view.replaceChildren(stats(part, state[part.id]), form, search, rows, state[part.id].length ? clear : '', bp.id === 'invoice' ? el('button', { type: 'button', className: 'main', textContent: 'Print', onclick: () => print() }) : '');
   };
+  const dark = document.getElementById('dark');
+  const shade = (on) => { document.documentElement.toggleAttribute('data-dark', on); dark.setAttribute('aria-pressed', String(on)); };
+  try { shade(localStorage.getItem('app:dark') === '1'); } catch { shade(false); }
+  dark.addEventListener('click', () => { const on = !document.documentElement.hasAttribute('data-dark'); shade(on); try { localStorage.setItem('app:dark', on ? '1' : ''); } catch {} });
   document.querySelector('nav').addEventListener('click', (e) => {
     if (!e.target.dataset.tab) return;
     tab = e.target.dataset.tab;
@@ -151,13 +178,18 @@ const client = () => {
   draw();
 };
 
+/** What the page can do, for the model's answer: it said "7-day streaks" and "dark mode" about a page that had neither (#769). */
+export const appDoes = (bp) => `On this page people can add, change, search, delete and clear records, and switch it to dark${bp.id === 'habit-tracker' ? '. Each habit shows the last 7 days and its streak' : ''}. It keeps them in this browser tab only. Say nothing about features that are not in this list, and say so when the person asked for one that is missing`;
+
+// Wrangler's bundler wraps inner functions in __name(...), which does not exist in the page: without the line before the call the
+// whole script stops and no button works.
 export function renderApp(site, lang, esc, colour = '') {
   const bp = blueprint(site.blueprint);
   const payload = JSON.stringify({ bp: { id: bp.id, parts: bp.parts.map(({ rows, ...p }) => p), services: bp.services }, data: site.data, currency: site.currency || '$', key: `app:${bp.id}` }).replace(/</g, '\\u003c');
   const tabs = [...bp.parts.map((p) => [p.id, p.name]), ['_defs', 'service.json']].map(([id, name]) => `<button type="button" data-tab="${id}">${esc(name)}</button>`).join('');
   return `<!doctype html><html ${pageLangAttr(lang)}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${bp.theme.paper}"><title>${esc(site.title)}</title><style>${css(colour ? { ...bp.theme, accent: readableOn(colour, bp.theme.paper) } : bp.theme)}</style></head><body><main>
-<header><h1>${esc(site.title)}</h1>${(site.tagline || bp.title) === site.title ? '' : `<p>${esc(site.tagline || bp.title)}</p>`}</header><nav>${tabs}</nav><div id="view"></div>
+<header><div><h1>${esc(site.title)}</h1>${(site.tagline || bp.title) === site.title ? '' : `<p>${esc(site.tagline || bp.title)}</p>`}</div><button type="button" id="dark" aria-pressed="false">Dark</button></header><nav>${tabs}</nav><div id="view"></div>
 <footer>Sample data. What you change stays in this browser tab; nothing is sent to a server. Made with <a href="https://chat.flisk.si">Flisk Chat</a></footer></main>
 <script type="application/json" id="app-data">${payload}</script>
-<script>(${client})();</script></body></html>`;
+<script>(function(){var __name=function(f){return f};(${client})()})();</script></body></html>`;
 }
