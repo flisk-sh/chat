@@ -17,10 +17,10 @@ import { HOUSE_NOTE, HOUSE_PROVIDER, asksHouse, cleanHouse, guardHouseAnswer, ho
 import { cleanShare, KEEP_DAYS, shareApp } from './share.js';
 import { OUT_OF_STEPS } from './flisk-code.js';
 import { SHOP_ASK, cleanShop, shouldAskShop } from './shop.js';
-import { cleanSite, contactsIn, LAYOUTS, groundPortfolio, groundSchedule, photoPrompt, renderSite, withContacts } from './sites.js';
+import { cleanSite, contactsIn, LAYOUTS, groundPortfolio, groundSchedule, photoPrompt, renderSite, withContacts, withYearly, asksBothPrices } from './sites.js';
 import { labFor, starterAnswer, starterFor } from './starters.js';
 import { describeEdit, quickEdit } from './quick-edit.js';
-import { appShape, blueprint, matchBlueprint } from './app-site.js';
+import { appDoes, appShape, blueprint, matchBlueprint } from './app-site.js';
 import { withLook } from './kit.js';
 import { withPageLang } from './lang.js';
 import { pretendFormError, withFormNote } from './form-note.js';
@@ -1663,7 +1663,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         const kept = keepSite(before, action.spec, task);
         if (kept.error) shown = { error: kept.error };
         else {
-        action.spec = withContacts(groundSchedule(groundPortfolio(kept.spec, task), asked, before), asked, before);
+        action.spec = withYearly(withContacts(groundSchedule(groundPortfolio(kept.spec, task), asked, before), asked, before), asked);
         stats.copy = true;
         emit({ type: 'site', layout: action.spec.layout, title: action.spec.title });
         // The photo is a nice extra: when it cannot be drawn the page is published with its plain hero.
@@ -1677,6 +1677,8 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         else {
           links.push(made.url);
           shown = publicationOutput(made);
+          if (action.spec.layout === 'app') shown.warning = [shown.warning, appDoes(blueprint(action.spec.blueprint))].filter(Boolean).join('. ');
+          if (action.spec.layout === 'prices' && asksBothPrices(asked) && !action.spec.plans.some((p) => p.yearly)) shown.warning = [shown.warning, 'The page has no switch between monthly and yearly prices. Say so in one short sentence'].filter(Boolean).join('. ');
           if (action.spec.contact && !Object.keys(action.spec.contact).length) shown.warning = [shown.warning, NO_CONTACT].filter(Boolean).join('. ');
         }
         }

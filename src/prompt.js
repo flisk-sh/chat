@@ -131,9 +131,25 @@ const NOT_A_PAGE = /\b(apps?|crm|erp|tracker|dashboard|booking (tool|system)|to-
 // It must read as a thing to make ("a website for ...", "build me a page ..."), not something done to a page ("promote my website").
 const MAKING = /^\s*(?:(?:please\s+)?(?:make|build|create|design|generate|set up|put together)\s+(?:me\s+|us\s+)?)?(?:a|an|my|our|one)\b/i;
 const ASKING = /^\s*(?:what|how|why|which|who|is|are|can|could|should|do|does)\b|\?\s*$/i;
+// The same in the other languages of the page: a verb of making, then a page or a website. In Arabic a backup model answered "shall I
+// design it for you?" to "make a web page for a small flower shop" (#757). What saves data or sells is left to the usual rules.
+const PAGE_ELSEWHERE = [
+  /(?:أنشئ|انشئ|اصنع|صم[ّ]?م|اعمل)[^.؟\n]{0,30}(?:صفحة|موقع)/u,
+  /(?<!\p{L})(?:зроби|створи|сделай|создай)\p{L}*[^.?\n]{0,40}(?:сторінк|сайт|страниц)/iu,
+  /(?<!\p{L})(?:mach|erstell|bau|gestalte)\p{L}*[^.?\n]{0,40}(?:website|webseite|homepage|landingpage)/iu,
+  /(?<!\p{L})(?:haz|crea|hazme|créame|diseña)(?!\p{L})[^.?\n]{0,40}(?:página|sitio web|web(?!\p{L}))/iu,
+  /(?<!\p{L})(?:fais|crée|créez|faites)(?!\p{L})[^.?\n]{0,40}(?:page|site)(?!\p{L})/iu,
+  /(?<!\p{L})(?:maak|bouw|lav|byg|opret)(?!\p{L})[^.?\n]{0,40}(?:website|webpagina|pagina|hjemmeside|webside)/iu,
+  /(?:web ?site(?:si)?|sayfa(?:sı)?)\s+(?:yap|oluştur|hazırla|tasarla)/iu,
+  /(?:वेबसाइट|वेब ?पेज)[^।?\n]{0,20}(?:बना|तैयार)/u,
+  /(?:ウェブサイト|ホームページ|サイト|ページ)[^。？\n]{0,8}(?:作|つく|制作)/u,
+  /(?:做|制作|创建|建|设计)[^。？\n]{0,20}(?:网站|网页|页面)/u,
+];
+const NOT_ELSEWHERE = /تطبيق|متجر إلكتروني|متجر الكتروني|نظام|інтернет-магазин|онлайн-магазин|интернет-магазин|додаток|застосунок|приложени|вікторин|викторин|кошик|корзин|tienda (?:online|en línea)|carrito|aplicación|boutique en ligne|panier|application|warenkorb|winkelwagen|(?<!\p{L})apps?(?!\p{L})|uygulama|sepet|ऐप|दुकान ऑनलाइन|アプリ|ネットショップ|オンラインショップ|カート|网店|购物车|应用|系统|クイズ|测验|اختبار/iu;
+const asksPageElsewhere = (t) => PAGE_ELSEWHERE.some((re) => re.test(t)) && !NOT_ELSEWHERE.test(t) && !NOT_A_PAGE.test(t) && !/[?؟？]\s*$/.test(t);
 export const asksShowSite = (task) => {
   const t = String(task ?? '');
-  return MAKING.test(t) && PAGE_WORDS.test(t) && !NOT_A_PAGE.test(t) && !ASKING.test(t);
+  return asksPageElsewhere(t) || (MAKING.test(t) && PAGE_WORDS.test(t) && !NOT_A_PAGE.test(t) && !ASKING.test(t));
 };
 export const SHOW_SITE_NOTE = '\n\nThis task asks for a show-only page and says enough to make it: never ask what kind of page, what to put on it or which layout. Your FIRST action must be ONE "site" action now: pick the layout that fits (a menu for a coffee shop, a bakery or a restaurant, an event for a wedding or a party), fill it with plain sensible content that fits this business or event (made-up names, items and prices are fine when the user gave none), describe a hero "photo" of this very place or event (coffee and pastries for a coffee shop, never another kind of food), and a "button" that fits it. Then "say" the link and invite the user to tell you their real details.';
 
