@@ -60,15 +60,41 @@ test.skipIf(skip)('a login with OpenRouter switches the AI to a free model of th
     expect(runs[1].task).toContain(TASK);
     expect((await box.innerText()).trim()).toBe('');
 
-    // Another day in a new tab: the free AI is chosen again, the key is still there, so one press goes on without a second login.
-    await page.evaluate(() => sessionStorage.clear());
-    await page.goto('http://localhost/');
+    // Another day in a new tab: the same account answers, without a press.
+    const newTab = async () => { await page.evaluate(() => sessionStorage.clear()); await page.goto('http://localhost/'); };
+    const chip = page.locator('.astryx-chat-composer').getByRole('button', {name: 'Google: Gemma 4 26B (free)'.replace(/^[^:]*: /, '')});
+    await newTab();
+    await chip.waitFor();
+    await box.fill(TASK);
+    await page.getByRole('button', {name: /^Send/}).first().click();
+    await page.getByText('Six.').first().waitFor();
+    expect(runs.at(-1).ai).toMatchObject({...own, vision: true});
+
+    // Back to the free AI in "Connect your AI". The key stays, so one press on the limit card goes on without a second login.
+    const windowOpen = page.getByRole('dialog', {name: 'Connect your AI'});
+    await page.waitForTimeout(600);
+    await chip.click();
+    await page.waitForTimeout(400); // the opening animation
+    const fits = await windowOpen.evaluate((el) => ({low: [...el.querySelectorAll('button')].filter((b) => b.getBoundingClientRect().height < 44).map((b) => b.textContent), wide: el.scrollWidth > el.clientWidth}));
+    expect(fits).toEqual({low: [], wide: false});
+    await windowOpen.getByRole('button', {name: 'Use the free AI'}).click();
+    await newTab();
     await ask();
     await page.getByRole('button', {name: 'Keep going free on my OpenRouter'}).click();
     await send();
     expect(await page.getByText('Daily limit reached').count()).toBe(0);
-    expect(runs).toHaveLength(4);
-    expect(runs[3].ai).toMatchObject(own);
+    expect(runs).toHaveLength(5);
+    expect(runs[4].ai).toMatchObject(own);
     expect(logins).toBe(1);
+
+    // Disconnect: the key is gone, the free AI answers again, also in a new tab.
+    await page.waitForTimeout(600);
+    await chip.click();
+    await windowOpen.getByRole('button', {name: 'Disconnect OpenRouter'}).click();
+    await windowOpen.getByRole('button', {name: 'Connect OpenRouter'}).waitFor();
+    expect(await chip.count()).toBe(0);
+    await newTab();
+    await ask();
+    expect(await page.getByRole('button', {name: 'Log in with OpenRouter, free'}).count()).toBe(1);
   } finally { await browser.close(); }
 }, 45000);

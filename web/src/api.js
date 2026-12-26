@@ -83,6 +83,15 @@ export const lsSet = (k, v) => {
 export const keyFor = (prov) => lsGet('chat_key_' + prov);
 export const keyPersisted = (prov) => !!PERSISTED['chat_key_' + prov];
 export const modelFor = (prov) => lsGet('chat_model_' + prov);
+// The account that answers stays chosen in this browser until the person disconnects it (docs/adr/0030). Only a choice whose key is
+// kept here too: the free AI is the start anyway, and an AI login lasts for its own session (docs/adr/0003).
+export const rememberAi = (m) => lsSet('chat_ai', m.free || m.runner || !keyPersisted(m.key) ? '' : JSON.stringify({ id: m.id, name: m.name, key: m.key, sees: m.sees }));
+export const rememberedAi = () => { try { return JSON.parse(lsGet('chat_ai')) || {}; } catch (e) { return {}; } };
+export const forgetKey = (prov) => {
+  void saveSecret('chat_key_' + prov, '');
+  lsSet('chat_model_' + prov, '');
+  if (rememberedAi().key === prov) lsSet('chat_ai', '');
+};
 
 // ---- the task stream -------------------------------------------------------------------------------------------------
 // POST /api/run answers with one JSON event per line. Returns {status, body} when the server refuses (401 sign in, 409 needs a

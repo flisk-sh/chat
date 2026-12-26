@@ -33,6 +33,7 @@ import {Brand} from './Brand.jsx';
 import {Oracle} from './Oracle.jsx';
 import {Demo} from './MenuDemos.jsx';
 import {ModelDialog, ComputerDialog, brandOf} from './Pickers.jsx';
+import {ConnectAiDialog} from './ConnectAi.jsx';
 import {SettingsDialog, settingsSection} from './Settings.jsx';
 import {runWithLogin, serverMsgs, loginGone, loginMessages, LOGIN_NO} from './ai-login.js';
 import UiAnswer from './UiAnswer.jsx';
@@ -42,7 +43,7 @@ import {buttonTurn, buttonSend, previousProgram, mergeAnswer, programAt, replace
 import {keepPage, keptPage, pageIdOf} from './keep.js';
 import {PAGE_DAYS, endsBefore, eventDay} from './event-day.js';
 import {AI_NOTICE} from './ai-notice.js';
-import {BOOT, runTask, podOk, getPod, runInBrowser, keyFor, keyPersisted, modelFor, lsGet, orStartLogin, orFinishLogin, orFreePick, loadChats, saveChats, deleteChat, vaultReady, fixUi} from './api.js';
+import {BOOT, runTask, podOk, getPod, runInBrowser, keyFor, keyPersisted, modelFor, lsGet, orStartLogin, orFinishLogin, orFreePick, rememberAi, rememberedAi, forgetKey, loadChats, saveChats, deleteChat, vaultReady, fixUi} from './api.js';
 import {markEngaged} from './engaged.js';
 import {markOwned} from './owned.js';
 import {Widget, WorkerCard, BrowserAnswer} from './Cards.jsx';
@@ -330,7 +331,7 @@ function LimitCard({info, task, onPick}) {
       <HStack gap={2} wrap="wrap">
         {(!BOOT.login || BOOT.anon) && <VStack gap={1}><Button label="Start free with GitHub" variant="primary" size="sm" href={HERO_SIGNIN} onClick={() => keepPending(task, info.files)} /><Text type="supporting">No card. Free to start.</Text></VStack>}
         <Button label={keyFor('openrouter') ? 'Keep going free on my OpenRouter' : 'Log in with OpenRouter, free'} variant={BOOT.login && !BOOT.anon ? 'primary' : 'secondary'} size="sm" onClick={() => onPick('openrouter', {task, files: info.files || []})} />
-        <Button label="Use my own key" variant="secondary" size="sm" onClick={() => onPick('setup-key')} />
+        <Button label="Connect your AI" variant="secondary" size="sm" onClick={() => onPick('connect-ai')} />
         <Button label="Copy my task" variant="ghost" size="sm" onClick={() => copy(task)} />
         <Button label="Ask on Discord" variant="ghost" size="sm" href="https://discord.gg/flisk" target="_blank" />
       </HStack>
@@ -789,15 +790,18 @@ export function createChatRunner(deps) {
 export default function App({scheme = 'system', setScheme = () => {}}) {
   const [sel, setSel] = useState(() => {
     try {
-      const v = sessionStorage.getItem('chat_model');
+      const kept = rememberedAi();
+      const v = sessionStorage.getItem('chat_model') || kept.id;
       const m = (BOOT.models || []).find((x) => x.id === v);
       if (m) return m;
       const gone = v && loginGone(v);
       if (gone) return gone;
-      if (v && v.startsWith('or:')) return {id: v, name: v.slice(3).split('/').pop(), provider: 'openrouter', providerName: 'OpenRouter', free: false, key: 'openrouter', model: v.slice(3)};
+      if (v && v.startsWith('or:')) return {id: v, name: (kept.id === v && kept.name) || v.slice(3).split('/').pop(), provider: 'openrouter', providerName: 'OpenRouter', free: false, key: 'openrouter', model: v.slice(3), sees: kept.id === v ? kept.sees : undefined};
     } catch (e) { /* storage blocked */ }
     return (BOOT.models || []).find((m) => m.free) || WOLF;
   });
+  // Every choice the person makes goes through here, so that it is remembered.
+  const choose = (m) => { setSel(m); rememberAi(m); };
   const [connected, setConnected] = useState(BOOT.connected || []);
   const [picked, setPicked] = useState([]);
   const [talk, setTalk] = useState(false);
@@ -810,7 +814,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     document.addEventListener('pointerdown', first, {once: true});
     return () => document.removeEventListener('pointerdown', first);
   }, []);
-  const [mdlOpen, setMdlOpen] = useState(false);
+  const [mdlOpen, setMdlOpen] = useState(false); // "Connect your AI"
+  const [listOpen, setListOpen] = useState(false); // the long list of models behind it
   // The settings dialog opens from the header, the side list, or straight from /settings and /reviews.
   const [setOpen, setSetOpen] = useState(() => /^\/(settings|reviews)$/.test(location.pathname));
   const [setSec, setSetSec] = useState(() => { const q = new URLSearchParams(location.search), h = location.hash.slice(1); return location.pathname === '/reviews' && !q.get('ok') && !h ? 'github' : q.get('ok') ? 'ai' : settingsSection(h === 'account' ? 'profile' : h || q.get('section')); });
@@ -1406,15 +1411,16 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   // The person's own OpenRouter account answers from now on, on a free model. The task goes back in the box with its files and is not
   // sent by itself: a task from a mail, from homework photos or from an older chat needs more than its words.
   const useOpenRouter = async (task, saved = keyPersisted('openrouter')) => {
-    setSel(await orFreePick());
+    choose(await orFreePick());
     setLimit(null);
     setNotice(saved ? 'OpenRouter connected. Your key is saved in this browser.' : 'OpenRouter connected for this tab only (browser storage is blocked). It works until you reload.');
     if (task && !stateRef.current.value) setValue(task);
   };
   const pick = (what, next) => {
-    if (what === 'setup-key' || what === 'choose-model' || what === 'change-provider' || what === 'change-model') setMdlOpen(true);
+    if (what === 'setup-key' || what === 'choose-model' || what === 'change-provider' || what === 'change-model') setListOpen(true);
+    else if (what === 'connect-ai') setMdlOpen(true);
     else if (what === 'connect-computer') setPcOpen(true);
-    else if (what === 'wolf') { setSel((BOOT.models || []).find((m) => m.free) || WOLF); }
+    else if (what === 'wolf') { choose((BOOT.models || []).find((m) => m.free) || WOLF); }
     else if (what === 'openrouter') {
       const {task = typedTask(turns[turns.length - 1]), files: waiting} = next || {};
       (keyFor('openrouter') ? useOpenRouter(task) : orStartLogin(task, waiting)).catch(() => {});
@@ -1423,6 +1429,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     else if (what === 'retry' && turns.length) run(turns[turns.length - 1].task, {reuse: true}).catch(() => {});
   };
   pick.free = sel.free;
+  const disconnectOpenRouter = () => { forgetKey('openrouter'); if (sel.key === 'openrouter') pick('wolf'); };
+  const closeAi = () => { setMdlOpen(false); setListOpen(false); document.addEventListener('close', focusHeader, {capture: true, once: true}); };
 
   const newChat = () => { setAsking(null); return runnerRef.current.newChat(); };
   // The button and its shortcut also put the cursor in the message box, so paste and Enter work at once. A phone would open its keyboard.
@@ -1815,7 +1823,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       </div>
     </AppShell>
     </div>
-      <SettingsDialog open={setOpen} onClose={closeSettings} section={setSec} onSection={setSetSec} scheme={scheme} setScheme={setScheme} explain={explain} onExplain={() => { setExplain((e) => !e); setCaption(''); }} onModel={() => setMdlOpen(true)} />
+      <SettingsDialog open={setOpen} onClose={closeSettings} section={setSec} onSection={setSetSec} scheme={scheme} setScheme={setScheme} explain={explain} onExplain={() => { setExplain((e) => !e); setCaption(''); }} onModel={() => setMdlOpen(true)} onDisconnect={disconnectOpenRouter} />
       <PluginsDialog open={plugOpen} startTab={plugTab} onClose={() => { setPlugOpen(false); setPlugTab('all'); }} onStudio={setStudio} onSay={(t) => { setValue(t); focusComposerEnd(); }} onAltText={(p) => { if (files.some(isPhoto)) toChatPlugin(p.voice[0], files); else { setValue(p.voice[0]); setNotice('Attach a photo first (+ -> Attach files), then send.'); fileIn.current && fileIn.current.click(); } }} onHistorySearch={() => { if (value.trim()) { const q = value.trim(); setValue(''); runHistorySearch(q); } else runHistorySearch(''); }} onReadAloud={readResult} onVoiceCommands={() => setTalk(true)} onSignPdf={() => openSignPdf(files)} onPdfTool={(tool) => openPdfTool(tool, files)} onIcons={() => openIcons(files)} onHeic={() => openHeic(files)} onOcr={(p) => { if (!toOcr(p.voice[0], files)) { setValue(p.voice[0]); setNotice('Attach a photo or PDF first (+ -> Attach files), then send.'); fileIn.current && fileIn.current.click(); } }} />
       <SignPdfDialog open={signPdfOpen} onClose={() => { setSignPdfOpen(false); setSignPdfFile(null); focusIfLost(); }} initialFile={signPdfFile} />
       <ShopStoreDialog key={shopMake ? 'ask' + shopMake.turn : 'ask-closed'} open={!!shopMake} spec={shopMake ? shopMake.spec : null} onCreated={(r) => shopMake && shopMade(shopMake.turn, r, shopMake.chat)} onClose={() => setShopMake(null)} />
@@ -1823,7 +1831,11 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       <PdfToolsDialog job={pdfTool} onClose={() => { setPdfTool(null); focusIfLost(); }} />
       <HeicDialog open={heicOpen} onClose={() => { setHeicOpen(false); setHeicFiles([]); focusIfLost(); }} initialFiles={heicFiles} />
       <FaviconsDialog open={iconsOpen} onClose={() => { setIconsOpen(false); setIconsFile(null); focusIfLost(); }} initialFile={iconsFile} />
-      <ModelDialog open={mdlOpen} onClose={() => { setMdlOpen(false); document.addEventListener('close', focusHeader, {capture: true, once: true}); }} models={BOOT.models || []} value={sel} onUse={setSel} />
+      <ConnectAiDialog open={mdlOpen} onClose={closeAi} sel={sel} onModels={() => { setMdlOpen(false); setListOpen(true); }}
+        onFree={() => { pick('wolf'); closeAi(); }}
+        onOpenRouter={() => { closeAi(); pick('openrouter', value || files.length || !limit ? {task: value, files} : {task: limit.task, files: limit.files}); }}
+        onDisconnect={disconnectOpenRouter} />
+      <ModelDialog open={listOpen} onClose={closeAi} models={BOOT.models || []} value={sel} onUse={choose} />
       <Oracle open={talk && !sel.runner} onClose={() => setTalk(false)} aiBlock={aiBlock}
         onBuild={(t) => { run(t).catch(() => {}); }}
         onKeep={(ts) => {

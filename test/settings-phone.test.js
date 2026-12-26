@@ -85,8 +85,8 @@ test.skipIf(skip)('Profile: 44px controls, Delete asks once, Explain mode closes
   });
   for (const [width, label] of [[390, 'More: explain, look, AI model'], [1280, 'Settings and usage']]) {
     await withPage('/settings', { width, height: 844 }, async (page) => {
-      await page.getByRole('button', { name: 'Choose the AI' }).tap();
-      await page.locator('.model-dialog').waitFor();
+      await page.getByRole('button', { name: 'Connect your AI' }).tap();
+      await page.locator('.connect-dialog').waitFor();
       await page.keyboard.press('Escape');
       await page.waitForFunction((l) => document.activeElement?.getAttribute('aria-label') === l, label, { timeout: 5000 });
     });

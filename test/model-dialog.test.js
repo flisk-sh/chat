@@ -35,6 +35,7 @@ test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.
       const openDialog = async () => {
         await page.locator('.astryx-chat-composer button').first().tap();
         await page.getByRole('button', { name: 'AI model', exact: true }).tap();
+        await page.getByRole('button', { name: 'Choose another model' }).tap();
         await dialog.waitFor();
       };
       const button = (name) => dialog.getByRole('button', { name, exact: true });
