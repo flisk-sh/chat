@@ -22,7 +22,7 @@
       "next_when": "the provider says the model does not exist", "limits": "none", "pays": "the person's key", "adr": "none" },
     { "id": "model-time", "what": "A model that goes quiet", "file": "src/deadline.js", "symbol": "FREE_LIMITS",
       "order": ["wait for the first word", "wait between words", "give up and take the next model"],
-      "next_when": "the time limit passes", "limits": "free 75 s and 45 s, a backup 45 s and 30 s, a person's own key 240 s and 120 s", "pays": "nobody", "adr": "0009" },
+      "next_when": "the time limit passes", "limits": "free 75 s and 45 s, a backup 45 s and 30 s, and 45 s to its first word when it writes text, a person's own key 240 s and 120 s", "pays": "nobody", "adr": "0009" },
     { "id": "stream-quiet", "what": "The line from the server to the page", "file": "web/src/api.js", "symbol": "watchLine",
       "order": ["a ping every 10 s", "give up after 45 s of nothing", "an error with Try again"],
       "next_when": "nothing arrives, or the stream ends with no done", "limits": "none", "pays": "nobody", "adr": "0009" },

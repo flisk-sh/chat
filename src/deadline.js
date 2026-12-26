@@ -37,6 +37,8 @@ export function streamDeadline(until, what = 'the call', onLate = () => {}) {
 // thinking counts as a sign of life, so without this limit a model that only thinks is never given up.
 export const FREE_LIMITS = { first: 75_000, word: 90_000, idle: 45_000, whole: 120_000 };
 export const BACKUP_LIMITS = { first: 45_000, idle: 30_000, whole: 90_000 };
+// A text backup has a first-word limit too: on 2026-12-26 one only thought for over 200 s, and nobody was asked after it. Not for homework from photos, which uses the same limits and needs the thinking.
+export const BACKUP_WORD_MS = 45_000;
 export const OWN_KEY_LIMITS = { first: 240_000, idle: 120_000, whole: 300_000 };
 export const HELPER_MS = 4_000; // a small question that only helps to choose what to do
 export const WORKERS_AI_MS = 60_000;
