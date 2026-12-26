@@ -59,7 +59,7 @@ import { MAX_SHOP_BYTES } from './shop.js';
 import { asksBuild, MAX_TALK_SENTENCES, spokenReply, talkMessages, talkReply, transcribe } from './voice.js';
 export * from './voice.js';
 import { buildOutcome, runEvents, runDetail, sampleRate, sendTrace } from './trace.js';
-import { madeNothing, SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, limitOf, overBurstLimit, overDailyLimit, overQuota, refundQuota, taskLimitBody } from './limits.js';
+import { FIRST_ANSWERS, madeNothing, SHOPS_PER_LOGIN, usageOf, answeredModel, freeModelOpts, limitOf, overBurstLimit, overDailyLimit, overQuota, refundQuota, taskLimitBody } from './limits.js';
 import { claimName, fillPeople, ownsName } from './people.js';
 import { thorGatewayStart, thorGatewayStores } from './connect-thor.js';
 import { forgetAllConnectorGrants } from './connector-grants.js';
@@ -664,7 +664,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   // GitHub App: "@flisk-chat review" on a pull request (signed webhook, no session).
   if (path === '/github/webhook') {
     if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'POST' } });
-    return githubWebhook(request, { ...env, PUBLIC_ORIGIN: origin, freeModelLimit: freeModelOpts(env).overLimit }, { fetchImpl, waitUntil, overLimit: (login) => overDailyLimit(login, { cache: env.LIMIT_CACHE, limit: REVIEWS_PER_DAY, scope: 'review-limit' }) });
+    return githubWebhook(request, { ...env, PUBLIC_ORIGIN: origin, freeModelOpts: freeModelOpts(env) }, { fetchImpl, waitUntil, overLimit: (login) => overDailyLimit(login, { cache: env.LIMIT_CACHE, limit: REVIEWS_PER_DAY, scope: 'review-limit' }) });
   }
 
   // Alexa skill (Echo speaker at home): public URL guarded by ?key=ALEXA_KEY, see src/alexa.js.
@@ -913,12 +913,30 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   // Signing in with GitHub is optional: a visitor with no session gets a private anonymous one on the home page.
   const anon = !!session && isAnon(session.login);
   const who = async (login) => (isAnon(login) ? `ip-${[...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(request.headers.get('cf-connecting-ip') || 'unknown')))].slice(0, 8).map((b) => b.toString(16).padStart(2, '0')).join('')}` : login);
+  // The free AI for this visitor. After their first answers of the day, tasks and voice together, they leave half of each pot for others.
+  const freeOpts = async (login, req = '') => {
+    const id = await who(login);
+    const spent = await Promise.all([usageOf(env, 'chat', { anon, id: login }), usageOf(env, 'talk', { anon, id })].map((p) => p.then((u) => u.used).catch(() => 0)));
+    return freeModelOpts(env, login, anon, req, { later: spent[0] + spent[1] > FIRST_ANSWERS });
+  };
   // One gate for a task, whichever way it arrives (POST /api/run or the browser-computer WebSocket): the daily cap for the shared
   // free model, the model that answers, and the refund of a free task the free AI never answered (or that needs a computer).
   const admitTask = async (login, chosen, req) => {
-    if (chosen.free && (await overQuota(env, 'chat', { anon, id: await who(login) }))) return { refuse: taskLimitBody(anon) };
-    const m = answeredModel(modelFrom(env, fetchImpl, chosen, freeModelOpts(env, await who(login), anon, req)));
-    const refund = async (force = false, result = null) => chosen.free && (force || !m.answered() || madeNothing(result)) && refundQuota(env, 'chat', { anon, id: await who(login) });
+    // A guest is counted by their own cookie, so nobody else's answers count for them; the network only has a ceiling.
+    const network = anon ? { anon, id: await who(login) } : null;
+    if (chosen.free) {
+      if (await overQuota(env, 'chat', { anon, id: login })) return { refuse: taskLimitBody(anon) };
+      if (network && (await overQuota(env, 'network', network))) {
+        await Promise.all([refundQuota(env, 'chat', { anon, id: login }), refundQuota(env, 'network', network)]);
+        return { refuse: taskLimitBody(anon, new Date(), { network: true }) };
+      }
+    }
+    const m = answeredModel(modelFrom(env, fetchImpl, chosen, chosen.free ? await freeOpts(login, req) : {}));
+    const refund = async (force = false, result = null) => {
+      if (!chosen.free || !(force || !m.answered() || madeNothing(result))) return false;
+      await Promise.all([refundQuota(env, 'chat', { anon, id: login }), network && refundQuota(env, 'network', network)]);
+      return true;
+    };
     return { m, refund };
   };
   // One address per page: repeated slashes (#637) and a language page without its slash (#624) move to the canonical one.
@@ -967,7 +985,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
 
   // The inside of the settings dialog for this visitor. Anyone can open it: a guest sees the account and help sections, a signed-in
   // visitor also their AI for reviews. Only the AI's name and model come back, never its key.
-  // What this visitor has used today, read only: the free tasks and voice chats (counted per login, or per network address for a guest)
+  // What this visitor has used today, read only: the free tasks and voice chats (counted per login, or per cookie for a guest; the computer and voice per network address)
     // and the pictures (counted per login in D1). The same counters the gates use, so the numbers match what will be refused.
     const usageToday = async (named) => {
       const login = session?.login || 'anon-none';
@@ -976,7 +994,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       // unavailable: a row that vanished or read as unused would both mislead.
       const safe = (key, limit, p) => p.then((v) => ({ key, ...v })).catch((e) => { console.error(`usage: cannot read ${key}:`, e?.message || e); return { key, limit, unavailable: true }; });
       const rows = await Promise.all([
-        safe('tasks', limitOf('chat', !named), usageOf(env, 'chat', { anon: !named, id })),
+        safe('tasks', limitOf('chat', !named), usageOf(env, 'chat', { anon: !named, id: login })),
         safe('computer', limitOf('computer', !named), usageOf(env, 'computer', { anon: !named, id })),
         safe('pictures', PHOTOS_PER_LOGIN, (session ? photosUsed(env, session.login, undefined, true) : Promise.resolve(0)).then((used) => ({ used, limit: PHOTOS_PER_LOGIN }))),
         safe('talk', limitOf('talk', !named), usageOf(env, 'talk', { anon: !named, id })),
@@ -1275,7 +1293,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
         const split = sentenceSplitter({ hold: asksBuild(last, { genui }) });
         let deltas = 0, saidCount = 0;
         const job = (async () => {
-          const r = await modelFrom(env, fetchImpl, chosen, freeModelOpts(env, await who(login), anon))(messages, { onDelta: (d) => { deltas++; for (const s of split.push(d)) { if (saidCount >= MAX_TALK_SENTENCES) break; const t = spokenReply(s); if (t) { saidCount++; void emit({ say: t }); } } } });
+          const r = await modelFrom(env, fetchImpl, chosen, await freeOpts(login))(messages, { onDelta: (d) => { deltas++; for (const s of split.push(d)) { if (saidCount >= MAX_TALK_SENTENCES) break; const t = spokenReply(s); if (t) { saidCount++; void emit({ say: t }); } } } });
           timed('llm', t1);
           if (r.error) { void emit({ error: r.error, kind: r.kind }); return; }
           const { text, build } = talkReply(r.text, heard || String(messages[messages.length - 1]?.content || ''), messages, { genui });
@@ -1291,7 +1309,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
         else void job;
         return new Response(readable, { headers: { 'content-type': 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no' } });
       }
-      const r = await modelFrom(env, fetchImpl, chosen, freeModelOpts(env, await who(login), anon))(messages);
+      const r = await modelFrom(env, fetchImpl, chosen, await freeOpts(login))(messages);
       timed('llm', t1);
       // Server-Timing says which step of a slow turn was slow (Whisper or the model).
       const withTiming = (res) => { res.headers.set('server-timing', timing.join(', ')); return res; };
@@ -1307,7 +1325,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const chosen = resolveModel(body.ai);
       if (chosen.error) return json(400, { error: chosen.error, kind: chosen.kind });
       if (chosen.free && (await overQuota(env, 'memo', { anon, id: await who(login) }))) return json(429, { error: 'memo limit for today' });
-      const r = await modelFrom(env, fetchImpl, chosen, freeModelOpts(env, await who(login), anon))(memoMessages(body.memo, msgs));
+      const r = await modelFrom(env, fetchImpl, chosen, await freeOpts(login))(memoMessages(body.memo, msgs));
       if (r.error) return json(502, { error: r.error });
       const memo = cleanMemo(r.text);
       return memo ? json(200, { memo }) : json(502, { error: 'empty summary' });
@@ -1332,7 +1350,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const chosen = resolveModel(body.ai);
       if (chosen.error) return json(400, { error: chosen.error, kind: chosen.kind });
       if (chosen.free && (await overQuota(env, 'memo', { anon, id: await who(login) }))) return json(429, { error: 'memo limit for today' });
-      const r = await modelFrom(env, fetchImpl, chosen, freeModelOpts(env, await who(login), anon))(fixMessages({ program, errors, lang: String(body.lang || '').slice(0, 8) }));
+      const r = await modelFrom(env, fetchImpl, chosen, await freeOpts(login))(fixMessages({ program, errors, lang: String(body.lang || '').slice(0, 8) }));
       if (r.error) return json(502, { error: r.error, kind: r.kind });
       const patch = cleanPatch(r.text);
       return patch ? json(200, { patch }) : json(502, { error: 'the model sent an empty answer' });
@@ -1373,7 +1391,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       let admitted;
       if (longOf && chosen.free && cache && (await cache.match(ridUrl(longOf)))) {
         await cache.delete(ridUrl(longOf));
-        admitted = { m: answeredModel(modelFrom(env, fetchImpl, chosen, freeModelOpts(env, whoId, anon, req))), refund: async () => false };
+        admitted = { m: answeredModel(modelFrom(env, fetchImpl, chosen, await freeOpts(login, req))), refund: async () => false };
       } else {
         admitted = await admitTask(login, chosen, req);
         if (!admitted.refuse && rid && chosen.free && cache) {

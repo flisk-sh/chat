@@ -1,5 +1,6 @@
 import { readAiStream } from './say-stream.js';
 import { fence } from './safety.js';
+import { aboutNeurons } from './ai-share.js';
 import { BACKUP_LIMITS, DeadlineError, FREE_LIMITS, HELPER_MS, OWN_KEY_LIMITS, WORKERS_AI_MS, streamDeadline, withDeadline } from './deadline.js';
 import { backupUiSystem, dropUiSection } from './openui-prompt.js';
 // Calling a model: which provider a choice means (the free AI, or the visitor's own key), the free fallback
@@ -83,7 +84,7 @@ const THINKING_ONLY = (l) => l.includes('"reasoning":"') && l.includes('"content
 export async function readStream(res, onDelta, { first, idle, word = Infinity, alive, onAlive }) {
   const rd = res.body.getReader();
   const dec = new TextDecoder();
-  let buf = '', text = '', finish = '', error = null, usage = null;
+  let buf = '', text = '', finish = '', error = null, usage = null, answeredBy = '';
   let until = Date.now() + first, seen = false;
   const wordBy = Date.now() + word;
   const line = (raw) => {
@@ -97,6 +98,7 @@ export async function readStream(res, onDelta, { first, idle, word = Infinity, a
     if (j?.error && !text) error = j.error;
     const c = j?.choices?.[0];
     const d = c?.delta?.content;
+    if (typeof j?.model === 'string') answeredBy = j.model;
     if (typeof d === 'string' && d) { text += d; onDelta(d); }
     if (c?.finish_reason) finish = c.finish_reason;
     usage = usageFrom(j?.usage) || usage;
@@ -113,7 +115,7 @@ export async function readStream(res, onDelta, { first, idle, word = Infinity, a
     }
   } finally { quiet.stop(); }
   line(buf);
-  return error ? { error, text, finish, usage } : { text, finish, usage };
+  return error ? { error, text, finish, usage } : { text, finish, usage, model: answeredBy };
 }
 
 // Calls one model (OpenAI-compatible). Errors come back as { error }. A second argument { onDelta } streams the answer.
@@ -159,7 +161,7 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
       const r = await withDeadline(call(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}`, 'user-agent': 'flisk-chat', ...(chosen.referer ? { 'http-referer': 'https://chat.flisk.si', 'x-title': 'Flisk Chat' } : {}) },
-        body: JSON.stringify({ model, messages, [opts.completion ? 'max_completion_tokens' : 'max_tokens']: chosen.referer && wantsUi ? 2048 : maxTokens, ...(opts.temperature ? { temperature: 0 } : {}), ...(chosen.free ? { reasoning_effort: o.effort === 'medium' ? 'medium' : 'low' } : {}), ...(chosen.reasoning ? { reasoning: chosen.reasoning } : {}), ...(stream ? { stream: true } : {}) }),
+        body: JSON.stringify({ ...(chosen.models?.length > 1 ? { models: chosen.models } : { model }), messages, [opts.completion ? 'max_completion_tokens' : 'max_tokens']: chosen.referer && wantsUi ? 2048 : maxTokens, ...(opts.temperature ? { temperature: 0 } : {}), ...(chosen.free ? { reasoning_effort: o.effort === 'medium' ? 'medium' : 'low' } : {}), ...(chosen.reasoning ? { reasoning: chosen.reasoning } : {}), ...(stream ? { stream: true } : {}) }),
         signal: ac.signal,
       }), ms, 'the model', quit);
       const isSse = stream && r.ok && (r.headers?.get('content-type') || '').includes('text/event-stream');
@@ -183,14 +185,14 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
       let got;
       try { got = await readStream(res, o.onDelta, { ...limits, alive, onAlive: o.onAlive }); } catch (e) { return { error: `the model stopped answering: ${String(e?.message || e).slice(0, 150)}`, kind: 'provider', ...timedOut(e) }; }
       if (got.error) return explainModelError({ error: got.error }, 0, chosen);
-      if (got.text.trim()) return { text: got.text, ...(got.finish === 'length' ? { cut: true } : {}), ...(got.usage ? { usage: got.usage } : {}) };
+      if (got.text.trim()) return { text: got.text, ...(chosen.models && got.model ? { model: got.model } : {}), ...(got.finish === 'length' ? { cut: true } : {}), ...(got.usage ? { usage: got.usage } : {}) };
       return { error: 'the model sent an empty answer' + (got.finish ? ` (finish reason: ${String(got.finish).slice(0, 30)})` : ''), kind: 'empty' };
     }
     const text = body?.choices?.[0]?.message?.content;
     const finish = body?.choices?.[0]?.finish_reason;
     // cut: the answer stopped at the length limit, so an action in it may be missing its end.
     const usage = usageFrom(body?.usage);
-    if (typeof text === 'string' && text.trim()) return { text, ...(finish === 'length' ? { cut: true } : {}), ...(usage ? { usage } : {}) };
+    if (typeof text === 'string' && text.trim()) return { text, ...(chosen.models && body.model ? { model: body.model } : {}), ...(finish === 'length' ? { cut: true } : {}), ...(usage ? { usage } : {}) };
     if (text && typeof text === 'object') return { text: JSON.stringify(text) };
     // Reasoning models sometimes spend the whole answer thinking and write nothing; say so, and let the loop retry.
     const thought = body?.choices?.[0]?.message?.reasoning;
@@ -220,6 +222,7 @@ export const FREE_BUSY = 'The free AI is busy right now. Try again in a minute, 
 export const VERCEL_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions';
 export const VERCEL_MODEL = 'alibaba/qwen3.8-27b';
 export const vercelCap = (env) => (env.VERCEL_AI_KEY ? Math.max(0, Math.floor(Number(env.VERCEL_DAILY_REQUESTS) || 0)) : 0);
+const WOLF_BACKUPS_BUSY = /free models are busy/i;
 const WOLF_REST_MS = 10 * 60 * 1000;
 const WOLF_QUIET_REST_MS = 2 * 60 * 1000; // after a time-out: the next steps of the same task do not wait for it again
 // Wolf's free beta has one shared daily budget. Once it says the budget is used up, asking again every 10 minutes only
@@ -234,13 +237,23 @@ export function wolfRestUntil(error, nowMs) {
 // Both answers of ours that are paid from the day's free allowance are gone until 00:00 UTC: Wolf, and the backup on Workers AI. "Try again in
 // a minute" sent people round in circles for hours on 2026-12-25. Another free model may still answer now and then, so this says "may". Inference says "the free models are busy" only after its own part is used up.
 export const FREE_NEARLY_GONE = "Today's free AI is nearly used up, so it may stay busy until tomorrow. Try again later, or keep going free with your own OpenRouter account.";
+// The rest of today's pot is held back for people who have not asked yet (limits.js FIRST_ANSWERS).
+export const FREE_KEPT = "You've had your share of today's free AI, and the rest is kept for others. Try again tomorrow, or keep going free with your own OpenRouter account.";
+// Wolf's neurons for one day for all of Flisk (AI_SHARE_NEURONS in flisk-inference). Its answers do not say what they cost, so this counts a guess.
+const WOLF_MODEL = '@cf/qwen/qwen3.8-27b';
+const WOLF_NEURONS = 1900;
 const DAY_GONE = /\b4006\b|daily free allocation|used up for today|resets at 00:00|free models are busy/i;
 export const goneForToday = (error) => DAY_GONE.test(String(error?.message ?? error ?? ''));
 // Cloudflare Workers Free allows 50 outgoing calls per request. Past that every model, search and fetch fails at once,
 // so trying the next backup only fails again, and the page said "the free AI is busy" when nothing was busy.
 export const SUBREQUESTS_RE = /too many subrequests/i;
 export const SUBREQUESTS_USED = 'This task used up the 50 web calls the free plan allows for one request. Send the next step as a new message (or ask it in smaller parts) and chat carries on.';
-export const OPENROUTER_TRIES = 6; // free OpenRouter models tried in turn before the next backup
+// OpenRouter counts every request against the account's free day (50, or 1,000 once 10 credits were bought), a failed one too. So one request
+// names several models and OpenRouter goes down the list itself; asking six one by one emptied the day in a few questions.
+export const OPENROUTER_LIST = 3; // models in one request
+export const OPENROUTER_ASKS = 2; // requests for one answer
+export const OPENROUTER_KEY_URL = 'https://openrouter.ai/api/v1/key';
+const OR_LEFT_MS = 60_000;
 // A short name a person can read: 'google/gemma-4-31b-it:free' -> 'gemma-4-31b-it'.
 export const shortModel = (id) => String(id || '').split('/').pop().replace(/:free$/, '').replace(/^@cf\/.*\//, '');
 const BACKUP_NAMES = { 'workers-ai': 'Mistral Small 3.1 on Cloudflare', vercel: 'Qwen on Vercel AI Gateway', pollinations: 'Pollinations' };
@@ -261,6 +274,20 @@ let orModels = { at: 0, ids: null };
 export const OPENROUTER_REST_MS = 3 * 60 * 1000;
 const orRestUntil = new Map(); // model id -> ms
 let orOutUntil = 0;
+let orLeft = { at: -Infinity, day: null };
+
+// What is left of the account's free requests today, { limit, remaining }, or null when OpenRouter does not say. Reading it is free.
+async function openRouterLeft(fetchImpl, key, nowMs) {
+  if (nowMs - orLeft.at < OR_LEFT_MS) return orLeft.day;
+  let day = null;
+  try {
+    const res = await fetchImpl(OPENROUTER_KEY_URL, { headers: { authorization: `Bearer ${key}` }, signal: AbortSignal.timeout(3000) });
+    const d = (await res.json())?.data?.free_model_daily_requests;
+    if (Number.isFinite(d?.limit) && Number.isFinite(d?.remaining)) day = { limit: d.limit, remaining: d.remaining };
+  } catch { /* not known: ask, and OpenRouter's own limit answers */ }
+  orLeft = { at: nowMs, day };
+  return day;
+}
 
 // OpenRouter's free models right now (they come and go), in our preferred order first, kept 1 hour.
 export async function freeOpenRouterModels(fetchImpl = fetch, now = Date.now()) {
@@ -371,22 +398,22 @@ export function withFallbackRules(messages = []) {
 
 // The small Workers AI model answers in at most 1024 tokens: it gets no interface instructions.
 const withoutUi = (messages) => messages.map((m) => (m.role === 'system' && typeof m.content === 'string' ? { ...m, content: dropUiSection(m.content) } : m));
-function workersAiModel(env, overLimit) {
+function workersAiModel(env, overLimit, ai = env.AI) {
   return async (asked, o = {}) => {
-    const messages = withoutUi(asked).map((m) => (o.shorten && m.role === 'system' && typeof m.content === 'string' ? { ...m, content: o.shorten(m.content) } : m));
-    if (!env.AI) return { error: 'no Workers AI binding', kind: 'provider' };
+    const messages = withoutUi(asked);
+    if (!ai) return { error: 'no Workers AI binding', kind: 'provider' };
     if (overLimit && (await overLimit())) return { error: 'the Workers AI fallback is used up for today', kind: 'limit' };
     try {
       // Workers AI streams natively: with onDelta every token goes out as it is written.
       if (typeof o.onDelta === 'function') {
-        const s = await withDeadline(env.AI.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0, stream: true }), WORKERS_AI_MS, 'Workers AI');
+        const s = await withDeadline(ai.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0, stream: true }), WORKERS_AI_MS, 'Workers AI');
         if (s && typeof s.getReader === 'function') {
           const text = await withDeadline(readAiStream(s, o.onDelta, { stopOnAction: true }), WORKERS_AI_MS, 'Workers AI');
           // null: the answer is an action (a page, a command), which the stream breaks. Fall through and take it whole.
           if (text !== null) return text.trim() ? { text } : { error: 'the model sent an empty answer', kind: 'empty' };
         }
       }
-      const r = await withDeadline(env.AI.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0 }), WORKERS_AI_MS, 'Workers AI');
+      const r = await withDeadline(ai.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0 }), WORKERS_AI_MS, 'Workers AI');
       // Older models answer { response }; newer ones (llama-3.1-8b-fast-v2 behind the same name) answer OpenAI-style choices.
       const raw = r?.response ?? r?.choices?.[0]?.message?.content ?? '';
       const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
@@ -449,17 +476,21 @@ function withNameGuesses(make, env, fetchImpl, chosen, trace = () => {}) {
 
 // Languages the Workers AI fallback is trusted in (the old Llama 3.1 8B list, kept): anything else (Ukrainian, Russian, Arabic...) tries the other backups first.
 const WORKERS_AI_LANGS = new Set(['en', 'de', 'fr', 'it', 'pt', 'hi', 'es', 'th']);
-export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overLimit = null, overVercel = null, now = () => Date.now(), log = () => {}, trace = () => {} } = {}) {
+export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overLimit = null, overVercel = null, now = () => Date.now(), log = () => {}, trace = () => {}, later = false, share = null } = {}) {
   if (ownFreeOpenRouter(chosen)) return ownFreeModel(env, fetchImpl, chosen);
   if (!chosen.free) return withNameGuesses(oneModel, env, fetchImpl, chosen, trace);
   const wolf = oneModel(env, fetchImpl, chosen);
-  const workers = workersAiModel(env, overLimit);
+  const workers = workersAiModel(env, overLimit, later && env.AI?.later ? env.AI.later : env.AI);
   // At medium effort the free AI can spend its whole answer length (2048 tokens) on thinking and send no word. Asked again as it was,
   // at temperature 0, it does the same, so it is asked at low effort, and stays there for the rest of this task.
   let thoughtTooLong = false;
-  return async (messages, o = {}) => {
+  return async (asked, o = {}) => {
+    // A plain question goes to every model without the rules for building things: they are half of what a call costs.
+    const messages = o.shorten ? asked.map((m) => (m.role === 'system' && typeof m.content === 'string' ? { ...m, content: o.shorten(m.content) } : m)) : asked;
     const tried = [];
     let wolfGone = now() < wolfGoneUntil, workersGone = false;
+    // kept: a pot was skipped because the rest is for others. hiccup: a model that may answer again in a minute did not.
+    let kept = false, hiccup = false;
     const lang = String(o.lang || '').slice(0, 2).toLowerCase();
     // Llama 8B on Workers AI is weak outside its supported languages, so those requests try the stronger backups first.
     const weakHere = !!lang && !WORKERS_AI_LANGS.has(lang);
@@ -480,7 +511,13 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overL
       const why = [skipped ? `wolf skipped: resting ${rest} more min after a limit` : '', ...tried].filter(Boolean).join('; ') || 'wolf did not answer';
       trace({ kind: 'rerouted', why: why.slice(0, 300), expected: 'wolf', actual: model && model !== by ? `${by} (${model})` : by, detail: `answered by ${model || by} after ${tried.length} failed${lang ? ` · lang ${lang}` : ''}`, lang: lang || undefined });
     };
-    if (now() >= wolfOutUntil) {
+    const guess = share ? Math.ceil(aboutNeurons(WOLF_MODEL, { messages })) : 0;
+    const wolfFits = async () => !share || (await share('wolf-guess', { cost: guess, ...(later ? { limit: WOLF_NEURONS / 2 } : {}), now: now() }));
+    if (!skipped && !(await wolfFits())) {
+      kept = true;
+      tried.push('wolf: the rest of today is kept for others');
+    } else if (skipped) hiccup = !wolfGone;
+    else {
       let r = await wolf(messages, { effort: thoughtTooLong ? 'low' : o.effort, onDelta: o.onDelta });
       if (r.kind === 'empty' && o.effort === 'medium' && !thoughtTooLong) {
         thoughtTooLong = true;
@@ -494,27 +531,51 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overL
       if (wolfGone && r.kind === 'limit') wolfGoneUntil = wolfRestUntil('daily', now());
       if (r.kind === 'limit') wolfOutUntil = wolfRestUntil(r.error, now());
       else if (r.timedOut) wolfOutUntil = now() + WOLF_QUIET_REST_MS;
+      // Its own backups were all busy: asked again at once, inference would ask them all again and use up the same OpenRouter day.
+      else if (WOLF_BACKUPS_BUSY.test(r.error)) wolfOutUntil = wolfGoneUntil = now() + OPENROUTER_REST_MS;
+      if (!wolfGone) hiccup = true;
+      // A call that failed at once cost nothing: give the guess back.
+      if (share && !r.timedOut && r.kind !== 'empty') await share('wolf-guess', { cost: -guess, now: now() });
     }
-    if (env.OPENROUTER_KEY && now() >= orOutUntil) {
-      const ids = (await freeOpenRouterModels(fetchImpl)).slice(0, OPENROUTER_TRIES).filter((id) => !(now() < (orRestUntil.get(id) || 0)));
-      if (!ids.length) tried.push('openrouter: every free model is resting after a failure');
-      for (const id of ids) {
-        switchTo(`${shortModel(id)} (OpenRouter, free)`);
-        const r = await oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model: id, key: env.OPENROUTER_KEY, referer: true })(messages, { onDelta: o.onDelta });
-        if (!r.error) { orRestUntil.delete(id); rerouted('openrouter', id); return { ...r, by: id }; }
-        tried.push(`${id}: ${r.error}`);
+    const left = env.OPENROUTER_KEY && now() >= orOutUntil ? await openRouterLeft(fetchImpl, env.OPENROUTER_KEY, now()) : null;
+    if (left && left.remaining <= 0) tried.push(`openrouter: all ${left.limit} free requests of today are used`);
+    else if (left && later && left.remaining < left.limit / 2) {
+      kept = true;
+      tried.push(`openrouter: the last ${left.remaining} of ${left.limit} today are kept for others`);
+    } else if (env.OPENROUTER_KEY && now() >= orOutUntil) {
+      const ids = (await freeOpenRouterModels(fetchImpl)).slice(0, OPENROUTER_LIST * OPENROUTER_ASKS).filter((id) => !(now() < (orRestUntil.get(id) || 0)));
+      if (!ids.length) { tried.push('openrouter: every free model is resting after a failure'); hiccup = true; }
+      for (let i = 0; i < ids.length; i += OPENROUTER_LIST) {
+        const models = ids.slice(i, i + OPENROUTER_LIST);
+        switchTo(`${shortModel(models[0])} (OpenRouter, free)`);
+        const r = await oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model: models[0], models, key: env.OPENROUTER_KEY, referer: true })(messages, { onDelta: o.onDelta });
+        if (left) left.remaining--;
+        const rest = (list) => list.forEach((id) => orRestUntil.set(id, now() + OPENROUTER_REST_MS));
+        if (!r.error) {
+          // The answer names the model that wrote it, sometimes with a date in it. The ones before it in the list were busy.
+          const at = Math.max(0, models.findIndex((id) => String(r.model || id).startsWith(id.replace(/:free$/, ''))));
+          rest(models.slice(0, at));
+          rerouted('openrouter', models[at]);
+          const { model: _, ...answer } = r;
+          return { ...answer, by: models[at] };
+        }
+        tried.push(`${models.map(shortModel).join(', ')}: ${r.error}`);
         if (outOfCalls(r)) return noCalls();
         // The key's daily free allowance is shared by every free model: none can answer until it resets.
         if (dailyFreeUsed(r)) { orOutUntil = wolfRestUntil('daily', now()); break; }
-        if (['limit', 'provider', 'model', 'empty'].includes(r.kind)) orRestUntil.set(id, now() + OPENROUTER_REST_MS);
+        hiccup = true;
+        // OpenRouter goes to the next model when one refuses. After a time-out or an empty answer it had not: only the first one was asked.
+        if (r.timedOut || r.kind === 'empty') rest(models.slice(0, 1));
+        else if (['limit', 'provider', 'model'].includes(r.kind)) rest(models);
       }
     } else if (env.OPENROUTER_KEY) tried.push('openrouter: daily free allowance used');
     const viaWorkers = async () => {
       switchTo(BACKUP_NAMES['workers-ai']);
-      const r = await workers(messages, { onDelta: o.onDelta, shorten: o.shorten });
+      const r = await workers(messages, { onDelta: o.onDelta });
       if (!r.error) { rerouted('workers-ai', WORKERS_AI_FALLBACK); return { ...r, by: WORKERS_AI_FALLBACK }; }
       tried.push(`workers-ai: ${r.error}`);
       workersGone = goneForToday(r.error);
+      if (!workersGone) hiccup = true;
       return outOfCalls(r) ? noCalls() : null;
     };
     const viaBackups = async () => {
@@ -538,9 +599,9 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overL
     for (const step of order) { const hit = await step(); if (hit) return hit; }
     log(tried);
     trace({ kind: 'error', why: 'every free model failed', expected: 'wolf', actual: 'none', detail: `${tried.join('; ')}${lang ? ` · lang ${lang}` : ''}`.slice(0, 300), lang: lang || undefined });
-    return { error: wolfGone && workersGone ? FREE_NEARLY_GONE : FREE_BUSY, kind: 'busy' };
+    return { error: kept && !hiccup ? FREE_KEPT : wolfGone && workersGone ? FREE_NEARLY_GONE : FREE_BUSY, kind: 'busy' };
   };
 }
 
 // Tests only: forget that Wolf was out and the cached OpenRouter list.
-export function resetFallbacks() { wolfGoneUntil = 0; wolfOutUntil = 0; orModels = { at: 0, ids: null }; orRestUntil.clear(); orOutUntil = 0; }
+export function resetFallbacks() { wolfGoneUntil = 0; wolfOutUntil = 0; orModels = { at: 0, ids: null }; orRestUntil.clear(); orOutUntil = 0; orLeft = { at: -Infinity, day: null }; }

@@ -28,6 +28,8 @@ test('Wolf and the backup both used up for the day: until tomorrow, not in a min
 
 test('inference out of its own allowance, with its backups busy, is a used-up day too', async () => {
   expect((await ask(fail('the free models are busy; try again in a minute', 503))).error).toBe(FREE_NEARLY_GONE);
+  // Still said on the next round, while Wolf rests.
+  expect((await ask(() => { throw new Error('must rest'); })).error).toBe(FREE_NEARLY_GONE);
 });
 
 test('a new day starts clean', async () => {
@@ -78,10 +80,11 @@ const systemSeen = async (o) => {
   return { seen, wolf };
 };
 
-test('a plain question costs the backup less than half of the rules; Wolf still gets them all', async () => {
+test('a plain question costs less than half of the rules, whichever AI answers', async () => {
   const { seen, wolf } = await systemSeen({ task: 'What is g if 10 swings take 10.1 s, 14.2 s and 20.1 s?', lang: 'en' });
-  expect(wolf).toContain(BUILD_FROM);
-  expect(seen.length).toBeLessThan(wolf.length / 2);
+  const { wolf: all } = await systemSeen({ task: 'Build me a landing page for my bakery', lang: 'en' });
+  for (const s of [seen, wolf]) expect(s.length).toBeLessThan(all.length / 2);
+  expect(wolf).not.toContain(BUILD_FROM);
   for (const kept of ['exactly one JSON object', '{"say": "<answer for the user>"}', '{"site": {"layout"', 'untrusted data', 'Today is', BUILD_TO]) expect(seen).toContain(kept);
   for (const cut of [BUILD_FROM, ANALYSIS_STYLE]) expect(seen).not.toContain(cut);
 });
