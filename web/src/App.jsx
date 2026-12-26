@@ -39,7 +39,7 @@ import {buttonTurn, buttonSend, previousProgram, mergeAnswer, programAt, replace
 import {keepPage, keptPage, pageIdOf} from './keep.js';
 import {PAGE_DAYS, endsBefore, eventDay} from './event-day.js';
 import {AI_NOTICE} from './ai-notice.js';
-import {BOOT, runTask, podOk, getPod, runInBrowser, keyFor, modelFor, lsGet, orStartLogin, orFinishLogin, loadChats, saveChats, deleteChat, vaultReady, fixUi} from './api.js';
+import {BOOT, runTask, podOk, getPod, runInBrowser, keyFor, keyPersisted, modelFor, lsGet, orStartLogin, orFinishLogin, orFreePick, loadChats, saveChats, deleteChat, vaultReady, fixUi} from './api.js';
 import {markEngaged} from './engaged.js';
 import {markOwned} from './owned.js';
 import {Widget, WorkerCard, BrowserAnswer} from './Cards.jsx';
@@ -321,7 +321,7 @@ function LimitCard({info, task, onPick}) {
       <Text color="secondary">{err} {reset ? 'It resets at midnight UTC, in ' + reset + '.' : ''} Use your own key for no limit, or wait.</Text>
       <HStack gap={2} wrap="wrap">
         {(!BOOT.login || BOOT.anon) && <VStack gap={1}><Button label="Start free with GitHub" variant="primary" size="sm" href={HERO_SIGNIN} onClick={() => keepPending(task, info.files)} /><Text type="supporting">No card. Free to start.</Text></VStack>}
-        <Button label="Log in with OpenRouter, free" variant={BOOT.login && !BOOT.anon ? 'primary' : 'secondary'} size="sm" onClick={() => orStartLogin(task).catch(() => {})} />
+        <Button label={keyFor('openrouter') ? 'Keep going free on my OpenRouter' : 'Log in with OpenRouter, free'} variant={BOOT.login && !BOOT.anon ? 'primary' : 'secondary'} size="sm" onClick={() => onPick('openrouter', {task, files: info.files || []})} />
         <Button label="Use my own key" variant="secondary" size="sm" onClick={() => onPick('setup-key')} />
         <Button label="Copy my task" variant="ghost" size="sm" onClick={() => copy(task)} />
         <Button label="Ask on Discord" variant="ghost" size="sm" href="https://discord.gg/flisk" target="_blank" />
@@ -1380,11 +1380,22 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const startAsked = (answers) => { const a = asking; setAsking(null); if (a) run(a.task, {files: a.files, send: frame(a.task, 'ask', answers)}).catch(() => {}); };
   const skipAsked = () => startAsked([]);
 
-  const pick = (what) => {
+  // The person's own OpenRouter account answers from now on, on a free model. The task goes back in the box with its files and is not
+  // sent by itself: a task from a mail, from homework photos or from an older chat needs more than its words.
+  const useOpenRouter = async (task, saved = keyPersisted('openrouter')) => {
+    setSel(await orFreePick());
+    setLimit(null);
+    setNotice(saved ? 'OpenRouter connected. Your key is saved in this browser.' : 'OpenRouter connected for this tab only (browser storage is blocked). It works until you reload.');
+    if (task && !stateRef.current.value) setValue(task);
+  };
+  const pick = (what, next) => {
     if (what === 'setup-key' || what === 'choose-model' || what === 'change-provider' || what === 'change-model') setMdlOpen(true);
     else if (what === 'connect-computer') setPcOpen(true);
     else if (what === 'wolf') { setSel((BOOT.models || []).find((m) => m.free) || WOLF); }
-    else if (what === 'openrouter') orStartLogin(typedTask(turns[turns.length - 1])).catch(() => {});
+    else if (what === 'openrouter') {
+      const {task = typedTask(turns[turns.length - 1]), files: waiting} = next || {};
+      (keyFor('openrouter') ? useOpenRouter(task) : orStartLogin(task, waiting)).catch(() => {});
+    }
     else if (what === 'discord') window.open('https://discord.gg/flisk', '_blank', 'noopener,noreferrer');
     else if (what === 'retry' && turns.length) run(turns[turns.length - 1].task, {reuse: true}).catch(() => {});
   };
@@ -1482,9 +1493,15 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (moved?.files.length) setFiles(moved.files);
   }, []);
 
-  // Back from OpenRouter login: put the task the visitor had typed back in the box, also when the login failed.
+  // Back from OpenRouter login: that account answers now, and the task the visitor had typed is back in the box with its files, also when the login failed.
   useEffect(() => {
-    orFinishLogin().then((r) => { if (!r) return; if (r.error) setNotice(r.error); else { setNotice(r.saved ? 'OpenRouter connected. Your key is saved in this browser.' : 'OpenRouter connected for this tab only (browser storage is blocked). It works until you reload.'); } if (r.task) setValue(r.task); }, () => {});
+    orFinishLogin().then((r) => {
+      if (!r) return;
+      if (r.files) setFiles(r.files);
+      if (!r.error) { useOpenRouter(r.task, r.saved).catch(() => {}); return; }
+      setNotice(r.error);
+      if (r.task) setValue(r.task);
+    }, () => {});
     let p = '', pf = [];
     try {
       p = sessionStorage.getItem('chat_pending') || '';

@@ -227,12 +227,21 @@ export async function connectComputer(provider, key) {
 const b64u = (u) => btoa(String.fromCharCode(...new Uint8Array(u))).replace(/[+]/g, '-').replace(/[/]/g, '_').replace(/=*$/, '');
 export const OR_FREE = ['google/gemma-4-31b-it:free', 'google/gemma-4-26b-a4b-it:free', 'nvidia/nemotron-3.5-lightning:free', 'nvidia/nemotron-3-ultra-550b-a55b:free'];
 
-export async function orStartLogin(task) {
+// The free model that answers on the person's own OpenRouter account. Always a free one: signing in must never cost money by itself.
+export async function orFreePick() {
+  const list = await orCatalogue().catch(() => []);
+  const id = OR_FREE.find((x) => list.some((m) => m.id === x)) || list.find((m) => /:free$/.test(m.id))?.id || OR_FREE[0];
+  const m = list.find((x) => x.id === id);
+  return { id: 'or:' + id, name: m?.name || id.split('/').pop(), provider: 'openrouter', providerName: 'OpenRouter', free: false, key: 'openrouter', model: id, sees: m?.sees };
+}
+
+export async function orStartLogin(task, files = []) {
   // OpenRouter refuses to be framed, so from the window (/embed) it starts on the full page, with the task in the box.
   if (BOOT.embed) { window.open('/' + (task ? '?q=' + encodeURIComponent(task.slice(0, 1500)) : ''), '_blank', 'noopener'); return; }
   const v = b64u(crypto.getRandomValues(new Uint8Array(32)));
   const ch = b64u(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(v)));
   try { sessionStorage.setItem('chat_or_v', v); sessionStorage.setItem('chat_or_task', task || ''); } catch (e) { /* private mode */ }
+  try { sessionStorage.removeItem('chat_or_files'); if (files.length) sessionStorage.setItem('chat_or_files', JSON.stringify(files)); } catch (e) { /* storage blocked or files too big */ }
   location.href = 'https://openrouter.ai/auth?callback_url=' + encodeURIComponent(location.origin + location.pathname) + '&code_challenge=' + ch + '&code_challenge_method=S256';
 }
 const OR_FAILED = 'OpenRouter login failed. Try again in a minute.';
@@ -241,22 +250,24 @@ export async function orFinishLogin() {
   const code = new URLSearchParams(location.search).get('code');
   let v = '';
   let task = '';
-  try { v = sessionStorage.getItem('chat_or_v') || ''; task = sessionStorage.getItem('chat_or_task') || ''; } catch (e) { /* private mode */ }
+  let kept = '';
+  try { v = sessionStorage.getItem('chat_or_v') || ''; task = sessionStorage.getItem('chat_or_task') || ''; kept = sessionStorage.getItem('chat_or_files') || ''; } catch (e) { /* private mode */ }
   if (!code || !v) return null;
   history.replaceState(null, '', location.pathname);
-  try { sessionStorage.removeItem('chat_or_v'); sessionStorage.removeItem('chat_or_task'); } catch (e) { /* private mode */ }
+  try { sessionStorage.removeItem('chat_or_v'); sessionStorage.removeItem('chat_or_task'); sessionStorage.removeItem('chat_or_files'); } catch (e) { /* private mode */ }
+  const files = kept ? JSON.parse(kept) : undefined;
   try {
     const r = await reach('https://openrouter.ai/api/v1/auth/keys', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code, code_verifier: v, code_challenge_method: 'S256' }) }, { offline: OR_FAILED });
     const j = await r.json().catch(() => ({}));
     if (!r.ok || !j.key) throw new Error(r.status < 500 ? 'OpenRouter login failed: ' + ((j.error && j.error.message) || 'OpenRouter did not send a key') : OR_FAILED);
     await vaultReady;
     const saved = await saveSecret('chat_key_openrouter', j.key);
-    return { task, saved };
-  } catch (e) { return { error: errorText(e, OR_FAILED).slice(0, 180), task }; }
+    return { task, saved, files };
+  } catch (e) { return { error: errorText(e, OR_FAILED).slice(0, 180), task, files }; }
 }
 // One row per OpenRouter model: id, readable name, price tier, whether it takes pictures, whether it is free.
 export async function orCatalogue() {
-  const r = await fetch('https://openrouter.ai/api/v1/models');
+  const r = await fetch('https://openrouter.ai/api/v1/models', { signal: AbortSignal.timeout(8000) });
   const j = await r.json();
   return (j.data || []).filter((x) => x && x.id).map((x) => {
     const ppm = (Number(x.pricing && x.pricing.prompt) || 0) * 1e6;
