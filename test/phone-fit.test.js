@@ -67,6 +67,10 @@ test.skipIf(skip)('the left menu has 44px targets', () => withPage('/', { width:
 test.skipIf(skip)('a model description in German wraps at 320px', () => withPage('/de/', { width: 320, height: 568 }, async (page) => {
   await page.locator('.astryx-chat-composer button').first().tap();
   await page.locator('dialog[open]').getByText('KI-Modell', { exact: true }).first().tap();
+  await page.locator('.connect-dialog').waitFor();
+  await page.waitForTimeout(600); // the dialog opens with a scale
+  expect(await page.locator('.connect-dialog').evaluate((el) => [el, ...el.querySelectorAll('*')].filter((e) => e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline').map((e) => e.textContent))).toEqual([]);
+  await page.getByRole('button', { name: 'Anderes Modell wählen' }).tap();
   await page.locator('.model-dialog [role=option]').first().waitFor();
   const cut = await page.locator('.model-dialog [role=option] *').evaluateAll((els) => els.filter((e) => getComputedStyle(e).overflowX === 'hidden' && e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
   expect(cut).toEqual([]);
@@ -75,6 +79,7 @@ test.skipIf(skip)('a model description in German wraps at 320px', () => withPage
 test.skipIf(skip)('on a low phone the list of models is in sight when the AI dialog opens', () => withPage('/', { width: 320, height: 568 }, async (page) => {
   await page.locator('.astryx-chat-composer').waitFor();
   await page.evaluate(() => window.dispatchEvent(new Event('flisk:model')));
+  await page.getByRole('button', { name: 'Choose another model' }).tap();
   const list = page.getByRole('listbox', { name: 'Models' });
   await list.waitFor();
   await page.waitForTimeout(600); // the dialog opens with a scale
