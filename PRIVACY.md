@@ -52,6 +52,16 @@ A signed-in person can ask for a mail address that belongs to one chat.
 - Chat's server writes nothing of a mail, and nothing of a message that carries one, to its database or to its reports of problems.
 - Anyone who knows the address can send to it. Do not use it for an account you want to keep: after it is deleted you can no longer get a mail there.
 
+## The code of your project
+
+When you ask about the code of a project in Platform, Chat reads the list of files and the files it needs from the GitHub repository of that project. It reads and changes only repositories you chose at GitHub, public or private.
+
+- **Who gets it:** the AI that answers you, the same one that answers your other messages. It gets your message, up to 6 earlier messages of the same chat, the names of files and the text of the files it reads.
+- **What Chat keeps:** no copy of your files on its server. The answer stays in your chat, like every answer.
+- **What connectors.flisk.si keeps:** your GitHub sign-in, encrypted, for 30 days at most. The new text of a change, until you save it, refuse it, or about 75 minutes have passed. One line about each change: repository, branch, title, file names and time.
+- **Nothing is saved to GitHub before you press "Save to GitHub".** After that the change is on GitHub under your name, and deleting your data at Flisk does not remove it there.
+- **Signing out of Chat** ends the GitHub connection for Chat. If an outside agent that you connected also reads GitHub, it goes on until you disconnect it on account.flisk.si.
+
 ## Who receives what you type
 
 - The AI that answers. A task goes to our gateway, inference.flisk.si, which sends it to the model it picked: Cloudflare Workers AI, OpenRouter and other model providers it lists. If you use your own key (Claude, OpenAI, OpenRouter), the task goes to that provider with your key, which chat does not write down. An AI login that you start in the page answers inside your browser and never reaches chat's server. Photos of homework go the same way as the task: on the free AI, to a model at OpenRouter that can see pictures.

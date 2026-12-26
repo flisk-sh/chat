@@ -55,7 +55,7 @@ const OUT_CHARS = 1500;
 
 
 // The first complete {...} in `s` from `start`, or '' when it never closes. Braces inside strings do not count.
-function firstObject(s, start) {
+export function firstObject(s, start) {
   let depth = 0;
   let inString = false;
   for (let i = start; i < s.length; i++) {

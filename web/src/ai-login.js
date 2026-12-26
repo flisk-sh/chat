@@ -4,9 +4,10 @@ const sent = (x) => ({role: x.role, content: x.ctx ? x.content + '\n' + x.ctx : 
 // `hadFiles` stops chat from publishing on its own after an attachment (#930). It goes to chat's server only.
 // What was said about a mail (docs/adr/0022) goes only to another message that carries a mail: every other message has tools, and words a
 // stranger could have shaped do not go near them.
-export const serverMsgs = (msgs, {mail = false} = {}) => msgs.filter((x) => !x.own && !x.connector && (mail || !x.mail)).map((x) => ({...sent(x), ...(x.hadFiles ? {hadFiles: true} : {})}));
+// The same for what was said about a repository (docs/adr/0028): it goes only to the next message about that repository.
+export const serverMsgs = (msgs, {mail = false, repo = ''} = {}) => msgs.filter((x) => !x.own && !x.connector && (mail || !x.mail) && (!x.repo || x.repo === repo)).map((x) => ({...sent(x), ...(x.hadFiles ? {hadFiles: true} : {})}));
 // What a login is asked: the chat so far and the new message, with the interface instructions added here in the page.
-export const loginMessages = (msgs, task, instructions = '') => [...msgs.filter((x) => !x.connector && !x.mail).slice(-20).map(sent), {role: 'user', content: task + instructions}];
+export const loginMessages = (msgs, task, instructions = '') => [...msgs.filter((x) => !x.connector && !x.mail && !x.repo).slice(-20).map(sent), {role: 'user', content: task + instructions}];
 
 // What chat cannot do with a login, because it would send the message to chat's server or another AI (docs/adr/0003).
 export const LOGIN_NO = {
