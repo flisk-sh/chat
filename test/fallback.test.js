@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
-import { FREE_BUSY, FREE_NEARLY_GONE, freeOpenRouterModels, modelFrom, OPENROUTER_REST_MS, OPENROUTER_URL, OPENROUTER_KEY_URL, FREE_KEPT, POLLINATIONS_TEXT_URL, modelShown, resetFallbacks, WORKERS_AI_FALLBACK } from '../src/model.js';
+import { FREE_BUSY, FREE_NEARLY_GONE, freeOpenRouterModels, modelFrom, oneModel, OPENROUTER_REST_MS, OPENROUTER_URL, OPENROUTER_KEY_URL, FREE_KEPT, POLLINATIONS_TEXT_URL, modelShown, resetFallbacks, WORKERS_AI_FALLBACK } from '../src/model.js';
 
 const WOLF = 'https://inf.test/v1/chat/completions';
 const msgs = [{ role: 'user', content: 'hi' }];
@@ -415,4 +415,19 @@ test('an empty answer rests only the model that gave it', async () => {
   const send = at(world({ or: { [NEMOTRON]: () => answer('') } }), { t: 1000 });
   expect((await send()).or).toEqual([NEMOTRON, GEMMA]);
   expect((await send()).or).toEqual([GEMMA]);
+});
+
+// 2026-12-26, live site: a backup sent only pieces of thinking for over 200 s. Each piece counted as a sign of life, so no other model was asked.
+test('a backup that only thinks is given up, and backups are asked to think less', async () => {
+  const thought = new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: '', reasoning: 'hm' }, finish_reason: null }] })}\n\n`);
+  let timer;
+  const thinking = async () => new Response(new ReadableStream({ start(c) { timer = setInterval(() => c.enqueue(thought), 5); }, cancel() { clearInterval(timer); } }), { headers: { 'content-type': 'text/event-stream' } });
+  const r = await oneModel({}, thinking, { ai: 'openrouter', url: OPENROUTER_URL, model: GEMMA, key: 'k', referer: true, word: 60 })(msgs, { onDelta() {} });
+  clearInterval(timer);
+  expect(r).toMatchObject({ kind: 'provider', timedOut: true });
+
+  const w = world({ or: { [GEMMA]: () => answer('ok') } });
+  let sent;
+  await modelFrom(w.env, (u, init) => { if (String(u) === OPENROUTER_URL) sent = JSON.parse(init.body); return w.fetchImpl(u, init); })(msgs);
+  expect(sent.reasoning).toEqual({ effort: 'low' });
 });

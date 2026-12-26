@@ -1,7 +1,7 @@
 import { readAiStream } from './say-stream.js';
 import { fence } from './safety.js';
 import { aboutNeurons } from './ai-share.js';
-import { BACKUP_LIMITS, DeadlineError, FREE_LIMITS, HELPER_MS, OWN_KEY_LIMITS, WORKERS_AI_MS, streamDeadline, withDeadline } from './deadline.js';
+import { BACKUP_LIMITS, BACKUP_WORD_MS, DeadlineError, FREE_LIMITS, HELPER_MS, OWN_KEY_LIMITS, WORKERS_AI_MS, streamDeadline, withDeadline } from './deadline.js';
 import { backupUiSystem, dropUiSection } from './openui-prompt.js';
 // Calling a model: which provider a choice means (the free AI, or the visitor's own key), the free fallback
 // chain behind Wolf (OpenRouter, Workers AI, Pollinations), and how a failed call is explained. loop.js only asks.
@@ -128,7 +128,7 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
   const maxTokens = chosen.maxTokens || (chosen.free ? 2048 : chosen.referer ? 2048 : chosen.ai === 'anthropic' ? 16000 : 4096);
   // A model that goes quiet is given up, so the next one can answer (docs/adr/0009). OpenRouter sends ": OPENROUTER PROCESSING"
   // comments while it only queues the request, so for a backup a comment is no sign of life.
-  const limits = chosen.free ? FREE_LIMITS : chosen.referer || chosen.ms ? BACKUP_LIMITS : OWN_KEY_LIMITS;
+  const limits = chosen.free ? FREE_LIMITS : chosen.referer || chosen.ms ? { ...BACKUP_LIMITS, ...(chosen.word ? { word: chosen.word } : {}) } : OWN_KEY_LIMITS;
   const alive = chosen.referer ? (l) => l.startsWith('data:') : () => true;
   const timedOut = (e) => (e instanceof DeadlineError ? { timedOut: true } : {});
   // The free model is another Worker on our own domain: Cloudflare refuses a Worker calling it by its public address
@@ -544,7 +544,7 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overL
       for (let i = 0; i < ids.length; i += OPENROUTER_LIST) {
         const models = ids.slice(i, i + OPENROUTER_LIST);
         switchTo(`${shortModel(models[0])} (OpenRouter, free)`);
-        const r = await oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model: models[0], models, key: env.OPENROUTER_KEY, referer: true })(messages, { onDelta: o.onDelta });
+        const r = await oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model: models[0], models, key: env.OPENROUTER_KEY, referer: true, word: BACKUP_WORD_MS, reasoning: { effort: 'low' } })(messages, { onDelta: o.onDelta });
         if (left) left.remaining--;
         const rest = (list) => list.forEach((id) => orRestUntil.set(id, now() + OPENROUTER_REST_MS));
         if (!r.error) {
