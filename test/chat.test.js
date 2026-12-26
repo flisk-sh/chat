@@ -375,7 +375,9 @@ describe('the two pickers', () => {
     const store = new Map();
     e.LIMIT_CACHE = { match: async (u) => (store.has(u) ? new Response(store.get(u)) : undefined), put: async (u, r) => void store.set(u, await r.text()) };
     const cookie = await authed(e);
-    for (let i = 0; i < 20; i++) await (await post(e, world({ replies: [...script] }), '/api/run', body({}), cookie)).text();
+    // Without the guess of Wolf's day: here every answer comes, so every one counts.
+    const day = () => e.DB.raw.query("DELETE FROM limits WHERE scope = 'wolf-guess'").run();
+    for (let i = 0; i < 20; i++, day()) await (await post(e, world({ replies: [...script] }), '/api/run', body({}), cookie)).text();
     const over = await post(e, world({ replies: [...script] }), '/api/run', body({}), cookie);
     expect(over.status).toBe(429);
     const why = await over.json();

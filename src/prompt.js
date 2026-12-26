@@ -82,8 +82,8 @@ export function asksToBuild(task, history = []) {
   const said = [task, ...(Array.isArray(history) ? history.filter((h) => h?.role === 'user').map((h) => h.content) : [])];
   return said.some((t) => BUILD_WORDS.test(typeof t === 'string' ? t : JSON.stringify(t ?? '')));
 }
-// The backup AI is paid from chat's small daily share (ai-share.js), and it paid mostly for reading: 26,000 characters of rules, half of
-// them about building websites, shops and apps. A question that asks for none of that gets the rules without those parts.
+// The free AI is paid from a small daily pot, and it paid mostly for reading: 26,000 characters of rules, half of them about building
+// websites, shops and apps. A question that asks for none of that gets the rules without those parts, whichever AI answers.
 const MAKES = /\b(quiz(?:zes)?|videos?|clips?|promo|menus?|portfolios?|invitations?|games?|html|css|publish|draw|drawings?|design|generate|home ?pages?|web ?pages?|web ?shops?|calculators?)\b/i;
 const PLAIN_TYPES = ['fact', 'stats', 'weather', 'chat'];
 const ENGLISH_QUESTION = /^\s*(?:what|how|why|which|who|when|where|is|are|does|do|did)\b/i;
@@ -94,6 +94,22 @@ export const isPlainAsk = (task, { history = [], type = '', mode = 'chat' } = {}
   if (['build', 'create'].includes(mode) || asksToBuild(t, history) || MAKES.test(t) || asksShowSite(t)) return false;
   return PLAIN_TYPES.includes(type) || ((!type || type === 'other') && ENGLISH_QUESTION.test(t));
 };
+
+// Sums with the numbers in the message ("my times are 10.1 s, 14.2 s and 20.1 s"). They need no computer: a guest had to wait for one to
+// start, and it asked the busy free AI two or three times more.
+const NUMBERS = /(?<![\p{L}\d.,])\d+(?:[.,]\d+)?(?![\d])/gu;
+// Numbers alone are not a sum ("node 20.1 or 22.3"): it takes a sign, a unit or a word of maths.
+const SUM_SIGNS = /\d\s*[+*×÷=%]|[√²³]|\d\s?(?:ms|s|min|h|mm|cm|m|km|g|kg|N|J|W|V|A|Hz|с|см|м|кг|г)(?![\p{L}\d])|\b(?:sum|total|average|mean|percent|calculate|formula|speed|area|volume)\b|порахуй|обчисл|середн|відсот|сума|формул/iu;
+const DOTTED = /\d+(?:\.\d+){2,}/g; // an address, a version or a date
+const NOT_SUMS = /\b(python|script|csv|xlsx?|spreadsheet|files?|folder|curl|terminal|linux|install|run|chart|graph|plot|search|https?|today|now|latest|current|news|price|stock)\b/i;
+export const isSmallSum = (task, { history = [], type = '', mode = 'chat' } = {}) => {
+  const t = String(task ?? '').replace(DOTTED, ' ');
+  if (!['chat', 'fast'].includes(mode) || t.length > 1500 || ['website', 'code', 'image', 'video', 'weather'].includes(type)) return false;
+  return (t.match(NUMBERS) || []).length >= 2 && SUM_SIGNS.test(t) && !NOT_SUMS.test(t) && !asksToBuild(t, history) && !MAKES.test(t);
+};
+const CHECK_RULE = '- Use the computer for anything you can check: maths, code, data, files, web pages (curl).';
+const SUMS_RULE = '- The sums in this task are small. Work them out yourself and check each one once: no computer, no "run" and no "write". Then "say" the formula, the numbers put in, each result with its unit, and the answer.';
+export const sumsRules = (system) => String(system ?? '').replace(CHECK_RULE, () => SUMS_RULE);
 
 export const BUILD_FROM = '- To make a website that only shows things';
 export const BUILD_TO = '- Flisk is only for building an app';

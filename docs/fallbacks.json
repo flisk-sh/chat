@@ -3,10 +3,10 @@
   "orders": [
     { "id": "text-free", "what": "The free AI writes an answer", "file": "src/model.js",
       "also": ["src/ai-share.js"], "symbol": "modelFrom",
-      "order": ["Wolf, through inference", "free OpenRouter models, up to 6", "Mistral Small 3.1 on Workers AI", "Vercel AI Gateway, only with a key and a daily cap", "Pollinations", "the message that the free AI is busy, or nearly used up for today when Wolf and Workers AI both are"],
+      "order": ["Wolf, through inference", "free OpenRouter models: two requests with three models each, OpenRouter goes down the list", "Mistral Small 3.1 on Workers AI", "Vercel AI Gateway, only with a key and a daily cap", "Pollinations", "the message that the free AI is busy, nearly used up for today when Wolf and Workers AI both are, or kept for others"],
       "next_when": "an error, an empty answer, or a time limit (docs/adr/0009). For a language Workers AI is weak in, Vercel and Pollinations come before it",
-      "limits": "Wolf rests until 00:00 UTC after a daily limit, 10 minutes after another limit, 2 minutes after a time-out. An OpenRouter model rests 3 minutes. Workers AI: 300 a day for everybody, 40 a person, 10 a guest, and chat's daily neuron share over all its Workers AI calls (src/ai-share.js)",
-      "pays": "Flisk's free allowances", "adr": "0009; connectors 0116 (Proposed)" },
+      "limits": "Wolf rests until 00:00 UTC after a daily limit, 10 minutes after another limit, 2 minutes after a time-out, 3 minutes when its own backups were busy. An OpenRouter model rests 3 minutes; OpenRouter is skipped when the account's free requests of the day are used. After a person's first 3 answers of the day, only the first half of each daily pot (docs/adr/0029). Workers AI: 300 a day for everybody, 40 a person, 10 a guest, and chat's daily neuron share over all its Workers AI calls (src/ai-share.js)",
+      "pays": "Flisk's free allowances", "adr": "0009, 0029; connectors 0116 (Proposed)" },
     { "id": "text-busy", "what": "Every free model is busy", "file": "src/loop.js", "symbol": "BUSY_WAITS",
       "order": ["wait 5 s and ask again", "wait 15 s and ask again", "an answer from the web with sources, for a question", "the error"],
       "next_when": "every model answered busy", "limits": "two waits a task", "pays": "nobody", "adr": "none" },

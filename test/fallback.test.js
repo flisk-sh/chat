@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
-import { FREE_BUSY, FREE_NEARLY_GONE, freeOpenRouterModels, modelFrom, OPENROUTER_REST_MS, OPENROUTER_URL, POLLINATIONS_TEXT_URL, modelShown, resetFallbacks, WORKERS_AI_FALLBACK } from '../src/model.js';
+import { FREE_BUSY, FREE_NEARLY_GONE, freeOpenRouterModels, modelFrom, OPENROUTER_REST_MS, OPENROUTER_URL, OPENROUTER_KEY_URL, FREE_KEPT, POLLINATIONS_TEXT_URL, modelShown, resetFallbacks, WORKERS_AI_FALLBACK } from '../src/model.js';
 
 const WOLF = 'https://inf.test/v1/chat/completions';
 const msgs = [{ role: 'user', content: 'hi' }];
@@ -7,15 +7,22 @@ const budgetOut = () => Response.json({ error: { message: "the free beta's share
 const answer = (t) => Response.json({ choices: [{ message: { content: t } }] });
 const catalog = () => Response.json({ data: [{ id: 'google/gemma-4-31b-it:free', context_length: 262144 }, { id: 'nvidia/nemotron-3.5-lightning:free', context_length: 1000000 }, { id: 'paid/model', context_length: 100000 }] });
 
-function world({ wolf = budgetOut, or = {}, ai = null } = {}) {
+function world({ wolf = budgetOut, or = {}, ai = null, day = null } = {}) {
   const calls = [];
   const fetchImpl = async (u, init) => {
     u = String(u);
     if (u.endsWith('/api/v1/models')) return catalog();
     const body = init?.body ? JSON.parse(init.body) : {};
-    calls.push({ url: u, model: body.model, auth: init?.headers?.authorization, referer: init?.headers?.['http-referer'] });
+    if (u === OPENROUTER_KEY_URL) return day ? Response.json({ data: { free_model_daily_requests: day } }) : new Response('?', { status: 404 });
+    calls.push({ url: u, model: body.models?.[0] || body.model, models: body.models, auth: init?.headers?.authorization, referer: init?.headers?.['http-referer'] });
     if (u === WOLF) return wolf();
-    if (u === OPENROUTER_URL) return (or[body.model] || (() => Response.json({ error: { message: 'rate limited', code: 429 } }, { status: 429 })))();
+    // Like OpenRouter: down the list to the first model that answers, and the answer says which.
+    if (u === OPENROUTER_URL) {
+      const hit = (body.models || [body.model]).find((id) => or[id]);
+      if (!hit) return Response.json({ error: { message: 'rate limited', code: 429 } }, { status: 429 });
+      const res = or[hit]();
+      return res.ok ? Response.json({ ...(await res.json()), model: hit }) : res;
+    }
     return new Response('?', { status: 404 });
   };
   const aiCalls = [];
@@ -297,7 +304,7 @@ test('each switch to a backup is told to the page while it happens', async () =>
   const notes = [];
   const r = await modelFrom(w.env, w.fetchImpl)(msgs, { onReroute: (t) => notes.push(t) });
   expect(r.text).toBe('gemma here');
-  expect(notes).toEqual(['The free AI is busy, switching to nemotron-3.5-lightning (OpenRouter, free)', 'nemotron-3.5-lightning (OpenRouter, free) is busy, switching to gemma-4-31b-it (OpenRouter, free)']);
+  expect(notes).toEqual(['The free AI is busy, switching to nemotron-3.5-lightning (OpenRouter, free)']);
   expect(modelShown(r.by)).toBe('gemma-4-31b-it (OpenRouter, free)');
 });
 
@@ -318,7 +325,7 @@ const at = (w, clock) => {
   return async (o) => {
     w.calls.length = 0;
     const r = await ask(msgs, o);
-    return { by: r.by, or: w.calls.filter((c) => c.url === OPENROUTER_URL).map((c) => c.model) };
+    return { by: r.by, or: w.calls.filter((c) => c.url === OPENROUTER_URL).flatMap((c) => c.models || [c.model]) };
   };
 };
 const NEMOTRON = 'nvidia/nemotron-3.5-lightning:free';
@@ -344,9 +351,68 @@ test('every free OpenRouter model resting: the request goes straight to Workers 
 test("the key's daily free allowance used: OpenRouter is not asked again until midnight UTC", async () => {
   const clock = { t: Date.UTC(2026, 11, 21, 15) };
   const send = at(world({ or: { [NEMOTRON]: () => Response.json({ error: { message: 'Rate limit exceeded: free-models-per-day', code: 429 } }, { status: 429 }) } }), clock);
-  expect((await send()).or).toEqual([NEMOTRON]);
+  expect((await send()).or).toEqual([NEMOTRON, GEMMA]);
   clock.t += 3_600_000;
   expect((await send()).or).toEqual([]);
   clock.t = Date.UTC(2026, 11, 22, 0, 1);
   expect((await send()).or.length).toBeGreaterThan(0);
+});
+
+// 2026-12-26: OpenRouter counts every request against 50 a day, failed ones too, and one busy question used about 20 of them.
+test('one busy question asks OpenRouter once with the whole list, and the next one lets it rest', async () => {
+  const w = world({ day: { limit: 50, remaining: 50 } });
+  const ask = modelFrom(w.env, w.fetchImpl, undefined, { now: () => 1000 });
+  await ask(msgs);
+  await ask(msgs);
+  expect(w.calls.filter((c) => c.url === OPENROUTER_URL).map((c) => c.models)).toEqual([[NEMOTRON, GEMMA]]);
+});
+
+test('no free requests left today: OpenRouter is not asked', async () => {
+  const w = world({ day: { limit: 50, remaining: 0 }, or: { [GEMMA]: () => answer('gemma here') } });
+  expect((await modelFrom(w.env, w.fetchImpl)(msgs)).by).toBe(WORKERS_AI_FALLBACK);
+  expect(w.calls.some((c) => c.url === OPENROUTER_URL)).toBe(false);
+});
+
+test('later answers of one person leave the second half of the day for others', async () => {
+  const or = { [GEMMA]: () => answer('gemma here') };
+  const one = (day, later) => { resetFallbacks(); const w = world({ day, or, ai: new Error('daily free allocation') }); return modelFrom(w.env, w.fetchImpl, undefined, { later })(msgs); };
+  expect((await one({ limit: 50, remaining: 25 }, true)).by).toBe(GEMMA);
+  expect(await one({ limit: 50, remaining: 24 }, true)).toEqual({ error: FREE_KEPT, kind: 'busy' });
+  expect((await one({ limit: 50, remaining: 24 }, false)).by).toBe(GEMMA);
+});
+
+test('Wolf is left for others too, by a guess of what it has cost today', async () => {
+  const seen = [];
+  const w = world({ wolf: () => answer('wolf here') });
+  const share = async (pot, o) => { seen.push([pot, o.limit]); return !o.limit; };
+  expect((await modelFrom(w.env, w.fetchImpl, undefined, { share })(msgs)).by).toBe('wolf');
+  expect((await modelFrom(w.env, w.fetchImpl, undefined, { share, later: true })(msgs)).by).toBe(WORKERS_AI_FALLBACK);
+  expect(seen[1]).toEqual(['wolf-guess', 950]);
+});
+
+test('Wolf rests while its own backups are busy, so they are not all asked again at once', async () => {
+  const w = world({ wolf: () => Response.json({ error: { message: 'the free models are busy; try again in a minute' } }, { status: 503 }) });
+  const ask = modelFrom(w.env, w.fetchImpl, undefined, { now: () => 1000 });
+  await ask(msgs);
+  await ask(msgs);
+  expect(w.calls.filter((c) => c.url === WOLF)).toHaveLength(1);
+});
+
+test('kept for others is only said when no model may answer in a minute', async () => {
+  const w = world({ day: { limit: 50, remaining: 10 }, ai: new Error('timeout') });
+  expect((await modelFrom(w.env, w.fetchImpl, undefined, { later: true })(msgs)).error).toBe(FREE_BUSY);
+});
+
+test('Wolf failing at once gives its guess back', async () => {
+  const pot = [];
+  const w = world({ wolf: () => Response.json({ error: { message: 'overloaded' } }, { status: 503 }) });
+  await modelFrom(w.env, w.fetchImpl, undefined, { share: async (_, o) => { pot.push(o.cost); return true; } })(msgs);
+  expect(pot).toHaveLength(2);
+  expect(pot[0] + pot[1]).toBe(0);
+});
+
+test('an empty answer rests only the model that gave it', async () => {
+  const send = at(world({ or: { [NEMOTRON]: () => answer('') } }), { t: 1000 });
+  expect((await send()).or).toEqual([NEMOTRON, GEMMA]);
+  expect((await send()).or).toEqual([GEMMA]);
 });

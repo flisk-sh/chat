@@ -1,11 +1,13 @@
 import { expect, test } from 'bun:test';
 import { ANON_TALK_PER_DAY, ANON_TASKS_PER_DAY, handle } from '../src/index.js';
-import { TALK_BURST_LIMIT, TALK_BURST_WINDOW_MS } from '../src/limits.js';
+import { NETWORK_TASKS_PER_DAY, NETWORK_USED, takeShare, TALK_BURST_LIMIT, TALK_BURST_WINDOW_MS } from '../src/limits.js';
 import { isAnon, newAnonLogin, readSession } from '../src/session.js';
 import { makeSession } from './sessions.js';
+import { fakeD1 } from './d1.js';
 import { FLEET_KEY } from './fleet-key.js';
 
 const ORIGIN = 'https://chat.test';
+const SCHEMA = await Bun.file(new URL('../schema.sql', import.meta.url)).text();
 const memCache = () => { const m = new Map(); return { match: async (k) => m.get(String(k.url || k))?.clone(), put: async (k, r) => { m.set(String(k.url || k), r); } }; };
 const INFERENCE = { fetch: async () => Response.json({ choices: [{ message: { content: 'Hello.' } }] }) };
 const env = () => ({ PUBLIC_ORIGIN: ORIGIN, SESSION_SECRET: 's', FLEET_URL: 'https://fleet.test', ...FLEET_KEY, LIMIT_CACHE: memCache(), INFERENCE, INFERENCE_KEY: 'ik', INFERENCE_URL: 'https://inf.test/v1/chat/completions' });
@@ -97,15 +99,28 @@ test('burst limit throttles rapid /api/talk requests per visitor with 429', asyn
   expect((await post(e, '/api/talk', { history: [{ role: 'user', content: 'hi' }], ai: { ai: 'wolf' } }, await anonCookie(e), '5.5.5.5')).status).toBe(200);
 });
 
-test('anonymous free tasks have their own, smaller daily limit', async () => {
+const run = (e, cookie, ip) => post(e, '/api/run', { task: 'say hi', ai: { ai: 'wolf' } }, cookie, ip);
+
+test('two guests on one network each get their own 10', async () => {
   expect(ANON_TASKS_PER_DAY).toBeLessThan(20);
   const e = env();
-  let last;
-  for (let i = 0; i <= ANON_TASKS_PER_DAY; i++) last = await post(e, '/api/run', { task: 'say hi', ai: { ai: 'wolf' } }, await anonCookie(e), '7.7.7.7');
-  expect(last.status).toBe(429);
-  const body = await last.json();
-  expect(body.limit).toBe(ANON_TASKS_PER_DAY);
-  expect(body.anon).toBe(true);
+  const [one, two] = [await anonCookie(e), await anonCookie(e)];
+  for (let i = 0; i < ANON_TASKS_PER_DAY; i++) expect((await run(e, one, '7.7.7.7')).status).toBe(200);
+  const over = await run(e, one, '7.7.7.7');
+  expect(over.status).toBe(429);
+  expect(await over.json()).toMatchObject({ limit: ANON_TASKS_PER_DAY, anon: true });
+  expect((await run(e, two, '7.7.7.7')).status).toBe(200);
+  // Another network does not give the same guest more.
+  expect((await run(e, one, '6.6.6.6')).status).toBe(429);
+});
+
+test('throwing the cookie away ends at the ceiling of the network, and says so', async () => {
+  const e = env();
+  for (let i = 0; i < NETWORK_TASKS_PER_DAY; i++) expect((await run(e, await anonCookie(e), '7.7.7.7')).status).toBe(200);
+  const over = await run(e, await anonCookie(e), '7.7.7.7');
+  expect(over.status).toBe(429);
+  expect(await over.json()).toMatchObject({ error: NETWORK_USED, limit: NETWORK_TASKS_PER_DAY });
+  expect((await run(e, await anonCookie(e), '8.8.8.8')).status).toBe(200);
 });
 
 test('a session cookie for an anonymous id reads back as that id', async () => {
@@ -113,4 +128,13 @@ test('a session cookie for an anonymous id reads back as that id', async () => {
   const id = newAnonLogin();
   const cookie = (await makeSession(e, id)).split(';')[0];
   expect((await readSession(e, new Request(ORIGIN, { headers: { cookie } }))).login).toBe(id);
+});
+
+test('a shared pot is refused past its limit without adding to it, and only counted when there is none', async () => {
+  const e = { DB: fakeD1(SCHEMA) };
+  expect(await takeShare(e, 'wolf-guess', { cost: 900, limit: 950 })).toBe(true);
+  expect(await takeShare(e, 'wolf-guess', { cost: 100, limit: 950 })).toBe(true);
+  expect(await takeShare(e, 'wolf-guess', { cost: 100, limit: 950 })).toBe(false);
+  expect(await takeShare(e, 'wolf-guess', { cost: 100 })).toBe(true);
+  expect(e.DB.raw.query("SELECT n FROM limits WHERE scope = 'wolf-guess'").get().n).toBe(1100);
 });
