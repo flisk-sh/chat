@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 # Everyone gets their own free answers, and the backups last the day
 
