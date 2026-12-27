@@ -31,13 +31,13 @@ export const wayWords = (way) => { const t = globalThis.window?.__t; return (t &
 export const pageName = (n) => { const t = globalThis.window?.__t; return (t && t('Photo ' + n)) || 'Photo ' + n; };
 
 // `tokens` are the attached files: beside the message box ten of them would push the answer modes out of their row on a phone.
-export function HomeworkBar({tokens, isTry, onPick}) {
+export function HomeworkBar({tokens, isTry, way = 'solve', onPick}) {
   return (
     <VStack gap={2}>
     <div className="homework-files">{tokens}</div>
     <HStack gap={2} wrap="wrap" vAlign="center">
       <Text type="caption" color="secondary">Homework in the photos?</Text>
-      {WAYS.map((w) => <Button key={w} label={WAY_NAMES[w]} size="sm" variant={w === 'solve' ? 'primary' : 'secondary'} onClick={() => onPick(w)} />)}
+      {WAYS.map((w) => <Button key={w} label={WAY_NAMES[w]} size="sm" variant={w === way ? 'primary' : 'secondary'} onClick={() => onPick(w)} />)}
     </HStack>
     {isTry && <Text type="caption" color="secondary">{TRY_NOTE}</Text>}
     </VStack>

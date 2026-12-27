@@ -1,7 +1,7 @@
 // What the home page says Chat can do (docs/adr/0032). Only what works today is here, and each number stands in the code too:
 // test/home-page.test.js compares them. Every text is in src/i18n-home.js in the other languages of the page.
 //
-// `go` is what a press does: {ask} puts words in the message box, {attach} opens the file picker, {plugins} opens the plugin list on a
+// `go` is what a press does: {ask} puts words in the message box, {attach} opens the file picker (`way` is the homework button that stands first after it), {plugins} opens the plugin list on a
 // tab, {open} opens a window of the page, {href} is a link. {translate} asks in the language of the page.
 import {LAB_CHIP} from '../../../src/starter-chips.js';
 import {COUNTER_ASKS, HOME_ASKS, STARTERS} from '../plus-starters.js';
@@ -16,9 +16,9 @@ export const KINDS = [
     {t: 'An online shop', p: 'a preview first, your own store later', go: {ask: HOME_ASKS.shop}},
   ]},
   {id: 'homework', name: 'Homework', does: 'photos in, steps and answers out', color: '#e0b100', icons: ['camera', 'calc', 'pencil', 'book', 'check'], go: {attach: true}, items: [
-    {t: 'Solve it for me', p: 'every step, then the answer', go: {attach: true}},
-    {t: 'Show two ways', p: 'one task, two methods', go: {attach: true}},
-    {t: 'Solve it with me', p: 'one step at a time', go: {attach: true}},
+    {t: 'Solve it for me', p: 'every step, then the answer', go: {attach: true, way: 'solve'}},
+    {t: 'Show two ways', p: 'one task, two methods', go: {attach: true, way: 'two'}},
+    {t: 'Solve it with me', p: 'one step at a time', go: {attach: true, way: 'together'}},
   ]},
   {id: 'lab', name: 'Labs and plans', does: 'report, table, drawing', color: '#2fa36b', icons: ['beaker', 'table', 'chart', 'home', 'cube'], go: LAB, items: [
     {t: 'A lab report', p: 'theory, table and conclusion', go: LAB},

@@ -1578,13 +1578,14 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const home = !BOOT.embed && !HOMEWORK_TRY && !turns.length && !asking && !limit;
   const homeRef = useRef(null);
   const homeTop = () => {
-    homeRef.current?.scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'});
-    focusComposerEnd();
+    focusComposerEnd(); // first: a focus stops a scroll that is under way
+    setTimeout(() => homeRef.current?.scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}), 30);
   };
   // An unfinished sentence keeps the words already typed; a whole one takes their place, as the chips do.
-  const homeGo = ({ask, translate, attach: photos, plugins, open}) => {
+  const [homeWay, setHomeWay] = useState('solve'); // the way of homework chosen on the home page, before there is a photo
+  const homeGo = ({ask, translate, attach: photos, way = 'solve', plugins, open}) => {
     if (ask) { setValue((v) => (ask.endsWith(' ') ? withStarter(ask, v) : (translate && window.__t?.(ask)) || ask)); homeTop(); }
-    else if (photos) { homeTop(); fileIn.current?.click(); }
+    else if (photos) { setHomeWay(way); homeTop(); fileIn.current?.click(); }
     else if (plugins) { setPlugTab(plugins); setPlugOpen(true); }
     else if (open === 'talk') setTalk(true);
     else if (open === 'dictate') { homeTop(); dictate().catch(() => {}); }
@@ -1764,7 +1765,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
           ]} /></ChatComposerDrawer>
               : held ? <ChatComposerDrawer label="Shortcuts"><ShortcutHints /></ChatComposerDrawer>
               : pickedMail ? <ChatComposerDrawer label="Mail"><VStack gap={1}><Text type="supporting" color="secondary">Goes with your next message:</Text><Token label={'✉ ' + (pickedMail.subject || '–')} onRemove={() => { setMailPick(null); setTimeout(focusComposer, 0); }} /></VStack></ChatComposerDrawer>
-              : HOMEWORK_ON && files.some(isPage) ? <ChatComposerDrawer label="Homework"><HomeworkBar tokens={fileTokens(true)} isTry={HOMEWORK_TRY} onPick={(way) => startHomework(way, value.trim())} /></ChatComposerDrawer>
+              : HOMEWORK_ON && files.some(isPage) ? <ChatComposerDrawer label="Homework"><HomeworkBar tokens={fileTokens(true)} isTry={HOMEWORK_TRY} way={homeWay} onPick={(way) => startHomework(way, value.trim())} /></ChatComposerDrawer>
               : keptPhotos && !files.length ? <ChatComposerDrawer label="Homework"><Token label={KEPT_LABEL} onRemove={() => { setDroppedPhotos(lastTurn.uid); setTimeout(focusComposer, 0); }} /></ChatComposerDrawer> : undefined} value={value} onChange={setValue} onSubmit={submit} onStop={() => ctl.current && ctl.current.abort()} isStopShown={busy} isDisabled={false}
             placeholder={PLACEHOLDER[answer] || 'Ask or build…'} {...(BOOT.embed && hints.length ? {placeholder: hints[hintAt % hints.length]} : {})}
             input={<ChatComposerInput handleRef={composerInput} triggers={SLASH} enterKeyHint={touch ? 'enter' : 'send'} onKeyDown={(e) => {

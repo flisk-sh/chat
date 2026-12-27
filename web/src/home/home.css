@@ -49,6 +49,8 @@ html[data-scheme=earth] .h-page .h-hero{background:none}
 /* The box is narrower beside the bubble than alone on a page: files get a row of their own, as on a phone, and the three ways to answer lose their icons when it is tight. */
 .h-page .one-row>div:has(.file-chip,.dictate-stop){grid-template-columns:auto minmax(0,1fr) minmax(0,max-content) auto}.h-page .one-row>div:has(.file-chip,.dictate-stop)>div:first-child{grid-column:1/-1;justify-content:flex-start}.h-page .one-row>div:has(.file-chip,.dictate-stop)>div:last-child>div{grid-row:3}
 @container home (min-width:901px) and (max-width:1200px){.h-page .one-row .astryx-segmented-control-item :is(svg,:has(>svg)){display:none!important}}
+/* The question about a photo pushes the words up instead of lying on them. */
+.earth-content.empty.h-page.has-pages .astryx-chat-composer.one-row>.astryx-chat-composer-drawer{position:relative;bottom:auto;margin-bottom:-28px}.h-page.has-pages .start .chips{display:none}.earth-content.empty.h-page.has-pages .start{visibility:visible}
 .h-stage{grid-area:1/2;min-width:0}
 .h-page .h-top{position:relative}
 .h-wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}

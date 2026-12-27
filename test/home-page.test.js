@@ -39,6 +39,12 @@ describe('the home page says what the code does (docs/adr/0032)', () => {
     expect(PAPER.filter(([, how]) => how === 'to measure').every(([, , value]) => value === '—')).toBe(true);
   });
 
+  test('a way of homework chosen on the page is the button that stands out after the photo', () => {
+    expect(KINDS.find((k) => k.id === 'homework').items.map((x) => [x.go.way, x.t])).toEqual([['solve', 'Solve it for me'], ['two', 'Show two ways'], ['together', 'Solve it with me']]);
+    expect(read('web/src/App.jsx')).toContain('way={homeWay} onPick=');
+    expect(read('web/src/Homework.jsx')).toContain("variant={w === way ? 'primary' : 'secondary'}");
+  });
+
   test('the number of languages is the number the page has', () => {
     expect(tour).toContain(`<b>${Object.values(HOME_WORDS)[0].length + 1}</b><p>languages`);
   });
@@ -66,7 +72,7 @@ describe('the home page speaks every language of the page', () => {
 describe('the look', () => {
   const ask = (cookie) => pickTheme(new Request('https://chat.flisk.si/', { headers: { cookie } }));
   test('someone who never chose a look gets light or dark like their device; a chosen look stays', () => {
-    expect(ask('').unset).toBe(true);
+    expect(ask('')).toEqual({ theme: 'earth', cookie: '', unset: true }); // no cookie is kept, so the next visit is the same
     expect(ask('chat_theme=earth').unset).toBeUndefined();
     expect(ask('flisk_theme=ivory').unset).toBeUndefined();
   });
