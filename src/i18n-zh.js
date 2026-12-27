@@ -2,6 +2,7 @@
 // knows for the Chinese one (text, placeholder, title, aria-label). Patterns handle strings with a number or a name inside.
 
 export const ZH = {
+  "Model details": "模型详情",
   "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "把照片合成一个 PDF，每张一页。不会上传任何内容。",
   "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "输入想要的页面，或把每一页存成单独的文件。不会上传任何内容。",
   "Move pages up or down, or take them out. Nothing is uploaded.": "上下移动页面，或将其移除。不会上传任何内容。",

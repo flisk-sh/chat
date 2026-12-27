@@ -4,6 +4,7 @@
 import { langScript } from './i18n-script.js';
 
 export const AR = {
+  "Model details": "تفاصيل النموذج",
   "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "يجمع صورك في ملف PDF واحد، صفحة لكل صورة. لا يُرفع أي شيء.",
   "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "اكتب الصفحات التي تريدها، أو احصل على كل صفحة في ملف مستقل. لا يُرفع أي شيء.",
   "Move pages up or down, or take them out. Nothing is uploaded.": "حرّك الصفحات لأعلى أو لأسفل، أو أزلها. لا يُرفع أي شيء.",

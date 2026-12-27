@@ -7,6 +7,7 @@ export { langScript };
 // hreflang links) goes to /ja/ on purpose, and the "English" link on that page goes back to /.
 
 export const JA = {
+  "Model details": "モデルの詳細",
   "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "写真を1つのPDFにまとめます。1枚が1ページです。アップロードはされません。",
   "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "必要なページを入力するか、1ページずつ別のファイルにします。アップロードはされません。",
   "Move pages up or down, or take them out. Nothing is uploaded.": "ページを上下に動かすか、取り除きます。アップロードはされません。",

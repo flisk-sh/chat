@@ -4,6 +4,7 @@
 import { langScript } from './i18n-script.js';
 
 export const TR = {
+  "Model details": "Model ayrıntıları",
   "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "Fotoğraflarını tek PDF'de toplar, her birine bir sayfa. Hiçbir şey yüklenmez.",
   "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "İstediğin sayfaları yaz ya da her sayfayı ayrı dosya olarak al. Hiçbir şey yüklenmez.",
   "Move pages up or down, or take them out. Nothing is uploaded.": "Sayfaları yukarı veya aşağı taşı ya da çıkar. Hiçbir şey yüklenmez.",

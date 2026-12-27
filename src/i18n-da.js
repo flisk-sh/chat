@@ -4,6 +4,7 @@
 import { langScript } from './i18n-script.js';
 
 export const DA = {
+  "Model details": "Modeldetaljer",
   "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "Samler dine fotos i én PDF, med en side til hvert. Intet bliver uploadet.",
   "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "Skriv de sider, du vil have, eller få hver side som sin egen fil. Intet bliver uploadet.",
   "Move pages up or down, or take them out. Nothing is uploaded.": "Flyt sider op eller ned, eller tag dem ud. Intet bliver uploadet.",

@@ -4,6 +4,7 @@
 import { langScript } from './i18n-script.js';
 
 export const ES = {
+  "Model details": "Detalles del modelo",
   "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "Pone tus fotos en un PDF, una página para cada una. No se sube nada.",
   "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "Escribe las páginas que quieres, u obtén cada página en su propio archivo. No se sube nada.",
   "Move pages up or down, or take them out. Nothing is uploaded.": "Mueve páginas arriba o abajo, o quítalas. No se sube nada.",

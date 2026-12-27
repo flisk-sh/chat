@@ -4,6 +4,7 @@
 import { langScript } from './i18n-script.js';
 
 export const UK = {
+  "Model details": "Деталі моделі",
   "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "Складає твої фото в один PDF, кожне на своїй сторінці. Нічого не завантажується в мережу.",
   "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "Напиши потрібні сторінки або отримай кожну окремим файлом. Нічого не завантажується в мережу.",
   "Move pages up or down, or take them out. Nothing is uploaded.": "Переставляй сторінки вгору чи вниз або прибирай їх. Нічого не завантажується в мережу.",

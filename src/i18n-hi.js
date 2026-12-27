@@ -4,6 +4,7 @@
 import { langScript } from './i18n-ja.js';
 
 export const HI = {
+  "Model details": "मॉडल का विवरण",
   "You've had your share of today's free AI, and the rest is kept for others. Try again tomorrow, or keep going free with your own OpenRouter account.": "आज के मुफ़्त AI में से आपका हिस्सा इस्तेमाल हो चुका है और बाकी दूसरों के लिए रखा गया है। कल फिर कोशिश करें, या अपने OpenRouter खाते से मुफ़्त जारी रखें।",
   "This network has used its free tasks for today": "इस नेटवर्क के आज के मुफ़्त कार्य इस्तेमाल हो चुके हैं",
   "This network has used its free tasks for today.": "इस नेटवर्क के आज के मुफ़्त कार्य इस्तेमाल हो चुके हैं।",

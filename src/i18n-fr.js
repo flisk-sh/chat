@@ -4,6 +4,7 @@
 import { langScript } from './i18n-script.js';
 
 export const FR = {
+  "Model details": "Détails du modèle",
   "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "Réunit tes photos dans un PDF, une page pour chacune. Rien n'est envoyé en ligne.",
   "Type the pages you want, or get every page as its own file. Nothing is uploaded.": "Écris les pages voulues, ou récupère chaque page dans son fichier. Rien n'est envoyé en ligne.",
   "Move pages up or down, or take them out. Nothing is uploaded.": "Monte ou descends des pages, ou retire-les. Rien n'est envoyé en ligne.",
