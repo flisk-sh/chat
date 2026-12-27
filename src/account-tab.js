@@ -26,5 +26,6 @@ export const isOldTab = (request, session) => {
   const as = request.headers.get('x-flisk-account') || new URL(request.url).searchParams.get('as');
   return !!as && named(session?.login) && session.login !== as;
 };
-// The links that connect a service or allow more on GitHub, which are answered before the session is read.
-export const isAccountLink = (url) => url.searchParams.has('as') && (/^\/connect\//.test(url.pathname) || url.pathname === '/auth/start');
+// The links that connect a service or allow more on GitHub, which are answered before the session is read. In /auth/start?switch=1&as=ben
+// the name is the account to offer in the picker, so that one goes through.
+export const isAccountLink = (url) => url.searchParams.has('as') && (/^\/connect\//.test(url.pathname) || (url.pathname === '/auth/start' && url.searchParams.has('again')));

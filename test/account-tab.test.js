@@ -31,6 +31,11 @@ test('a tab from before a switch gets 409 for every call, and its Sign out signs
   for (const path of ['/connect/linear/start?as=ada', '/connect/github?as=ada', '/auth/start?again=1&as=ada']) expect((await send(path, { method: 'GET', cookie })).status).toBe(409);
 });
 
+test('a name with switch=1 is the account to offer, not an old tab', async () => {
+  const res = await send('/auth/start?switch=1&as=ada', { method: 'GET', cookie: await cookieOf('ben') });
+  expect(res.status).not.toBe(409);
+});
+
 test('the same account, a page from before this check, and a guest go on as they did', async () => {
   const cookie = await cookieOf('ben');
   expect((await send('/settings/data', { method: 'GET', cookie, 'x-flisk-account': 'ben' })).status).toBe(200);
