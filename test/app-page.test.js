@@ -152,7 +152,7 @@ test('compressible HTML and /_app/ JS/CSS responses carry Vary: Accept-Encoding 
   const get = (p) => worker.fetch(new Request('https://chat.test' + p), env);
   for (const p of ['/', '/ja/', APP_JS_PATH, APP_CSS_PATH]) {
     const r = await get(p);
-    expect(r.headers.get('vary')).toBe('Accept-Encoding');
+    expect(r.headers.get('vary')).toBe(p === '/' || p === '/ja/' ? 'Accept-Encoding, Accept-Language, Cookie' : 'Accept-Encoding');
   }
   const firstFont = Object.keys(APP_FONTS)[0];
   if (firstFont) {

@@ -9,7 +9,6 @@ import { FR, FR_PATTERNS, frScript } from '../src/i18n-fr.js';
 import { ES, ES_PATTERNS, esScript } from '../src/i18n-es.js';
 import { DA, DA_PATTERNS, daScript } from '../src/i18n-da.js';
 import { TR, TR_PATTERNS, trScript } from '../src/i18n-tr.js';
-import { wantsAsian } from '../src/i18n-script.js';
 import { appAsset, chatPage } from '../src/app-page.js';
 import worker from '../src/index.js';
 
@@ -66,19 +65,12 @@ test('robots.txt allows the new language pages', async () => {
   for (const c of ['uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr']) expect(txt).toContain(`Allow: /${c}/$`);
 });
 
-test('a visit from Egypt or Türkiye, or an Arabic or Turkish browser, gets that language at /', () => {
-  expect(wantsAsian('EG', '')).toBe('ar');
-  expect(wantsAsian('TR', '')).toBe('tr');
-  expect(wantsAsian('', 'ar-EG,ar;q=0.9')).toBe('ar');
-  expect(wantsAsian('', 'tr-TR,tr;q=0.9,en;q=0.8')).toBe('tr');
-  // The browser language still comes first: an English browser in Egypt keeps English.
-  expect(wantsAsian('EG', 'en-US,en;q=0.9')).toBe('');
-  expect(wantsAsian('TR', 'en-GB')).toBe('');
-  const eg = chatPage({ login: 'ada', geo: 'EG' });
-  expect(eg).toContain('<html lang="en">');
-  expect(eg).toContain('L="ar",F=false');
-  expect(eg).toContain("if(on&&L==='ar')document.documentElement.dir='rtl'");
-  expect(chatPage({ login: 'ada', geo: 'TR' })).toContain('L="tr",F=false');
+test('an Arabic browser gets Arabic at /, in place and from right to left', async () => {
+  const r = await worker.fetch(new Request('https://chat.flisk.si/', { headers: { 'accept-language': 'ar-EG,ar;q=0.9' } }), {}, { waitUntil() {} });
+  expect(r.status).toBe(200);
+  const html = await r.text();
+  expect(html).toContain('<html lang="ar" dir="rtl">');
+  expect(html).toContain('L="ar",F=false');
 });
 
 test('tr: the page-drawing progress lines are translated, not left in English', () => {

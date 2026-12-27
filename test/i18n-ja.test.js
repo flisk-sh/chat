@@ -77,7 +77,8 @@ test('/zh/ is Chinese, and the browser language picks ja or zh at / unless Engli
   expect(await (await get('/', 'ja-JP,ja;q=0.9')).text()).toContain("L=\"ja\"");
   expect(await (await get('/', 'zh-CN,zh;q=0.9,en;q=0.8')).text()).toContain("L=\"zh\"");
   expect(await (await get('/', 'en-US,ja;q=0.8')).text()).not.toContain("L=\"ja\"");
-  expect(await (await get('/', 'fr-FR')).text()).not.toContain('chat_lang');
+  expect(await (await get('/', 'fr-FR')).text()).toContain('L="fr"');
+  expect(await (await get('/', 'pl-PL')).text()).not.toContain('chat_lang');
 });
 
 test('the Chinese dictionary covers every key Ukrainian and Japanese have', async () => {
@@ -88,11 +89,8 @@ test('the Chinese dictionary covers every key Ukrainian and Japanese have', asyn
   expect(ZH_PATTERNS.length).toBeGreaterThanOrEqual(UK_PATTERNS.length);
 });
 
-test('Ukrainian listed first beats a later Japanese, and the English switch stays English in Chinese', async () => {
-  const { wantsAsian } = await import('../src/i18n-script.js');
+test('the English switch stays English in Chinese', async () => {
   const { ZH } = await import('../src/i18n-zh.js');
-  expect(wantsAsian('', 'uk,ja;q=0.9,en;q=0.8')).toBe('');
-  expect(wantsAsian('', 'ja,uk;q=0.9')).toBe('ja');
   expect(ZH.English).toBe('English');
 });
 

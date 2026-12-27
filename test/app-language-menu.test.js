@@ -2,15 +2,15 @@
 // serves, so the pill must list exactly the languages the server knows, with the same paths.
 import { readFileSync } from 'node:fs';
 import { expect, test } from 'bun:test';
+import { LANGS } from '../src/lang-choice.js';
 import { LANG_PAGES, langHref, normPath } from '../web/src/lang-pill.js';
 
 const app = readFileSync(new URL('../web/src/App.jsx', import.meta.url), 'utf8');
 const css = readFileSync(new URL('../web/src/app.css', import.meta.url), 'utf8');
-const page = readFileSync(new URL('../src/app-page.js', import.meta.url), 'utf8');
 const index = readFileSync(new URL('../src/index.js', import.meta.url), 'utf8');
 
 const pill = app.slice(app.indexOf('function LangPill('), app.indexOf('function HeaderEnd('));
-const served = page.match(/const LANGS = \[([^\]]+)\]/)[1].match(/'([a-z]{2})'/g).map((s) => s.replace(/'/g, ''));
+const served = LANGS;
 
 // Behaviour of the row links, run for real (lang-pill.js has no DOM or React imports).
 test('the pill lists English plus every language the server serves, English first', () => {
@@ -42,7 +42,7 @@ test('the pill is a details/summary with an accessible name, and rows carry href
   expect(pill).toContain('<summary aria-label="Language">');
   expect(pill).toContain('hrefLang={code}');
   expect(pill).toContain('lang={code}');
-  expect(pill).toContain('langHref(here.path, path, here.hash)');
+  expect(pill).toContain('langHref(here.path, path, here.hash, cur)');
 });
 
 test('the current language is marked with aria-current and a check, and still links', () => {
@@ -51,8 +51,13 @@ test('the current language is marked with aria-current and a check, and still li
   expect(pill).not.toContain('isDisabled');
 });
 
-test('a choice is remembered in chat_lang, which the page scripts read', () => {
-  expect(pill).toContain("localStorage.setItem('chat_lang', code)");
+test('from another language English is asked for by name, because / follows the visitor', () => {
+  expect(langHref('/ja/', '/', '#chat=xyz', 'ja')).toBe('/?lang=en#chat=xyz');
+  expect(langHref('/', '/', '', 'en')).toBe('/');
+});
+
+test('a click on a row is the choice for every flisk.si site', () => {
+  expect(pill).toContain('keepLang(code)');
 });
 
 test('Escape and a click or focus outside close the pill', () => {

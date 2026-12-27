@@ -3,6 +3,7 @@ import { focusIfLost, keepComposerFocused } from './autofocus.js';
 import { Notice } from './Notice.jsx';
 import { errorText, reach, refusalText } from './error-text.js';
 import { LANG_PAGES, LANG_SHORT, keepForLang, langHref, takeFromLang } from './lang-pill.js';
+import {keepLang} from '../../src/lang-choice.js';
 import {useState, useEffect, useRef, useCallback, useLayoutEffect, useMemo} from 'react';
 import {focusComposer, focusComposerEnd, AnswerBar, AnswerMenu, AskFirst, ShortcutHints, LongPill, PLACEHOLDER, frame, readSlash, useAnswerKeys, useHeldModifier, useDoubleClickGuard} from './Modes.jsx';
 import {Tip, ExplainContext} from './Tip.jsx';
@@ -364,7 +365,7 @@ function useNarrow(px) {
 
 // The language pill: a globe and the current language, no chevron. A real <details>, so the keyboard and screen readers work
 // without script. Escape, a click outside or focus leaving closes it. A row is a link to the same page in that language (or the
-// language's home page), and keeps the choice in chat_lang. The browser language never redirects.
+// language's home page), and keeps the choice for every flisk.si site.
 function LangPill({onLeave}) {
   const ref = useRef(null);
   const cur = document.documentElement.lang || 'en';
@@ -402,8 +403,8 @@ function LangPill({onLeave}) {
         {LANG_PAGES.map(([code, name, path]) => {
           const current = code === cur;
           return (
-            <a key={code} href={langHref(here.path, path, here.hash)} hrefLang={code} lang={code} className="chat-lang-row" aria-current={current ? 'true' : undefined}
-              onClick={(e) => { try { localStorage.setItem('chat_lang', code); } catch { /* private mode: the link still switches */ }
+            <a key={code} href={langHref(here.path, path, here.hash, cur)} hrefLang={code} lang={code} className="chat-lang-row" aria-current={current ? 'true' : undefined}
+              onClick={(e) => { keepLang(code);
                 if (!(e.ctrlKey || e.metaKey || e.shiftKey || e.altKey)) onLeave(); }}>
               <span>{name}</span>
               {current && <span className="chat-lang-check" aria-hidden="true">✓</span>}

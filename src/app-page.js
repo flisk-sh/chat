@@ -4,7 +4,6 @@
 import { APP_CSS, APP_CSS_PATH, APP_FONTS, APP_JS, APP_JS_PATH, OPENUI_CSS_PATH, OPENUI_JS_PATH } from './app.generated.js';
 import { EARTH_JS } from './earth.js';
 import { COMPUTERS_URL } from './settings-dialog.js';
-import { i18nScript } from './i18n.js';
 import { ZH, ZH_PATTERNS, ZH_HELPERS } from './i18n-zh.js';
 import { HI, HI_PATTERNS } from './i18n-hi.js';
 import { DE, DE_PATTERNS } from './i18n-de.js';
@@ -17,7 +16,8 @@ import { DA, DA_PATTERNS } from './i18n-da.js';
 import { TR, TR_PATTERNS } from './i18n-tr.js';
 import { JA, JA_PATTERNS } from './i18n-ja.js';
 import { accountTab } from './account-tab.js';
-import { langScript, wantsAsian } from './i18n-script.js';
+import { langScript } from './i18n-script.js';
+import { LANGS } from './lang-choice.js';
 import { CATS, ICON_HEAD, KEY_PAGES, PROVIDER_CARDS, PROVIDER_NAMES, GITHUB_APP_URL, EN_TITLE, seoHead, loginHook } from './page.js';
 
 const LS = new RegExp('[\\u2028\\u2029]', 'g');
@@ -27,33 +27,10 @@ const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(LS, '');
 const BAR_CSS = '.vv-root{top:calc(var(--vv-top,0px) + var(--fbar,0px));height:calc(var(--vv-h,100dvh) - var(--fbar,0px))}';
 const BAR_JS = `(function(){var r=document.documentElement,h;function find(){return [].find.call(document.body.children,function(e){return /2147483000/.test(e.style.cssText)})}function set(){r.style.setProperty('--fbar',(h?h.offsetHeight:0)+'px')}function go(){h=find();if(!h)return setTimeout(go,100);set();if(window.ResizeObserver)new ResizeObserver(set).observe(h)}go()})();`;
 
-// The Ukrainian dictionary (about 40 KB) goes only to a visit from Ukraine or from a browser that asks for Ukrainian; everyone else keeps the small page.
-export const wantsUk = (geo, acceptLanguage) => geo === 'UA' || /(^|[,;\s])uk\b/i.test(String(acceptLanguage || ''));
-
 const TITLES = { en: EN_TITLE, tr: "Flisk Chat: tek cümleyle web sitesi ve uygulama yap", da: "Flisk Chat: byg en hjemmeside og app med én sætning", uk: "Flisk Chat: сайт і застосунок одним реченням", nl: "Flisk Chat: een website en app bouwen met één zin", ar: "Flisk Chat: بناء موقع وتطبيق بجملة واحدة", fr: "Flisk Chat : créer un site et une appli en une phrase", es: "Flisk Chat: crea una web y una app con una frase", de: 'Flisk Chat: Website und App aus einem Satz bauen', hi: 'Flisk Chat: एक वाक्य से वेबसाइट और ऐप बनाएँ', ja: 'Flisk Chat: 一言でウェブサイトとアプリを作る', zh: 'Flisk Chat: 一句话做出网站和应用' };
-// The language script a page ships. /ja/ and /zh/ are in that language on purpose; at / the browser language (or, failing that, the
-// visitor's country) picks Ukrainian, Japanese or Chinese, and a saved "English" choice turns it off. English visitors get no dictionary.
-function pageLangScript(lang, geo, acceptLanguage) {
-  if (lang === 'ja') return `\n<script>${langScript('ja', JA, JA_PATTERNS, true)}</script>`;
-  if (lang === 'de') return `\n<script>${langScript('de', DE, DE_PATTERNS, true)}</script>`;
-  if (lang === 'hi') return `\n<script>${langScript('hi', HI, HI_PATTERNS, true)}</script>`;
-  if (lang === 'uk') return `\n<script>${langScript('uk', UK, UK_PATTERNS, true)}</script>`;
-  if (lang === 'nl') return `\n<script>${langScript('nl', NL, NL_PATTERNS, true)}</script>`;
-  if (lang === 'ar') return `\n<script>${langScript('ar', AR, AR_PATTERNS, true)}</script>`;
-  if (lang === 'fr') return `\n<script>${langScript('fr', FR, FR_PATTERNS, true)}</script>`;
-  if (lang === 'da') return `\n<script>${langScript('da', DA, DA_PATTERNS, true)}</script>`;
-  if (lang === 'tr') return `\n<script>${langScript('tr', TR, TR_PATTERNS, true)}</script>`;
-  if (lang === 'es') return `\n<script>${langScript('es', ES, ES_PATTERNS, true)}</script>`;
-  if (lang === 'zh') return `\n<script>${langScript('zh', ZH, ZH_PATTERNS, true, ZH_HELPERS)}</script>`;
-  const asian = wantsAsian(geo, acceptLanguage);
-  if (asian === 'ja') return `\n<script>${langScript('ja', JA, JA_PATTERNS, false)}</script>`;
-  if (asian === 'de') return `\n<script>${langScript('de', DE, DE_PATTERNS, false)}</script>`;
-  if (asian === 'hi') return `\n<script>${langScript('hi', HI, HI_PATTERNS, false)}</script>`;
-  if (asian === 'ar') return `\n<script>${langScript('ar', AR, AR_PATTERNS, false)}</script>`;
-  if (asian === 'tr') return `\n<script>${langScript('tr', TR, TR_PATTERNS, false)}</script>`;
-  if (asian === 'zh') return `\n<script>${langScript('zh', ZH, ZH_PATTERNS, false, ZH_HELPERS)}</script>`;
-  return wantsUk(geo, acceptLanguage) ? `\n<script>${geo === 'UA' ? 'window.__GEO="UA";' : ''}${i18nScript()}</script>` : '';
-}
+// The dictionary of each language (about 40 KB). A page ships only its own one, and an English page ships none.
+const WORDS = { ja: [JA, JA_PATTERNS], zh: [ZH, ZH_PATTERNS, ZH_HELPERS], hi: [HI, HI_PATTERNS], de: [DE, DE_PATTERNS], uk: [UK, UK_PATTERNS], nl: [NL, NL_PATTERNS], ar: [AR, AR_PATTERNS], fr: [FR, FR_PATTERNS], es: [ES, ES_PATTERNS], da: [DA, DA_PATTERNS], tr: [TR, TR_PATTERNS] };
+const pageLangScript = (lang, chosen) => (WORDS[lang] ? `\n<script>${langScript(lang, WORDS[lang][0], WORDS[lang][1], chosen, WORDS[lang][2], TITLES.en)}</script>` : '');
 
 // Locales that read right-to-left. Only `ar` ships today; he/fa/ur stay listed so a future language page gets dir=rtl without another pass (#731).
 export const RTL_LANGS = new Set(['ar', 'he', 'fa', 'ur']);
@@ -68,9 +45,8 @@ export function staticHome({ login = null, embed = false } = {}) {
   return `<main class="ssr-home"><h1>Make real websites and apps from a sentence</h1><p>Flisk Chat makes them on a computer that is yours. You can look around first.</p><p>Examples to try:</p><ul>${ideas.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></main>`;
 }
 
-export function chatPage({ login = null, id, anon = false, connected = [], models = [], names = {}, theme = 'earth', here = null, pod = '', inf = '', embed = false, autoSubmit = false, homework = false, mailbox = false, repoLevel = 0, lang = 'en', geo = '', acceptLanguage = '' } = {}) {
+export function chatPage({ login = null, id, anon = false, connected = [], models = [], names = {}, theme = 'earth', here = null, pod = '', inf = '', embed = false, autoSubmit = false, homework = false, mailbox = false, repoLevel = 0, lang = 'en', chosen = true } = {}) {
   const boot = { embed, autoSubmit, homework, mailbox, repoLevel, login, anon, connected, models, names, theme, here, pod, inf, cats: CATS, cards: PROVIDER_CARDS, providerNames: PROVIDER_NAMES, keyPages: KEY_PAGES, appUrl: GITHUB_APP_URL, computersUrl: COMPUTERS_URL, openui: { js: OPENUI_JS_PATH, css: OPENUI_CSS_PATH } };
-  const LANGS = ['ja', 'zh', 'hi', 'de', 'uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'];
   return `<!doctype html><html lang="${LANGS.includes(lang) ? lang : 'en'}"${RTL_LANGS.has(lang) ? ' dir="rtl"' : ''}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>${TITLES[lang] || TITLES.en}</title>${seoHead(lang, TITLES[lang] || TITLES.en)}
@@ -81,7 +57,7 @@ ${embed ? '' : `<script src="https://flisk.si/assets/bar.js" data-product="Chat"
 <style>${embed ? '' : BAR_CSS}</style></head><body>${embed ? '' : '<canvas id="earth" class="earthc" aria-hidden="true"></canvas>'}<div id="root">${staticHome({ login, embed })}</div>${embed ? '' : '<noscript><p>Flisk Chat needs JavaScript to run. Turn it on and reload this page.</p></noscript>'}${loginHook(login, anon)}${accountTab(login, anon, id)}
 <script>window.__BOOT__=${json(boot)}</script>
 <script type="module" src="${APP_JS_PATH}"></script>
-${embed ? '' : `<script src="${EARTH_PATH}"></script>\n<script>${BAR_JS}</script>`}${pageLangScript(lang, geo, acceptLanguage)}</body></html>`;
+${embed ? '' : `<script src="${EARTH_PATH}"></script>\n<script>${BAR_JS}</script>`}${pageLangScript(lang, chosen)}</body></html>`;
 }
 
 // The embedded chat can be framed by grow, founder and platform.flisk.si (and analytics, as everywhere); nothing else.

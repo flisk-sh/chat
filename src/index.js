@@ -31,6 +31,7 @@ import { previewHost } from './share.js';
 import { PRIVACY_MD } from './app.generated.js';
 import { markdownToHtml } from './markdown-lite.js';
 import { appAsset, chatPage, appCsp, embedCsp } from './app-page.js';
+import { pickLang } from './lang-choice.js';
 import { trustedSubmit } from './link-submit.js';
 import { appPage, cleanModels, compactMessagePage, documentPage, DEFAULT_MODELS, FAVICON_SVG, messagePage, notFoundPage, PROVIDER_CARDS, PROVIDER_NAMES, settingsPanelHtml, THEME_IDS } from './page.js';
 import { deleteSettings, loadSettings, saveSettings } from './keys.js';
@@ -989,14 +990,14 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const spot = placeFrom(request.cf);
     const here = spot ? { lat: Math.round(spot.latitude), lng: Math.round(spot.longitude) } : null;
     const pod = podBase(env);
-    // The visitor's country goes to the page so a visit from Ukraine opens in Ukrainian (a saved choice or the browser language still decide first).
-    const geo = /^[A-Z]{2}$/.test(String(request.cf?.country || '')) ? request.cf.country : '';
+    // / speaks the visitor's language in place, without a redirect; /ja/ and the others are always in theirs.
+    const speaks = pickLang({ address: LANG_DIRS.has(path) ? path.slice(1) : url.searchParams.get('lang') || '', cookie: request.headers.get('cookie'), acceptLanguage: request.headers.get('accept-language') });
+    const vary = 'Accept-Encoding, Accept-Language, Cookie';
     const page = (opts) => {
       const inf = inferenceOrigin(env);
       const csp = withFrame(cspWithPod(pod, origin), inf);
-      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), repoLevel: gatewayOn(env) ? repoLevel(env) : 0, models: [...models, ...logins], theme: embed ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), lang: path === '/ja' ? 'ja' : path === '/zh' ? 'zh' : path === '/hi' ? 'hi' : path === '/de' ? 'de' : ['uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'].find((c) => path === '/' + c) || 'en', geo, acceptLanguage: request.headers.get('accept-language') || '' })), 200, { 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
-      let body = appPage({ ...opts, models, theme, here, pod, inf, names });
-      if (geo === 'UA') body = body.replace('<head>', `<head><script>window.__GEO="UA"</script>`);
+      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), repoLevel: gatewayOn(env) ? repoLevel(env) : 0, models: [...models, ...logins], theme: embed ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), ...speaks })), 200, { vary, 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
+      const body = appPage({ ...opts, models, theme, here, pod, inf, names });
       // /classic is the previous page at its own address: it is not for search (#629).
       return html(noIndex(body), 200, { 'content-security-policy': csp });
     };

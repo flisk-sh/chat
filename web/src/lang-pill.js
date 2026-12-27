@@ -16,8 +16,10 @@ const HOME = new Set(LANG_PAGES.map(([, , path]) => normPath(path)));
 
 // Where a row links. On a home page the row keeps the same page (the chat, through its #chat= hash) in that language. The query
 // string is dropped on purpose: a submit flag in it must not send a message in the new language. Anything else goes to the home page.
-export function langHref(pathname, path, hash) {
-  return HOME.has(normPath(pathname)) ? path + (hash || '') : path;
+// "/" follows the visitor, so from another language English is asked for by name.
+export function langHref(pathname, path, hash, current = 'en') {
+  const to = path === '/' && current !== 'en' ? '/?lang=en' : path;
+  return HOME.has(normPath(pathname)) ? to + (hash || '') : to;
 }
 
 // A row loads a new page. What was open and typed waits in this tab for that page, which takes it once: the chat (none on the first

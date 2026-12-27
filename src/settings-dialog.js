@@ -186,13 +186,7 @@ html.sd-lock,html.sd-lock body{overflow:hidden}
 function settingsClient() {
   var OPEN = 'a[href="/reviews"],a[href="/settings"],a[href^="/reviews#"],a[href^="/settings#"],[data-open-settings]';
   var root = null, box = null, opener = null, inerted = [], section = '', seq = 0;
-  var lang = function () {
-    if (window.__LANG) return window.__LANG;
-    var ls = ''; try { ls = localStorage.getItem('chat_lang') || ''; } catch (e) { /* private mode */ }
-    if (ls) return ls === 'uk' ? 'uk' : 'en';
-    var nav = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
-    return window.__GEO === 'UA' || nav.some(function (l) { return /^uk\b/i.test(l); }) ? 'uk' : 'en';
-  };
+  var lang = function () { return window.__LANG || 'en'; };
   // Dark or light: whatever the page paints behind the chat, so every look of the page gets a matching dialog.
   var dark = function () {
     var r = document.documentElement;

@@ -1,6 +1,8 @@
 // Ukrainian for the chat UI. English stays the source text in the templates; in the browser a small script swaps every exact
 // English string it knows for the Ukrainian one (text, placeholder, title, aria-label) and keeps doing so as the page changes.
-// Chosen automatically when the browser asks for Ukrainian or the visit comes from Ukraine; the "УКР / EN" link overrides it.
+// The classic page and the other pages of page.js use this script. Order: the choice made on any flisk.si site, an older choice kept
+// here, the browser (src/lang-choice.js). The "УКР / EN" link writes the choice.
+import { keepLang } from './lang-choice.js';
 
 export const UK = {
   "Puts your photos into one PDF, a page for each. Nothing is uploaded.": "Складає ваші фото в один PDF, кожне на своїй сторінці. Нічого не завантажується в мережу.",
@@ -620,10 +622,10 @@ export const UK_PATTERNS = [
 export const i18nScript = () => {
   const pats = UK_PATTERNS.map(([re, fn]) => `[${re.toString()},${fn.toString()}]`).join(',');
   return `(function(){var D=${JSON.stringify(UK).replace(/</g, '\\u003c')},P=[${pats}],ukDuration=${ukDuration.toString()};
-var geo=window.__GEO||'',ls='';try{ls=localStorage.getItem('chat_lang')||'';}catch(e){}
-var nav=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']);
-var auto=geo==='UA'||nav.some(function(l){return /^uk\\b/i.test(l);});
-var on=ls?ls==='uk':auto;
+var ls='';try{ls=localStorage.getItem('chat_lang')||'';}catch(e){}
+var has=function(l){return l==='uk'||l==='en';},ck=((document.cookie||'').match(/(?:^|;\\s*)flisk_lang=[a-z]{2}(?=;|$)/g)||['']).pop().slice(-2);
+var nav=(navigator.languages&&navigator.languages.length?navigator.languages:[navigator.language||'']).map(function(l){return String(l).slice(0,2).toLowerCase();});
+var on=(has(ck)?ck:has(ls)?ls:nav.filter(has)[0])==='uk',keep=${keepLang.toString()};
 window.__LANG=on?'uk':'en';
 var SKIP=['SCRIPT','STYLE','TEXTAREA','INPUT','CODE','PRE','SVG'],busy=false;
 function tr(s){var k=s.trim();if(!k)return s;var v=D[k];if(v===undefined){for(var i=0;i<P.length;i++){var m=P[i][0].exec(k);if(m){v=P[i][1](m,ukDuration);break;}}}
@@ -650,7 +652,7 @@ function start(){document.documentElement.lang=on?'uk':'en';
     .observe(document.body,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:ATTRS});}
   var f=document.querySelector('.fine');if(f){var b=document.createElement('button');b.type='button';b.id='langsw';b.textContent=on?'English':'Українська';
     b.style.cssText='margin-left:8px;background:none;border:0;padding:0;color:inherit;text-decoration:underline;cursor:pointer;font:inherit';
-    b.onclick=function(){try{localStorage.setItem('chat_lang',on?'en':'uk');}catch(e){}location.reload();};f.appendChild(b);}}
+    b.onclick=function(){keep(on?'en':'uk');location.reload();};f.appendChild(b);}}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);else start();})();`;
 };
 

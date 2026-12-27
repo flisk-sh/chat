@@ -5,8 +5,9 @@ import { UK, UK_PATTERNS, i18nScript } from '../src/i18n.js';
 
 const page = appPage({ login: 'ann', connected: [] });
 
-test('the page carries the Ukrainian script and picks it from the browser, the country or a saved choice', () => {
-  expect(page).toContain("var auto=geo==='UA'||nav.some(");
+test('the page carries the Ukrainian script and picks it from the shared choice, an older one or the browser, never from the country', () => {
+  expect(page).toContain('flisk_lang=');
+  expect(page).not.toContain('__GEO');
   expect(page).toContain("localStorage.getItem('chat_lang')");
   expect(page).toContain("b.id='langsw'");
 });
@@ -58,7 +59,7 @@ test('the four modes have four different Ukrainian labels', () => {
 
 // Run the real script against a stub browser and return window.__t.
 function loadT(lang, script = i18nScript()) {
-  const win = { __GEO: lang === 'uk' ? 'UA' : '' };
+  const win = {};
   const doc = { readyState: 'complete', documentElement: {}, body: {}, querySelector: () => null, createTreeWalker: () => ({ currentNode: null, nextNode: () => null }), addEventListener() {} };
   const nav = { languages: [lang === 'uk' ? 'uk-UA' : 'en-US'], language: lang === 'uk' ? 'uk-UA' : 'en-US' };
   const store = {};
