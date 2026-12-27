@@ -975,7 +975,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         busy = r?.kind === 'busy';
         usedUp = USED_UP.includes(r?.error);
         if (r) console.warn('svg picture not usable:', r.kind || 'no svg in the reply', `${String(r.text || '').length} chars, ends`, String(r.error || r.text || '').slice(-100).replace(/\s+/g, ' '));
-        if (!busy || r.error === FREE_KEPT || attempt === BUSY_WAITS.length) break;
+        if (!busy || usedUp || attempt === BUSY_WAITS.length) break;
         emit({ type: 'reroute', text: `Every free model is busy, trying again in ${Math.round(BUSY_WAITS[attempt] / 1000)} s` });
         await wait(BUSY_WAITS[attempt]);
       }
