@@ -178,6 +178,9 @@ export async function runRepo({ task, repo, history, ask, call, held, emit, mark
     messages.push({ role: 'assistant', content: str(reply.text) });
     const a = parseRepoAction(reply.text);
 
+    // "I'll look at the files to find it." and nothing after it: a free model said what it would do and did not do it. So a first reply
+    // in words is sent back once, whatever its language. An answer that needs no file comes again, one call later.
+    if (a.type === 'say' && step === 1) { tell('You have not read a file yet. If the person wants a change, or you still have to look at something, send "read" or "find" now. If that was your whole answer, send it again as "say".'); continue; }
     if (a.type === 'say') return emit({ type: 'answer', text: a.text });
     if (a.type === 'bad') { tell('That was not one of the JSON objects you can send.'); continue; }
     if (a.type === 'find') {

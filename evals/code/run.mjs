@@ -7,7 +7,7 @@
 import { resolve } from 'node:path';
 import { isDeepStrictEqual as same } from 'node:util';
 import { approve, call, pendingOf } from '../../src/connectors-gateway.js';
-import { modelFrom, resolveModel } from '../../src/model.js';
+import { OPENROUTER_REST_MS, modelFrom, resolveModel } from '../../src/model.js';
 import { runRepo } from '../../src/repo-task.js';
 import { outcome } from './outcome.mjs';
 import { FILES, REPO, TASKS } from './tasks.mjs';
@@ -46,10 +46,12 @@ if (import.meta.main) {
     let steps = 0, by = '', tried = [], gone = false;
     const model = modelFrom(process.env, fetch, chosen, { log: (list) => { tried = list; } });
     const { why } = await runOne(task, async (messages, o) => { steps++; const r = await model(messages, o); by = r.by || by; gone = r.kind === 'busy'; return r; });
-    // No model answered: that says nothing about the change, so it is not counted as a wrong one. Two in a row end the run.
+    // No model answered: that says nothing about the change, so it is not counted as a wrong one. The free models rest
+    // for some minutes after a refusal, so the next change waits for that. Two in a row end the run.
     if (gone) {
       console.log(`none ${task.id}: no model answered (${tried.join('; ').slice(0, 600)})`);
       if (++silent === 2) break;
+      if (task !== tasks.at(-1)) await Bun.sleep(OPENROUTER_REST_MS + 10_000);
       continue;
     }
     silent = 0;

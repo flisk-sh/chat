@@ -34,6 +34,15 @@ describe('a message about a repository', () => {
     expect(r.github.calls.some((c) => c.path.includes('pending') || c.scopes.includes('approve'))).toBe(false);
   });
 
+  test('a first reply that only says what it will do is sent back once, a real answer still comes', async () => {
+    const r = await run(["I'll look at the files to find the price.", { read: ['src/price.js'] }, EDIT]);
+    expect(told(r, 1)).toContain('You have not read a file yet');
+    expect(r.last('pending')).toBeDefined();
+    const answer = await run([{ say: 'Hello!' }, { say: 'Hello!' }]);
+    expect(answer.asked).toHaveLength(2);
+    expect(answer.last('answer').text).toBe('Hello!');
+  });
+
   test('words of a file stay inside their fence', async () => {
     const r = await run([{ read: ['README.md'] }, { say: 'ok' }]);
     const text = told(r, 1);
