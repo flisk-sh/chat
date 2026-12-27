@@ -9,6 +9,7 @@ import { sayStreamer } from './say-stream.js';
 import { joinAnswer, lastProgram, plainAnswer, splitUi, takeReplyUi, uiToText } from './openui-text.js';
 import { uiSection } from './openui-prompt.js';
 import { BAD_REPLIES, FREE_KEPT, FREE_NEARLY_GONE, modelShown, SUBREQUESTS_RE, SUBREQUESTS_USED } from './model.js';
+import { siteLabel } from './site-labels.js';
 import { MAX_STEPS, asksShowSite, asksToBuild, githubSourceIn, isBigApp, isPlainAsk, isSmallSum, plainRules, sumsRules, taskPrompt, wantsCrm } from './prompt.js';
 import { parseWidget } from './widgets.js';
 import { cleanVideo, makeVideo } from './video.js';
@@ -929,6 +930,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   let providerRetries = 0;
   let busyRetries = 0;
   let shownModel = '';
+  let pageMade = null; // the last page made with "site": its link is the answer when no model has words for it
   let kept = null; // the public URL of the running app: the computer is kept, not stopped
   let startedServer = false;
   let builtSystem = false; // a bigger app was built by chat: its generated page must not be replaced by a stub
@@ -1140,6 +1142,12 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   const keptNote = (url) => `I published what I had, it may be incomplete: ${url}`;
   // Every way out on an error: the link goes out as the answer, next to the error.
   const fail = async (error, kind) => {
+    // The page is made and published, and only the closing words did not come: the person gets the page, not an error (2026-12-27).
+    if (pageMade && !podId) {
+      const text = siteLabel(pageMade.lang, 'Your page is ready: {url}').replace('{url}', () => pageMade.url);
+      emit({ type: 'answer', text });
+      return await finish(text);
+    }
     const saved = await salvagePage();
     const answer = saved ? keptNote(saved) : null;
     if (answer) emit({ type: 'answer', text: answer });
@@ -1193,6 +1201,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         emit({ type: 'answer', text: `${cutAnswer}…` });
         return await finish(`${cutAnswer}…`);
       }
+      if (reply.error && pageMade && !podId) return await fail(reply.error, reply.kind);
       // Every free model busy at once is short-lived (rate limits reset within the minute): wait and go round again, twice, instead
       // of showing an error the person can do nothing about.
       // (Not when the web already answered: Search mode has its results, so show them now instead of making the person wait 20 s.)
@@ -1706,6 +1715,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         if (made.error) shown = { error: made.error };
         else {
           links.push(made.url);
+          pageMade = { url: made.url, lang };
           shown = publicationOutput(made);
           if (action.spec.layout === 'app') shown.warning = [shown.warning, appDoes(blueprint(action.spec.blueprint))].filter(Boolean).join('. ');
           if (action.spec.layout === 'prices' && asksBothPrices(asked) && !action.spec.plans.some((p) => p.yearly)) shown.warning = [shown.warning, 'The page has no switch between monthly and yearly prices. Say so in one short sentence'].filter(Boolean).join('. ');

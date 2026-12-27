@@ -16,7 +16,8 @@ import { FRAUNCES, INTER, MONO } from './fonts.js';
 import { blueprint, cleanData, renderApp } from './app-site.js';
 import { coloursFrom, hexColour } from './colour.js';
 import { cleanTeams, CRM_CSS, crmFacts, crmParts, crmScript } from './crm-site.js';
-import { detectLang, pageLangAttr } from './lang.js';
+import { RTL_LANGS, detectLang, pageLangAttr } from './lang.js';
+import { siteLabel } from './site-labels.js';
 import { cleanQuestions, renderQuiz } from './quiz-site.js';
 
 export const LAYOUTS = ['landing', 'portfolio', 'menu', 'event', 'prices', 'quiz', 'crm', 'app'];
@@ -390,18 +391,18 @@ const pad = (i) => String(i + 1).padStart(2, '0');
 const MENU_WORD = /\bmen[uúü]\b|меню|メニュー|菜单|قائمة/i;
 const SHOWS = /\bmen[uúü]\b|\b(?:view|see|explore|discover|browse|learn|read|programme|program|schedule|gallery)\b|меню|дивит|перегля|дізна|メニュー|見る|菜单|قائمة/i;
 const KIND = { landing: 'Introducing', portfolio: 'Portfolio', menu: 'Menu', event: 'Event', prices: 'Plans and prices', crm: 'CRM' };
-const JAPANESE_SITE_LABELS = {
-  Introducing: 'ご紹介', About: '概要', Overview: '概要', 'What you get': 'サービス',
-  'Made with care': 'こだわり', Menu: 'メニュー', Visit: 'ご来店案内', 'Opening hours': '営業時間',
-  Contact: 'お問い合わせ', 'Get in touch': 'お問い合わせ', 'Learn more': '詳しく見る',
-  'Book a table': '席を予約する', 'Visit us': 'ご来店ください', 'See the menu': 'メニューを見る',
-  Email: 'メール', Phone: '電話',
-  Prices: '料金', Monthly: '月払い', Yearly: '年払い',
-  'Made with': '制作ツール',
-};
+// The language of those words. The page follows the chat, but an English page asked for in Arabic keeps English headings.
+const NOT_LATIN = new Set(['ar', 'ja', 'zh', 'hi', 'uk', 'ru', 'he', 'fa', 'ko', 'el', 'bg', 'th', 'ka']);
+const textsOf = (v) => (typeof v === 'string' ? v : v && typeof v === 'object' ? Object.values(v).map(textsOf).join(' ') : '');
+function wordsLang(s, pageLang) {
+  const own = detectLang([s.title, s.tagline, s.about].filter(Boolean).join(' '));
+  if (own) return own;
+  const { look, layout, accent, contact, photo, ...words } = s;
+  return NOT_LATIN.has(pageLang) && !/(?!\p{Script=Latin})\p{L}/u.test(textsOf(words)) ? 'en' : pageLang;
+}
 
 // The sections under the hero, as [label, heading, inner html]. Both looks draw the same parts in their own way.
-function parts(s, label) {
+function parts(s, label, go = '→') {
   if (s.layout === 'crm') return crmParts(s, esc);
   const out = [];
   const lead = s.about ? `<div class="lead">${renderAbout(s.about)}</div>` : '';
@@ -414,12 +415,12 @@ function parts(s, label) {
   if (s.layout === 'portfolio') {
     const tags = s.skills.length ? `<ul class="tags">${s.skills.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '';
     if (lead) {
-      out.push(['About', s.tagline && s.tagline !== s.title ? s.tagline : (s.title === 'About me' ? 'About' : 'About me'), lead + tags]);
+      out.push([label('About'), s.tagline && s.tagline !== s.title ? s.tagline : label(s.title === 'About me' ? 'About' : 'About me'), lead + tags]);
     } else if (tags) {
-      out.push(['Skills', s.title === 'What I work with' ? 'Skills' : 'What I work with', tags]);
+      out.push([label('Skills'), label(s.title === 'What I work with' ? 'Skills' : 'What I work with'), tags]);
     }
     if (s.projects.length)
-      out.push(['Selected work', 'Work', `<div class="grid">${s.projects.map((c, i) => `<div class="cell"><span class="n">${esc(c.tag || pad(i))}</span>${c.title ? `<h3>${esc(c.title)}</h3>` : ''}${c.text ? `<p>${esc(c.text)}</p>` : ''}</div>`).join('')}</div>`]);
+      out.push([label('Selected work'), label('Work'), `<div class="grid">${s.projects.map((c, i) => `<div class="cell"><span class="n">${esc(c.tag || pad(i))}</span>${c.title ? `<h3>${esc(c.title)}</h3>` : ''}${c.text ? `<p>${esc(c.text)}</p>` : ''}</div>`).join('')}</div>`]);
   }
   if (s.layout === 'menu') {
     if (s.about) out.push([label('About'), s.tagline && s.tagline !== s.title ? s.tagline : label(s.title === 'About' ? 'Overview' : 'About'), lead]);
@@ -428,24 +429,24 @@ function parts(s, label) {
     if (s.hours.length) out.push([label('Visit'), label('Opening hours'), rows(s.hours.map((h) => { const m = /^(\S+(?:\s*[-–]\s*\S+)?)\s+(.+)$/.exec(h); return m ? { n: m[1], t: m[2] } : { n: '', t: h }; }))]);
   }
   if (s.layout === 'event') {
-    if (s.about) out.push(['About', s.tagline && s.tagline !== s.title ? s.tagline : (s.title === 'About' ? 'Overview' : 'About'), lead]);
+    if (s.about) out.push([label('About'), s.tagline && s.tagline !== s.title ? s.tagline : label(s.title === 'About' ? 'Overview' : 'About'), lead]);
     if (s.schedule.length) {
       // "The day" only when the programme really is one day: rows on different dates say "Dates" instead (#828).
       const days = new Set(s.schedule.map((x) => dayOf(x.time)).filter(Boolean));
-      out.push(['Programme', days.size > 1 ? 'Dates' : 'The day', rows(s.schedule.map((x) => ({ n: x.time, t: x.title, x: x.text })))]);
+      out.push([label('Programme'), label(days.size > 1 ? 'Dates' : 'The day'), rows(s.schedule.map((x) => ({ n: x.time, t: x.title, x: x.text })))]);
     }
-    if (s.speakers.length) out.push(['People', 'Who is there', `<div class="grid">${s.speakers.map((c, i) => `<div class="cell"><span class="n">${pad(i)}</span>${c.title ? `<h3>${esc(c.title)}</h3>` : ''}${c.text ? `<p>${esc(c.text)}</p>` : ''}</div>`).join('')}</div>`]);
+    if (s.speakers.length) out.push([label('People'), label('Who is there'), `<div class="grid">${s.speakers.map((c, i) => `<div class="cell"><span class="n">${pad(i)}</span>${c.title ? `<h3>${esc(c.title)}</h3>` : ''}${c.text ? `<p>${esc(c.text)}</p>` : ''}</div>`).join('')}</div>`]);
   }
   if (s.layout === 'prices') {
     const both = s.plans.length && s.plans.every((p) => p.yearly);
     const price = (amount, per, cls) => `<p class="price${cls}">${esc(money(amount, s.currency))}${per ? `<small> / ${esc(per)}</small>` : ''}</p>`;
-    const amounts = (p) => (both ? price(p.price, p.per, ' mo') + price(p.yearly, /^(?:mo|months?|monthly)$/i.test(p.per) ? 'year' : '', ' yr') : price(p.price, p.per, ''));
+    const amounts = (p) => (both ? price(p.price, p.per, ' mo') + price(p.yearly, /^(?:mo|months?|monthly)$/i.test(p.per) ? label('year') : '', ' yr') : price(p.price, p.per, ''));
     // Two radio buttons and CSS, no script.
     const bill = both ? `<div class="bill" role="radiogroup" aria-label="${label('Prices')}"><label><input type="radio" name="bill" checked> ${label('Monthly')}</label><label><input type="radio" name="bill" class="y"> ${label('Yearly')}</label></div>` : '';
     if (s.plans.length)
-      out.push(['Plans', 'Pick a plan', `${bill}<div class="grid plans">${s.plans.map((p) => `<div class="cell plan${p.best ? ' best' : ''}"><span class="n">${p.best ? 'Most popular' : esc(p.name)}</span>${p.best ? `<h3>${esc(p.name)}</h3>` : ''}${amounts(p)}${p.features.length ? `<ul class="ticks">${p.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}${reachable(s) ? `<a class="btn ${p.best ? '' : 'ghost'}" href="#contact">Choose ${esc(p.name)} <span aria-hidden="true">→</span></a>` : ''}</div>`).join('')}</div>`]);
-    if (s.about) out.push(['About', s.tagline && s.tagline !== s.title ? s.tagline : (s.title === 'About' ? 'Overview' : 'About'), lead]);
-    if (s.faq.length) out.push(['Questions', 'Good to know', s.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')]);
+      out.push([label('Plans'), label('Pick a plan'), `${bill}<div class="grid plans">${s.plans.map((p) => `<div class="cell plan${p.best ? ' best' : ''}"><span class="n">${p.best ? label('Most popular') : esc(p.name)}</span>${p.best ? `<h3>${esc(p.name)}</h3>` : ''}${amounts(p)}${p.features.length ? `<ul class="ticks">${p.features.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}${reachable(s) ? `<a class="btn ${p.best ? '' : 'ghost'}" href="#contact">${label('Choose {name}').replace('{name}', () => esc(p.name))} <span aria-hidden="true">${go}</span></a>` : ''}</div>`).join('')}</div>`]);
+    if (s.about) out.push([label('About'), s.tagline && s.tagline !== s.title ? s.tagline : label(s.title === 'About' ? 'Overview' : 'About'), lead]);
+    if (s.faq.length) out.push([label('Questions'), label('Good to know'), s.faq.map((f) => `<details><summary>${esc(f.q)}</summary><p>${esc(f.a)}</p></details>`).join('')]);
   }
   return out;
 }
@@ -562,6 +563,8 @@ footer{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;paddin
 @media (max-width:760px){.fr{border:0}.hero{grid-template-columns:1fr}.hc{border-right:0;border-bottom:1px solid var(--line);order:2}.pic{order:1;min-height:62vw}.facts{grid-template-columns:1fr 1fr}.facts li{border-bottom:1px solid var(--soft);margin-bottom:-1px}.sec{grid-template-columns:1fr}.side{border-right:0;border-bottom:1px solid var(--soft);padding-bottom:14px}.r,.contact .r{grid-template-columns:1fr;gap:2px}}`;
 }
 
+// Letters of Arabic are joined: space between them breaks the words. Lists read from the right.
+const RTL_CSS = '*{letter-spacing:0!important}.ticks li{padding-left:0;padding-right:24px}.ticks li:before{content:"←";left:auto;right:0}';
 const BILL_CSS = `.bill{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}.bill label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line);color:var(--ink);cursor:pointer}.bill label:has(:checked){border-color:var(--ink)}.bill label:has(:focus-visible){outline:2px solid var(--ink);outline-offset:2px}.bill input{width:18px;height:18px;margin:0;accent-color:var(--acc)}
 .yr{display:none}.sec:has(.bill .y:checked) .mo{display:none}.sec:has(.bill .y:checked) .yr{display:block}`;
 
@@ -573,30 +576,32 @@ export function renderSite(s, photo = '', lang = '') {
   if (!pageLang || pageLang === 'en') pageLang = detectLang([s.title, s.tagline, s.about].filter(Boolean).join(' ')) || pageLang || 'en';
   if (s.layout === 'quiz') return renderQuiz(s, pageLang, esc, s.colour && accentColours(s.colour)[0]);
   if (s.layout === 'app') return renderApp(s, pageLang, esc, s.colour && accentColours(s.colour)[0]);
-  const label = (text) => (pageLang === 'ja' ? JAPANESE_SITE_LABELS[text] : undefined) ?? text;
+  const words = wordsLang(s, pageLang);
+  const label = (text) => siteLabel(words, text);
   const desc = s.tagline || s.about.slice(0, 150) || s.title;
   const meta = s.layout === 'event' ? [s.when, s.where].filter(Boolean).join(' · ') : label(KIND[s.layout]);
   const fl = facts(s);
   const crm = s.layout === 'crm';
-  const ps = parts(s, label);
+  const go = RTL_LANGS.has(pageLang) ? '←' : '→';
+  const ps = parts(s, label, go);
   const { email = '', phone = '' } = s.contact || {};
   const contact = crm ? [] : [
     ...(email ? [{ n: label('Email'), t: email, to: `mailto:${email}` }] : []),
     ...(phone ? [{ n: label('Phone'), t: phone, to: `tel:${phone.replace(/[^\d+]/g, '')}` }] : []),
   ];
   const contactRows = `<div class="rows">${contact.map((r) => `<div class="r"><span class="n">${esc(r.n)}</span><b><a href="${esc(r.to)}" dir="ltr">${esc(r.t)}</a></b></div>`).join('')}</div>`;
-  const arrow = (to) => `<span aria-hidden="true">${s.look === 'editorial' ? to : '›'}</span>`;
+  const arrow = (to) => `<span aria-hidden="true">${s.look === 'editorial' ? to : go === '←' ? '‹' : '›'}</span>`;
   // A button goes where its words say: words about the page's own content lead to that content, and a menu that is not there is not
   // promised (#585). Without contact details nothing leads to them.
   const own = SHOWS.test(s.button || '') ? (MENU_WORD.test(s.button) && s.layout !== 'menu' ? '' : 'more') : s.button ? 'contact' : '';
   const more = label(s.layout === 'menu' ? 'See the menu' : s.layout === 'event' ? 'The programme' : 'Learn more');
   const first = label(s.layout === 'menu' ? 'Visit us' : s.layout === 'portfolio' ? 'Work with me' : s.layout === 'prices' ? 'Get started' : 'Get in touch');
   const down = ps.length ? `<a class="btn${contact.length ? ' ghost' : ''}" href="#more">${esc(own === 'more' ? s.button : more)} ${arrow('↓')}</a>` : '';
-  const reach = contact.length ? `<a class="btn" href="#contact">${esc(own === 'contact' ? s.button : first)} ${arrow('→')}</a>` : '';
+  const reach = contact.length ? `<a class="btn" href="#contact">${esc(own === 'contact' ? s.button : first)} ${arrow(go)}</a>` : '';
   const btns = !crm && (reach || down) ? `<div class="bt">${reach}${down}</div>` : '';
   const vars = hasPhoto ? `:root{--photo:url(${photo})}` : '';
   const head = (css) =>
-    `<!doctype html><html ${pageLangAttr(pageLang)}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${s.look === 'editorial' ? '#EEECE5' : accentColours(s.accent)[4]}"><title>${esc(s.title)}</title><meta name="description" content="${esc(desc)}"><style>${vars}${css}${crm ? CRM_CSS : ''}${s.plans?.length && s.plans.every((p) => p.yearly) ? BILL_CSS : ''}</style></head><body>`;
+    `<!doctype html><html ${pageLangAttr(pageLang)}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="${s.look === 'editorial' ? '#EEECE5' : accentColours(s.accent)[4]}"><title>${esc(s.title)}</title><meta name="description" content="${esc(desc)}"><style>${vars}${css}${RTL_LANGS.has(pageLang) ? RTL_CSS : ''}${crm ? CRM_CSS : ''}${s.plans?.length && s.plans.every((p) => p.yearly) ? BILL_CSS : ''}</style></head><body>`;
   const foot = `<footer>${s.look === 'editorial' ? '' : '<div class="w">'}<span>© ${esc(s.title)}</span><span>${label('Made with')} <a href="https://chat.flisk.si">Flisk Chat</a></span>${s.look === 'editorial' ? '' : '</div>'}</footer>`;
 
   if (s.look === 'editorial') {
@@ -605,7 +610,7 @@ export function renderSite(s, photo = '', lang = '') {
     const sec = (lb, h, inner, i, extra = '') =>
       `<section class="sec ${extra}"${i === 0 ? ' id="more"' : ''}${extra === 'contact' ? ' id="contact"' : ''}><div class="side"><p class="lb"><b>${pad(i)} /</b> ${esc(lb)}</p></div><div class="main"><h2>${esc(h)}</h2>${inner}</div></section>`;
     return `${head(css)}<div class="fr">
-<nav><a class="mark" href="#">${esc(s.title)}</a>${!contact.length ? '' : `<a class="nl" href="#contact">${label('Contact')} →</a>`}</nav>
+<nav><a class="mark" href="#">${esc(s.title)}</a>${!contact.length ? '' : `<a class="nl" href="#contact">${label('Contact')} ${go}</a>`}</nav>
 <header class="hero"><div class="hc"><p class="eb">${esc(meta)}</p><h1>${esc(s.title)}</h1>${s.tagline ? `<p class="tl">${esc(s.tagline)}</p>` : ''}${btns}</div><div class="pic" role="img" aria-label="${esc(s.photo || s.title)}"></div></header>
 ${fl.length ? `<ul class="facts">${fl.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}<div class="hatch"></div>
 <main>${ps.map(([lb, h, inner], i) => sec(lb, h, inner, i)).join('')}${!contact.length ? '' : sec(label('Contact'), label('Get in touch'), contactRows, ps.length, 'contact')}</main>
