@@ -9,9 +9,16 @@ How a chat screen has to look. The [design principles of Flisk](https://github.c
 3. **Each step of a calculation has its own line.** Markdown joins lines; `keepLines` keeps them apart.
 4. **A number is never broken in two.** "10…15" and "≥ 0,50" stay on one line.
 5. **A wide table scrolls by itself.** The words around it never move and are never cut off.
-6. **Nothing bright lies behind words.** The planet is for the first screen. In a conversation it is nearly black.
+6. **Nothing bright lies behind words.** The planet of the Earth look is for the first screen. In a conversation it is nearly black.
 7. **No name of a model or a tool** in an answer for a student. What is happening is said in plain words ([ADR 0019](adr/0019-homework-says-what-it-does-and-goes-part-by-part.md)).
 8. **No label ends in "…"** at 390px. Shorten the words, not the box.
+
+## The home page
+
+1. **The message box comes first**, on every screen. What Chat can do stands beside and under it ([ADR 0032](adr/0032-the-home-page-shows-what-chat-can-do.md)).
+2. **Only what works today is on it**, and `test/home-page.test.js` compares each number with the code.
+3. **Pixel letters are for one short phrase or a number**, never for a sentence to read.
+4. **Light and dark are paper and ink**, with sunset orange for the one thing that matters.
 
 ## Phone first
 

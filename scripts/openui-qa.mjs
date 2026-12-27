@@ -130,7 +130,7 @@ const server = Bun.serve({
   hostname: 'localhost',
   async fetch(request) {
     const url = new URL(request.url);
-    if (url.pathname.startsWith('/_app/') && !url.pathname.includes('..')) {
+    if (/^\/(_app|vendor)\//.test(url.pathname) && !url.pathname.includes('..')) {
       const file = Bun.file(PUB + url.pathname);
       if (await file.exists()) return new Response(file);
     }

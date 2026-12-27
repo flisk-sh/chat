@@ -17,6 +17,7 @@ import {TurnOutputs} from './TurnOutputs.jsx';
 import {FliskCodeCard} from './FliskCodeCard.jsx';
 import {bigTurn, bigWork, isCut} from '../../src/flisk-code.js';
 import {KEYS} from './keymap.js';
+import {Stage, Tour} from './home/Tour.jsx';
 import {MAX_FILES, MAX_TOTAL_BYTES, mb, planAttach, attachNotice} from './attach.js';
 import {shrinkPicked} from './shrink-photo.js';
 import {BUSY_NOTE, HomeworkBar, HomeworkStart, KEPT_LABEL, isPage, pageName, wayWords} from './Homework.jsx';
@@ -1582,6 +1583,24 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   // A guest (most visitors) sees what they get and three things to ask for, not six category names (the 74% bounce of 2026-11-22).
   const guestHome = !!BOOT.login && !!BOOT.anon;
   const starters = guestHome ? GUEST_STARTERS : CAT_STARTERS;
+  // The home page around the box (docs/adr/0032): only while the chat is empty, and never in a window on another site.
+  const home = !BOOT.embed && !HOMEWORK_TRY && !turns.length && !asking && !limit;
+  const homeRef = useRef(null);
+  const homeTop = () => {
+    focusComposerEnd(); // first: a focus stops a scroll that is under way
+    setTimeout(() => homeRef.current?.scrollTo({top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}), 30);
+  };
+  // An unfinished sentence keeps the words already typed; a whole one takes their place, as the chips do.
+  const [homeWay, setHomeWay] = useState('solve'); // the way of homework chosen on the home page, before there is a photo
+  const homeGo = ({ask, translate, attach: photos, way = 'solve', plugins, open}) => {
+    if (ask) { setValue((v) => (ask.endsWith(' ') ? withStarter(ask, v) : (translate && window.__t?.(ask)) || ask)); homeTop(); }
+    else if (photos) { setHomeWay(way); homeTop(); fileIn.current?.click(); }
+    else if (plugins) { setPlugTab(plugins); setPlugOpen(true); }
+    else if (open === 'talk') setTalk(true);
+    else if (open === 'dictate') { homeTop(); dictate().catch(() => {}); }
+    else if (open === 'model') setMdlOpen(true);
+    else if (open === 'computers') setPcOpen(true);
+  };
   const used = connected.length ? connected.join(', ') : '';
   const pcLabel = picked.length ? picked.map((p) => (BOOT.providerNames || {})[p] || p).join(' + ') : 'Fleet auto';
   const shown = chats.filter((saved) => { const c = filter ? plainChat(saved) : saved; return !filter || matchesChat(c, filter); });
@@ -1598,7 +1617,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [searchAsked, setSearchAsked] = useState(0);
   useEffect(() => { if (searchAsked) setTimeout(() => { const el = document.querySelector('.chat-search input'); if (el) el.focus(); }, 0); }, [searchAsked]);
   // The sidebar can be closed to a narrow strip. Search needs room, so it opens the sidebar again.
-  const [railShut, setRailShut] = useState(false);
+  // A visitor with no chats yet has nothing in it, so the home page gets the room.
+  const [railShut, setRailShut] = useState(() => guestHome && !chats.length);
   // Under 768px (the breakpoint of AppShell) the sidebar is the drawer, so the key opens the drawer first.
   const inDrawer = useNarrow(767);
   const toggleSearch = () => {
@@ -1735,7 +1755,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
       }
       sideNav={BOOT.embed ? undefined : side}>
       <div className="chat-split">
-      <div className={'earth-content' + (turns.length || asking || limit ? '' : ' empty') + (HOMEWORK_ON && files.some(isPage) ? ' has-pages' : '')} style={{display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, flex: 1, minWidth: 0}}>
+      <div ref={homeRef} className={'earth-content' + (turns.length || asking || limit ? '' : ' empty') + (home ? ' h-page' : '') + (HOMEWORK_ON && files.some(isPage) ? ' has-pages' : '')} style={{display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0, flex: 1, minWidth: 0}}>
+      {/* The same parents with and without the home page: the message box keeps its place in React, and with it its words and the focus. */}
+      <div className="h-hero"><div className="h-top">
       <ChatLayout style={{flex: 1, minHeight: 0}} density="spacious"
         composer={<>
           {project.repo && <ProjectRepo repo={project.repo} on={project.on} level={BOOT.repoLevel} computers={connected.length} onToggle={() => { setProject((p) => ({...p, on: !p.on})); setTimeout(focusComposer, 0); }} onComputer={() => setPcOpen(true)} />}
@@ -1752,7 +1774,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
           ]} /></ChatComposerDrawer>
               : held ? <ChatComposerDrawer label="Shortcuts"><ShortcutHints /></ChatComposerDrawer>
               : pickedMail ? <ChatComposerDrawer label="Mail"><VStack gap={1}><Text type="supporting" color="secondary">Goes with your next message:</Text><Token label={'✉ ' + (pickedMail.subject || '–')} onRemove={() => { setMailPick(null); setTimeout(focusComposer, 0); }} /></VStack></ChatComposerDrawer>
-              : HOMEWORK_ON && files.some(isPage) ? <ChatComposerDrawer label="Homework"><HomeworkBar tokens={fileTokens(true)} isTry={HOMEWORK_TRY} onPick={(way) => startHomework(way, value.trim())} /></ChatComposerDrawer>
+              : HOMEWORK_ON && files.some(isPage) ? <ChatComposerDrawer label="Homework"><HomeworkBar tokens={fileTokens(true)} isTry={HOMEWORK_TRY} way={homeWay} onPick={(way) => startHomework(way, value.trim())} /></ChatComposerDrawer>
               : keptPhotos && !files.length ? <ChatComposerDrawer label="Homework"><Token label={KEPT_LABEL} onRemove={() => { setDroppedPhotos(lastTurn.uid); setTimeout(focusComposer, 0); }} /></ChatComposerDrawer> : undefined} value={value} onChange={setValue} onSubmit={submit} onStop={() => ctl.current && ctl.current.abort()} isStopShown={busy} isDisabled={false}
             placeholder={PLACEHOLDER[answer] || 'Ask or build…'} {...(BOOT.embed && hints.length ? {placeholder: hints[hintAt % hints.length]} : {})}
             input={<ChatComposerInput handleRef={composerInput} triggers={SLASH} enterKeyHint={touch ? 'enter' : 'send'} onKeyDown={(e) => {
@@ -1795,8 +1817,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
           {!turns.length && !asking && (
             <ChatMessage sender="assistant" className="start" avatar={<Brand name="wolf" size={40} />}>
               <ChatMessageBubble variant="ghost">{HOMEWORK_TRY && !BOOT.embed ? <HomeworkStart onPhotos={() => photoIn.current?.click()} /> : <VStack gap={2}>
-                <Heading level={1} className="greet">{BOOT.embed ? 'Ask about what you see here' : !BOOT.login ? 'Make real websites and apps from a sentence' : guestHome ? 'Describe a website or app. Get a live link.' : 'What shall we make today?'}</Heading>
-                <Text color="secondary" className="sub">{BOOT.embed ? (hints.length ? 'Pick a question or type your own.' : 'Type a question.') : BOOT.login ? (guestHome ? 'Free, no sign-up. Pick an example or type your own.' : 'Ask a question, or describe a website or app.') : 'Flisk Chat makes them on a computer that is yours. You can look around first.'}</Text>
+                <Heading level={1} className="greet">{BOOT.embed ? 'Ask about what you see here' : BOOT.login && !guestHome ? 'What shall we make today?' : <><span>Ask once.</span> <span className="px">Get it done.</span></>}</Heading>
+                <Text color="secondary" className="sub">{BOOT.embed ? (hints.length ? 'Pick a question or type your own.' : 'Type a question.') : BOOT.login ? (guestHome ? 'Websites, homework, lab reports, pictures and code. Free, no sign-up.' : 'Ask a question, or describe a website or app.') : 'Websites, homework, lab reports, pictures and code. You can look around first.'}</Text>
               </VStack>}</ChatMessageBubble>
               <ChatMessageBubble variant="ghost"><Text type="supporting" color="secondary" className="ai-notice">{AI_NOTICE} <a href="https://flisk.si/privacy/">Privacy</a></Text></ChatMessageBubble>
               {!BOOT.login && <ChatMessageBubble variant="ghost"><VStack gap={1}><Button label="Start free with GitHub" variant="primary" className="next-cta" data-next-cta="" href={HERO_SIGNIN} /><Text type="supporting">No card. Free to start.</Text></VStack></ChatMessageBubble>}
@@ -1828,6 +1850,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
           {limit && <ChatMessage sender="assistant" className="turn-ai" avatar={<Brand name="wolf" size={32} />}><LimitCard info={limit} task={limit.task} onPick={pick} /></ChatMessage>}
         </ChatMessageList>
       </ChatLayout>
+      {home && <Stage onGo={homeGo} />}
+      </div></div>
+      {home && <Tour onGo={homeGo} onStart={homeTop} />}
       </div>
       {studio && <StudioPanel scheme={scheme} view={studio} frameRef={studioFrame} onClose={() => { setStudio(false); focusIfLost(); }} onReply={onStudioReply} />}
       {panel && <PagePanel url={panel} onClose={() => setPanel('')} />}

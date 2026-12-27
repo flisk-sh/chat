@@ -1,4 +1,5 @@
 import './app.css';
+import './home/home.css';
 import '@astryxdesign/core/reset.css';
 import '@astryxdesign/core/astryx.css';
 import {useState, useLayoutEffect} from 'react';

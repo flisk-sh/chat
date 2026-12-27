@@ -142,22 +142,21 @@ test('a past chat can be deleted from the list, as on /classic (#355)', async ()
 test('a guest sees what they get and four concrete examples, not category names', () => {
   // 74% of chat.flisk.si visits bounced on 2026-11-22, and most visitors are guests (an anonymous session).
   expect(app).toContain("const guestHome = !!BOOT.login && !!BOOT.anon;");
-  expect(app).toContain("'Describe a website or app. Get a live link.'");
+  expect(app).toContain('<span>Ask once.</span> <span className="px">Get it done.</span>');
   expect(app).toContain("guestHome ? GUEST_STARTERS : CAT_STARTERS");
   // The chips come from src/starter-chips.js; src/starters.js holds the ready page each one makes (test/starters.test.js).
   expect(app).toContain('const GUEST_STARTERS = CHIPS;');
   const examples = read('src/starter-chips.js').match(/label: '[^']*'/g).join(' ');
   expect(examples.match(/label: '/g).length).toBe(4);
   // Plain words a first-time visitor knows: no jargon in the heading, the lead or the examples.
-  const copy = ["Describe a website or app. Get a live link.", 'Free, no sign-up. Pick an example or type your own.', examples].join(' ');
+  const copy = ['Ask once. Get it done.', 'Websites, homework, lab reports, pictures and code. Free, no sign-up.', examples].join(' ');
   expect(copy).not.toMatch(/\b(agent|MCP|LLM|API|token|orchestrat|pod|fleet)\b/i);
-  expect("Describe a website or app. Get a live link.".split(/\s+/).length).toBeLessThanOrEqual(12);
 });
 
 test('the home page has one level-1 heading, as /classic does (#357)', () => {
   expect(page).toMatch(/<h1[ >]/);
   expect(app.match(/<Heading level=\{1\}/g) || []).toHaveLength(1);
-  expect(app).toContain("'What shall we make today?'}</Heading>");
+  expect(app).toContain("'What shall we make today?' : <><span>Ask once.</span>");
   // Once a chat has turns the greeting goes, and a hidden h1 names the chat; the two never show together.
   expect(app).toContain('{!turns.length && !asking && (');
   expect(app).toContain('{(turns.length > 0 || asking) && <h1 className="sr-only">');

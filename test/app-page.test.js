@@ -11,7 +11,7 @@ test('the Astryx page links the app files and hands it the visitor facts', () =>
   expect(boot.login).toBe('ada');
   expect(boot.connected).toEqual(['upstash']);
   // The analytics, the shared Flisk bar and the app itself, from this origin at its hashed name (#351).
-  expect(html.match(/<script[^>]+src="[^"]+"/g)).toEqual([expect.stringContaining('https://flisk.sh/a.js'), expect.stringContaining('https://flisk.si/assets/bar.js'), `<script type="module" src="${APP_JS_PATH}"`, `<script src="${EARTH_PATH}"`]);
+  expect(html.match(/<script[^>]+src="[^"]+"/g)).toEqual([expect.stringContaining('https://flisk.sh/a.js'), expect.stringContaining('https://flisk.si/assets/bar.js'), expect.stringContaining('https://flisk.si/assets/footer.js'), `<script type="module" src="${APP_JS_PATH}"`, `<script src="${EARTH_PATH}"`]);
   expect(html).toContain(`<link rel="stylesheet" href="${APP_CSS_PATH}">`);
   expect(html).not.toContain(APP_JS.slice(0, 200));
   expect(html).not.toContain(APP_CSS.slice(0, 200));
@@ -22,7 +22,7 @@ test('the Astryx page links the app files and hands it the visitor facts', () =>
 
 test('a hostile value cannot close the boot script', () => {
   const html = chatPage({ login: '</script><script>alert(1)</script>' });
-  expect(html.match(/<\/script>/g).length).toBe(8); // facts for search engines + analytics + bar + account of the tab + boot + app + Earth + bar offset, nothing more
+  expect(html.match(/<\/script>/g).length).toBe(9); // facts for search engines + analytics + bar + footer + account of the tab + boot + app + Earth + bar offset, nothing more
 });
 
 test('the page policy allows the app files from this origin and no data: fonts (#351)', () => {
@@ -38,8 +38,8 @@ test('the app files are served at hashed names, kept for a year (#351)', async (
   const { default: worker } = await import('../src/index.js');
   const env = { SESSION_SECRET: 'x'.repeat(32) };
   const get = (p, method = 'GET') => worker.fetch(new Request('https://chat.test' + p, { method }), env);
-  // The bundle carries no font of its own: Flisk Sans comes from the shared stylesheet (flisk-themes ADR 0001).
-  expect(Object.keys(APP_FONTS)).toEqual([]);
+  // Flisk Sans comes from the shared stylesheet (flisk-themes ADR 0001). The bundle carries only the pixel letters of the home page, one file per script (docs/adr/0032).
+  expect(Object.keys(APP_FONTS)).toHaveLength(4);
   for (const [p, type, body] of [[APP_JS_PATH, 'text/javascript', APP_JS], [APP_CSS_PATH, 'text/css', APP_CSS]]) {
     expect(p).toMatch(/^\/_app\/app\.[0-9a-f]{12}\.(js|css)$/);
     const r = await get(p);
@@ -87,10 +87,11 @@ test('size budget: the page, the app and its fonts stay small (#351)', () => {
   // (docs/adr/0022: the card, the chip in the box) adds 2.6 KB.
   // JS limit 620 -> 625 KB on 2026-12-25: photo to PDF, split and reorder run in the browser and add about 5 KB (621.5 KB now).
   // JS limit 625 -> 628 KB on 2026-12-25: the card of a change to code, and the line that names the repository (625.6 KB now).
+  // JS limit 628 -> 644 KB on 2026-12-27: the home page that shows what Chat can do, with its 3D bubble (641.4 KB now, docs/adr/0032). three.js is a file of its own and loads later.
   const gz = (s) => gzipSync(s).length;
   const fonts = Object.values(APP_FONTS).reduce((n, b) => n + Math.floor((b.length * 3) / 4), 0);
   const html = chatPage({ login: 'ada', models: [{ id: 'm' }] });
-  expect({ html: html.length < 34 * 1024, js: gz(APP_JS) < 628 * 1024, css: gz(APP_CSS) < 70 * 1024, fonts: fonts < 100 * 1024 })
+  expect({ html: html.length < 34 * 1024, js: gz(APP_JS) < 644 * 1024, css: gz(APP_CSS) < 70 * 1024, fonts: fonts < 100 * 1024 })
     .toEqual({ html: true, js: true, css: true, fonts: true });
 });
 

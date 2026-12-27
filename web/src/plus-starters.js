@@ -12,10 +12,13 @@ export const STARTERS = {
 // The sentences of the counters above the chips.
 export const COUNTER_ASKS = {image: 'Draw a picture of ', video: 'Make a short video about '};
 
+// The unfinished sentences of the home page (web/src/home/data.js).
+export const HOME_ASKS = {app: 'Build me a small app for ', shop: 'Build me a small shop for ', house: 'Draw a one-storey house with '};
+
 // What the box holds after a chip is pressed: the starter, then the words the person had already typed. Another chip changes the
 // starter and keeps the words.
 export const withStarter = (starter, typed = '') => {
   const words = typed.trimStart();
-  const had = [...Object.values(STARTERS), ...Object.values(COUNTER_ASKS)].find((s) => (words + ' ').startsWith(s));
+  const had = [...Object.values(STARTERS), ...Object.values(COUNTER_ASKS), ...Object.values(HOME_ASKS)].find((s) => (words + ' ').startsWith(s));
   return starter + (had ? words.slice(had.length) : words);
 };
