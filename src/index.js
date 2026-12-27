@@ -181,7 +181,7 @@ const SECURITY = {
   // The Earth look loads three.js and its globe textures from these exact folders only (see earth.js).
   'content-security-policy': `default-src 'none'; style-src 'unsafe-inline' https://flisk.si https://fonts.googleapis.com; font-src https://raw.githubusercontent.com https://fonts.gstatic.com https://flisk.si; script-src 'unsafe-inline' https://flisk.si https://flisk.sh ${THREE_SRC}; img-src 'self' data: blob: https://flisk.si ${TEXTURES.join(' ')}; media-src 'self' data: blob:; connect-src 'self' https://analytics.flisk.si https://openrouter.ai/api/v1/models https://openrouter.ai/api/v1/auth/keys; form-action 'self' https://github.com; frame-ancestors https://analytics.flisk.si; base-uri 'none'`,
 };
-// A visitor who has no look yet gets Earth and keeps it in a cookie; the switch under the box changes it.
+// A visitor who has no look yet: /classic opens in Earth, the app in light or dark like their device (docs/adr/0032).
 export const DEFAULT_THEME = 'earth';
 // The shared Flisk look (the bar's ?flisk_theme= parameter, or its flisk_theme cookie on .flisk.si) maps onto the closest of
 // the five chat looks: ivory and soft glow have their own, other light looks get Focus, dark looks get Classic.
@@ -199,7 +199,7 @@ export const pickTheme = (request) => {
   if (THEME_IDS.includes(saved)) return { theme: saved, cookie: '' };
   const shared = lookForFliskTheme(/(?:^|;\s*)flisk_theme=([a-z-]+)/.exec(cookies)?.[1]);
   if (shared) return setLook(shared);
-  return setLook(DEFAULT_THEME);
+  return { ...setLook(DEFAULT_THEME), unset: true };
 };
 
 // Where the browser computer's files are served from (fleet's /browserpod/, a pinned release of github.com/flisk-sh/linux2wasm). Empty string in BROWSER_POD_URL turns it off.
@@ -980,7 +980,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const embed = path === '/embed';
     // AI logins are for a signed-in person on the full page (docs/adr/0003).
     const [models, names, logins] = await Promise.all([loadCatalog(env), loadFleetNames(env, fetchImpl), isApp && !embed && session && !anon ? loadLogins(env, session.login, inferenceOrigin(env)) : []]);
-    const { theme, cookie } = pickTheme(request);
+    const { theme, cookie, unset } = pickTheme(request);
     // The session cookie goes first and the look cookie last.
     const withLook = (res) => {
       if (cookie) res.headers.append('set-cookie', cookie);
@@ -996,7 +996,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const page = (opts) => {
       const inf = inferenceOrigin(env);
       const csp = withFrame(cspWithPod(pod, origin), inf);
-      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), repoLevel: gatewayOn(env) ? repoLevel(env) : 0, models: [...models, ...logins], theme: embed ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), ...speaks })), 200, { vary, 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
+      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), repoLevel: gatewayOn(env) ? repoLevel(env) : 0, models: [...models, ...logins], theme: embed || unset ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), ...speaks })), 200, { vary, 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
       const body = appPage({ ...opts, models, theme, here, pod, inf, names });
       // /classic is the previous page at its own address: it is not for search (#629).
       return html(noIndex(body), 200, { 'content-security-policy': csp });

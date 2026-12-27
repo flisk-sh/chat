@@ -8,6 +8,7 @@ import { ZH, ZH_PATTERNS, ZH_HELPERS } from './i18n-zh.js';
 import { HI, HI_PATTERNS } from './i18n-hi.js';
 import { DE, DE_PATTERNS } from './i18n-de.js';
 import { UK, UK_PATTERNS } from './i18n-uk.js';
+import { homeWords } from './i18n-home.js';
 import { NL, NL_PATTERNS } from './i18n-nl.js';
 import { AR, AR_PATTERNS } from './i18n-ar.js';
 import { FR, FR_PATTERNS } from './i18n-fr.js';
@@ -30,7 +31,7 @@ const BAR_JS = `(function(){var r=document.documentElement,h;function find(){ret
 const TITLES = { en: EN_TITLE, tr: "Flisk Chat: tek cümleyle web sitesi ve uygulama yap", da: "Flisk Chat: byg en hjemmeside og app med én sætning", uk: "Flisk Chat: сайт і застосунок одним реченням", nl: "Flisk Chat: een website en app bouwen met één zin", ar: "Flisk Chat: بناء موقع وتطبيق بجملة واحدة", fr: "Flisk Chat : créer un site et une appli en une phrase", es: "Flisk Chat: crea una web y una app con una frase", de: 'Flisk Chat: Website und App aus einem Satz bauen', hi: 'Flisk Chat: एक वाक्य से वेबसाइट और ऐप बनाएँ', ja: 'Flisk Chat: 一言でウェブサイトとアプリを作る', zh: 'Flisk Chat: 一句话做出网站和应用' };
 // The dictionary of each language (about 40 KB). A page ships only its own one, and an English page ships none.
 const WORDS = { ja: [JA, JA_PATTERNS], zh: [ZH, ZH_PATTERNS, ZH_HELPERS], hi: [HI, HI_PATTERNS], de: [DE, DE_PATTERNS], uk: [UK, UK_PATTERNS], nl: [NL, NL_PATTERNS], ar: [AR, AR_PATTERNS], fr: [FR, FR_PATTERNS], es: [ES, ES_PATTERNS], da: [DA, DA_PATTERNS], tr: [TR, TR_PATTERNS] };
-const pageLangScript = (lang, chosen) => (WORDS[lang] ? `\n<script>${langScript(lang, WORDS[lang][0], WORDS[lang][1], chosen, WORDS[lang][2], TITLES.en)}</script>` : '');
+const pageLangScript = (lang, chosen) => (WORDS[lang] ? `\n<script>${langScript(lang, { ...homeWords(lang), ...WORDS[lang][0] }, WORDS[lang][1], chosen, WORDS[lang][2], TITLES.en)}</script>` : '');
 
 // Locales that read right-to-left. Only `ar` ships today; he/fa/ur stay listed so a future language page gets dir=rtl without another pass (#731).
 export const RTL_LANGS = new Set(['ar', 'he', 'fa', 'ur']);
@@ -42,7 +43,7 @@ const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 export function staticHome({ login = null, embed = false } = {}) {
   if (login || embed) return '';
   const ideas = CATS.filter((c) => c.id === 'website' || c.id === 'app').flatMap((c) => c.ideas);
-  return `<main class="ssr-home"><h1>Make real websites and apps from a sentence</h1><p>Flisk Chat makes them on a computer that is yours. You can look around first.</p><p>Examples to try:</p><ul>${ideas.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></main>`;
+  return `<main class="ssr-home"><h1>Ask once. Get it done.</h1><p>Websites, homework, lab reports, pictures and code. You can look around first.</p><p>Examples to try:</p><ul>${ideas.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></main>`;
 }
 
 export function chatPage({ login = null, id, anon = false, connected = [], models = [], names = {}, theme = 'earth', here = null, pod = '', inf = '', embed = false, autoSubmit = false, homework = false, mailbox = false, repoLevel = 0, lang = 'en', chosen = true } = {}) {
@@ -52,7 +53,8 @@ export function chatPage({ login = null, id, anon = false, connected = [], model
 <title>${TITLES[lang] || TITLES.en}</title>${seoHead(lang, TITLES[lang] || TITLES.en)}
 ${ICON_HEAD}<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="${theme === 'earth' ? '#000000' : '#F7F6F2'}">
 <script defer data-domain="chat.flisk.si" src="https://flisk.sh/a.js"></script>
-${embed ? '' : `<script src="https://flisk.si/assets/bar.js" data-product="Chat" data-icon="chat" data-accent="#2F7D4A" data-free-key data-siblings="Cilytics,Ranker" data-text="Type a task and a computer does it." defer></script>`}
+${embed ? '' : `<script src="https://flisk.si/assets/bar.js" data-product="Chat" data-icon="chat" data-accent="#2F7D4A" data-free-key data-siblings="Cilytics,Ranker" data-text="Type a task and a computer does it." defer></script>
+<script src="https://flisk.si/assets/footer.js" defer></script>`}
 <link rel="modulepreload" href="${APP_JS_PATH}"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2"><link rel="stylesheet" href="${APP_CSS_PATH}">
 <style>${embed ? '' : BAR_CSS}</style></head><body>${embed ? '' : '<canvas id="earth" class="earthc" aria-hidden="true"></canvas>'}<div id="root">${staticHome({ login, embed })}</div>${embed ? '' : '<noscript><p>Flisk Chat needs JavaScript to run. Turn it on and reload this page.</p></noscript>'}${loginHook(login, anon)}${accountTab(login, anon, id)}
 <script>window.__BOOT__=${json(boot)}</script>
