@@ -77,7 +77,7 @@ const webCalls = (env, login, fetchImpl) => (viaGateway(env, login) ? {
   search: (q) => gatewaySearchChat(env, login, q, fetchImpl),
   lookupFacts: (q) => gatewayLookup(env, login, q, fetchImpl),
   webRead: (u) => gatewayRead(env, login, u, fetchImpl),
-} : { search: (q) => searchWeb(q, { fetch: fetchImpl }), lookupFacts: (q) => lookup(q), webRead: null });
+} : { search: (q) => searchWeb(q, { fetch: fetchImpl, base: env.SEARCH_URL }), lookupFacts: (q) => lookup(q), webRead: null });
 export * from './limits.js';
 
 // The connector tools for one turn's instructions. The small core prompt takes none, so nothing is asked for it.
@@ -710,7 +710,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   if (request.method === 'POST' && path === '/api/answer') {
     return answerApi(request, env, {
       weather: (q) => weatherNote(q, fetchImpl, null),
-      search: (q) => searchWeb(q, { fetch: fetchImpl }),
+      search: (q) => searchWeb(q, { fetch: fetchImpl, base: env.SEARCH_URL }),
       format: formatResults,
       image: (prompt) => sitePhoto(env, 'x-bot', prompt, { fetchImpl }),
       see: (urls, q) => seeImages(env, urls, q, fetchImpl),

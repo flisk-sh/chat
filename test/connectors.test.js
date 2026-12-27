@@ -40,7 +40,7 @@ describe('web search and maps (MCP over HTTP)', () => {
     };
     const r = await runConnector({ id: 'search', cmd: 'web-search', query: 'Ljubljana' }, ctxOf({}, fetchImpl));
     expect(sent.url).toBe('https://search.flisk.si/mcp');
-    expect(sent.body.params).toEqual({ name: 'search_web', arguments: { q: 'Ljubljana' } });
+    expect(sent.body.params).toEqual({ name: 'search_web', arguments: { q: 'Ljubljana', sources: 'open' } });
     expect(r.ok).toBe(true);
     expect(r.text).toContain('[A \\*bold\\* \\[title\\]](https://example.com/a%28b%29)');
     expect(r.text).toContain('\\<script\\>');

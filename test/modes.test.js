@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { handle } from '../src/index.js';
 import { parseAction, runTask } from '../src/loop.js';
-import { bm25Rank, cleanMode, cleanQuery, parseDuckDuckGo, relevant, searchWeb, titled } from '../src/search.js';
+import { cleanMode, cleanQuery, searchWeb } from '../src/search.js';
 import { makeSession } from './sessions.js';
 import { fakeD1 } from './d1.js';
 import { FLEET_KEY } from './fleet-key.js';
@@ -49,148 +49,37 @@ describe('mode and search helpers', () => {
     expect(parseAction('{"search": "  "}').type).toBe('bad'); // an empty search is asked again, like an empty run
   });
 
-  test('parseDuckDuckGo unwraps the redirect link and drops non-http links', () => {
-    const html = `<a class="result__a" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fbun.sh%2Fdocs&amp;rut=x">Bun <b>docs</b></a><a class="result__snippet" href="x">The fast runtime.</a>
-<a class="result__a" href="javascript:alert(1)">evil</a><a class="result__snippet" href="x">no</a>`;
-    const r = parseDuckDuckGo(html);
-    expect(r).toEqual([{ title: 'Bun docs', url: 'https://bun.sh/docs', snippet: 'The fast runtime.' }]);
+  // What search.flisk.si answers to a call of its tool.
+  const answers = (data, sent = []) => async (url, init) => { sent.push({ url: String(url), ...JSON.parse(init.body).params }); return Response.json({ jsonrpc: '2.0', id: 1, result: { content: [], structuredContent: data } }); };
+  const quiet = { log: () => {} };
+
+  test('a search asks Search for its open sources, and nobody else', async () => {
+    const sent = [];
+    const r = await searchWeb('  latest\nbun release ', { fetch: answers({ results: RESULTS.map((x) => ({ ...x, source: 'github' })) }, sent), ...quiet });
+    expect(sent).toEqual([{ url: 'https://search.flisk.si/mcp', name: 'search_web', arguments: { q: 'latest bun release', sources: 'open' } }]);
+    expect(r).toEqual({ results: RESULTS.map((x) => ({ ...x, source: 'github' })) });
   });
 
-  const internet = (down = []) => async (url) => {
-    const u = new URL(url);
-    if (down.includes(u.host)) throw new Error('down');
-    if (u.host === 'hn.algolia.com') return Response.json({ hits: [{ title: 'Bun 1.3 released', url: 'https://bun.sh/blog/bun-v1.3?utm=x', points: 900, num_comments: 300, objectID: '1' }, { title: 'Show HN: my garden', url: null, points: 3, objectID: '2' }] });
-    if (u.host === 'api.github.com' && u.pathname.endsWith('/releases/latest')) return Response.json({ name: 'Bun v1.3.2', tag_name: 'bun-v1.3.2', html_url: 'https://github.com/oven-sh/bun/releases/tag/bun-v1.3.2', published_at: '2026-11-10T10:00:00Z', body: 'Faster installs and a new test runner.' });
-    if (u.host === 'api.github.com') return Response.json({ items: [{ full_name: 'oven-sh/bun', html_url: 'https://github.com/oven-sh/bun', description: 'Incredibly fast JavaScript runtime, bundler, test runner', stargazers_count: 80000 }] });
-    if (u.host === 'api.stackexchange.com') return Response.json({ items: [{ title: 'How do I install bun &amp; node?', link: 'https://stackoverflow.com/q/1', is_answered: true, score: 5, tags: ['bun'] }] });
-    if (u.host === 'en.wikipedia.org' && u.pathname.startsWith('/api/rest_v1/page/summary/')) return Response.json({ extract: 'Bun is a JavaScript runtime and toolkit created by Jarred Sumner. Argentina won the final 4-2 on penalties.' });
-    if (u.host === 'en.wikipedia.org') return Response.json({ query: { search: [{ title: 'Bun (software)', snippet: 'Bun is a <span>JavaScript</span> runtime' }, { title: 'Cinnamon roll', snippet: 'a sweet pastry' }] } });
-    if (u.host === 'export.arxiv.org') return new Response('<feed><entry><id>https://arxiv.org/abs/1</id><title>A study of cats</title><summary>felines</summary></entry></feed>');
-    return new Response('blocked', { status: 202 }); // duckduckgo
-  };
-  const memoryCache = () => {
-    const m = new Map();
-    return { m, match: async (req) => (m.has(req.url) ? new Response(m.get(req.url)) : undefined), put: async (req, res) => { m.set(req.url, await res.text()); } };
-  };
-
-  test('our own engine: asks several free sources, merges, ranks by bm25, drops results that do not match, dedupes', async () => {
-    const r = await searchWeb('bun javascript runtime', { fetch: internet(), cache: memoryCache() });
-    const urls = r.results.map((x) => x.url);
-    expect(urls).toContain('https://github.com/oven-sh/bun');
-    expect(urls).toContain('https://en.wikipedia.org/wiki/Bun_(software)');
-    expect(urls).not.toContain('https://en.wikipedia.org/wiki/Cinnamon_roll');
-    expect(r.results.some((x) => /garden|cats/.test(x.title))).toBe(false);
-    expect(new Set(urls).size).toBe(urls.length);
-    expect(JSON.stringify(r.results)).not.toContain('&amp;');
+  test('results are cleaned: no angle brackets, no other links than http, no click ids, each page once, six at most', async () => {
+    const page = (i) => ({ title: `Page ${i}`, url: `https://x.example/${i}`, snippet: 's', source: 'flisk' });
+    const results = [{ title: 'A <b>title</b>', url: 'https://x.example/0?utm_source=a', snippet: '<img onerror=x>', source: 'flisk' }, { ...page(0), title: 'again' }, { title: 'bad', url: 'javascript:alert(1)' }, null, ...[1, 2, 3, 4, 5, 6, 7].map(page)];
+    const r = await searchWeb('x', { fetch: answers({ results }), ...quiet });
+    expect(r.results.map((x) => x.url)).toEqual([0, 1, 2, 3, 4, 5].map((i) => `https://x.example/${i}`));
+    expect(JSON.stringify(r)).not.toMatch(/[<>]/);
   });
 
-  test('one source being down or blocked does not break the search', async () => {
-    const r = await searchWeb('bun javascript runtime', { fetch: internet(['api.github.com', 'hn.algolia.com', 'api.stackexchange.com', 'export.arxiv.org']), cache: memoryCache() });
-    expect(r.results.map((x) => x.url)).toEqual(['https://en.wikipedia.org/wiki/Bun_(software)']);
-  });
-
-  test('snippets are cleaned: nested tags and double-encoded entities cannot survive', async () => {
-    const fetch = async (url) => {
-      if (new URL(url).host !== 'hn.algolia.com') return new Response('no', { status: 404 });
-      return Response.json({ hits: [{ title: 'bun <<b>script</b>>alert(1)</b> &amp;lt;i&amp;gt; &lt;img onerror=x&gt;', url: 'https://bun.sh/x', points: 1, objectID: '1' }] });
-    };
-    const r = await searchWeb('bun alert', { fetch, cache: memoryCache() });
-    const title = r.results[0].title;
-    expect(title).not.toMatch(/[<>]/);
-    expect(title).toContain('&lt;i&gt;'); // decoded once, not twice
-    const wiki = await searchWeb('men world cup', { fetch: async (u) => (new URL(u).host === 'en.wikipedia.org' ? Response.json({ query: { search: [{ title: 'Men World Cup', snippet: 'the ICC Men&#039;s T20 &#x27;World&#39; Cup' }] } }) : new Response('no', { status: 404 })), cache: memoryCache() });
-    expect(wiki.results[0].snippet).toBe("the ICC Men's T20 'World' Cup"); // decimal and hex entities too
-  });
-
-  test('a release question also reads the top repo\'s latest release, which answers it directly', async () => {
-    const r = await searchWeb('latest bun release', { fetch: internet(), cache: memoryCache() });
-    const top = r.results.find((x) => x.url.includes('/releases/tag/'));
-    expect(top.title).toContain('latest release: Bun v1.3.2');
-    expect(top.snippet).toContain('Released 2026-11-10');
-    expect(r.results.findIndex((x) => x === top)).toBeLessThan(3);
-    // A question that is not about a release makes no extra request.
-    let release = 0;
-    await searchWeb('bun javascript runtime', { fetch: async (u, i) => { if (String(u).includes('/releases/latest')) release++; return internet()(u, i); }, cache: memoryCache() });
-    expect(release).toBe(0);
-  });
-
-  test('a question phrased in full ("what is new in the latest bun release") searches the subject, not the filler words', async () => {
-    const urls = [];
-    const fetch = async (u, i) => { urls.push(String(u)); return internet()(u, i); };
-    const r = await searchWeb('what is new in the latest bun release', { fetch, cache: memoryCache() });
-    expect(urls.find((u) => u.includes('api.github.com/search/repositories'))).toContain('q=bun');
-    expect(r.results.some((x) => x.title.includes('latest release: Bun v1.3.2'))).toBe(true);
-  });
-
-  test('Wikipedia and GitHub results must have a topic word in their title: "Android 17" is not about bun', async () => {
-    expect(titled('latest bun release', { title: 'Android 17' })).toBe(false);
-    expect(titled('latest bun release', { title: 'Bun (software)' })).toBe(true);
-    const fetch = async (url) => {
-      const u = new URL(url);
-      if (u.host === 'en.wikipedia.org') return Response.json({ query: { search: [{ title: 'Android 17', snippet: 'codenamed Cinnamon Bun, a stable release' }] } });
-      return new Response('no', { status: 404 });
-    };
-    expect((await searchWeb('latest bun release', { fetch, cache: memoryCache() })).error).toContain('no web results');
-  });
-
-  test('the best Wikipedia pages are read for their opening paragraph, so a fact in the page can answer the question', async () => {
-    const r = await searchWeb('bun javascript runtime', { fetch: internet(), cache: memoryCache() });
-    const wiki = r.results.find((x) => x.source === 'wikipedia');
-    expect(wiki.snippet).toContain('created by Jarred Sumner');
-    // A failing summary request keeps the search snippet instead of failing the search.
-    const fetch = async (u, i) => { if (String(u).includes('/page/summary/')) throw new Error('down'); return internet()(u, i); };
-    const again = await searchWeb('bun javascript runtime', { fetch, cache: memoryCache() });
-    expect(again.results.find((x) => x.source === 'wikipedia').snippet).toContain('JavaScript');
-  });
-
-  test('bm25 puts the result that matches more of the question first, and drops the ones that match nothing', () => {
-    const docs = [
-      { title: 'Cats', url: 'a', snippet: 'about cats' },
-      { title: 'Bun runtime', url: 'b', snippet: 'fast javascript runtime' },
-      { title: 'Bun', url: 'c', snippet: 'a pastry' },
-    ];
-    expect(bm25Rank('bun javascript runtime', docs).map((x) => x.url)).toEqual(['b', 'c']);
-  });
-
-  test('a repeated question is answered from the cache with no request to any source', async () => {
-    const cache = memoryCache();
-    let calls = 0;
-    const counting = async (u, i) => { calls++; return internet()(u, i); };
-    const first = await searchWeb('Bun JavaScript runtime', { fetch: counting, cache });
-    expect(calls).toBeGreaterThan(0);
-    const before = calls;
-    const again = await searchWeb('bun javascript runtime', { fetch: counting, cache });
-    expect(calls).toBe(before);
-    expect(again.cached).toBe(true);
-    expect(again.results).toEqual(first.results);
-  });
-
-  test('a failed search is not cached, and a broken cache never breaks the search', async () => {
-    const cache = memoryCache();
-    await searchWeb('zzzz nothing', { fetch: async () => new Response('no', { status: 404 }), cache });
-    expect(cache.m.size).toBe(0);
-    const broken = { match: async () => { throw new Error('cache down'); }, put: async () => { throw new Error('cache down'); } };
-    expect((await searchWeb('bun javascript runtime', { fetch: internet(), cache: broken })).results.length).toBeGreaterThan(1);
-  });
-
-  test('a DuckDuckGo bot challenge (HTTP 202) adds nothing, and an unrelated Wikipedia page is not used', async () => {
-    const fetch = async (url) => {
-      const u = new URL(url);
-      if (u.host === 'en.wikipedia.org') return Response.json({ query: { search: [{ title: 'The Latest', snippet: 'an album' }] } });
-      if (u.host === 'html.duckduckgo.com') return new Response('<a class="result__a" href="https://x.com/">anomaly</a>', { status: 202 });
-      return new Response('no', { status: 404 });
-    };
-    const r = await searchWeb('latest bun release', { fetch, cache: memoryCache() });
-    expect(r.results).toBeUndefined();
-    expect(r.error).toContain('no web results');
-    expect(relevant('who won the 2022 world cup', { title: '2022 FIFA World Cup final', snippet: 'who won' })).toBe(true);
-    expect(relevant('latest bun release', { title: 'Android 17', snippet: 'Cinnamon Bun' })).toBe(false);
-  });
-
-  test('searchWeb reports an error when every source is empty or down', async () => {
-    const r = await searchWeb('zzzz', { fetch: async () => { throw new Error('down'); } });
-    expect(r.error).toContain('no web results');
+  test('nothing found and Search not answering are told apart, and neither throws', async () => {
+    const error = async (fetch) => (await searchWeb('zzzz', { fetch, ...quiet })).error;
+    expect(await error(answers({ results: [] }))).toBe('no web results for "zzzz"');
+    for (const down of [answers({ results: [], degraded: true }), async () => new Response('no', { status: 503 }), async () => { throw new Error('down'); }]) expect(await error(down)).toBe('web search is not answering right now');
     expect((await searchWeb('   ', { fetch: async () => null })).error).toContain('words');
+  });
+
+  test('the log never carries the search text', async () => {
+    const events = [];
+    await searchWeb('my private question', { fetch: answers({ results: RESULTS }), log: (e) => events.push(e) });
+    expect(events).toMatchObject([{ event: 'search', results: 2 }]);
+    expect(JSON.stringify(events)).not.toContain('private');
   });
 });
 
@@ -298,7 +187,7 @@ describe('/api/run with modes', () => {
         return Response.json({ choices: [{ message: { content: replies.shift() ?? '{"say":"x"}' } }] });
       }
       if (u.host === 'fleet.test') return Response.json({ connections: connected ? { daytona: { hint: 'abcd' } } : {} });
-      if (u.host === 'hn.algolia.com') return Response.json({ hits: [{ title: 'Bun docs', url: 'https://bun.sh/docs', points: 10, objectID: '9' }] });
+      if (u.host === 'search.flisk.si') return Response.json({ jsonrpc: '2.0', id: 1, result: { content: [], structuredContent: { results: RESULTS } } });
       return Response.json({}, { status: 404 });
     };
     const res = await handle(new Request(`${ORIGIN}/api/run`, { method: 'POST', headers: { cookie, origin: ORIGIN, 'content-type': 'application/json' }, body: JSON.stringify({ task: 'what is new in bun', ...body }) }), e, { fetchImpl });

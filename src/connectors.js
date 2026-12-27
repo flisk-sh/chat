@@ -15,6 +15,7 @@ import { open, upsertSealed } from './keys.js';
 import { thorSource } from './shop-source.js';
 import { readAction, readVia, usesGateway } from './connectors-gateway.js';
 import { gatewaySearch, viaGateway } from './web-search-gateway.js';
+import { askSearch } from './search.js';
 import { formatDirections } from 'flisk-connectors/client/maps.js';
 
 const TIMEOUT_MS = 12000;
@@ -104,7 +105,7 @@ async function runSearch(req, { env, fetchImpl, login }) {
   if (viaGateway(env, login)) {
     const g = await gatewaySearch(env, login, q, fetchImpl);
     r = g.error ? { error: g.error } : { data: { results: g.results } };
-  } else r = await mcpCall(fetchImpl, env.SEARCH_URL || 'https://search.flisk.si', 'search_web', { q });
+  } else r = await askSearch(q, { fetch: fetchImpl, base: env.SEARCH_URL });
   if (r.error) return fail(`search.flisk.si could not search just now (${r.error}). Try again in a minute.`);
   if (r.notice) return ok(esc(r.notice));
   const seen = new Set();
