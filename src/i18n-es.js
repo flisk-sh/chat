@@ -114,6 +114,8 @@ export const ES = {
   "Sign in to run this": "Inicia sesión para ejecutar esto",
   "One click with GitHub. Your task is kept and runs right after.": "Un clic con GitHub. Tu tarea se guarda y se ejecuta justo después.",
   "Sign in with GitHub": "Inicia sesión con GitHub",
+  "Switch account": "Cambiar de cuenta",
+  "You switched to another account in another tab. Nothing was changed. Reload this page.": "Cambiaste a otra cuenta en otra pestaña. No se cambió nada. Vuelve a cargar esta página.",
   "Start free with GitHub": "Empieza gratis con GitHub",
   "No card. Free to start.": "Sin tarjeta. Empezar es gratis.",
   "Fleet: cheapest first": "Fleet: primero el más barato",

@@ -16,6 +16,7 @@ import { ES, ES_PATTERNS } from './i18n-es.js';
 import { DA, DA_PATTERNS } from './i18n-da.js';
 import { TR, TR_PATTERNS } from './i18n-tr.js';
 import { JA, JA_PATTERNS } from './i18n-ja.js';
+import { accountTab } from './account-tab.js';
 import { langScript, wantsAsian } from './i18n-script.js';
 import { CATS, ICON_HEAD, KEY_PAGES, PROVIDER_CARDS, PROVIDER_NAMES, GITHUB_APP_URL, EN_TITLE, seoHead, loginHook } from './page.js';
 
@@ -67,7 +68,7 @@ export function staticHome({ login = null, embed = false } = {}) {
   return `<main class="ssr-home"><h1>Make real websites and apps from a sentence</h1><p>Flisk Chat makes them on a computer that is yours. You can look around first.</p><p>Examples to try:</p><ul>${ideas.map((i) => `<li>${esc(i)}</li>`).join('')}</ul></main>`;
 }
 
-export function chatPage({ login = null, anon = false, connected = [], models = [], names = {}, theme = 'earth', here = null, pod = '', inf = '', embed = false, autoSubmit = false, homework = false, mailbox = false, repoLevel = 0, lang = 'en', geo = '', acceptLanguage = '' } = {}) {
+export function chatPage({ login = null, id, anon = false, connected = [], models = [], names = {}, theme = 'earth', here = null, pod = '', inf = '', embed = false, autoSubmit = false, homework = false, mailbox = false, repoLevel = 0, lang = 'en', geo = '', acceptLanguage = '' } = {}) {
   const boot = { embed, autoSubmit, homework, mailbox, repoLevel, login, anon, connected, models, names, theme, here, pod, inf, cats: CATS, cards: PROVIDER_CARDS, providerNames: PROVIDER_NAMES, keyPages: KEY_PAGES, appUrl: GITHUB_APP_URL, computersUrl: COMPUTERS_URL, openui: { js: OPENUI_JS_PATH, css: OPENUI_CSS_PATH } };
   const LANGS = ['ja', 'zh', 'hi', 'de', 'uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'];
   return `<!doctype html><html lang="${LANGS.includes(lang) ? lang : 'en'}"${RTL_LANGS.has(lang) ? ' dir="rtl"' : ''}><head><meta charset="utf-8">
@@ -77,7 +78,7 @@ ${ICON_HEAD}<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-
 <script defer data-domain="chat.flisk.si" src="https://flisk.sh/a.js"></script>
 ${embed ? '' : `<script src="https://flisk.si/assets/bar.js" data-product="Chat" data-icon="chat" data-accent="#2F7D4A" data-free-key data-siblings="Cilytics,Ranker" data-text="Type a task and a computer does it." defer></script>`}
 <link rel="modulepreload" href="${APP_JS_PATH}"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2"><link rel="stylesheet" href="${APP_CSS_PATH}">
-<style>${embed ? '' : BAR_CSS}</style></head><body>${embed ? '' : '<canvas id="earth" class="earthc" aria-hidden="true"></canvas>'}<div id="root">${staticHome({ login, embed })}</div>${embed ? '' : '<noscript><p>Flisk Chat needs JavaScript to run. Turn it on and reload this page.</p></noscript>'}${loginHook(login, anon)}
+<style>${embed ? '' : BAR_CSS}</style></head><body>${embed ? '' : '<canvas id="earth" class="earthc" aria-hidden="true"></canvas>'}<div id="root">${staticHome({ login, embed })}</div>${embed ? '' : '<noscript><p>Flisk Chat needs JavaScript to run. Turn it on and reload this page.</p></noscript>'}${loginHook(login, anon)}${accountTab(login, anon, id)}
 <script>window.__BOOT__=${json(boot)}</script>
 <script type="module" src="${APP_JS_PATH}"></script>
 ${embed ? '' : `<script src="${EARTH_PATH}"></script>\n<script>${BAR_JS}</script>`}${pageLangScript(lang, geo, acceptLanguage)}</body></html>`;

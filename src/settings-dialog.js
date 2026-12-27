@@ -59,7 +59,7 @@ export function settingsPanel({ login = '', anon = false, saved = null, stored =
   const account = card(t('Identity'),
     irow('account', t('Display name'), t('Shown on your chats and reviews. It comes from your GitHub account.'), nameField, 'sd-name') +
     (named
-      ? irow('github', t('GitHub account'), t('Signed in as {login}').replace('{login}', `<b>@${esc(login)}</b>`), '<a class="sd-btn" href="/auth/signout">' + t('Sign out') + '</a>')
+      ? irow('github', t('GitHub account'), t('Signed in as {login}').replace('{login}', `<b>@${esc(login)}</b>`), '<a class="sd-btn" href="/auth/start?switch=1">' + t('Switch account') + '</a> <a class="sd-btn" href="/auth/signout">' + t('Sign out') + '</a>')
       : irow('github', t('Not signed in'), t('Signing in with GitHub is optional. It keeps your chats and unlocks reviews of your pull requests.'), '<a class="sd-btn go" href="/auth/start">' + t('Sign in with GitHub') + '</a>'))) +
     card(t('Free allowance'),
       irow('usage', t('Free tasks'), t('Counts reset every day at midnight UTC.'), `<button type="button" class="sd-btn" data-sd-go="usage">${t('See usage')}</button>`) +

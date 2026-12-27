@@ -108,6 +108,8 @@ export const TR = {
   "Sign in to run this": "Bunu çalıştırmak için giriş yap",
   "One click with GitHub. Your task is kept and runs right after.": "GitHub ile tek tık. Görevin saklanır ve hemen ardından çalışır.",
   "Sign in with GitHub": "GitHub ile giriş yap",
+  "Switch account": "Hesap değiştir",
+  "You switched to another account in another tab. Nothing was changed. Reload this page.": "Başka bir sekmede başka bir hesaba geçtiniz. Hiçbir şey değiştirilmedi. Bu sayfayı yeniden yükleyin.",
   "Start free with GitHub": "GitHub ile ücretsiz başla",
   "No card. Free to start.": "Kart gerekmez. Başlamak ücretsiz.",
   "Fleet: cheapest first": "Fleet: önce en ucuzu",

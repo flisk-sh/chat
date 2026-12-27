@@ -74,7 +74,7 @@ test('the runner sends "owned" only after the history was written, once per chat
 test('/classic sends "owned" once for a new saved chat, and not when the save fails', async () => {
   const env = {SESSION_SECRET: 's'.repeat(32)};
   const html = await (await handle(new Request('https://chat.flisk.si/classic'), env)).text();
-  const code = html.slice(html.indexOf("const KEY='chat_history_v1'"), html.indexOf('function drawHist()'));
+  const code = html.slice(html.indexOf("const chatKey="), html.indexOf('function drawHist()'));
   const run = (full) => {
     const store = {};
     const sent = [];

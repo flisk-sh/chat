@@ -49,6 +49,7 @@ describe('the panel', () => {
   test('account: a signed-in visitor sees their login and Sign out, a guest sees Sign in', () => {
     expect(panel()).toContain('<b>@ann</b>');
     expect(panel()).toContain('href="/auth/signout"');
+    expect(panel()).toContain('href="/auth/start?switch=1"');
     const guest = panel({ login: 'anon-0123456789abcdef', anon: true });
     expect(guest).toContain('href="/auth/start"');
     expect(guest).not.toContain('/auth/signout');

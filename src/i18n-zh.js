@@ -115,6 +115,8 @@ export const ZH = {
   'Sign in to run this': '登录后运行',
   'One click with GitHub. Your task is kept and runs right after.': '用 GitHub 一键登录。你的任务会保留，登录后立即运行。',
   'Sign in with GitHub': '用 GitHub 登录',
+  "Switch account": "切换账户",
+  "You switched to another account in another tab. Nothing was changed. Reload this page.": "您已在另一个标签页中切换到其他账户。未作任何更改。请重新加载此页面。",
   'Start free with GitHub': '用 GitHub 免费开始',
   'No card. Free to start.': '无需银行卡，免费开始。',
   'Fleet: cheapest first': 'Fleet：最便宜优先',

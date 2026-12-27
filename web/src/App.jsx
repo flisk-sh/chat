@@ -686,6 +686,7 @@ export function createChatRunner(deps) {
       if (repo) setValue(task); else if (!fromUi) keepPending(task, sendFiles);
       setTurns(dropTurn); setNotice('Sign in with GitHub to run tasks.'); return; }
     if (res.status === 429) { refused(res.body); return; }
+    if (res.status === 409 && res.body?.oldTab) { halt(); put({...t, error: {message: res.body.error, kind: 'other'}}); return; }
     // No cloud computer connected: run the task on the small Linux in this tab, as /classic does. If the tab cannot start it,
     // the card to connect a computer is shown instead.
     // The model asked for a computer mid-answer (needcomputer): start it at once, with no button to press first.
