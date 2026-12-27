@@ -1371,6 +1371,14 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         messages.push({ role: 'user', content: 'No computer is needed for these sums. Work them out yourself and send "say" with the formula, the numbers put in, the results with units and the answer. Next action as JSON only.' });
         continue;
       }
+      // A show-only page needs no computer either: a backup model started one for "make a web page for a small flower shop" in Arabic,
+      // and no page came (#757). Sent back once before one is started; asked for again, it starts.
+      if (showSite && computer?.noServer && (action.type === 'run' || action.type === 'write') && !podId && !links.length && !askedNoComputer && !last) {
+        askedNoComputer = true;
+        emit({ type: 'retry' });
+        messages.push({ role: 'user', content: 'No computer is needed for this page. Send ONE "site" action now with the layout that fits and everything the user asked for; an order or contact form becomes the "button". Then "say" the link, in the language of the ask. Next action as JSON only.' });
+        continue;
+      }
       // Search mode: a web search runs in the Worker (no computer), and the numbered sources go back to the model.
       if (action.type === 'search' && !last) {
         if (mode !== 'search') {

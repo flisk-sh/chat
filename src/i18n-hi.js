@@ -409,6 +409,8 @@ export const HI = {
   'English': 'English',
   'Connect a public Thor store': 'सार्वजनिक Thor स्टोर जोड़ें',
   'Sign in with GitHub': 'GitHub से साइन इन करें',
+  "Switch account": "खाता बदलें",
+  "You switched to another account in another tab. Nothing was changed. Reload this page.": "आपने दूसरे टैब में दूसरा खाता चुना है। कुछ भी नहीं बदला गया। यह पेज फिर से लोड करें।",
   'Project slug': 'प्रोजेक्ट slug',
   'Store id': 'स्टोर ID',
   'Price channel id': 'प्राइस चैनल ID',

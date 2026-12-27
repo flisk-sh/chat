@@ -85,7 +85,7 @@ function Profile({scheme, setScheme, explain, onExplain, onModel, onDisconnect, 
         <Row icon={UserIcon} label="Display name" description="Shown on your chats and reviews. It comes from your GitHub account."
           control={<TextInput label="Display name" isLabelHidden value={named ? '@' + data.login : 'Guest'} isReadOnly width={200} onChange={() => {}} />} />
         {named
-          ? <Row icon={CodeBracketSquareIcon} label="GitHub account" description={<>Signed in as <b>@{data.login}</b></>} control={<Button label="Sign out" variant="secondary" href="/auth/signout" />} />
+          ? <Row icon={CodeBracketSquareIcon} label="GitHub account" description={<>Signed in as <b>@{data.login}</b></>} control={<HStack gap={2} wrap="wrap"><Button label="Switch account" variant="secondary" href="/auth/start?switch=1" /><Button label="Sign out" variant="secondary" href="/auth/signout" /></HStack>} />
           : <Row icon={CodeBracketSquareIcon} label="Not signed in" description="Signing in with GitHub is optional. It keeps your chats and unlocks reviews of your pull requests." control={<SignIn />} />}
       </Group>
       {data?.canDelete && <Group title="Your data">

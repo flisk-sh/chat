@@ -44,6 +44,7 @@ import { pageShot } from './shot.js';
 import { markDataUrl, markVideoParts } from './ai-mark.js';
 import { forgetEverything } from './forget.js';
 import { personRoutes } from './person.js';
+import { isAccountLink, isOldTab, OLD_TAB } from './account-tab.js';
 import { auth, clearGuest, forgetCookies, GUEST_PENDING, guestCookie, isAnon, newAnonLogin, readSession, safeEqual, sameOrigin, siteOf } from './session.js';
 import { speakStream, MAX_SPEAK } from './tts.js';
 import { speakViaGateway } from './connectors-studio.js';
@@ -224,6 +225,7 @@ export function voiceDesc(info = {}) {
   return [`${info.tries || 1} tries${info.won ? `, won ${info.won}` : ''}`, ...asks].join(' | ');
 }
 const json = (status, body, extraHeaders = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', ...extraHeaders } });
+const oldTabPage = () => html(messagePage('Another account is signed in', 'You switched to another account in another tab. Nothing was changed.'), 409);
 const redirect = (location, extra = {}) => new Response(null, { status: 303, headers: { location, ...extra } });
 // A body bigger than the audio limit allows is refused before it is read, so a huge upload costs nothing.
 const MAX_BODY = 2_000_000;
@@ -761,6 +763,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   if (dm && (request.method === 'GET' || request.method === 'HEAD')) return drawingResponse(env, dm[1], dm[2], request);
 
   // connectors.flisk.si runs the connect (a form POST with a fresh manage token). CONNECTORS_GATEWAY off: no such route.
+  if (isAccountLink(url) && isOldTab(request, await readSession(env, request))) return oldTabPage();
   if (request.method === 'GET' && path === '/connect/thor/start' && gatewayOn(env)) {
     const who = await readSession(env, request);
     if (!who || isAnon(who.login)) return redirect('/auth/start?next=/connect/thor/start');
@@ -850,6 +853,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     // A link from another site must not sign the visitor out.
     if (request.headers.get('sec-fetch-site') === 'cross-site') return redirect('/');
     const was = await readSession(env, request);
+    if (isOldTab(request, was)) return oldTabPage();
     if (was && !isAnon(was.login)) { await Promise.resolve(forgetGithubToken(env, was.login)).catch(() => {}); await forgetLinearKey(env, was.login); await forgetAllConnectorGrants(env, was.login); }
     // GitHub ends here, for chat only: this key can write to code (docs/adr/0028). Signing out never waits on it, nor fails with it.
     if (was && !isAnon(was.login) && repoLevel(env) === 2) await closeForChat(env, was.login, 'github', fetchImpl).catch(() => {});
@@ -887,6 +891,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     return new Response(null, { status: 204 });
   }
   const session = await readSession(env, request);
+  if (isOldTab(request, session)) return json(409, { error: OLD_TAB, oldTab: true }, { 'x-flisk-old-tab': '1' });
   // The answer of a run that has no computer: its events as they come, and the free task back when the free AI never answered.
   const streamed = (work, refund) => {
     const { readable, writable } = new TransformStream();
@@ -1001,7 +1006,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       return withLook(page({ login: GUEST_PENDING, anon: true, connected: [] }));
     }
     const connections = await fleetClient(env, session.login, fetchImpl, { githubId: session.id }).connections().catch(() => ({}));
-    return withLook(page({ login: session.login, anon, connected: Object.keys(connections) }));
+    return withLook(page({ login: session.login, id: session.id, anon, connected: Object.keys(connections) }));
   }
 
   // The inside of the settings dialog for this visitor. Anyone can open it: a guest sees the account and help sections, a signed-in

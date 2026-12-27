@@ -114,6 +114,8 @@ export const NL = {
   "Sign in to run this": "Log in om dit uit te voeren",
   "One click with GitHub. Your task is kept and runs right after.": "Eén klik met GitHub. Je taak wordt bewaard en daarna meteen uitgevoerd.",
   "Sign in with GitHub": "Inloggen met GitHub",
+  "Switch account": "Van account wisselen",
+  "You switched to another account in another tab. Nothing was changed. Reload this page.": "Je bent in een ander tabblad van account gewisseld. Er is niets gewijzigd. Laad deze pagina opnieuw.",
   "Start free with GitHub": "Gratis starten met GitHub",
   "No card. Free to start.": "Geen creditcard. Gratis om te beginnen.",
   "Fleet: cheapest first": "Fleet: goedkoopste eerst",

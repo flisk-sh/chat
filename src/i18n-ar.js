@@ -114,6 +114,8 @@ export const AR = {
   "Sign in to run this": "سجّل الدخول لتشغيل هذا",
   "One click with GitHub. Your task is kept and runs right after.": "نقرة واحدة عبر GitHub. تُحفظ مهمتك وتعمل مباشرة بعدها.",
   "Sign in with GitHub": "سجّل الدخول عبر GitHub",
+  "Switch account": "تبديل الحساب",
+  "You switched to another account in another tab. Nothing was changed. Reload this page.": "انتقلت إلى حساب آخر في علامة تبويب أخرى. لم يتغير شيء. أعد تحميل هذه الصفحة.",
   "Start free with GitHub": "ابدأ مجاناً عبر GitHub",
   "No card. Free to start.": "لا حاجة لبطاقة. البدء مجاني.",
   "Fleet: cheapest first": "Fleet: الأرخص أولاً",

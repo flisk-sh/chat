@@ -384,6 +384,8 @@ export const JA = {
   'Connect a public Thor store': '公開 Thor ストアを接続',
   'Connecting a store needs GitHub sign-in, so only you can change your shop.': 'ストアの接続には GitHub でのサインインが必要です。あなただけがショップを変更できます。',
   'Sign in with GitHub': 'GitHub でサインイン',
+  "Switch account": "アカウントを切り替える",
+  "You switched to another account in another tab. Nothing was changed. Reload this page.": "別のタブで別のアカウントに切り替えました。何も変更されていません。このページを再読み込みしてください。",
   'Project slug': 'プロジェクトの slug',
   'Store id': 'ストア ID',
   'Price channel id': '価格チャンネル ID',

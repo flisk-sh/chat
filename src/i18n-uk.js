@@ -114,6 +114,8 @@ export const UK = {
   "Sign in to run this": "Увійди, щоб це запустити",
   "One click with GitHub. Your task is kept and runs right after.": "Один клік через GitHub. Твоє завдання збережеться і запуститься одразу після входу.",
   "Sign in with GitHub": "Увійти через GitHub",
+  "Switch account": "Змінити акаунт",
+  "You switched to another account in another tab. Nothing was changed. Reload this page.": "В іншій вкладці вибрано інший акаунт. Нічого не змінилося. Онови цю сторінку.",
   "Start free with GitHub": "Почати безкоштовно з GitHub",
   "No card. Free to start.": "Без картки. Безкоштовний старт.",
   "Fleet: cheapest first": "Fleet: спершу найдешевший",

@@ -114,6 +114,8 @@ export const FR = {
   "Sign in to run this": "Connecte-toi pour lancer ceci",
   "One click with GitHub. Your task is kept and runs right after.": "Un clic avec GitHub. Ta tâche est conservée et démarre juste après.",
   "Sign in with GitHub": "Se connecter avec GitHub",
+  "Switch account": "Changer de compte",
+  "You switched to another account in another tab. Nothing was changed. Reload this page.": "Vous êtes passé à un autre compte dans un autre onglet. Rien n’a été modifié. Rechargez cette page.",
   "Start free with GitHub": "Commencer gratuitement avec GitHub",
   "No card. Free to start.": "Pas de carte. Démarrage gratuit.",
   "Fleet: cheapest first": "Fleet : le moins cher d'abord",

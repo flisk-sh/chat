@@ -15,7 +15,7 @@ const WHY = {
   steps: 'This is more work than one answer in chat can hold. Flisk Code works on it step by step, for as long as you let it.',
 };
 
-const CLOSED = 'flisk_code_closed';
+const CLOSED = globalThis.window?.chatKey?.('flisk_code_closed') || 'flisk_code_closed';
 const closedList = () => { try { const l = JSON.parse(localStorage.getItem(CLOSED) || '[]'); return Array.isArray(l) ? l : []; } catch { return []; } };
 export const isClosed = (chatId) => closedList().includes(chatId);
 const close = (chatId) => { try { localStorage.setItem(CLOSED, JSON.stringify([...closedList().filter((x) => x !== chatId), chatId].slice(-50))); } catch { /* storage blocked: closed until the page is loaded again */ } };

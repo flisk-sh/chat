@@ -15,7 +15,7 @@ Nothing is stored on your device when you only open the page. The first thing th
 - `chat_sess`: the guest session's old name. It is only read, never set again.
 - `chat_theme`: the look you picked on the classic page (365 days). Set only when you pick one.
 - `__Host-flisk_chat_state`, `__Host-chat_state`, `__Host-chat_next`, `__Host-chat_linear`: set while you sign in or connect a service, kept 10 minutes.
-- Browser storage, written when you use the feature: your chats (`chat_history_v1`, kept in this browser), your language and look (`chat_lang`, `chat_scheme`), the AI you chose, and in a tab the task you were typing when you went to sign in. An AI key you paste is kept in this browser, encrypted, in IndexedDB (`chat_vault`). "Delete my data" does not clear browser storage: clear this site's data in your browser for that.
+- Browser storage, written when you use the feature: your chats (`chat_history_v1`, kept in this browser), your language and look (`chat_lang`, `chat_scheme`), the AI you chose, the first account that was used here (`chat_owner`), and in a tab the task you were typing when you went to sign in. An AI key you paste is kept in this browser, encrypted, in IndexedDB (`chat_vault`). When you switch to another account, its chats and keys are kept apart from those of the first one, under names that end in `@` and the GitHub account number. "Delete my data" does not clear browser storage: clear this site's data in your browser for that.
 
 ## What is stored on our servers
 

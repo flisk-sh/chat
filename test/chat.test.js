@@ -563,7 +563,7 @@ test('the page reads its models from inference /v1/catalog through the binding',
   expect(models.map((m) => m.id)).toEqual(['flisk-wolf-chat', 'new-one']);
   const page = appPageUi({ login: 'ann', connected: [], models });
   expect(page).toContain('"id":"new-one"');
-  expect(page.replace('<script src="https://flisk.si/assets/bar.js" data-product="Chat" data-icon="chat" data-accent="#2F7D4A" data-free-key data-siblings="Cilytics,Ranker" data-text="Type a task and a computer does it." defer></script>', '').replace('<script defer data-domain="chat.flisk.si" src="https://flisk.sh/a.js"></script>', '').replace(/<script type="application\/ld\+json">[^<]*<\/script>/, '').split('</script>').length).toBe(2);
+  expect(page.replace('<script src="https://flisk.si/assets/bar.js" data-product="Chat" data-icon="chat" data-accent="#2F7D4A" data-free-key data-siblings="Cilytics,Ranker" data-text="Type a task and a computer does it." defer></script>', '').replace('<script defer data-domain="chat.flisk.si" src="https://flisk.sh/a.js"></script>', '').replace(/<script type="application\/ld\+json">[^<]*<\/script>/, '').replace(accountTab('ann'), '').split('</script>').length).toBe(2);
   expect(await loadCatalog({}, 2e13)).toBe(DEFAULT_MODELS);
 });
 
@@ -699,6 +699,7 @@ test('a square is chosen only by a click or tap; hover just outlines it, and onl
 
 import { cleanFiles, putFile, runTask as runTask2 } from '../src/loop.js';
 import { explainModelError, modelFrom as modelFrom2 } from '../src/model.js';
+import { accountTab } from '../src/account-tab.js';
 import { FLEET_KEY } from './fleet-key.js';
 
 describe('model errors a person can act on', () => {

@@ -1,6 +1,6 @@
 // The "Keep this page" button under a published page. Free of React, so it can be tested directly.
 // What was kept is remembered in this browser, so a chat opened again shows it without a request.
-const KEY = 'chat_kept_pages_v1';
+const KEY = globalThis.window?.chatKey?.('chat_kept_pages_v1') || 'chat_kept_pages_v1'; // one list for each account (src/account-tab.js)
 const FAILED = 'The page could not be kept. Try again.';
 
 export const pageIdOf = (url) => { try { return /^\/s\/([a-f0-9]{16})$/.exec(new URL(String(url), 'https://chat.flisk.si').pathname)?.[1] || ''; } catch { return ''; } };

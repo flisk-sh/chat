@@ -65,7 +65,7 @@ test.skipIf(skip)('Profile: 44px controls, Delete asks once, Explain mode closes
     const del = settings.getByRole('button', { name: 'Delete my data' });
     await del.waitFor();
     const heights = await page.locator('.srow-ctl :is(a,button,input[role=switch])').evaluateAll((els) => els.map((el) => el.offsetHeight));
-    expect(heights.length).toBe(5);
+    expect(heights.length).toBe(6);
     expect(Math.min(...heights)).toBeGreaterThanOrEqual(44);
 
     let posts = 0, answer;

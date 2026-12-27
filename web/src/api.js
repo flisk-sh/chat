@@ -5,6 +5,9 @@ import { connectResult } from './connect-result.js';
 // already saved there keep working here.
 export const BOOT = (typeof window !== 'undefined' && window.__BOOT__) || {};
 
+// Each account has its own chats and keys in this browser (src/account-tab.js).
+export const chatKey = (k) => (typeof window !== 'undefined' && window.chatKey ? window.chatKey(k) : k);
+
 const VAULT = {};
 const PERSISTED = {};
 let vdb = null;
@@ -60,9 +63,10 @@ export const vaultReady = (async () => {
   }
 })();
 
-export const lsGet = (k) => { if (isSecret(k)) return VAULT[k] || ''; try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
-export const saveSecret = (k, v) => {
-  if (!isSecret(k)) { lsSet(k, v); return Promise.resolve(false); }
+export const lsGet = (name) => { const k = chatKey(name); if (isSecret(k)) return VAULT[k] || ''; try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+export const saveSecret = (name, v) => {
+  const k = chatKey(name);
+  if (!isSecret(k)) { lsSet(name, v); return Promise.resolve(false); }
   if (v) VAULT[k] = v; else delete VAULT[k];
   delete PERSISTED[k];
   const val = v || '';
@@ -73,15 +77,16 @@ export const saveSecret = (k, v) => {
 // Only plain setting text reaches localStorage: control characters are dropped and the
 // value is capped, so a crafted value cannot be handed back to the app through storage.
 const storedText = (v) => String(v).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 100000);
-export const lsSet = (k, v) => {
+export const lsSet = (name, v) => {
+  const k = chatKey(name);
   if (isSecret(k)) {
-    void saveSecret(k, v);
+    void saveSecret(name, v);
     return;
   }
   try { if (v) localStorage.setItem(k, storedText(v)); else localStorage.removeItem(k); } catch (e) { /* storage blocked */ }
 };
 export const keyFor = (prov) => lsGet('chat_key_' + prov);
-export const keyPersisted = (prov) => !!PERSISTED['chat_key_' + prov];
+export const keyPersisted = (prov) => !!PERSISTED[chatKey('chat_key_' + prov)];
 export const modelFor = (prov) => lsGet('chat_model_' + prov);
 // The account that answers stays chosen in this browser until the person disconnects it (docs/adr/0030). Only a choice whose key is
 // kept here too: the free AI is the start anyway, and an AI login lasts for its own session (docs/adr/0003).
@@ -186,7 +191,7 @@ export function runInBrowser(payload, onEv, signal) {
   if (signal.aborted) return Promise.reject(stopped());
   return new Promise((resolve, reject) => {
     let over = false;
-    const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/run');
+    const ws = new WebSocket(location.origin.replace(/^http/, 'ws') + '/api/run' + (BOOT.login && !BOOT.anon ? '?as=' + encodeURIComponent(BOOT.login) : ''));
     const watch = watchLine(() => fin(null, new Error('The line to chat went quiet. Try again.')));
     watch.beat(QUIET_MS + JSON.stringify(payload).length / 25);
     const fin = (v, e) => {
@@ -285,7 +290,7 @@ export async function orCatalogue() {
 }
 
 // ---- past chats: this browser only, same storage and shape as the current page -------------------------------------------
-const HKEY = 'chat_history_v1';
+const HKEY = chatKey('chat_history_v1');
 export const loadChats = () => { try { return JSON.parse(localStorage.getItem(HKEY) || '[]'); } catch (e) { return []; } };
 // Remove one chat from this browser and return the list that is left (#355).
 export const deleteChat = (id) => { const left = loadChats().filter((c) => c.id !== id); saveChats(left); return left.slice(0, 30); };

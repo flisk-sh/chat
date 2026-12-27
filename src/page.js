@@ -1,4 +1,5 @@
 import { CHIPS } from './starter-chips.js';
+import { accountTab } from './account-tab.js';
 import { icon, fam, ownIds } from './icons.js';
 import { EARTH_JS, TEXTURES, earthUsers, orbJs } from './earth.js';
 import { LOGOS } from './logos.js';
@@ -869,7 +870,7 @@ layout();
 document.querySelectorAll('.frail [data-act]').forEach(b=>b.onclick=()=>{const a=b.dataset.act;if(a==='voice')return $('orbbtn').click();$('newchat').click();if(a==='hist')setTimeout(()=>{const q=$('q');if(q){q.scrollIntoView({block:'center'});q.focus();}},0);});
 document.querySelectorAll('[data-idea]').forEach(b=>b.onclick=()=>{box.value=b.dataset.idea;box.dispatchEvent(new Event('input'));box.focus();});
 // Past chats live in this browser only (localStorage), never on our server.
-const KEY='chat_history_v1';let chatId=null;
+const chatKey=window.chatKey||((k)=>k);const KEY=chatKey('chat_history_v1');let chatId=null;
 const loadAll=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'[]');}catch(e){return [];}};
 const saveAll=(all)=>{try{localStorage.setItem(KEY,JSON.stringify(all.slice(0,30)));return true;}catch(e){return false;}};
 // Flisk Analytics "owned": a chat with an answer was really saved for the first time. The event name only.
@@ -967,8 +968,8 @@ const vaultReady=(async()=>{try{
   // Keys saved by an older version as plain text: encrypt them, then delete the plain copy.
   try{for(const k of Object.keys(localStorage).filter(isSecret)){const v=localStorage.getItem(k);if(v&&!VAULT[k]){VAULT[k]=v;await vaultSave(k,v);}localStorage.removeItem(k);}}catch(e){}
 }catch(e){vdb=null;master=null;}})();
-const lsGet=(k)=>{if(isSecret(k))return VAULT[k]||'';try{return localStorage.getItem(k)||'';}catch(e){return '';}};
-const lsSet=(k,v)=>{if(isSecret(k)){if(v)VAULT[k]=v;else delete VAULT[k];vq=vq.then(()=>vaultReady).then(()=>vaultSave(k,VAULT[k]||'')).catch(()=>{});return;}
+const lsGet=(k)=>{k=chatKey(k);if(isSecret(k))return VAULT[k]||'';try{return localStorage.getItem(k)||'';}catch(e){return '';}};
+const lsSet=(k,v)=>{k=chatKey(k);if(isSecret(k)){if(v)VAULT[k]=v;else delete VAULT[k];vq=vq.then(()=>vaultReady).then(()=>vaultSave(k,VAULT[k]||'')).catch(()=>{});return;}
   try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k);}catch(e){}};
 const byStat=$('bystat'),byRm=$('byrm'),bySave=$('bysave'),bySug=$('bysug'),byWarn=$('bywarn');let orLoaded=false,sugList=[],orIds=[],orNames={},orSees={};
 // Can the chosen model look at a picture? Wolf cannot; OpenRouter says per model; Claude and OpenAI models can.
@@ -1442,6 +1443,7 @@ async function run(task){
     if(res.status===401){clearInterval(timer);turn.remove();try{sessionStorage.setItem('chat_pending',task);if(sendFiles.length)sessionStorage.setItem('chat_pending_files',JSON.stringify(sendFiles));}catch(e){}attached=sendFiles;drawFiles();signin.hidden=false;signin.scrollIntoView({block:'center'});go.disabled=false;return;}
     // No cloud computer connected: the task runs on a small Linux inside this tab, no key needed.
     // If the tab cannot load or start it, the old ask for a key is shown instead.
+    if(res.status===409&&res.headers.get('x-flisk-old-tab'))throw new Error((await res.json()).error);
     if(res.status===409&&podOk()&&(ws.textContent='Starting a computer in this tab',await getPod().then(()=>true,()=>false))){const r=await runInBrowser(payload,onEv,ac.signal);if(r&&r.status===429){clearInterval(timer);work.remove();limitCard(turn,task,r);go.disabled=false;return;}if(r){const er=new Error(r.error||'Chat refused the task. Try again in a minute.');er.kind=r.kind;throw er;}}else{
     if(res.status===409){clearInterval(timer);turn.remove();pending=task;asstMsg('I need a computer for that. Connect one of your sandbox accounts below, once.');saveChat();setup.hidden=false;setup.scrollIntoView({block:'start'});go.disabled=false;return;}
     if(res.status===429){const b=await res.json().catch(()=>({}));clearInterval(timer);work.remove();limitCard(turn,task,b);go.disabled=false;return;}
@@ -1554,7 +1556,7 @@ async function podCall(ev){
 // One task over a WebSocket to chat: chat thinks, this tab is the computer. Resolves with null when the task is done,
 // or with chat's refusal ({status, error, ...}); rejects when the line breaks or the user presses Stop.
 function runInBrowser(payload,onEv,signal){return new Promise((resolve,reject)=>{
-  let over=false;const ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/api/run');
+  let over=false;const ws=new WebSocket(location.origin.replace(/^http/,'ws')+'/api/run'+(window.__LOGIN__?'?as='+encodeURIComponent(window.__LOGIN__):''));
   const fin=(v,e)=>{if(over)return;over=true;try{ws.close();}catch(x){}if(e)reject(e);else resolve(v);};
   signal.addEventListener('abort',()=>{fin(null,new Error('stopped'));podCall({op:'stop'}).catch(()=>{});});
   ws.onopen=()=>ws.send(JSON.stringify(Object.assign({type:'task'},payload,podInfo?{pod:podInfo}:{})));
@@ -1678,7 +1680,7 @@ const bare = (name) => icon(name, 10).replace(/ width="10" height="10" aria-hidd
 const logo = (id, size = 16, names = PROVIDER_NAMES) =>
   LOGOS[id] ? `<span class="lg" style="width:${size}px;height:${size}px" aria-hidden="true"><img src="${LOGOS[id]}" alt=""></span>` : `<span class="lt" style="width:${size}px;height:${size}px" aria-hidden="true">${esc(String(names[id] || id).slice(0, 2))}</span>`;
 
-export function appPage({ login, anon = false, connected = [], models = DEFAULT_MODELS, theme = 'earth', here = null, pod = '', inf = '', names = PROVIDER_NAMES }) {
+export function appPage({ login, id, anon = false, connected = [], models = DEFAULT_MODELS, theme = 'earth', here = null, pod = '', inf = '', names = PROVIDER_NAMES }) {
   if (!THEME_IDS.includes(theme)) theme = 'earth';
   const list = cleanModels(models);
   const cards = PROVIDER_CARDS.map(
@@ -1706,7 +1708,7 @@ export function appPage({ login, anon = false, connected = [], models = DEFAULT_
     .join('')}`;
   return shell(
     'Flisk Chat',
-    `${loginHook(login, anon)}<div class="earthstill" aria-hidden="true"></div><canvas id="earth" class="earthc" aria-hidden="true"></canvas><div class="app">
+    `${loginHook(login, anon)}${accountTab(login, anon, id)}<div class="earthstill" aria-hidden="true"></div><canvas id="earth" class="earthc" aria-hidden="true"></canvas><div class="app">
 <nav class="thx frail" aria-label="Menu"><a class="fl" href="/" aria-label="Chat home">${brand(30)}</a><button type="button" data-act="new"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New</button><button type="button" data-act="hist"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>History</button><a href="https://fleet.flisk.si/console?section=providers" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Computers</a><button type="button" data-act="voice"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3"/></svg>Voice</button>${login && !anon ? `<a href="/reviews"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</a><a class="end" href="/auth/signout"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</a>` : `<a class="end" href="/auth/start"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>Sign in</a>`}</nav>
 <aside id="side" class="side" aria-label="Chats">
 <div class="brand">${LOGO}<button type="button" id="sideclose" class="iconbtn only-m" aria-label="Close the menu">×</button></div>
@@ -1715,7 +1717,7 @@ export function appPage({ login, anon = false, connected = [], models = DEFAULT_
 <div class="histwrap"><ul id="hist"></ul></div>
 <section class="sidesec"><h4><span style="display:inline-flex;align-items:center;gap:6px">${icon('fleet', 16)}Computers</span><a href="https://fleet.flisk.si/console?section=providers" target="_blank" rel="noopener">manage</a></h4><ul class="comps">${comps}</ul></section>
 <section class="sidesec"><h4>Voice</h4><div class="soon">Voice talk: tap the wave and just talk, it answers out loud <span class="tag">new</span></div></section>
-<div class="who">${login && anon ? '<div class="optwrap"><a class="btn" href="/auth/start" style="width:100%;justify-content:center">Sign in with GitHub</a><small class="optin">Optional. It keeps your computers on every device and unlocks PR reviews and higher limits.</small></div>' : login ? `<span>@${esc(login)}</span><a href="/reviews">Settings</a><a href="/auth/signout">Sign out</a>` : '<a class="btn go" href="/auth/start" style="width:100%;justify-content:center">Sign in with GitHub</a>'}</div>
+<div class="who">${login && anon ? '<div class="optwrap"><a class="btn" href="/auth/start" style="width:100%;justify-content:center">Sign in with GitHub</a><small class="optin">Optional. It keeps your computers on every device and unlocks PR reviews and higher limits.</small></div>' : login ? `<span>@${esc(login)}</span><a href="/reviews">Settings</a><a href="/auth/start?switch=1">Switch account</a><a href="/auth/signout">Sign out</a>` : '<a class="btn go" href="/auth/start" style="width:100%;justify-content:center">Sign in with GitHub</a>'}</div>
 <button type="button" id="sidecollapse" class="sidecollapse" aria-label="Collapse the sidebar" aria-expanded="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></button>
 </aside>
 <button type="button" id="sideexpand" class="sideexpand" aria-label="Expand the sidebar"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18l6-6-6-6"/></svg></button>
@@ -1761,7 +1763,7 @@ ${earthUsers(esc)}
 <button type="button" id="oend" class="oend" aria-label="End voice talk"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
 </div>
 <select id="ai" hidden aria-hidden="true">${AI_CHOICES.map(([v, l]) => `<option value="${v}">${esc(l)}</option>`).join('')}</select>`,
-    `window.__SIGNED__=${login ? 'true' : 'false'};window.__POD__=${inlineJson(pod || '')};window.__INF__=${inlineJson(inf || '')};window.__ANON__=${anon ? 'true' : 'false'};window.__MODELS__=${inlineJson(list)};window.__CATS__=${inlineJson(CATS)};window.__ZQ__=${inlineJson(ZQ)};window.__LOGOS__=${inlineJson(Object.fromEntries(['anthropic', 'openai', 'openrouter'].filter((k) => LOGOS[k]).map((k) => [k, LOGOS[k]])))};window.__ICONS__=${inlineJson(Object.fromEntries(['wolf', 'website', 'app', 'system', 'answer', 'video'].map((k) => [k, bare(k)])))};` +
+    `window.__SIGNED__=${login ? 'true' : 'false'};window.__POD__=${inlineJson(pod || '')};window.__INF__=${inlineJson(inf || '')};window.__ANON__=${anon ? 'true' : 'false'};window.__LOGIN__=${inlineJson(login && !anon ? login : '')};window.__MODELS__=${inlineJson(list)};window.__CATS__=${inlineJson(CATS)};window.__ZQ__=${inlineJson(ZQ)};window.__LOGOS__=${inlineJson(Object.fromEntries(['anthropic', 'openai', 'openrouter'].filter((k) => LOGOS[k]).map((k) => [k, LOGOS[k]])))};window.__ICONS__=${inlineJson(Object.fromEntries(['wolf', 'website', 'app', 'system', 'answer', 'video'].map((k) => [k, bare(k)])))};` +
       APP_JS +
       EARTH_JS +
       orbJs(here),

@@ -114,6 +114,8 @@ export const DA = {
   "Sign in to run this": "Log ind for at køre dette",
   "One click with GitHub. Your task is kept and runs right after.": "Ét klik med GitHub. Din opgave gemmes og køres med det samme.",
   "Sign in with GitHub": "Log ind med GitHub",
+  "Switch account": "Skift konto",
+  "You switched to another account in another tab. Nothing was changed. Reload this page.": "Du skiftede til en anden konto i en anden fane. Intet blev ændret. Genindlæs denne side.",
   "Start free with GitHub": "Start gratis med GitHub",
   "No card. Free to start.": "Intet kort. Gratis at starte.",
   "Fleet: cheapest first": "Fleet: billigst først",
