@@ -492,7 +492,7 @@ test('when the shared time is over, the next backups are not asked', async () =>
 
 test('Wolf is not asked with a request that inference refuses as too large', async () => {
   const w = world({ wolf: () => answer('wolf'), or: { [GEMMA]: () => answer('gemma') } });
-  const r = await modelFrom(w.env, w.fetchImpl)([{ role: 'user', content: 'x'.repeat(60_001) }]);
+  const r = await modelFrom(w.env, w.fetchImpl)([{ role: 'user', content: 'x'.repeat(120_001) }]);
   expect(r.text).toBe('gemma');
   expect(w.calls.some((c) => c.url === WOLF)).toBe(false);
 });

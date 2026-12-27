@@ -220,7 +220,7 @@ export const WORKERS_AI_FALLBACK = '@cf/mistralai/mistral-small-3.1-24b-instruct
 export const POLLINATIONS_TEXT_URL = 'https://text.pollinations.ai/openai';
 export const POLLINATIONS_MS = 25_000; // it queues anonymous callers: a stuck call must end, not hang the chat
 export const POLLINATIONS_MAX_CHARS = 16_000; // its free API refuses a longer prompt with a 413, and says so
-const WOLF_MAX_CHARS = 60_000; // inference takes a request of 65,536 characters, the settings around the messages included
+const WOLF_MAX_CHARS = 120_000; // inference takes a request of 131,072 characters (its ADR 0008), the settings around the messages included
 export const WORKERS_AI_PER_DAY = 300; // about 1,500 neurons at most: chat's share of the account's free 10,000
 export const FREE_BUSY = 'The free AI is busy right now. Try again in a minute, or keep going free with your own OpenRouter account.';
 // Step 4, our Vercel AI Gateway (pay per use, no markup): off unless a key AND a daily request cap are set. A request cap is a

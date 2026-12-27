@@ -11,7 +11,7 @@ status: accepted
 | --- | --- |
 | Long waits before "busy" | Every backup had its own limit, and the person waited for the sum. The limits in the code add up to over four minutes |
 | Empty answers, "finish reason: length" | The model used all its tokens for thinking, also at low effort |
-| 413 "body too large" | Inference takes 65,536 characters. Chat sent longer questions to it all the same |
+| 413 "body too large" | Inference took 65,536 characters. An ask for an interface, such as a dashboard, with a connector on carries about 77,000 characters of instructions, so it failed every time |
 | 404, "not available" | A model that is gone was asked again after three minutes |
 | "Asked in English, answered in Greek" | Most likely a false alarm: one Greek sign, such as α or Δ in a physics answer, counted as Greek. In a question it made chat answer in Greek |
 | An empty day listed as a bug | "Used up for today" was sent as an error, like a real failure |
@@ -22,9 +22,10 @@ status: accepted
 2. **The free AI gets 60 s to its first sign of life.** Inference gives up its own backups after 45 s ([its ADR 0007](https://github.com/flisk-sh/flisk-inference/blob/main/docs/adr/0007-a-backup-answers-in-time-or-says-busy.md)).
 3. **The rounds share a minute too.** Chat goes round again only while all rounds together took under a minute.
 4. **Free text backups are asked not to think.** A model that refuses that is asked to think little. Homework did the same in [0020](0020-homework-is-written-without-thinking-first.md).
-5. **What will fail for certain is not asked:** a question that is too long for a model, and for an hour a model that the error names as missing.
-6. **A text is Greek when it has two Greek words,** or one and at least one Greek letter for every three Latin ones.
-7. **A pot that is empty is a limit** (`capped` in the traces). "Busy" stays an error: somebody got no answer.
+5. **Inference takes 131,072 characters now** ([its ADR 0008](https://github.com/flisk-sh/flisk-inference/blob/main/docs/adr/0008-a-request-may-be-128-kb.md)).
+6. **What will fail for certain is not asked:** a question that is too long for a model, and for an hour a model that the error names as missing.
+7. **A text is Greek when it has two Greek words,** or one and at least one Greek letter for every three Latin ones.
+8. **A pot that is empty is a limit** (`capped` in the traces). "Busy" stays an error: somebody got no answer.
 
 ## Considered options
 
@@ -40,4 +41,4 @@ status: accepted
 
 ## What keeps it so
 
-`test/fallback.test.js` (shared time, thinking, length, missing models), `test/trace.test.js` and `test/lang.test.js` (Greek signs, used up or busy).
+`test/fallback.test.js` (shared time, thinking, length, missing models), `test/openui-connectors.test.js` (the longest instructions still reach Wolf), `test/trace.test.js` and `test/lang.test.js` (Greek signs, used up or busy).
