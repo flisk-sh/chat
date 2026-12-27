@@ -24,6 +24,8 @@ The owner accepted the design in flisk-sh/connectors: [0159](https://github.com/
 - "1": the line, and buttons for what is not connected (step 1 of 0159). No new right.
 - "2": everything above. Needs connectors 442 to be live, the github connector to be on, and the 20 changes below. The privacy page already says what happens: the owner accepted that text, and the merge with the switch off, on 2026-12-25.
 
+Before "2" for everybody, `REPO_CODING_FOR` gives it to the GitHub account numbers it lists, for one try with the real GitHub: only chat may ask connectors to save a change (0161), so the try has to go through chat. The number comes from the signed session. A name would be less safe, because a GitHub name can be given up and taken by somebody else. To take it back: disconnect GitHub on account.flisk.si, then empty the list.
+
 ## Considered options
 
 - **The three actions inside the ordinary run.** One loop less. Rejected: the same run could read a private file and then open a web address that holds it.

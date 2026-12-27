@@ -856,7 +856,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (isOldTab(request, was)) return oldTabPage();
     if (was && !isAnon(was.login)) { await Promise.resolve(forgetGithubToken(env, was.login)).catch(() => {}); await forgetLinearKey(env, was.login); await forgetAllConnectorGrants(env, was.login); }
     // GitHub ends here, for chat only: this key can write to code (docs/adr/0028). Signing out never waits on it, nor fails with it.
-    if (was && !isAnon(was.login) && repoLevel(env) === 2) await closeForChat(env, was.login, 'github', fetchImpl).catch(() => {});
+    if (was && !isAnon(was.login) && repoLevel(env, was) === 2) await closeForChat(env, was.login, 'github', fetchImpl).catch(() => {});
     // Signing out of chat no longer revokes connectors.flisk.si connections (ADR 0128, changing 0007): an outside agent signed in
     // by the same person would stop working without a word. The person ends connections on account.flisk.si.
     const res = redirect('/');
@@ -925,7 +925,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   // A message about the code of one repository (docs/adr/0028). Like a mail, it never reaches the code that has a computer or a token.
   const answerRepo = async (body, task) => {
     const repo = repoOf(body.repo);
-    if (repoLevel(env) !== 2 || !gatewayOn(env)) return json(404, { error: 'not found' });
+    if (repoLevel(env, session) !== 2 || !gatewayOn(env)) return json(404, { error: 'not found' });
     if (!repo) return json(400, { error: 'not allowed' });
     if (anon) return json(403, { error: 'sign in with GitHub first' });
     const chosen = resolveModel(body.ai);
@@ -994,7 +994,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const page = (opts) => {
       const inf = inferenceOrigin(env);
       const csp = withFrame(cspWithPod(pod, origin), inf);
-      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), repoLevel: gatewayOn(env) ? repoLevel(env) : 0, models: [...models, ...logins], theme: embed ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), lang: path === '/ja' ? 'ja' : path === '/zh' ? 'zh' : path === '/hi' ? 'hi' : path === '/de' ? 'de' : ['uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'].find((c) => path === '/' + c) || 'en', geo, acceptLanguage: request.headers.get('accept-language') || '' })), 200, { 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
+      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), repoLevel: gatewayOn(env) ? repoLevel(env, session) : 0, models: [...models, ...logins], theme: embed ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), lang: path === '/ja' ? 'ja' : path === '/zh' ? 'zh' : path === '/hi' ? 'hi' : path === '/de' ? 'de' : ['uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr'].find((c) => path === '/' + c) || 'en', geo, acceptLanguage: request.headers.get('accept-language') || '' })), 200, { 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
       let body = appPage({ ...opts, models, theme, here, pod, inf, names });
       if (geo === 'UA') body = body.replace('<head>', `<head><script>window.__GEO="UA"</script>`);
       // /classic is the previous page at its own address: it is not for search (#629).
@@ -1161,7 +1161,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (answered) {
       if (!gatewayOn(env)) return json(404, { error: 'not found' });
       if (anon) return json(403, { error: 'sign in with GitHub first' });
-      const r = await (answered[2] === 'approve' ? gatewayApprove : gatewayRefuse)(env, login, answered[1], fetchImpl);
+      const r = await (answered[2] === 'approve' ? gatewayApprove : gatewayRefuse)(env, login, answered[1], fetchImpl, Date.now(), repoLevel(env, session) === 2);
       return json(r.status, r.body);
     }
 
@@ -1445,7 +1445,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const computer = noPod ? { ...fleet, noServer: true, providers: [], guest: isAnon(login), start: async () => ({ error: ['needs', 'a computer'].join(' ') }) } : { ...fleet, providers: Object.keys(connections) };
       // A button's message is model text (docs/adr/0004): that turn gets no GitHub token.
       // Nor does a message from the Chat page of a project with a repository: there only connectors saves to GitHub (docs/adr/0028).
-      const github = body.fromUi === true || (body.project === true && repoLevel(env) === 2) ? undefined : anon ? null : { login, ...((await loadGithubToken(env, login).catch(() => null)) || {}) };
+      const github = body.fromUi === true || (body.project === true && repoLevel(env, session) === 2) ? undefined : anon ? null : { login, ...((await loadGithubToken(env, login).catch(() => null)) || {}) };
       const heuristicLang = resolveLang({ text: task, sticky: String(body?.lang || '').slice(0, 8), ui: body?.ui });
       // Jev names the language and the kind of ask; the word lists only win when they are certain (Ukrainian vs Russian words).
       const files = cleanFiles(body.files);

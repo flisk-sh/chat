@@ -175,6 +175,34 @@ describe('the server', () => {
     expect((await post('/api/run', { task: 'x', repo: '../x' })).res.status).toBe(400);
     expect((await post('/api/connectors/pending/abc/refuse', {}, { headers: { origin: 'https://evil.test' } })).res.status).toBe(403);
   });
+  test('one account can have it while everybody else has not: by the number in the signed session, never by a name or a request', async () => {
+    const one = { REPO_CODING: '0', REPO_CODING_FOR: '7, 24' }, ask = { task: 'x', repo: REPO, id: 7, login: 'ann', REPO_CODING_FOR: '1' };
+    const level = (person, over = one) => repoLevel(over, person);
+    expect([{ login: 'ann', id: 7 }, { login: 'new-name', id: 24 }].map((p) => level(p))).toEqual([2, 2]);
+    expect([undefined, null, {}, { login: 'ann' }, { login: '7' }, { login: 'ann', id: '7' }, { login: 'ann', id: 1 }, { login: 'ann', id: 72 }, { login: 'ann', id: 0 }, { login: 'ann', id: NaN }].map((p) => level(p))).toEqual(Array(10).fill(0));
+    for (const list of [undefined, '', ' ', ',', '*', 'ann']) expect(level({ login: 'ann', id: 7 }, { REPO_CODING: '0', REPO_CODING_FOR: list })).toBe(0);
+    expect(level({ login: 'ann', id: 1 }, { REPO_CODING: '2', REPO_CODING_FOR: '7' })).toBe(2);
+    const e = { ...env, ...one }, at = 'https://chat.test';
+    const send = async (cookie, path = '/api/run', headers = {}) => {
+      const github = fakeGithub();
+      const get = path !== '/api/run';
+      const res = await handle(new Request(`${at}${path}`, { method: get ? 'GET' : 'POST', headers: { ...(cookie ? { cookie } : {}), origin: at, 'content-type': 'application/json', ...headers }, ...(get ? {} : { body: JSON.stringify(ask) }) }), e, { fetchImpl: github.fetchImpl });
+      return { res, github };
+    };
+    const of = async (id, name = 'ann') => (await makeSession(e, name, Date.now(), id)).split(';')[0];
+    const mine = await of(7), other = await of(1), guest = await of(1, 'anon-0123456789abcdef');
+    expect((await send(mine)).res.status).not.toBe(404);
+    // Another number under the same name, a guest, nobody, a header that claims it, and a session signed with another secret.
+    const forged = (await makeSession({ ...e, SESSION_SECRET: 'not ours' }, 'ann', Date.now(), 7)).split(';')[0];
+    for (const [cookie, headers] of [[other], [guest], [''], [other, { 'x-github-id': '7', 'x-login': 'ann' }], [forged]]) {
+      const { res, github } = await send(cookie, '/api/run', headers);
+      expect(res.status).toBeGreaterThanOrEqual(400);
+      expect(github.calls).toEqual([]);
+    }
+    for (const [cookie, want] of [[mine, 2], [other, 0], [guest, 0], ['', 0], [forged, 0]]) expect(await (await send(cookie, '/embed')).res.text()).toContain(`"repoLevel":${want}`);
+    // Signing out ends the GitHub connection of the one who has it, and of nobody else.
+    for (const [cookie, n] of [[mine, 1], [other, 0]]) expect((await send(cookie, '/auth/signout')).github.calls.filter((c) => c.path === '/api/revoke' && c.connector === 'github').length).toBe(n);
+  });
   test('"Do not save" ends the change with the scope of a yes, and it cannot be saved afterwards', async () => {
     const github = fakeGithub();
     github.waiting.set('abc', { files: [] });

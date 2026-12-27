@@ -6,7 +6,13 @@ import { firstObject, salvageSay } from './loop.js';
 import { SAFETY, fence } from './safety.js';
 
 // "1": say which repository a project has, and what still has to be connected. "2": work on it as well. Anything else: off.
-export const repoLevel = (env) => ({ 1: 1, 2: 2 })[String(env.REPO_CODING || '')] || 0;
+// REPO_CODING_FOR opens "2" for the GitHub account numbers it lists, whatever REPO_CODING says. `person` is what readSession answers:
+// the number comes from the signed session of GitHub's sign-in, never from a request. A number and not a name, because a GitHub name
+// can be given up and taken by somebody else. A guest has no number.
+export const repoLevel = (env, person = null) => {
+  if (Number.isSafeInteger(person?.id) && person.id > 0 && String(env.REPO_CODING_FOR || '').split(',').some((n) => n.trim() === String(person.id))) return 2;
+  return { 1: 1, 2: 2 }[String(env.REPO_CODING || '')] || 0;
+};
 
 const REPO = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
 export const repoOf = (v) => (typeof v === 'string' && REPO.test(v) && !/\/\.{1,2}$/.test(v) ? v : '');

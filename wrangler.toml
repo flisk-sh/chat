@@ -42,6 +42,9 @@ MAILBOX = "1"
 # offers what is not connected yet. "2": it also reads the files and prepares changes; needs the github connector to be switched on in
 # connectors, and PRIVACY.md to say so.
 REPO_CODING = "0"
+# GitHub account numbers, with commas between, that have "2" while everybody else keeps the value above: for the first try with the real
+# GitHub. Empty: nobody. Only an account whose owner agreed; for anybody else the text on flisk.si/privacy must be live first.
+REPO_CODING_FOR = "24225497"
 # Connectors (connectors.flisk.si, flisk-sh/connectors) for signed-in visitors: weather, maps, web search, GitHub, Linear, Thor and the
 # rest. Needs the secret CONNECTORS_APP_SECRET (the "chat" entry of the connectors APP_SECRETS). Set to "0" to go back to the old paths.
 CONNECTORS_GATEWAY = "1"
