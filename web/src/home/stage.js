@@ -39,7 +39,7 @@ export function startStage(stage, colors) {
   };
   const sizes = new ResizeObserver(draw);
   sizes.observe(stage); sizes.observe(box);
-  document.fonts?.ready.then(() => { if (live) draw(); });
+  void document.fonts?.ready.then(() => { if (live) draw(); });
 
   const wait = (ms) => new Promise((r) => { setTimeout(r, ms); });
   // A short bright dash that runs along a wire.
@@ -64,11 +64,12 @@ export function startStage(stage, colors) {
   let inView = true;
   const view = new IntersectionObserver(([e]) => { inView = e.isIntersecting; });
   view.observe(canvas);
+  const unseen = () => document.hidden || !inView;
   const loop = async () => {
     const me = ++run, on = () => live && me === run && !REDUCED.matches;
     if (REDUCED.matches) { light(0); return; }
     for (let i = 0; on(); i = (i + 1) % rows.length) {
-      while ((document.hidden || !inView) && on()) await wait(400);
+      while (unseen() && on()) await wait(400);
       light(-1);
       await send(line, colors[i], 420, on); if (!on()) return;
       tile?.kick(colors[i]); await wait(170);
