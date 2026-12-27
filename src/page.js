@@ -678,8 +678,9 @@ export const loginHook = (login, anon = false) => (login && !anon && !/^anon-/i.
 // GET /settings/panel serves its inside; the key is encrypted before it is stored and never shown again.
 export const settingsPanelHtml = (opts) => settingsPanel({ ...opts, keyPages: KEY_PAGES, appUrl: GITHUB_APP_URL });
 
-// The Flisk side menu (flisk.si/assets/side.js) is for the signed-in cabinet only, folded beside Chat's own column.
-export const sideMenu = (login, anon = false) => (loginHook(login, anon) ? '<style>:root{--flisk-side-bottom:170px}</style><script>window.fliskMenu={folded:true}</script>' : '');
+// The Flisk side menu (flisk.si/assets/side.js) is for a signed-in person only, folded beside Chat's own column. Chat's app is
+// one fixed layer (.vv-root), which the body's padding does not move, so it starts where the menu ends.
+export const sideMenu = (login, anon = false) => (loginHook(login, anon) ? '<style>:root{--flisk-side-bottom:170px}.vv-root{left:var(--flisk-side,0px)!important;width:auto!important;right:0}</style>' : '');
 
 // Starter ideas per kind, for people who never write code.
 export const CATS = [
@@ -1711,7 +1712,7 @@ export function appPage({ login, id, anon = false, connected = [], models = DEFA
     .join('')}`;
   return shell(
     'Flisk Chat',
-    `${loginHook(login, anon)}${sideMenu(login, anon)}${accountTab(login, anon, id)}<div class="earthstill" aria-hidden="true"></div><canvas id="earth" class="earthc" aria-hidden="true"></canvas><div class="app">
+    `${loginHook(login, anon)}${accountTab(login, anon, id)}<div class="earthstill" aria-hidden="true"></div><canvas id="earth" class="earthc" aria-hidden="true"></canvas><div class="app">
 <nav class="thx frail" aria-label="Menu"><a class="fl" href="/" aria-label="Chat home">${brand(30)}</a><button type="button" data-act="new"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New</button><button type="button" data-act="hist"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 7v5l3 2"/></svg>History</button><a href="https://fleet.flisk.si/console?section=providers" target="_blank" rel="noopener"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Computers</a><button type="button" data-act="voice"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 10v3M6 6v11M10 3v18M14 8v7M18 5v13M22 10v3"/></svg>Voice</button>${login && !anon ? `<a href="/reviews"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Settings</a><a class="end" href="/auth/signout"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</a>` : `<a class="end" href="/auth/start"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></svg>Sign in</a>`}</nav>
 <aside id="side" class="side" aria-label="Chats">
 <div class="brand">${LOGO}<button type="button" id="sideclose" class="iconbtn only-m" aria-label="Close the menu">×</button></div>

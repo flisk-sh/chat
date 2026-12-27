@@ -19,7 +19,7 @@ import { JA, JA_PATTERNS } from './i18n-ja.js';
 import { accountTab } from './account-tab.js';
 import { langScript } from './i18n-script.js';
 import { LANGS } from './lang-choice.js';
-import { CATS, ICON_HEAD, KEY_PAGES, PROVIDER_CARDS, PROVIDER_NAMES, GITHUB_APP_URL, EN_TITLE, seoHead, loginHook } from './page.js';
+import { CATS, ICON_HEAD, KEY_PAGES, PROVIDER_CARDS, PROVIDER_NAMES, GITHUB_APP_URL, EN_TITLE, seoHead, loginHook, sideMenu } from './page.js';
 
 const LS = new RegExp('[\\u2028\\u2029]', 'g');
 const json = (v) => JSON.stringify(v).replace(/</g, '\\u003c').replace(LS, '');
@@ -51,13 +51,13 @@ export function chatPage({ login = null, id, anon = false, connected = [], model
   return `<!doctype html><html lang="${LANGS.includes(lang) ? lang : 'en'}"${RTL_LANGS.has(lang) ? ' dir="rtl"' : ''}><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>${TITLES[lang] || TITLES.en}</title>${seoHead(lang, TITLES[lang] || TITLES.en)}
-${ICON_HEAD}<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="${theme === 'earth' ? '#000000' : '#F7F6F2'}">
+${ICON_HEAD}${embed ? '' : sideMenu(login, anon)}<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="${theme === 'earth' ? '#000000' : '#F7F6F2'}">
 <script defer data-domain="chat.flisk.si" src="https://flisk.sh/a.js"></script>
 ${embed ? '' : `<script src="https://flisk.si/assets/bar.js" data-product="Chat" data-icon="chat" data-accent="#2F7D4A" data-free-key data-siblings="Cilytics,Ranker" data-text="Type a task and a computer does it." defer></script>
 <script src="https://flisk.si/assets/footer.js" defer></script>`}
 <link rel="modulepreload" href="${APP_JS_PATH}"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2"><link rel="stylesheet" href="${APP_CSS_PATH}">
 <style>${embed ? '' : BAR_CSS}</style></head><body>${embed ? '' : '<canvas id="earth" class="earthc" aria-hidden="true"></canvas>'}<div id="root">${staticHome({ login, embed })}</div>${embed ? '' : '<noscript><p>Flisk Chat needs JavaScript to run. Turn it on and reload this page.</p></noscript>'}${loginHook(login, anon)}${accountTab(login, anon, id)}
-<script>window.__BOOT__=${json(boot)}</script>
+<script>${!embed && sideMenu(login, anon) ? 'window.fliskMenu={folded:true};' : ''}window.__BOOT__=${json(boot)}</script>
 <script type="module" src="${APP_JS_PATH}"></script>
 ${embed ? '' : `<script src="${EARTH_PATH}"></script>\n<script>${BAR_JS}</script>`}${pageLangScript(lang, chosen)}</body></html>`;
 }
