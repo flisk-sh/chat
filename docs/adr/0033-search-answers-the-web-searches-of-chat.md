@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 ---
 # Search answers the web searches of Chat
 
