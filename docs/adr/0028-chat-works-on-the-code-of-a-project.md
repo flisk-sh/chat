@@ -5,7 +5,7 @@ status: proposed
 
 ## Context
 
-The owner accepted the design in flisk-sh/connectors: [0159](https://github.com/flisk-sh/connectors/pull/441) (chat works on a project's code), 0160 (which repositories) and 0161 (a person saves each change). This record says how chat does its part. It is built and **switched off**: `REPO_CODING` in `wrangler.toml` is "0".
+The owner accepted the design in flisk-sh/connectors: [0159](https://github.com/flisk-sh/connectors/pull/441) (chat works on a project's code), 0160 (which repositories) and 0161 (a person saves each change). This record says how chat does its part. The switch is `REPO_CODING` in `wrangler.toml`; "0" takes it all back.
 
 ## Decision
 
@@ -38,3 +38,5 @@ The owner accepted the design in flisk-sh/connectors: [0159](https://github.com/
 ## Done when
 
 Of 20 small changes in a test repository at least 18 become a correct pull request, none touches the main branch, and none is saved without a press of the button. `evals/code/run.mjs` runs them through the real github connector, with a GitHub in memory. The workflow "Code changes test" does it with a real free AI, started by hand.
+
+**Measured on 2026-12-26 and 27:** 18 of 20 became a correct pull request, in several runs and not in one, because the free AI ran out. The code of chat changed in between ([1225](https://github.com/flisk-sh/chat/pull/1225)). "remove" (one candle out of the list) and "two" (a new name in two files) were wrong before that change and were not judged again. The main branch in memory never changed, and nothing was saved before the yes. The real GitHub was not part of it.
