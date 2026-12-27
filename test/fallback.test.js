@@ -220,6 +220,27 @@ test('the account out of neurons (Wolf and Workers AI both fail): Pollinations a
   expect(w.calls.map((c) => c.url)).toEqual([WOLF, POLLINATIONS_TEXT_URL]);
 });
 
+test('Pollinations is not asked when the prompt is longer than it takes', async () => {
+  const w = world({ ai: new Error('4006: you have used up your daily free allocation of 10,000 neurons') });
+  delete w.env.OPENROUTER_KEY;
+  const long = (n) => [{ role: 'user', content: 'x'.repeat(n) }];
+  await modelFrom(w.env, w.fetchImpl)(long(16_001));
+  expect(w.calls.map((c) => c.url)).not.toContain(POLLINATIONS_TEXT_URL);
+  await modelFrom(w.env, w.fetchImpl)(long(16_000));
+  expect(w.calls.map((c) => c.url)).toContain(POLLINATIONS_TEXT_URL);
+});
+
+test('the length for Pollinations is counted after the interface instructions were shortened', async () => {
+  const { uiSection, backupUiSystem } = await import('../src/openui-prompt.js');
+  const w = world({ ai: new Error('4006: you have used up your daily free allocation of 10,000 neurons') });
+  delete w.env.OPENROUTER_KEY;
+  const system = `base${uiSection({ task: 'a bar chart of sales', free: true })}`;
+  expect(system.length).toBeGreaterThan(16_000);
+  expect(backupUiSystem(system).system.length).toBeLessThan(16_000);
+  await modelFrom(w.env, w.fetchImpl)([{ role: 'system', content: system }, { role: 'user', content: 'hi' }]);
+  expect(w.calls.map((c) => c.url)).toContain(POLLINATIONS_TEXT_URL);
+});
+
 test('Pollinations can be switched off', async () => {
   const w = world({ ai: new Error('neurons used up') });
   w.env.NO_POLLINATIONS = '1';

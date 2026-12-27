@@ -141,6 +141,8 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
       return { ...m, content: backupUiSystem(m.content).system };
     });
     if (!key) return { error: 'chat has no model key yet (INFERENCE_KEY)' };
+    // Counted on what is really sent, after the instructions above were shortened. A longer prompt is refused for certain, so it is not sent.
+    if (chosen.maxChars && messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '')).length, 0) > chosen.maxChars) return { error: `not asked, the prompt is longer than ${chosen.maxChars} characters`, kind: 'long' };
     // Voice talk and the chat page show the answer while it is still being written. The free AI streams too since
     // flisk-inference#74 (before that it answered 400 to stream: true).
     const stream = typeof o.onDelta === 'function';
@@ -211,6 +213,7 @@ export const WORKERS_AI_FALLBACK = '@cf/mistralai/mistral-small-3.1-24b-instruct
 // Wolf and Workers AI both fail at once, and without it every free chat said "busy" until midnight UTC.
 export const POLLINATIONS_TEXT_URL = 'https://text.pollinations.ai/openai';
 export const POLLINATIONS_MS = 25_000; // it queues anonymous callers: a stuck call must end, not hang the chat
+export const POLLINATIONS_MAX_CHARS = 16_000; // its free API refuses a longer prompt with a 413, and says so
 export const WORKERS_AI_PER_DAY = 300; // about 1,500 neurons at most: chat's share of the account's free 10,000
 export const FREE_BUSY = 'The free AI is busy right now. Try again in a minute, or keep going free with your own OpenRouter account.';
 // Step 4, our Vercel AI Gateway (pay per use, no markup): off unless a key AND a daily request cap are set. A request cap is a
@@ -584,7 +587,7 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overL
       }
       if (env.NO_POLLINATIONS !== '1') {
         switchTo(BACKUP_NAMES.pollinations);
-        const p = await oneModel(env, fetchImpl, { ai: 'pollinations', url: env.POLLINATIONS_TEXT_URL || POLLINATIONS_TEXT_URL, model: 'openai', key: '-', referer: true, ms: POLLINATIONS_MS })(messages, { onDelta: o.onDelta });
+        const p = await oneModel(env, fetchImpl, { ai: 'pollinations', url: env.POLLINATIONS_TEXT_URL || POLLINATIONS_TEXT_URL, model: 'openai', key: '-', referer: true, ms: POLLINATIONS_MS, maxChars: POLLINATIONS_MAX_CHARS })(messages, { onDelta: o.onDelta });
         if (!p.error) { rerouted('pollinations', 'openai'); return { ...p, by: 'pollinations' }; }
         tried.push(`pollinations: ${p.error}`);
         if (outOfCalls(p)) return noCalls();
