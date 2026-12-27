@@ -34,8 +34,9 @@ export async function sendTrace(env, event, fetchImpl = fetch) {
   } catch { /* tracing must never break a request */ }
 }
 
+// usedUp: the task ended because the day's free AI is gone. That is a limit that works as planned, not a bug.
 // What a finished task says about itself: a failure is an error, a weak result is unexpected, a long one is slow. Nothing otherwise.
-export function runEvents(result, problem, route = '/api/run', lang = '') {
+export function runEvents(result, problem, route = '/api/run', lang = '', usedUp = false) {
   const out = [];
   // The answer came back in another language than the turn asked for (English asked, Ukrainian answered). Only codes are sent, never text.
   const said = detectLang(result.answer || '');
@@ -49,7 +50,7 @@ export function runEvents(result, problem, route = '/api/run', lang = '') {
   const ms = result.ms || 0;
   const steps = result.steps?.length || 0;
   const detail = `${steps} steps · ${result.stats?.errors || 0} failed · ${result.provider || 'no provider'}`;
-  if (problem) out.push({ route, kind: result.error ? 'error' : 'unexpected', why: String(problem).slice(0, 200), detail, ms });
+  if (problem) out.push({ route, kind: usedUp ? 'capped' : result.error ? 'error' : 'unexpected', why: String(problem).slice(0, 200), detail, ms });
   // A computer that took long to start, a rule that refused the model once, a reply that only describes the model: each is a problem to see.
   const podMs = result.stats?.podMs || 0;
   if (podMs > 30_000) out.push({ route, kind: 'slow', why: `a computer took ${Math.round(podMs / 1000)} s to start`, detail, ms: podMs });

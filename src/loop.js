@@ -8,7 +8,7 @@ import { fence } from './safety.js';
 import { sayStreamer } from './say-stream.js';
 import { joinAnswer, lastProgram, plainAnswer, splitUi, takeReplyUi, uiToText } from './openui-text.js';
 import { uiSection } from './openui-prompt.js';
-import { BAD_REPLIES, FREE_KEPT, FREE_NEARLY_GONE, modelShown, SUBREQUESTS_RE, SUBREQUESTS_USED } from './model.js';
+import { BAD_REPLIES, DAY_USED_UP, modelShown, SUBREQUESTS_RE, SUBREQUESTS_USED } from './model.js';
 import { siteLabel } from './site-labels.js';
 import { MAX_STEPS, asksShowSite, asksToBuild, githubSourceIn, isBigApp, isPlainAsk, isSmallSum, plainRules, sumsRules, taskPrompt, wantsCrm } from './prompt.js';
 import { parseWidget } from './widgets.js';
@@ -819,7 +819,7 @@ export function cleanHistory(history) {
 }
 
 // computer: { start, run, write, read, share, stop } (fleet.js, or the visitor's browser: browserpod.js). note: extra instructions about that computer. track: optional { started(podId), kept(podId, url), stopped(podId) }. publish(html, { limit }) -> url. photo(prompt) -> a data: URL or ''. emit(event) gets every step.
-const USED_UP = [FREE_NEARLY_GONE, FREE_KEPT]; // asking again today will most likely not help
+const USED_UP = DAY_USED_UP;
 // Waits before going round the free models again when every one is busy. A round that took longer than SLOW_ROUND_MS already waited for
 // each of them: on 2026-12-26 three such rounds took four minutes and ended without an answer.
 const SLOW_ROUND_MS = 60_000;
@@ -929,6 +929,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
   let giveUps = 0;
   let providerRetries = 0;
   let busyRetries = 0;
+  let busySince = 0; // when the first of the busy rounds in a row began: they share SLOW_ROUND_MS
   let shownModel = '';
   let pageMade = null; // the last page made with "site": its link is the answer when no model has words for it
   let kept = null; // the public URL of the running app: the computer is kept, not stopped
@@ -1205,7 +1206,8 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       // Every free model busy at once is short-lived (rate limits reset within the minute): wait and go round again, twice, instead
       // of showing an error the person can do nothing about.
       // (Not when the web already answered: Search mode has its results, so show them now instead of making the person wait 20 s.)
-      if (reply.kind === 'busy' && !USED_UP.includes(reply.error) && Date.now() - askedAt < SLOW_ROUND_MS && busyRetries < BUSY_WAITS.length && !webResults?.length) {
+      busySince = reply.kind === 'busy' ? busySince || askedAt : 0;
+      if (reply.kind === 'busy' && !USED_UP.includes(reply.error) && Date.now() - busySince < SLOW_ROUND_MS && busyRetries < BUSY_WAITS.length && !webResults?.length) {
         const ms = BUSY_WAITS[busyRetries++];
         emit({ type: 'reroute', text: `Every free model is busy, trying again in ${Math.round(ms / 1000)} s` });
         emit({ type: 'retry' });

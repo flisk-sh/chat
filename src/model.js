@@ -1,7 +1,7 @@
 import { readAiStream } from './say-stream.js';
 import { fence } from './safety.js';
 import { aboutNeurons } from './ai-share.js';
-import { BACKUP_LIMITS, BACKUP_WORD_MS, DeadlineError, FREE_LIMITS, HELPER_MS, OWN_KEY_LIMITS, WORKERS_AI_MS, streamDeadline, withDeadline } from './deadline.js';
+import { BACKUP_ASK_MS, BACKUP_LIMITS, BACKUPS_MS, DeadlineError, FREE_LIMITS, HELPER_MS, OWN_KEY_LIMITS, TOO_SHORT_MS, WORKERS_AI_MS, streamDeadline, withDeadline } from './deadline.js';
 import { backupUiSystem, dropUiSection } from './openui-prompt.js';
 // Calling a model: which provider a choice means (the free AI, or the visitor's own key), the free fallback
 // chain behind Wolf (OpenRouter, Workers AI, Pollinations), and how a failed call is explained. loop.js only asks.
@@ -128,7 +128,7 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
   const maxTokens = chosen.maxTokens || (chosen.free ? 2048 : chosen.referer ? 2048 : chosen.ai === 'anthropic' ? 16000 : 4096);
   // A model that goes quiet is given up, so the next one can answer (docs/adr/0009). OpenRouter sends ": OPENROUTER PROCESSING"
   // comments while it only queues the request, so for a backup a comment is no sign of life.
-  const limits = chosen.free ? FREE_LIMITS : chosen.referer || chosen.ms ? { ...BACKUP_LIMITS, ...(chosen.word ? { word: chosen.word } : {}) } : OWN_KEY_LIMITS;
+  const usual = chosen.free ? FREE_LIMITS : chosen.referer || chosen.ms ? { ...BACKUP_LIMITS, ...(chosen.word ? { word: chosen.word } : {}) } : OWN_KEY_LIMITS;
   const alive = chosen.referer ? (l) => l.startsWith('data:') : () => true;
   const timedOut = (e) => (e instanceof DeadlineError ? { timedOut: true } : {});
   // The free model is another Worker on our own domain: Cloudflare refuses a Worker calling it by its public address
@@ -143,6 +143,10 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
     if (!key) return { error: 'chat has no model key yet (INFERENCE_KEY)' };
     // Counted on what is really sent, after the instructions above were shortened. A longer prompt is refused for certain, so it is not sent.
     if (chosen.maxChars && messages.reduce((n, m) => n + (typeof m.content === 'string' ? m.content : JSON.stringify(m.content ?? '')).length, 0) > chosen.maxChars) return { error: `not asked, the prompt is longer than ${chosen.maxChars} characters`, kind: 'long' };
+    // Inference refuses a longer request for certain (413), so the next model gets it at once.
+    if (chosen.free && JSON.stringify(messages).length > WOLF_MAX_CHARS) return { error: `not asked, the prompt is longer than ${WOLF_MAX_CHARS} characters`, kind: 'long' };
+    // o.within: what is left of the time that all backups share. A pause inside an answer that is being written keeps its own limit.
+    const limits = o.within ? { ...usual, first: Math.min(usual.first, o.within), whole: Math.min(usual.whole, o.within), word: Math.min(usual.word ?? Infinity, o.within) } : usual;
     // Voice talk and the chat page show the answer while it is still being written. The free AI streams too since
     // flisk-inference#74 (before that it answered 400 to stream: true).
     const stream = typeof o.onDelta === 'function';
@@ -150,16 +154,16 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
     // OpenAI's newer models want `max_completion_tokens` instead of `max_tokens`. So a model the visitor brings is called
     // without `temperature` (and OpenAI with `max_completion_tokens`), and a 400 that names one of them is retried once
     // with that setting fixed. (Anthropic's docs: platform.claude.com/docs/en/api/openai-sdk, "Request fields".)
-    const opts = { temperature: chosen.free || chosen.referer || chosen.ai === 'openrouter', completion: chosen.ai === 'openai' };
+    const opts = { temperature: chosen.free || chosen.referer || chosen.ai === 'openrouter', completion: chosen.ai === 'openai', reasoning: chosen.reasoning };
     const send = async () => {
       const ac = new AbortController();
-      const ms = chosen.ms || (stream ? limits.first : limits.whole);
+      const ms = Math.min(chosen.ms || Infinity, stream ? limits.first : limits.whole);
       const until = Date.now() + ms;
       const quit = (e) => ac.abort(e);
       const r = await withDeadline(call(url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: `Bearer ${key}`, 'user-agent': 'flisk-chat', ...(chosen.referer ? { 'http-referer': 'https://chat.flisk.si', 'x-title': 'Flisk Chat' } : {}) },
-        body: JSON.stringify({ ...(chosen.models?.length > 1 ? { models: chosen.models } : { model }), messages, [opts.completion ? 'max_completion_tokens' : 'max_tokens']: maxTokens, ...(opts.temperature ? { temperature: 0 } : {}), ...(chosen.free ? { reasoning_effort: o.effort === 'medium' ? 'medium' : 'low' } : {}), ...(chosen.reasoning ? { reasoning: chosen.reasoning } : {}), ...(stream ? { stream: true } : {}) }),
+        body: JSON.stringify({ ...(chosen.models?.length > 1 ? { models: chosen.models } : { model }), messages, [opts.completion ? 'max_completion_tokens' : 'max_tokens']: maxTokens, ...(opts.temperature ? { temperature: 0 } : {}), ...(chosen.free ? { reasoning_effort: o.effort === 'medium' ? 'medium' : 'low' } : {}), ...(opts.reasoning ? { reasoning: opts.reasoning } : {}), ...(stream ? { stream: true } : {}) }),
         signal: ac.signal,
       }), ms, 'the model', quit);
       const isSse = stream && r.ok && (r.headers?.get('content-type') || '').includes('text/event-stream');
@@ -171,6 +175,8 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
       for (let again = 0; again < 2 && !res.ok; again++) {
         const why = JSON.stringify(body?.error ?? '');
         if (opts.temperature && /temperature/i.test(why)) opts.temperature = false;
+        // A model that cannot stop thinking refuses "none": it is asked to think little.
+        else if (res.status === 400 && opts.reasoning?.effort === 'none' && /reasoning|thinking/i.test(why)) opts.reasoning = { effort: 'low' };
         else if (!opts.completion && /max_completion_tokens/i.test(why)) opts.completion = true;
         else break;
         ({ res, body } = await send());
@@ -214,6 +220,7 @@ export const WORKERS_AI_FALLBACK = '@cf/mistralai/mistral-small-3.1-24b-instruct
 export const POLLINATIONS_TEXT_URL = 'https://text.pollinations.ai/openai';
 export const POLLINATIONS_MS = 25_000; // it queues anonymous callers: a stuck call must end, not hang the chat
 export const POLLINATIONS_MAX_CHARS = 16_000; // its free API refuses a longer prompt with a 413, and says so
+const WOLF_MAX_CHARS = 60_000; // inference takes a request of 65,536 characters, the settings around the messages included
 export const WORKERS_AI_PER_DAY = 300; // about 1,500 neurons at most: chat's share of the account's free 10,000
 export const FREE_BUSY = 'The free AI is busy right now. Try again in a minute, or keep going free with your own OpenRouter account.';
 // Step 4, our Vercel AI Gateway (pay per use, no markup): off unless a key AND a daily request cap are set. A request cap is a
@@ -238,6 +245,7 @@ export function wolfRestUntil(error, nowMs) {
 export const FREE_NEARLY_GONE = "Today's free AI is nearly used up, so it may stay busy until tomorrow. Try again later, or keep going free with your own OpenRouter account.";
 // The rest of today's pot is held back for people who have not asked yet (limits.js FIRST_ANSWERS).
 export const FREE_KEPT = "You've had your share of today's free AI, and the rest is kept for others. Try again tomorrow, or keep going free with your own OpenRouter account.";
+export const DAY_USED_UP = [FREE_NEARLY_GONE, FREE_KEPT]; // asking again today will most likely not help
 // Wolf's neurons for one day for all of Flisk (AI_SHARE_NEURONS in flisk-inference). Its answers do not say what they cost, so this counts a guess.
 const WOLF_MODEL = '@cf/qwen/qwen3.8-27b';
 const WOLF_NEURONS = 1900;
@@ -271,6 +279,7 @@ let orModels = { at: 0, ids: null };
 // UTC once the key's daily free allowance is used. Without this every request asked all six again: on 2026-12-21 a first
 // example ask went through nine "busy, switching to ..." rows (minutes of waiting, six wasted subrequests) before an answer.
 export const OPENROUTER_REST_MS = 3 * 60 * 1000;
+export const OPENROUTER_GONE_MS = 60 * 60 * 1000; // a model that does not exist (404): until the list of free models is read again
 const orRestUntil = new Map(); // model id -> ms
 let orOutUntil = 0;
 let orLeft = { at: -Infinity, day: null };
@@ -400,19 +409,20 @@ const withoutUi = (messages) => messages.map((m) => (m.role === 'system' && type
 function workersAiModel(env, overLimit, ai = env.AI) {
   return async (asked, o = {}) => {
     const messages = withoutUi(asked);
+    const ms = Math.min(WORKERS_AI_MS, o.within ?? Infinity);
     if (!ai) return { error: 'no Workers AI binding', kind: 'provider' };
     if (overLimit && (await overLimit())) return { error: 'the Workers AI fallback is used up for today', kind: 'limit' };
     try {
       // Workers AI streams natively: with onDelta every token goes out as it is written.
       if (typeof o.onDelta === 'function') {
-        const s = await withDeadline(ai.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0, stream: true }), WORKERS_AI_MS, 'Workers AI');
+        const s = await withDeadline(ai.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0, stream: true }), ms, 'Workers AI');
         if (s && typeof s.getReader === 'function') {
           const text = await withDeadline(readAiStream(s, o.onDelta, { stopOnAction: true }), WORKERS_AI_MS, 'Workers AI');
           // null: the answer is an action (a page, a command), which the stream breaks. Fall through and take it whole.
           if (text !== null) return text.trim() ? { text } : { error: 'the model sent an empty answer', kind: 'empty' };
         }
       }
-      const r = await withDeadline(ai.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0 }), WORKERS_AI_MS, 'Workers AI');
+      const r = await withDeadline(ai.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0 }), ms, 'Workers AI');
       // Older models answer { response }; newer ones (llama-3.1-8b-fast-v2 behind the same name) answer OpenAI-style choices.
       const raw = r?.response ?? r?.choices?.[0]?.message?.content ?? '';
       const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
@@ -532,10 +542,15 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overL
       else if (r.timedOut) wolfOutUntil = now() + WOLF_QUIET_REST_MS;
       // Its own backups were all busy: asked again at once, inference would ask them all again and use up the same OpenRouter day.
       else if (WOLF_BACKUPS_BUSY.test(r.error)) wolfOutUntil = wolfGoneUntil = now() + OPENROUTER_REST_MS;
-      if (!wolfGone) hiccup = true;
+      if (!wolfGone && r.kind !== 'long') hiccup = true;
       // A call that failed at once cost nothing: give the guess back.
       if (share && !r.timedOut && r.kind !== 'empty') await share('wolf-guess', { cost: -guess, now: now() });
     }
+    // From here on every wait comes out of one purse, so a person hears "busy" while they are still there (docs/adr/0031).
+    const way = typeof o.onDelta === 'function' ? 'words' : 'whole';
+    const givenUpAt = Date.now() + BACKUPS_MS[way];
+    const within = () => Math.min(BACKUP_ASK_MS[way], givenUpAt - Date.now());
+    const noTime = (name) => { if (within() >= TOO_SHORT_MS) return false; tried.push(`${name}: not asked, no time left`); hiccup = true; return true; };
     const left = env.OPENROUTER_KEY && now() >= orOutUntil ? await openRouterLeft(fetchImpl, env.OPENROUTER_KEY, now()) : null;
     if (left && left.remaining <= 0) tried.push(`openrouter: all ${left.limit} free requests of today are used`);
     else if (left && later && left.remaining < left.limit / 2) {
@@ -546,10 +561,11 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overL
       if (!ids.length) { tried.push('openrouter: every free model is resting after a failure'); hiccup = true; }
       for (let i = 0; i < ids.length; i += OPENROUTER_LIST) {
         const models = ids.slice(i, i + OPENROUTER_LIST);
+        if (noTime('openrouter')) break;
         switchTo(`${shortModel(models[0])} (OpenRouter, free)`);
-        const r = await oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model: models[0], models, key: env.OPENROUTER_KEY, referer: true, word: BACKUP_WORD_MS, reasoning: { effort: 'low' } })(messages, { onDelta: o.onDelta });
+        const r = await oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model: models[0], models, key: env.OPENROUTER_KEY, referer: true, reasoning: { effort: 'none' } })(messages, { onDelta: o.onDelta, within: within() });
         if (left) left.remaining--;
-        const rest = (list) => list.forEach((id) => orRestUntil.set(id, now() + OPENROUTER_REST_MS));
+        const rest = (list, ms = OPENROUTER_REST_MS) => list.forEach((id) => orRestUntil.set(id, now() + ms));
         if (!r.error) {
           // The answer names the model that wrote it, sometimes with a date in it. The ones before it in the list were busy.
           const at = Math.max(0, models.findIndex((id) => String(r.model || id).startsWith(id.replace(/:free$/, ''))));
@@ -565,12 +581,14 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overL
         hiccup = true;
         // OpenRouter goes to the next model when one refuses. After a time-out or an empty answer it had not: only the first one was asked.
         if (r.timedOut || r.kind === 'empty') rest(models.slice(0, 1));
-        else if (['limit', 'provider', 'model'].includes(r.kind)) rest(models);
+        else if (r.kind === 'model') rest(models, OPENROUTER_GONE_MS);
+        else if (['limit', 'provider'].includes(r.kind)) rest(models);
       }
     } else if (env.OPENROUTER_KEY) tried.push('openrouter: daily free allowance used');
     const viaWorkers = async () => {
+      if (noTime('workers-ai')) return null;
       switchTo(BACKUP_NAMES['workers-ai']);
-      const r = await workers(messages, { onDelta: o.onDelta });
+      const r = await workers(messages, { onDelta: o.onDelta, within: within() });
       if (!r.error) { rerouted('workers-ai', WORKERS_AI_FALLBACK); return { ...r, by: WORKERS_AI_FALLBACK }; }
       tried.push(`workers-ai: ${r.error}`);
       workersGone = goneForToday(r.error);
@@ -578,16 +596,16 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overL
       return outOfCalls(r) ? noCalls() : null;
     };
     const viaBackups = async () => {
-      if (vercelCap(env) && !(overVercel && (await overVercel(vercelCap(env))))) {
+      if (vercelCap(env) && !(overVercel && (await overVercel(vercelCap(env)))) && !noTime('vercel')) {
         switchTo(BACKUP_NAMES.vercel);
-        const v = await oneModel(env, fetchImpl, { ai: 'vercel', url: env.VERCEL_URL || VERCEL_URL, model: env.VERCEL_MODEL || VERCEL_MODEL, key: env.VERCEL_AI_KEY, ms: 60_000 })(messages, { onDelta: o.onDelta });
+        const v = await oneModel(env, fetchImpl, { ai: 'vercel', url: env.VERCEL_URL || VERCEL_URL, model: env.VERCEL_MODEL || VERCEL_MODEL, key: env.VERCEL_AI_KEY, ms: 60_000 })(messages, { onDelta: o.onDelta, within: within() });
         if (!v.error) { rerouted('vercel', env.VERCEL_MODEL || VERCEL_MODEL); return { ...v, by: 'vercel' }; }
         tried.push(`vercel: ${v.error}`);
         if (outOfCalls(v)) return noCalls();
       }
-      if (env.NO_POLLINATIONS !== '1') {
+      if (env.NO_POLLINATIONS !== '1' && !noTime('pollinations')) {
         switchTo(BACKUP_NAMES.pollinations);
-        const p = await oneModel(env, fetchImpl, { ai: 'pollinations', url: env.POLLINATIONS_TEXT_URL || POLLINATIONS_TEXT_URL, model: 'openai', key: '-', referer: true, ms: POLLINATIONS_MS, maxChars: POLLINATIONS_MAX_CHARS })(messages, { onDelta: o.onDelta });
+        const p = await oneModel(env, fetchImpl, { ai: 'pollinations', url: env.POLLINATIONS_TEXT_URL || POLLINATIONS_TEXT_URL, model: 'openai', key: '-', referer: true, ms: POLLINATIONS_MS, maxChars: POLLINATIONS_MAX_CHARS })(messages, { onDelta: o.onDelta, within: within() });
         if (!p.error) { rerouted('pollinations', 'openai'); return { ...p, by: 'pollinations' }; }
         tried.push(`pollinations: ${p.error}`);
         if (outOfCalls(p)) return noCalls();
@@ -597,8 +615,10 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overL
     const order = weakHere ? [viaBackups, viaWorkers] : [viaWorkers, viaBackups];
     for (const step of order) { const hit = await step(); if (hit) return hit; }
     log(tried);
-    trace({ kind: 'error', why: 'every free model failed', expected: 'wolf', actual: 'none', detail: `${tried.join('; ')}${lang ? ` · lang ${lang}` : ''}`.slice(0, 300), lang: lang || undefined });
-    return { error: kept && !hiccup ? FREE_KEPT : wolfGone && workersGone ? FREE_NEARLY_GONE : FREE_BUSY, kind: 'busy' };
+    const error = kept && !hiccup ? FREE_KEPT : wolfGone && workersGone ? FREE_NEARLY_GONE : FREE_BUSY;
+    // An empty pot is a limit that works as planned. A model that could have answered and did not is an error.
+    trace({ kind: DAY_USED_UP.includes(error) ? 'capped' : 'error', why: DAY_USED_UP.includes(error) ? "today's free AI is used up" : 'every free model failed', expected: 'wolf', actual: 'none', detail: `${tried.join('; ')}${lang ? ` · lang ${lang}` : ''}`.slice(0, 300), lang: lang || undefined });
+    return { error, kind: 'busy' };
   };
 }
 

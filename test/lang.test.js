@@ -138,3 +138,14 @@ test('a page of tags that never close costs next to nothing', () => {
     for (const end of ['', '>']) cheap(() => withPageLang(`<html>${part.repeat(20_000)}${end}`, 'en'));
   cheap(() => withPageLang('<html '.repeat(30_000), 'en'));
 });
+
+test('Greek signs in a question do not make it Greek, on the server and on the page', () => {
+  const texts = [['Find F when α = 30° and μ = 0.2', 'en'], ['Τι είναι το React και πώς δουλεύει;', 'el'], ['What is Δv/Δt?', 'en']];
+  const page = appPage({ login: 'ann', connected: [] });
+  const code = page.slice(page.indexOf('const langOf='), page.indexOf('const pickVoice='));
+  const langOf = new Function('chatLang', 'window', `${code}\nreturn langOf;`)('', { __LANG: '' });
+  for (const [text, lang] of texts) {
+    expect(resolveLang({ text })).toBe(lang);
+    expect(langOf(text) === 'el').toBe(lang === 'el');
+  }
+});

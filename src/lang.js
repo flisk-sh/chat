@@ -5,7 +5,14 @@
 export const UK_WORDS = ['дякую', 'будь', 'ласка', 'як', 'що', 'це', 'ти', 'тобі', 'мене', 'мені', 'добре', 'привіт', 'справи', 'чому', 'коли', 'де', 'ні', 'можеш', 'був', 'була', 'вони', 'потім', 'тому', 'який', 'яка', 'які', 'будь-ласка', 'українською', 'розкажи', 'допоможи', 'зроби', 'створи'];
 export const RU_WORDS = ['что', 'как', 'это', 'ты', 'тебя', 'меня', 'мне', 'привет', 'хорошо', 'пожалуйста', 'спасибо', 'кто', 'почему', 'когда', 'где', 'есть', 'нет', 'можешь', 'расскажи', 'помоги', 'сделай', 'создай', 'дела', 'добрые', 'добрый', 'очень', 'сейчас'];
 const CYR = /[а-яіїєґёыэъ]/i;
-const OTHER = [[/[가-힣]/, 'ko'], [/[ぁ-ヿ]/, 'ja'], [/[一-鿿]/, 'zh'], [/[α-ω]/i, 'el'], [/[א-ת]/, 'he'], [/[ء-ي]/, 'ar'], [/[ऀ-ॿ]/, 'hi'], [/[ก-๛]/, 'th']];
+const OTHER = [[/[가-힣]/, 'ko'], [/[ぁ-ヿ]/, 'ja'], [/[一-鿿]/, 'zh'], [/[א-ת]/, 'he'], [/[ء-ي]/, 'ar'], [/[ऀ-ॿ]/, 'hi'], [/[ก-๛]/, 'th']];
+
+// Greek letters are also the signs of maths and physics ("a = Δv/Δt", "ρ of water"), so one of them does not make a text Greek: it takes a
+// word (two letters or more side by side), and at least one Greek letter for every three Latin ones.
+export function isGreek(t) {
+  const greek = t.match(/[\u0370-\u03ff\u1f00-\u1fff]/g)?.length || 0;
+  return greek > 1 && /[\u0370-\u03ff\u1f00-\u1fff]{2}/.test(t) && greek * 3 >= (t.match(/[a-z]/gi)?.length || 0);
+}
 
 const LATIN_MARKERS = {
   de: 'der die das und mit für ein eine einer einem zum zur von oder'.split(' '),
@@ -36,6 +43,7 @@ export function detectLang(text) {
     return uk > ru ? 'uk' : ru > uk ? 'ru' : '';
   }
   for (const [re, code] of OTHER) if (re.test(t)) return code;
+  if (isGreek(t)) return 'el';
   return detectLatin(t);
 }
 

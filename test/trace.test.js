@@ -192,3 +192,15 @@ test('a long word in an error, and a long run of spaces in an answer, cost next 
   expect(said('The free AI, a free model. It can help.')).toEqual([]);
   expect(cheap(() => said(`The free AI, a free model${' '.repeat(200_000)}.x`))).toEqual([]);
 });
+
+test('a day that is used up is a limit in the traces, and a busy one stays an error (docs/adr/0031)', () => {
+  const r = { error: 'x', steps: [], stats: {}, ms: 10 };
+  expect(runEvents(r, 'failed: x', '/api/run', '', true)[0].kind).toBe('capped');
+  expect(runEvents(r, 'failed: x')[0].kind).toBe('error');
+});
+
+test('an English answer with Greek signs is not an answer in Greek', () => {
+  const answer = 'The mean period is T̄ = 1.42 s, so Δx = 0.02 m, σ = 0.01 and αβ is small. With g = 4π²L/T² this gives 9.75 m/s².';
+  expect(runEvents({ answer, ms: 1000, steps: [] }, '', '/api/run', 'en')).toEqual([]);
+  expect(runEvents({ answer: 'Η μέση περίοδος είναι 1,42 s.', ms: 1000, steps: [] }, '', '/api/run', 'en')[0].why).toBe('asked in en, answered in el');
+});

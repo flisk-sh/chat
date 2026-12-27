@@ -21,7 +21,7 @@ import { runWithAltText } from './alt-text.js';
 import { PING_MS, heartbeat } from './deadline.js';
 import { homeworkOf, runHomework } from './homework.js';
 import { photoModel } from './photo-model.js';
-import { decide, gradeReply, imageIntent, modelFrom, modelLabel, resolveModel } from './model.js';
+import { DAY_USED_UP, decide, gradeReply, imageIntent, modelFrom, modelLabel, resolveModel } from './model.js';
 import { lookup } from './lookup.js';
 import { cleanMode, formatResults, searchWeb } from './search.js';
 import { altTextForFiles, ocrForFiles, seeImages } from './see.js';
@@ -1464,7 +1464,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
           for (const e of buffered) send(e);
           const runId = await recordRun(env, { task, ai: modelLabel(chosen), free: !!chosen.free, anon, result: r, login }).catch(() => null);
           await alertRun(env, { ai: modelLabel(chosen), anon, result: r, runId }, fetchImpl).catch(() => {});
-          for (const t of [...runEvents(r, runProblem(r), '/api/run', turnLang), buildOutcome(r, noPod ? 'none' : 'fleet')]) if (t) await traceRun(t);
+          for (const t of [...runEvents(r, runProblem(r), '/api/run', turnLang, DAY_USED_UP.includes(r.error)), buildOutcome(r, noPod ? 'none' : 'fleet')]) if (t) await traceRun(t);
           await sampleRun(r);
           if (!needPod) send({ type: 'done', ms: r.ms, error: r.error });
         })

@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, expect, test } from 'bun:test';
-import { FREE_BUSY, FREE_NEARLY_GONE, freeOpenRouterModels, modelFrom, oneModel, OPENROUTER_REST_MS, OPENROUTER_URL, OPENROUTER_KEY_URL, FREE_KEPT, POLLINATIONS_TEXT_URL, modelShown, resetFallbacks, WORKERS_AI_FALLBACK } from '../src/model.js';
+import { FREE_BUSY, FREE_NEARLY_GONE, freeOpenRouterModels, modelFrom, oneModel, OPENROUTER_REST_MS, OPENROUTER_URL, OPENROUTER_KEY_URL, OPENROUTER_GONE_MS, FREE_KEPT, POLLINATIONS_TEXT_URL, modelShown, resetFallbacks, WORKERS_AI_FALLBACK } from '../src/model.js';
 
 const WOLF = 'https://inf.test/v1/chat/completions';
 const msgs = [{ role: 'user', content: 'hi' }];
@@ -439,7 +439,7 @@ test('an empty answer rests only the model that gave it', async () => {
 });
 
 // 2026-12-26, live site: a backup sent only pieces of thinking for over 200 s. Each piece counted as a sign of life, so no other model was asked.
-test('a backup that only thinks is given up, and backups are asked to think less', async () => {
+test('a backup that only thinks is given up, and backups are asked not to think', async () => {
   const thought = new TextEncoder().encode(`data: ${JSON.stringify({ choices: [{ delta: { content: '', reasoning: 'hm' }, finish_reason: null }] })}\n\n`);
   let timer;
   const thinking = async () => new Response(new ReadableStream({ start(c) { timer = setInterval(() => c.enqueue(thought), 5); }, cancel() { clearInterval(timer); } }), { headers: { 'content-type': 'text/event-stream' } });
@@ -450,5 +450,62 @@ test('a backup that only thinks is given up, and backups are asked to think less
   const w = world({ or: { [GEMMA]: () => answer('ok') } });
   let sent;
   await modelFrom(w.env, (u, init) => { if (String(u) === OPENROUTER_URL) sent = JSON.parse(init.body); return w.fetchImpl(u, init); })(msgs);
-  expect(sent.reasoning).toEqual({ effort: 'low' });
+  expect(sent.reasoning).toEqual({ effort: 'none' });
+});
+
+// docs/adr/0031: what made people wait over a minute for "busy" on 2026-12-27.
+test('a model that cannot stop thinking is asked to think little', async () => {
+  const sent = [];
+  const mandatory = async (_, init) => {
+    const { reasoning } = JSON.parse(init.body);
+    sent.push(reasoning.effort);
+    return reasoning.effort === 'none' ? Response.json({ error: { message: 'Reasoning is mandatory for this endpoint and cannot be disabled.', code: 400 } }, { status: 400 }) : answer('ok');
+  };
+  const r = await oneModel({}, mandatory, { ai: 'openrouter', url: OPENROUTER_URL, model: GEMMA, key: 'k', referer: true, reasoning: { effort: 'none' } })(msgs);
+  expect(r.text).toBe('ok');
+  expect(sent).toEqual(['none', 'low']);
+});
+
+test('a backup gets no more time than what is left for all of them', async () => {
+  const silent = (_, init) => new Promise((_ok, no) => init.signal.addEventListener('abort', () => no(init.signal.reason)));
+  const from = Date.now();
+  for (const o of [{ within: 40 }, { within: 40, onDelta() {} }]) {
+    expect(await oneModel({}, silent, { ai: 'pollinations', url: POLLINATIONS_TEXT_URL, model: 'openai', key: '-', referer: true, ms: 25_000 })(msgs, o)).toMatchObject({ timedOut: true });
+  }
+  expect(Date.now() - from).toBeLessThan(2000);
+});
+
+test('when the shared time is over, the next backups are not asked', async () => {
+  const w = world({ wolf: () => Response.json({ error: { message: 'overloaded' } }, { status: 503 }) });
+  const real = Date.now, detail = [];
+  let late = 0;
+  // The first OpenRouter request takes all the time there is.
+  const slow = async (u, init) => { if (String(u) === OPENROUTER_URL) late = 10 * 60_000; return w.fetchImpl(u, init); };
+  Date.now = () => real() + late;
+  try {
+    const r = await modelFrom(w.env, slow, undefined, { now: () => 1000, trace: (e) => detail.push(e.detail) })(msgs);
+    expect(r).toEqual({ error: FREE_BUSY, kind: 'busy' });
+  } finally { Date.now = real; }
+  expect(w.aiCalls).toEqual([]);
+  expect(detail[0]).toContain('no time left');
+});
+
+test('Wolf is not asked with a request that inference refuses as too large', async () => {
+  const w = world({ wolf: () => answer('wolf'), or: { [GEMMA]: () => answer('gemma') } });
+  const r = await modelFrom(w.env, w.fetchImpl)([{ role: 'user', content: 'x'.repeat(60_001) }]);
+  expect(r.text).toBe('gemma');
+  expect(w.calls.some((c) => c.url === WOLF)).toBe(false);
+});
+
+test('a model that does not exist is left alone for an hour, not for three minutes', async () => {
+  const gone = async (u, init) => (String(u) === OPENROUTER_URL ? Response.json({ error: { message: 'No endpoints found', code: 404 } }, { status: 404 }) : w.fetchImpl(u, init));
+  const w = world();
+  const asked = async (t) => {
+    let n = 0;
+    await modelFrom(w.env, (u, i) => { if (String(u) === OPENROUTER_URL) n++; return gone(u, i); }, undefined, { now: () => t })(msgs);
+    return n;
+  };
+  expect(await asked(1000)).toBe(1);
+  expect(await asked(1000 + OPENROUTER_REST_MS + 1)).toBe(0);
+  expect(await asked(1000 + OPENROUTER_GONE_MS + 1)).toBe(1);
 });
