@@ -593,3 +593,6 @@ h1,h2,h3,h4,h5,h6{letter-spacing:-.016em}
 .project-repo { background: var(--color-background-surface, Canvas); border-radius: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 4px 8px; font-size: 14px; }
 .project-repo-name { min-width: 0; overflow-wrap: anywhere; }
 @media (pointer: coarse), (max-width: 600px) { .project-repo :is(button, a) { min-height: 44px; } }
+
+/* Keep optional routing readable and keyboard/touch operable without taking over a short answer. */
+.model-details > summary{cursor:pointer;min-height:44px;line-height:44px;color:inherit}

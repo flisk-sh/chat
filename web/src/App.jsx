@@ -214,25 +214,34 @@ function KeepPage({id, asked = '', at = 0}) {
   );
 }
 
-export function Answer({t, asked = '', running = false, onAgain, onPick, onPreview, openUrl, onOpenChat, onQuote, onShopStore, onShopAsk, shopBusy, ui = {}}) {
+export function Answer({t, asked = '', running = false, how = '', onAgain, onPick, onPreview, openUrl, onOpenChat, onQuote, onShopStore, onShopAsk, shopBusy, ui = {}}) {
   const owner = !!BOOT.login && !BOOT.anon;
   const text = shownText(t);
   const links = t.link ? [t.link] : [];
   // Which model answered means nothing to a student (docs/DESIGN.md).
   const steps = t.homework ? t.steps.filter((s) => s.name !== 'model') : t.steps;
+  // A successful Quick answer with no real action should lead with the answer, not internal model routing.
+  // Live work and errors keep their existing visible progress and recovery information.
+  const routingOnly = how === 'fast' && !running && !!t.answer?.trim() && !t.error && !t.cut && !t.interrupted &&
+    steps.length > 0 && steps.every((s) => s.name === 'model' && s.status === 'complete');
+  const calls = steps.length > 0 && <ChatToolCalls defaultIsExpanded calls={toolRows(steps).map((s) => ({name: s.name, target: s.target, status: s.status, duration: s.duration, node: s.node, errorMessage: s.errorMessage}))} />;
   // Words the AI wrote about a stranger's mail, or about the files of a repository (docs/adr/0028), stay plain text: no link, no picture,
   // no interface (docs/adr/0022).
   const pics = t.mail || t.repo ? [] : pictures(text);
   return (
     <>
-      {steps.length > 0 && (
-        <ChatToolCalls defaultIsExpanded calls={toolRows(steps).map((s) => ({name: s.name, target: s.target, status: s.status, duration: s.duration, node: s.node, errorMessage: s.errorMessage}))} />
-      )}
+      {!routingOnly && calls}
       <TurnOutputs outputs={t.outs} />
       {running && t.podStarted > 0 && <PodProgress startedAt={t.podStarted} />}
       {text && <AnswerActions text={text} onAgain={onAgain} onQuote={onQuote}><ChatMessageBubble variant="ghost">{t.mail || t.repo ? <pre className="mail-raw mail-answer" dir="auto">{text}</pre> : hasUi(text)
         ? <UiAnswer key={ui.id} text={text} streaming={!!ui.streaming} previous={ui.previous || ''} state={ui.state} tools={ui.tools !== false} onSend={ui.onSend} onState={ui.onState} onErrors={ui.onErrors} />
         : <Markdown density="compact">{keepLines(ui.streaming ? stripUi(text) : text)}</Markdown>}</ChatMessageBubble></AnswerActions>}
+      {routingOnly && (
+        <details className="model-details">
+          <summary>Model details</summary>
+          {calls}
+        </details>
+      )}
       {t.pending && (t.pending.code ? <CodeChange key={t.pending.id} pending={t.pending} onAgain={onAgain} /> : <PendingCard pending={t.pending} />)}
       {t.historyResults && t.historyResults.length > 0 && onOpenChat && (
         <HStack gap={2} wrap="wrap" className="ans-links">
@@ -1805,7 +1814,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
               <ChatMessage sender="assistant" className="turn-ai" avatar={<Brand name="wolf" size={32} />}>
                 {busy && i === runAt && <LiveStatus t={x.t} />}
                 {x.t.mailbox && <MailCard task={x.t.mailbox} onCopy={copy} onUse={(m) => { setMailPick({...m, chat: chatId}); setTimeout(focusComposer, 0); }} />}
-                <Answer t={x.t} running={busy && i === runAt} asked={x.t.link ? turns.slice(0, i + 1).map((y) => y.task).join('\n') : ''} openUrl={panel} onPreview={setPanel} onOpenChat={(c) => { openChat(c); focusIfLost(); }} onShopStore={setShopStore} onShopAsk={(how) => { if (x.t.shopAsk) shopAnswer(i, x.t.shopAsk, how).catch(() => {}); }} shopBusy={shopBusy} onQuote={(txt) => { setValue((v) => quoteText(txt) + v); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})} onPick={pick}
+                <Answer t={x.t} running={busy && i === runAt} how={x.how} asked={x.t.link ? turns.slice(0, i + 1).map((y) => y.task).join('\n') : ''} openUrl={panel} onPreview={setPanel} onOpenChat={(c) => { openChat(c); focusIfLost(); }} onShopStore={setShopStore} onShopAsk={(how) => { if (x.t.shopAsk) shopAnswer(i, x.t.shopAsk, how).catch(() => {}); }} shopBusy={shopBusy} onQuote={(txt) => { setValue((v) => quoteText(txt) + v); setTimeout(focusComposer, 0); }} onAgain={(pod) => run(x.task, {pod: !!pod, reuse: true, at: i}).catch(() => {})} onPick={pick}
                   ui={{id: x.uid || chatId + ':' + i, streaming: busy && i === runAt, previous: x.previous, state: x.ui, tools: !x.own,
                     onSend: (a) => { runnerRef.current.press(x.uid, a).catch(() => {}); },
                     onState: (n, state) => runnerRef.current.saveState(x.uid, n, state),
