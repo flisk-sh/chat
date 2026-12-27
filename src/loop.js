@@ -28,7 +28,7 @@ import { pretendFormError, withFormNote } from './form-note.js';
 import { scrub, setupGithub } from './github.js';
 import { searchWords, sourcesNote, splitPoints, wantsLookup, withSources } from './lookup.js';
 import { PHOTO_USED_UP } from './photo-model.js';
-import { answerFromWeb, cleanQuery, formatResults, modeNote, searchWeb } from './search.js';
+import { answerFromWeb, cleanQuery, formatResults, modeNote, resultsAbout, searchWeb } from './search.js';
 import { isPdfFile } from './ocr.js';
 import { parseOcrCommand } from 'flisk-connectors/client/ocr.js';
 
@@ -1218,13 +1218,14 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       if (reply.error && ['busy', 'limit', 'provider', 'empty'].includes(reply.kind) && !podId && !files.length) {
         const askedWeb = mode === 'search' || (mode === 'chat' && !building && !smallSum && !namesComputer(task) && wantsLookup(task, { building, files: files.length }));
         let results = webResults;
+        const q = cleanQuery(searchWords(task) || task);
         if (askedWeb && !results) {
-          const q = cleanQuery(searchWords(task) || task);
           emit({ type: 'search', query: q });
           const found = q ? await Promise.resolve(search ? search(q) : searchWeb(q, { fetch: fetchImpl })).catch(() => null) : null;
-          results = found?.results || null;
+          results = mode === 'search' ? found?.results : resultsAbout(found?.results || [], q);
           if (results?.length) emit({ type: 'websources', query: q, results });
         }
+        if (askedWeb && mode !== 'search' && results) results = resultsAbout(results, q);
         if (askedWeb && results?.length) {
           const text = answerFromWeb(results, USED_UP.includes(reply.error));
           emit({ type: 'answer', text });

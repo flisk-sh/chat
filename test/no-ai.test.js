@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test';
 import { runTask } from '../src/loop.js';
 import { explainModelError, FREE_BUSY } from '../src/model.js';
-import { answerFromWeb } from '../src/search.js';
+import { answerFromWeb, resultsAbout } from '../src/search.js';
 
 const RESULTS = [
   { title: 'JSON', url: 'https://en.wikipedia.org/wiki/JSON', snippet: 'JSON is an open standard file format and data interchange format.', source: 'wikipedia' },
@@ -74,4 +74,19 @@ describe('a region block is not a bad key', () => {
   test('a real bad key is still a key problem', () => {
     expect(explainModelError({ error: { code: 401, message: 'Invalid API key' } }, 401, { ai: 'openrouter' }).kind).toBe('key');
   });
+});
+
+test('results about something else are not an answer: the honest "busy" is', async () => {
+  const PAPER = { title: 'On the approximation of rough functions with deep neural networks', url: 'http://arxiv.org/abs/1912.06732v2', snippet: 'Deep neural networks and the ENO procedure are both efficient frameworks.' };
+  const run = (task, results) => runTask({ task, mode: 'chat', wait: async () => {}, model: busy, computer: computer(), search: async () => ({ results }) });
+  const jazz = 'vibe: a midnight jazz bar in Tokyo. deep navy, thin gold lines, typewriter font, no buttons, one line of text that fades in';
+  const none = await run(jazz, [PAPER]);
+  expect(none.error).toBe(FREE_BUSY);
+  expect(none.answer).toBeNull();
+  const BAR = { title: 'Jazz bars in Tokyo', url: 'https://bars.test/', snippet: 'Open past midnight.' };
+  const some = await run(jazz, [PAPER, BAR]);
+  expect(some.answer).toContain('[1] [Jazz bars in Tokyo]');
+  expect(some.answer).not.toContain('neural');
+  expect(resultsAbout([PAPER], 'who is json?')).toEqual([PAPER]);
+  expect(resultsAbout([PAPER], '東京のジャズバーで一番古い店はどこですか教えて')).toEqual([PAPER]);
 });

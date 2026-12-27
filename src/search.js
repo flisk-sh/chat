@@ -252,6 +252,19 @@ export async function searchWeb(query, { fetch = globalThis.fetch, only = null, 
   return { results };
 }
 
+// The results that are about what was asked. With no AI to read them nobody else looks: a page about a jazz bar in Tokyo, "deep navy, thin
+// gold lines", was answered with a paper on deep neural networks (2026-12-27). A result must share two words with a longer question. Short
+// questions, and languages written without spaces, are left as they are.
+const stems = (text) => new Set((String(text ?? '').toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || []).map((w) => w.slice(0, 5)));
+export function resultsAbout(results, query) {
+  const asked = stems(query);
+  if (asked.size < 4 || /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(query)) return results;
+  return results.filter((r) => {
+    const has = stems(`${r.title} ${r.snippet}`);
+    return [...asked].filter((w) => has.has(w)).length >= 2;
+  });
+}
+
 // No AI is available (every free model is busy or out of budget): the answer is what the web says, straight from the best
 // results, with the sources. Better than an error when the search already found the page.
 export function answerFromWeb(results, usedUp = false) {
