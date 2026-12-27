@@ -1602,6 +1602,8 @@ describe('cogito frames on /api/run (server opt-in by Accept; the page asks by d
     expect(frames[0].h).toMatchObject({ v: 1, lvl: 1, ret: 'logged', fmt: 'ndjson' });
     expect(frames.filter((f) => f.s).map((f) => f.s)).toContain('working');
     expect(frames.at(-1).d).toBe(1);
+    // A client that knows only cogito reads the answer too: it is in `a`, not only inside chat's own event.
+    expect(frames.find((f) => 'a' in f).a).toBe(legacy.find((x) => x.type === 'answer').text);
     // Decoding the frames gives chat's own events back: same order, same types, nothing lost.
     const back = frames.map(fromFrame).filter(Boolean);
     expect(back.map((x) => x.type)).toEqual(legacy.map((x) => x.type));

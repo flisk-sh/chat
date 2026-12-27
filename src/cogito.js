@@ -3,6 +3,7 @@
 //
 // Mapping, so nothing chat shows today is lost:
 //   delta -> {t}      done -> {d:1, ms, err}      every other event -> {x: <the event as it was>}
+//   answer -> {a: the whole answer} and also {x}: a client that does not know chat reads `a`, chat's page (old tabs too) reads `x`.
 //   plus an {s} state frame whenever what chat is doing changes (thinking, searching, reading, writing, working, waiting),
 //   which is what a cogito client shows as "thinking...". `x` is an app-defined extension frame: clients that do not know it ignore it.
 export const COGITO_TYPE = 'application/vnd.flisk.cogito+ndjson';
@@ -39,7 +40,10 @@ export function cogitoStream({ id = 'r_' + crypto.randomUUID().slice(0, 8) } = {
       if (ev?.type === 'error') failed = String(ev.error ?? 'chat failed');
       if (ev?.type === 'delta') out.push({ t: String(ev.text ?? '') });
       else if (ev?.type === 'done') out.push({ d: 1, ms: ev.ms, ...(ev.error ? { err: ev.error } : {}) });
-      else out.push({ x: ev });
+      else {
+        if (ev?.type === 'answer') out.push({ a: String(ev.text ?? '') });
+        out.push({ x: ev });
+      }
       return lines(out);
     },
   };
