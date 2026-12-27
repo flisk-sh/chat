@@ -38,6 +38,9 @@ test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.
           await page.getByLabel('Message input').click();
           await page.keyboard.type(task);
           await page.getByLabel('Message input').getByText(task, {exact: true}).waitFor();
+          // Send and Stop are one button, and the page ignores a press in the half second after it changed (skipLatePress in App.jsx).
+          await page.getByRole('button', {name: 'Send', exact: true}).waitFor();
+          await page.waitForTimeout(600);
           // The message has to leave the page: without this a lost press looks like a missing row further down.
           await Promise.all([page.waitForRequest((r) => r.url().endsWith('/api/run') && r.postData().includes(task)), page.getByRole('button', {name: 'Send', exact: true}).click()]);
         }
