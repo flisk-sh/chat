@@ -37,7 +37,9 @@ test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.
         async function send(task) {
           await page.getByLabel('Message input').click();
           await page.keyboard.type(task);
-          await page.getByRole('button', {name: 'Send', exact: true}).click();
+          await page.getByLabel('Message input').getByText(task, {exact: true}).waitFor();
+          // The message has to leave the page: without this a lost press looks like a missing row further down.
+          await Promise.all([page.waitForRequest((r) => r.url().endsWith('/api/run') && r.postData().includes(task)), page.getByRole('button', {name: 'Send', exact: true}).click()]);
         }
         await send('what is 17 times 23? answer with just the number');
         const answer = page.getByText('391', {exact: true});
@@ -56,6 +58,7 @@ test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.
         await send('search for weather');
         await page.getByText('Searching the web: weather', {exact: true}).waitFor();
         expect(await details.count()).toBe(1);
+        if (process.env.DETAILS_SHOT) await page.screenshot({path: `${process.env.DETAILS_SHOT}-${width}.png`});
         await page.close();
       }
     } finally { await browser.close(); }
