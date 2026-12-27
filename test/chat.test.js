@@ -1623,6 +1623,11 @@ describe('cogito frames on /api/run (server opt-in by Accept; the page asks by d
     expect(out.filter((f) => f.s).map((f) => f.s)).toEqual(['thinking', 'writing']);
     expect(out.filter((f) => 't' in f).map((f) => f.t).join('')).toBe('Hi!');
     expect(out.at(-1)).toEqual({ d: 1, ms: 12, err: 'x' });
+    expect(t.end()).toBe('');   // done was the last frame
+    const bad = cogitoStream({ id: 'r_bad' });
+    bad.encode({ type: 'error', error: 'chat failed' });
+    expect(JSON.parse(bad.end())).toEqual({ e: { c: 'internal', m: 'chat failed' } });
+    expect(JSON.parse(cogitoStream().end()).e.c).toBe('incomplete');
     expect(JSON.parse(t.hello()).h.id).toBe('r_test');
     expect(fromFrame({ s: 'thinking' })).toBeNull();
   });

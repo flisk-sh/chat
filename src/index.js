@@ -907,7 +907,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const job = work(send)
       .then(() => send({ type: 'done', ms: Date.now() - t0 }))
       .catch(() => send({ type: 'error', error: 'chat failed', kind: 'other' }))
-      .finally(async () => { stopPing(); await refund(); await w.close().catch(() => {}); });
+      .finally(async () => { stopPing(); await refund(); if (tr) put(tr.end()); await w.close().catch(() => {}); });
     if (waitUntil) waitUntil(job);
     return new Response(readable, { headers: { 'content-type': tr ? COGITO_TYPE : 'application/x-ndjson', 'cache-control': 'no-store', 'x-accel-buffering': 'no', ...(tr ? { vary: 'Accept' } : {}) } });
   };
@@ -1474,6 +1474,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
           stopPing();
           if (needPod) send({ type: 'needcomputer' });
           await refund(needPod);
+          if (tr) w.write(enc.encode(tr.end())).catch(() => {});
           await w.close().catch(() => {});
         });
       if (waitUntil) waitUntil(job);

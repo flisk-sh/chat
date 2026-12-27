@@ -20,13 +20,23 @@ const lines = (frames) => frames.map((f) => JSON.stringify(f) + '\n').join('');
 
 export function cogitoStream({ id = 'r_' + crypto.randomUUID().slice(0, 8) } = {}) {
   let state = '';
+  let ended = false, failed = null;
   return {
     // Chat records every run (recordRun), so the retention promise is "logged", never "none".
     hello: () => lines([{ h: { v: 1, id, lvl: 1, ret: 'logged', fmt: 'ndjson' } }]),
+    // The last frame of a stream is `d` or `e` (cogito SPEC.md section 4). A run that crashed, or that asked for a computer
+    // first, sends no `done`, so the writer calls this before it closes. Gives '' when `done` already went out.
+    end() {
+      if (ended) return '';
+      ended = true;
+      return lines([{ e: failed === null ? { c: 'incomplete', m: 'the run ended before its answer' } : { c: 'internal', m: failed } }]);
+    },
     encode(ev) {
       const out = [];
       const s = STATE[ev?.type];
       if (s && s !== state) { state = s; out.push({ s }); }
+      if (ev?.type === 'done') ended = true;
+      if (ev?.type === 'error') failed = String(ev.error ?? 'chat failed');
       if (ev?.type === 'delta') out.push({ t: String(ev.text ?? '') });
       else if (ev?.type === 'done') out.push({ d: 1, ms: ev.ms, ...(ev.error ? { err: ev.error } : {}) });
       else out.push({ x: ev });
