@@ -140,7 +140,7 @@ test('a page of tags that never close costs next to nothing', () => {
 });
 
 test('Greek signs in a question do not make it Greek, on the server and on the page', () => {
-  const texts = [['Find F when α = 30° and μ = 0.2', 'en'], ['Τι είναι το React και πώς δουλεύει;', 'el'], ['What is Δv/Δt?', 'en']];
+  const texts = [['Find F when α = 30° and μ = 0.2', 'en'], ['Τι είναι το React και πώς δουλεύει;', 'el'], ['What is Δv/Δt?', 'en'], ['Μετάφρασε αυτό: The quick brown fox jumps over the lazy dog and runs away.', 'el']];
   const page = appPage({ login: 'ann', connected: [] });
   const code = page.slice(page.indexOf('const langOf='), page.indexOf('const pickVoice='));
   const langOf = new Function('chatLang', 'window', `${code}\nreturn langOf;`)('', { __LANG: '' });

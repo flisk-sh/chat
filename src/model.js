@@ -409,20 +409,25 @@ const withoutUi = (messages) => messages.map((m) => (m.role === 'system' && type
 function workersAiModel(env, overLimit, ai = env.AI) {
   return async (asked, o = {}) => {
     const messages = withoutUi(asked);
-    const ms = Math.min(WORKERS_AI_MS, o.within ?? Infinity);
+    const until = Date.now() + Math.min(WORKERS_AI_MS, o.within ?? Infinity);
+    const left = () => Math.max(1, until - Date.now());
     if (!ai) return { error: 'no Workers AI binding', kind: 'provider' };
     if (overLimit && (await overLimit())) return { error: 'the Workers AI fallback is used up for today', kind: 'limit' };
     try {
       // Workers AI streams natively: with onDelta every token goes out as it is written.
       if (typeof o.onDelta === 'function') {
-        const s = await withDeadline(ai.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0, stream: true }), ms, 'Workers AI');
+        const s = await withDeadline(ai.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0, stream: true }), left(), 'Workers AI');
         if (s && typeof s.getReader === 'function') {
-          const text = await withDeadline(readAiStream(s, o.onDelta, { stopOnAction: true }), WORKERS_AI_MS, 'Workers AI');
+          let heard;
+          const firstWord = new Promise((yes) => { heard = yes; });
+          const reading = readAiStream(s, (d) => { heard(); o.onDelta(d); }, { stopOnAction: true });
+          await withDeadline(Promise.race([firstWord, reading]), left(), 'Workers AI');
+          const text = await withDeadline(reading, WORKERS_AI_MS, 'Workers AI');
           // null: the answer is an action (a page, a command), which the stream breaks. Fall through and take it whole.
           if (text !== null) return text.trim() ? { text } : { error: 'the model sent an empty answer', kind: 'empty' };
         }
       }
-      const r = await withDeadline(ai.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0 }), ms, 'Workers AI');
+      const r = await withDeadline(ai.run(WORKERS_AI_FALLBACK, { messages: withFallbackRules(messages), max_tokens: 1024, temperature: 0 }), left(), 'Workers AI');
       // Older models answer { response }; newer ones (llama-3.1-8b-fast-v2 behind the same name) answer OpenAI-style choices.
       const raw = r?.response ?? r?.choices?.[0]?.message?.content ?? '';
       const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
@@ -581,8 +586,13 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overL
         hiccup = true;
         // OpenRouter goes to the next model when one refuses. After a time-out or an empty answer it had not: only the first one was asked.
         if (r.timedOut || r.kind === 'empty') rest(models.slice(0, 1));
-        else if (r.kind === 'model') rest(models, OPENROUTER_GONE_MS);
-        else if (['limit', 'provider'].includes(r.kind)) rest(models);
+        else if (['limit', 'provider', 'model'].includes(r.kind)) {
+          rest(models);
+          // Only the model that the error names is gone for longer: the others in the list may be fine.
+          // Its own words come after "is not available": before that stands the first model of the list, whichever is meant.
+          const said = r.error.split('is not available')[1] || '';
+          if (r.kind === 'model') rest(models.filter((id) => said.includes(id.replace(/:free$/, ''))), OPENROUTER_GONE_MS);
+        }
       }
     } else if (env.OPENROUTER_KEY) tried.push('openrouter: daily free allowance used');
     const viaWorkers = async () => {
@@ -596,9 +606,9 @@ export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overL
       return outOfCalls(r) ? noCalls() : null;
     };
     const viaBackups = async () => {
-      if (vercelCap(env) && !(overVercel && (await overVercel(vercelCap(env)))) && !noTime('vercel')) {
+      if (vercelCap(env) && !noTime('vercel') && !(overVercel && (await overVercel(vercelCap(env))))) {
         switchTo(BACKUP_NAMES.vercel);
-        const v = await oneModel(env, fetchImpl, { ai: 'vercel', url: env.VERCEL_URL || VERCEL_URL, model: env.VERCEL_MODEL || VERCEL_MODEL, key: env.VERCEL_AI_KEY, ms: 60_000 })(messages, { onDelta: o.onDelta, within: within() });
+        const v = await oneModel(env, fetchImpl, { ai: 'vercel', url: env.VERCEL_URL || VERCEL_URL, model: env.VERCEL_MODEL || VERCEL_MODEL, key: env.VERCEL_AI_KEY, ms: 60_000 })(messages, { onDelta: o.onDelta, within: givenUpAt - Date.now() }); // it thinks first and is paid for, so it gets all that is left
         if (!v.error) { rerouted('vercel', env.VERCEL_MODEL || VERCEL_MODEL); return { ...v, by: 'vercel' }; }
         tried.push(`vercel: ${v.error}`);
         if (outOfCalls(v)) return noCalls();

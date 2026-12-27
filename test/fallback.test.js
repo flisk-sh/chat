@@ -498,14 +498,28 @@ test('Wolf is not asked with a request that inference refuses as too large', asy
 });
 
 test('a model that does not exist is left alone for an hour, not for three minutes', async () => {
-  const gone = async (u, init) => (String(u) === OPENROUTER_URL ? Response.json({ error: { message: 'No endpoints found', code: 404 } }, { status: 404 }) : w.fetchImpl(u, init));
+  const gone = async (u, init) => (String(u) === OPENROUTER_URL ? Response.json({ error: { message: `No endpoints found for ${NEMOTRON}.`, code: 404 } }, { status: 404 }) : w.fetchImpl(u, init));
   const w = world();
   const asked = async (t) => {
-    let n = 0;
-    await modelFrom(w.env, (u, i) => { if (String(u) === OPENROUTER_URL) n++; return gone(u, i); }, undefined, { now: () => t })(msgs);
+    let n = [];
+    await modelFrom(w.env, (u, i) => { if (String(u) === OPENROUTER_URL) n = JSON.parse(i.body).models || [JSON.parse(i.body).model]; return gone(u, i); }, undefined, { now: () => t })(msgs);
     return n;
   };
-  expect(await asked(1000)).toBe(1);
-  expect(await asked(1000 + OPENROUTER_REST_MS + 1)).toBe(0);
-  expect(await asked(1000 + OPENROUTER_GONE_MS + 1)).toBe(1);
+  expect(await asked(1000)).toEqual([NEMOTRON, GEMMA]);
+  expect(await asked(1000 + OPENROUTER_REST_MS + 1)).toEqual([GEMMA]);
+  expect(await asked(1000 + OPENROUTER_GONE_MS + 1)).toEqual([NEMOTRON, GEMMA]);
+});
+
+test('a Workers AI stream that opens and says nothing is given up in time', async () => {
+  const w = world();
+  delete w.env.OPENROUTER_KEY;
+  w.env.NO_POLLINATIONS = '1';
+  const real = Date.now;
+  const start = real();
+  // The clock jumps to 100 ms before its time is over, once the stream is asked for.
+  let jump = 0;
+  w.env.AI.run = async () => { jump = 24_900; return new ReadableStream({}); };
+  Date.now = () => real() + jump;
+  try { expect((await modelFrom(w.env, w.fetchImpl)(msgs, { onDelta() {} })).kind).toBe('busy'); } finally { Date.now = real; }
+  expect(real() - start).toBeLessThan(3000);
 });

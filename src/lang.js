@@ -7,9 +7,10 @@ export const RU_WORDS = ['что', 'как', 'это', 'ты', 'тебя', 'ме
 const CYR = /[а-яіїєґёыэъ]/i;
 const OTHER = [[/[가-힣]/, 'ko'], [/[ぁ-ヿ]/, 'ja'], [/[一-鿿]/, 'zh'], [/[א-ת]/, 'he'], [/[ء-ي]/, 'ar'], [/[ऀ-ॿ]/, 'hi'], [/[ก-๛]/, 'th']];
 
-// Greek letters are also the signs of maths and physics ("a = Δv/Δt", "ρ of water"), so one of them does not make a text Greek: it takes a
-// word (two letters or more side by side), and at least one Greek letter for every three Latin ones.
+// Greek letters are also the signs of maths and physics ("a = Δv/Δt", "ρ of water"), so one of them does not make a text Greek: it takes
+// two words, or one word (two letters or more side by side) and at least one Greek letter for every three Latin ones.
 export function isGreek(t) {
+  if ((t.match(/[\u0370-\u03ff\u1f00-\u1fff]{3,}/g) || []).length > 1) return true; // two real words, whatever else was pasted with them
   const greek = t.match(/[\u0370-\u03ff\u1f00-\u1fff]/g)?.length || 0;
   return greek > 1 && /[\u0370-\u03ff\u1f00-\u1fff]{2}/.test(t) && greek * 3 >= (t.match(/[a-z]/gi)?.length || 0);
 }

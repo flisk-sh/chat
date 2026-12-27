@@ -1109,7 +1109,7 @@ const langOf=(t,hint)=>{if(hint)return String(hint).slice(0,2).toLowerCase();t=S
   if(/[а-я]/i.test(t)){const UKW=${JSON.stringify(UK_WORDS)},RUW=${JSON.stringify(RU_WORDS)},ws=t.toLowerCase().match(/[а-яіїєґё'’-]+/g)||[],u=ws.filter(w=>UKW.indexOf(w)>=0).length,r=ws.filter(w=>RUW.indexOf(w)>=0).length;
     if(u!==r)return u>r?'uk':'ru';const st=typeof chatLang==='string'?chatLang:'';if(st==='uk'||st==='ru')return st;return (typeof window!=='undefined'&&window.__LANG==='uk')?'uk':'ru';}
   if(/[가-힣]/.test(t))return 'ko';if(/[ぁ-ヿ]/.test(t))return 'ja';if(/[一-鿿]/.test(t))return 'zh';
-  if(/[\\u0370-\\u03ff]{2}/.test(t)&&t.match(/[\\u0370-\\u03ff]/g).length*3>=(t.match(/[a-z]/gi)||[]).length)return 'el';if(/[א-ת]/.test(t))return 'he';if(/[ء-ي]/.test(t))return 'ar';if(/[ऀ-ॿ]/.test(t))return 'hi';if(/[ก-๛]/.test(t))return 'th';
+  if((t.match(/[\\u0370-\\u03ff\\u1f00-\\u1fff]{3,}/g)||[]).length>1||/[\\u0370-\\u03ff]{2}/.test(t)&&t.match(/[\\u0370-\\u03ff]/g).length*3>=(t.match(/[a-z]/gi)||[]).length)return 'el';if(/[א-ת]/.test(t))return 'he';if(/[ء-ي]/.test(t))return 'ar';if(/[ऀ-ॿ]/.test(t))return 'hi';if(/[ก-๛]/.test(t))return 'th';
   const w=' '+t.toLowerCase()+' ';if(/[¿¡ñ]/.test(w)||/ (el|los|las|que|es|por|para|una|cuál|qué) /.test(w))return 'es';if(/ (het|een|niet|ik|wat|zijn|jij|hoe|ook|maar|heb|wordt|graag|bedankt|dank|goed|mijn) /.test(w)&&!/[ßäöü]/.test(w))return 'nl';if(/[ßäöü]/.test(w)||/ (der|die|und|ist|nicht|ich) /.test(w))return 'de';
   if(/[çœ]/.test(w)||/ (le|les|est|une|vous|je|pas|des) /.test(w))return 'fr';if(/[ãõ]/.test(w)||/ (não|você|uma|para|com) /.test(w))return 'pt';if(/[łąęśźż]/.test(w))return 'pl';
   if(/ (the|and|is|you|what|how|to) /.test(w))return 'en';return (navigator.language||'en').slice(0,2).toLowerCase();};

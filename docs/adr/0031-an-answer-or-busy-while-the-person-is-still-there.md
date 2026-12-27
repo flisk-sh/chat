@@ -22,8 +22,8 @@ status: accepted
 2. **The free AI gets 60 s to its first sign of life.** Inference gives up its own backups after 45 s ([its ADR 0007](https://github.com/flisk-sh/flisk-inference/blob/main/docs/adr/0007-a-backup-answers-in-time-or-says-busy.md)).
 3. **The rounds share a minute too.** Chat goes round again only while all rounds together took under a minute.
 4. **Free text backups are asked not to think.** A model that refuses that is asked to think little. Homework did the same in [0020](0020-homework-is-written-without-thinking-first.md).
-5. **What will fail for certain is not asked:** a question that is too long for a model, and for an hour a model that does not exist.
-6. **A text is Greek when it has Greek words** and at least one Greek letter for every three Latin ones.
+5. **What will fail for certain is not asked:** a question that is too long for a model, and for an hour a model that the error names as missing.
+6. **A text is Greek when it has two Greek words,** or one and at least one Greek letter for every three Latin ones.
 7. **A pot that is empty is a limit** (`capped` in the traces). "Busy" stays an error: somebody got no answer.
 
 ## Considered options
