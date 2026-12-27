@@ -188,3 +188,28 @@ test('a page asked for in another language of the site is a page to make at once
   for (const t of ['أنشئ صفحة ويب لمتجر ورد صغير في دبي مع قائمة منتجات وأسعار ونموذج طلب', 'Зроби сайт для моєї кав’ярні', 'Створи сторінку для весілля', 'Сделай страницу для пекарни', 'Erstelle eine Website für meine Bäckerei', 'Haz una página web para mi cafetería', 'Crée un site pour mon restaurant', 'Maak een website voor mijn bakkerij', 'Lav en hjemmeside til min café', 'Kafem için web sitesi yap', 'मेरी बेकरी के लिए वेबसाइट बनाओ', 'カフェのホームページを作って', '为我的咖啡店做一个网站']) expect([t, asksShowSite(t)]).toEqual([t, true]);
   for (const t of ['Зроби сайт інтернет-магазин з кошиком', 'Створи додаток для звичок', 'Erstelle eine Website mit Warenkorb', 'Crée une application', 'كيف أنشئ صفحة ويب؟', 'Як створити сайт?', 'なぜサイトを作るの？', 'Переклади цей текст']) expect([t, asksShowSite(t)]).toEqual([t, false]);
 });
+
+test('a page asked for in Arabic is made without a computer when the model starts one first (#757)', async () => {
+  const ask = 'أنشئ صفحة ويب لمتجر ورد صغير في دبي مع قائمة منتجات وأسعار ونموذج طلب';
+  const seen = [];
+  const replies = [
+    '{"write": {"path": "index.html", "content": "<h1>ورد</h1>"}}',
+    '{"site": {"layout": "menu", "title": "ورد دبي", "sections": [{"name": "باقات", "items": [{"name": "ورد أحمر", "price": "120"}]}]}}',
+    `{"say": "صفحتك جاهزة: ${LINK}"}`,
+  ];
+  const { r, published } = await send(ask, { model: async (messages) => { seen.push(messages.at(-1).content); return { text: replies.shift() }; } });
+  expect(seen[1]).toContain('No computer is needed for this page');
+  expect(published).toHaveLength(1);
+  expect(r.answer).toContain(LINK);
+});
+
+test('a page ask that wants the computer twice gets it', async () => {
+  let started = 0, asked = 0;
+  await runTask({
+    task: 'A one-page website for my coffee shop Moon Roast', mode: 'chat', wait: async () => {}, emit: () => {},
+    model: async () => { asked++; return { text: '{"run": "ls"}' }; },
+    computer: { noServer: true, start: async () => { started++; return { error: 'needs a computer' }; } },
+  });
+  expect(asked).toBeGreaterThan(1);
+  expect(started).toBeGreaterThan(0);
+});
