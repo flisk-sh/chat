@@ -30,6 +30,8 @@ The code was read first, because the page may only promise what works. Five thin
 7. **The colour of Chat is a sunset orange.** Host is blue, Fleet green, Ads indigo and Inference magenta.
 8. **All twelve languages.** The words are in `src/i18n-home.js`, one line per text.
 
+![The home page on a computer, light and dark](0032-2-after-desktop.jpg)
+
 ## Considered options
 
 - **A separate landing page, with the chat behind a button.** Rejected: 74% of visitors left the first screen in November, and one more press would cost more of them.
