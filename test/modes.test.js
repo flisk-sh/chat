@@ -53,10 +53,10 @@ describe('mode and search helpers', () => {
   const answers = (data, sent = []) => async (url, init) => { sent.push({ url: String(url), ...JSON.parse(init.body).params }); return Response.json({ jsonrpc: '2.0', id: 1, result: { content: [], structuredContent: data } }); };
   const quiet = { log: () => {} };
 
-  test('a search asks Search for its open sources, and nobody else', async () => {
+  test('a search asks Search for all its sources, and nobody else', async () => {
     const sent = [];
     const r = await searchWeb('  latest\nbun release ', { fetch: answers({ results: RESULTS.map((x) => ({ ...x, source: 'github' })) }, sent), ...quiet });
-    expect(sent).toEqual([{ url: 'https://search.flisk.si/mcp', name: 'search_web', arguments: { q: 'latest bun release', sources: 'open' } }]);
+    expect(sent).toEqual([{ url: 'https://search.flisk.si/mcp', name: 'search_web', arguments: { q: 'latest bun release' } }]);
     expect(r).toEqual({ results: RESULTS.map((x) => ({ ...x, source: 'github' })) });
   });
 
@@ -66,6 +66,11 @@ describe('mode and search helpers', () => {
     const r = await searchWeb('x', { fetch: answers({ results }), ...quiet });
     expect(r.results.map((x) => x.url)).toEqual([0, 1, 2, 3, 4, 5].map((i) => `https://x.example/${i}`));
     expect(JSON.stringify(r)).not.toMatch(/[<>]/);
+  });
+
+  test('a page that fits only one word of the question is not a source', async () => {
+    const r = await searchWeb('x', { fetch: answers({ results: [{ ...RESULTS[0], matchesOnly: 'bun' }, RESULTS[1]], note: 'n' }), ...quiet });
+    expect(r.results.map((x) => x.url)).toEqual([RESULTS[1].url]);
   });
 
   test('nothing found and Search not answering are told apart, and neither throws', async () => {

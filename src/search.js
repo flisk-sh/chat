@@ -15,8 +15,8 @@ export const cleanQuery = (q) => String(q ?? '').replace(/[\u0000-\u001f]/g, ' '
 export const SEARCH_URL = 'https://search.flisk.si';
 // Other people wrote these texts: no angle bracket of theirs reaches the page.
 const plain = (s, n) => String(s ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
-/** Asks Search for pages from its open sources only: the ones whose results may be passed on (Search's ADR 0009). */
-export const askSearch = (q, { fetch = globalThis.fetch, base = SEARCH_URL } = {}) => mcpCall(fetch, base || SEARCH_URL, 'search_web', { q, sources: 'open' });
+/** Asks Search for pages from all its sources, the general web index included (docs/adr/0033). */
+export const askSearch = (q, { fetch = globalThis.fetch, base = SEARCH_URL } = {}) => mcpCall(fetch, base || SEARCH_URL, 'search_web', { q });
 
 // Returns { results: [{ title, url, snippet, source }] } or { error }. The log says how it went, never what was asked.
 export async function searchWeb(query, { fetch, base, log = (e) => console.log(JSON.stringify(e)) } = {}) {
@@ -25,7 +25,9 @@ export async function searchWeb(query, { fetch, base, log = (e) => console.log(J
   const t0 = Date.now();
   const r = await askSearch(q, { fetch, base });
   const seen = new Set();
+  // `matchesOnly` marks a page that is about one word of the question, not the question: the model would cite it as an answer.
   const results = (r.data?.results || [])
+    .filter((x) => !x?.matchesOnly)
     .map((x) => ({ title: plain(x?.title, 120), url: stripTracking(x?.url), snippet: plain(x?.snippet, 600), source: plain(x?.source, 40) }))
     .filter((x) => x.title && x.url && !seen.has(x.url) && seen.add(x.url))
     .slice(0, MAX_RESULTS);

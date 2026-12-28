@@ -60,7 +60,7 @@
       "order": ["Whisper on Workers AI", "the same ask again after 1.1 s, or at once after a failure"],
       "next_when": "slow or failed", "limits": "60 a day signed in, 20 a guest; phrases 400 and 120", "pays": "Flisk's Workers AI allowance", "adr": "none" },
     { "id": "search", "what": "Search the web", "file": "src/search.js", "symbol": "searchWeb",
-      "order": ["connectors web-search, signed in only, with no way back on an error", "search.flisk.si, its open sources only, for everyone else"],
+      "order": ["connectors web-search, signed in only, with no way back on an error", "search.flisk.si, all its sources, for everyone else"],
       "next_when": "a guest, or the gateway off", "limits": "2 searches and 6 pages a task", "pays": "nobody", "adr": "0033, connectors 0108" },
     { "id": "weather", "what": "The weather", "file": "src/weather.js", "symbol": "weatherNote",
       "order": ["connectors weather, signed in only", "Open-Meteo directly"],
