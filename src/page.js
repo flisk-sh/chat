@@ -331,7 +331,7 @@ details.pick .menu{position:absolute;left:0;bottom:calc(100% + 10px);z-index:20;
 .rail button[aria-pressed=true],.crow.auto .nm{color:#CFE8BE}.crow.auto small{color:#9CCB7B}
 details.pick .menu::after{background:linear-gradient(to bottom,rgba(31,31,28,0),var(--panel))}
 .composer,.pop,details.pick .menu{box-shadow:0 10px 30px -18px rgba(0,0,0,.7)}
-.zchip.ok,.talkb{color:#161614!important}
+.talkb{color:#161614!important}
 }
 /* Looks. The page has five: classic (above), and four lighter ones set on <html data-theme>. html.nt marks any of the four. */
 .thx,.h-voice,.h-focus{display:none}
