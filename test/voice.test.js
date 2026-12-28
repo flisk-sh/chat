@@ -466,17 +466,45 @@ test('voice: Server-Timing says when each ask opened, started and spoke', () => 
   expect(voiceDesc({})).toBe('1 tries');
 });
 
-test('voice: when Ava stalls, the backup voice (Melo) speaks instead, and says it is WAV', async () => {
-  const v = fakeVoice([null]); const info = {}; const seen = [];
+// Exercise both socket-opening orders explicitly: the hedge timer is independent of socket setup (including
+// the async connection-token calculation), so assuming the socket has opened after 30 ms is a CI race.
+test('voice: when Ava stalls, the backup voice (Melo) speaks instead, and says it is WAV', () => withManualTimers(async (clock) => {
+  const v = fakeVoice([null]); const info = {}; const seen = []; const opened = deferred();
+  const open = async () => { const sock = await v.open(); opened.resolve(); return sock; };
   const backup = Object.assign(async (w, l) => { seen.push([w, l]); return new Response(new Uint8Array([7, 7])).body; }, { kind: 'melo', type: 'audio/wav' });
-  expect(await firstByte(await speakStream('hi there', 'en', { open: v.open, hedgeMs: 30, firstMs: 2000, backup, info }))).toBe(7);
+  const got = speakStream('hi there', 'en', { open, hedgeMs: 30, firstMs: 2000, backup, info });
+  await opened.p;
+  await flush();
+  clock.fire(30);
+  expect(await firstByte(await got)).toBe(7);
   expect(seen).toEqual([['hi there', 'en']]);
   expect(v.made.length).toBe(1); // no second Microsoft ask when there is a backup
   expect(v.made[0].closed).toBe(true);
   expect(info.won).toBe(2);
   expect(info.type).toBe('audio/wav');
   expect(voiceDesc(info)).toMatch(/^2 tries, won 2 \| 1 at\d+ o\d+ s- a- \| 2 melo at\d+ o- s- a\d+$/);
-});
+  expect(clock.pending()).toBe(0);
+}));
+
+test('voice: when Ava stalls before opening, Melo wins and the late socket is closed', () => withManualTimers(async (clock) => {
+  const v = fakeVoice([null]); const info = {}; const requested = deferred(); const gate = deferred();
+  const open = async () => { requested.resolve(); await gate.p; return v.open(); };
+  const backup = Object.assign(async () => new Response(new Uint8Array([7, 7])).body, { kind: 'melo', type: 'audio/wav' });
+  const got = speakStream('hi there', 'en', { open, hedgeMs: 30, firstMs: 2000, backup, info });
+  await requested.p;
+  clock.fire(30);
+  expect(await firstByte(await got)).toBe(7);
+  expect(v.made.length).toBe(0);
+  expect(info.won).toBe(2);
+  expect(info.type).toBe('audio/wav');
+  expect(voiceDesc(info)).toMatch(/^2 tries, won 2 \| 1 at\d+ o- s- a- \| 2 melo at\d+ o- s- a\d+$/);
+  gate.resolve();
+  await flush();
+  expect(v.made.length).toBe(1);
+  expect(v.made[0].closed).toBe(true);
+  expect(v.made[0].sent).toBe(0);
+  expect(clock.pending()).toBe(0);
+}));
 
 test('voice: a fast Ava never waits for the backup, and a failing backup still lets Ava finish', async () => {
   let calls = 0;
