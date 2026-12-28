@@ -73,6 +73,13 @@ describe('mode and search helpers', () => {
     expect(r.results.map((x) => x.url)).toEqual([RESULTS[1].url]);
   });
 
+  test('with a trusted page among them, only trusted pages and a product by its name are sources; without one, all are', async () => {
+    const [one, two, three] = ['a', 'b', 'c'].map((x) => ({ title: x, url: `https://${x}.example/`, snippet: 's', source: 'searxng' }));
+    const urls = async (results) => (await searchWeb('x', { fetch: answers({ results }), ...quiet })).results.map((x) => x.url);
+    expect(await urls([{ ...one, trusted: true }, two, { ...three, source: 'ranker' }])).toEqual([one.url, three.url]);
+    expect(await urls([one, two, { ...three, source: 'ranker' }])).toEqual([one.url, two.url, three.url]);
+  });
+
   test('nothing found and Search not answering are told apart, and neither throws', async () => {
     const error = async (fetch) => (await searchWeb('zzzz', { fetch, ...quiet })).error;
     expect(await error(answers({ results: [] }))).toBe('no web results for "zzzz"');

@@ -36,6 +36,12 @@ test('gatewaySearchChat answers an error when there are no results, like searchW
   expect(r.error).toContain('no web results');
 });
 
+test('gatewaySearchChat answers from trusted pages alone when there are any, and the widget still gets all', async () => {
+  const results = [{ title: 'A', url: 'https://a.example/', trusted: true }, { title: 'B', url: 'https://b.example/' }];
+  expect((await gatewaySearchChat(on, 'ann', 'a', gateway({ results }).fetchImpl)).results).toEqual([results[0]]);
+  expect((await gatewaySearch(on, 'ann', 'a', gateway({ results }).fetchImpl)).results).toEqual(results);
+});
+
 test('a gateway failure is an error, not a crash', async () => {
   const r = await gatewaySearch(on, 'ann', 'bun', gateway({ error: 'upstream' }, 502).fetchImpl);
   expect(r.error).toBe('upstream');
