@@ -52,6 +52,7 @@ export function chatPage({ login = null, id, anon = false, connected = [], model
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>${TITLES[lang] || TITLES.en}</title>${seoHead(lang, TITLES[lang] || TITLES.en)}
 ${ICON_HEAD}${embed ? '' : sideMenu(login, anon)}<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="${theme === 'earth' ? '#000000' : '#F7F6F2'}">
+<script src="/api/trace.js"></script>
 <script defer data-domain="chat.flisk.si" src="https://flisk.sh/a.js"></script>
 ${embed ? '' : `<script src="https://flisk.si/assets/bar.js" data-product="Chat" data-icon="chat" data-accent="#2F7D4A" data-free-key data-siblings="Cilytics,Ranker" data-text="Type a task and a computer does it." defer></script>
 <script src="https://flisk.si/assets/footer.js" defer></script>`}

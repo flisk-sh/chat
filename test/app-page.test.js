@@ -10,8 +10,8 @@ test('the Astryx page links the app files and hands it the visitor facts', () =>
   const boot = JSON.parse(/window\.__BOOT__=(.*?)<\/script>/s.exec(html)[1]);
   expect(boot.login).toBe('ada');
   expect(boot.connected).toEqual(['upstash']);
-  // The analytics, the shared Flisk bar and the app itself, from this origin at its hashed name (#351).
-  expect(html.match(/<script[^>]+src="[^"]+"/g)).toEqual([expect.stringContaining('https://flisk.sh/a.js'), expect.stringContaining('https://flisk.si/assets/bar.js'), expect.stringContaining('https://flisk.si/assets/footer.js'), `<script type="module" src="${APP_JS_PATH}"`, `<script src="${EARTH_PATH}"`]);
+  // The error reporter (first, so it hears the others), the analytics, the shared Flisk bar and the app itself, from this origin at its hashed name (#351).
+  expect(html.match(/<script[^>]+src="[^"]+"/g)).toEqual(['<script src="/api/trace.js"', expect.stringContaining('https://flisk.sh/a.js'), expect.stringContaining('https://flisk.si/assets/bar.js'), expect.stringContaining('https://flisk.si/assets/footer.js'), `<script type="module" src="${APP_JS_PATH}"`, `<script src="${EARTH_PATH}"`]);
   expect(html).toContain(`<link rel="stylesheet" href="${APP_CSS_PATH}">`);
   expect(html).not.toContain(APP_JS.slice(0, 200));
   expect(html).not.toContain(APP_CSS.slice(0, 200));
@@ -22,7 +22,7 @@ test('the Astryx page links the app files and hands it the visitor facts', () =>
 
 test('a hostile value cannot close the boot script', () => {
   const html = chatPage({ login: '</script><script>alert(1)</script>' });
-  expect(html.match(/<\/script>/g).length).toBe(9); // facts for search engines + analytics + bar + footer + account of the tab + boot + app + Earth + bar offset, nothing more
+  expect(html.match(/<\/script>/g).length).toBe(10); // facts for search engines + error reporter + analytics + bar + footer + account of the tab + boot + app + Earth + bar offset, nothing more
 });
 
 test('the page policy allows the app files from this origin and no data: fonts (#351)', () => {

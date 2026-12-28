@@ -75,7 +75,7 @@ When you ask about the code of a project in Platform, Chat reads the list of fil
 - Flisk Code: when a task is too big for chat, a card offers to take it along. "Open in Flisk Code" hands the text to the app on your own computer and "Copy the task" puts it on your clipboard. The text does not go through a Flisk server, and you can read and change it first.
 - Fonts: the typeface, Flisk Sans, loads from GitHub (raw.githubusercontent.com, with its stylesheet from flisk.si), so GitHub receives your IP address. The code font, JetBrains Mono, loads the same way. The Flisk bar loads its fonts from flisk.si.
 - Discord: when a task fails or comes out weak, a private channel gets a line with the reason (a short label), counts, and a run number. Never the task, the answer or any of your words. Whoever has admin access can look the run up by its number in the 90 days of `task_runs`.
-- Problems are reported to traces.flisk.si as a short label with no prompt, answer or name.
+- Problems are reported to traces.flisk.si as a short label with no prompt, answer or name. If a script of Chat's page fails in your browser, traces.flisk.si also gets the type of the error, the script and line and the first part of the page's address, never words of the error message or what you typed; it is deleted after 14 days.
 - Cloudflare hosts the site and sees every request.
 
 ## Marks on what an AI made
