@@ -57,7 +57,7 @@ ${embed ? '' : `<script src="https://flisk.si/assets/bar.js" data-product="Chat"
 <script src="https://flisk.si/assets/footer.js" defer></script>`}
 <link rel="modulepreload" href="${APP_JS_PATH}"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2"><link rel="stylesheet" href="${APP_CSS_PATH}">
 <style>${embed ? '' : BAR_CSS}</style></head><body>${embed ? '' : '<canvas id="earth" class="earthc" aria-hidden="true"></canvas>'}<div id="root">${staticHome({ login, embed })}</div>${embed ? '' : '<noscript><p>Flisk Chat needs JavaScript to run. Turn it on and reload this page.</p></noscript>'}${loginHook(login, anon)}${accountTab(login, anon, id)}
-<script>${!embed && sideMenu(login, anon) ? 'window.fliskMenu={folded:true};' : ''}window.__BOOT__=${json(boot)}</script>
+<script>${!embed && sideMenu(login, anon) ? 'window.fliskMenu={folded:true,rows:[{label:"Chat",picture:"chat",href:"/"},{label:"Code reviews",picture:"checks",href:"/reviews"}]};' : ''}window.__BOOT__=${json(boot)}</script>
 <script type="module" src="${APP_JS_PATH}"></script>
 ${embed ? '' : `<script src="${EARTH_PATH}"></script>\n<script>${BAR_JS}</script>`}${pageLangScript(lang, chosen)}</body></html>`;
 }
