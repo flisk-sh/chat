@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { parseAction, salvageSay } from '../src/loop.js';
+import { parseAction, runTask, salvageSay } from '../src/loop.js';
 import { runEvents } from '../src/trace.js';
 
 // 2026-11-22: people saw {"say": "...\n\n- ..."} and a bare {"say on chat.flisk.si. The model wrote nearly-JSON (raw newline,
@@ -36,4 +36,12 @@ test('a salvaged reply is traced, and so are repeated unusable replies', () => {
   expect(ev.some((e) => /words salvaged/.test(e.why))).toBe(true);
   expect(ev.some((e) => /2 unusable replies/.test(e.why))).toBe(true);
   expect(runEvents({ answer: 'x', ms: 1000, stats: {}, steps: [] }, null)).toEqual([]);
+});
+
+// A build where every reply was unusable reached Traces without the name of any model, so nobody could tell which one to drop.
+test('the trace of unusable replies names the models that sent them', async () => {
+  let asked = 0;
+  const r = await runTask({ task: 'make a website for my bakery', maxSteps: 3, model: async () => ({ text: '{"curl": "x"}', by: asked++ % 2 ? 'model-b' : 'model-a' }) });
+  const row = runEvents(r, null).find((e) => /unusable replies/.test(e.why));
+  expect(row.detail).toEndWith('· from model-a, model-b');
 });

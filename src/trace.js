@@ -58,7 +58,7 @@ export function runEvents(result, problem, route = '/api/run', lang = '', usedUp
   if (result.stats?.salvaged) out.push({ route, kind: 'unexpected', why: `reply was not valid JSON, words salvaged (${result.stats.salvaged}x)`, detail, ms });
   // The last guard had to cut plumbing out of the answer a person was about to read: the parser let a shape through.
   if (result.stats?.guarded) out.push({ route, kind: 'unexpected', why: `last guard cut model plumbing from the answer (${result.stats.guarded}x)`, detail, ms });
-  if (result.stats?.bad >= 2) out.push({ route, kind: 'unexpected', why: `model sent ${result.stats.bad} unusable replies in one task`, detail, ms });
+  if (result.stats?.bad >= 2) out.push({ route, kind: 'unexpected', why: `model sent ${result.stats.bad} unusable replies in one task`, detail: result.stats.badBy ? `${detail} · from ${[...result.stats.badBy].join(', ')}` : detail, ms });
   if (result.stats?.refused === 1) out.push({ route, kind: 'unexpected', why: `chat refused the model once: ${result.stats.refusedWhy}`.slice(0, 200), detail, ms });
   if (/^\s*(?:Flisk Wolf|the free AI), (?:a free model|hosted by Flisk)[^.]*(?:\.\s*)?$/i.test(result.answer || '')) out.push({ route, kind: 'unexpected', why: 'the answer says nothing useful', detail, ms });
   // One step or none is a plain answer: 30 s is already slow. Only longer tasks (a site, a computer) get the per-step allowance.

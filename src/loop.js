@@ -1322,7 +1322,8 @@ export async function runTask({ grade = null, stream = false, decision = null, c
       }
       const action = batch ? batch[0] : parseAction(reply.text);
       if (typeof action.path === 'string') action.path = homePath(action.path);
-      if (action.type === 'bad') stats.bad++;
+      // Which model it was goes into the trace (src/trace.js): without it a run of unusable replies names nobody.
+      if (action.type === 'bad') { stats.bad++; if (reply.by) (stats.badBy ||= new Set()).add(reply.by); }
       if (action.salvaged) stats.salvaged++;
       if (stats.firstAction === null && action.type !== 'bad') stats.firstAction = action.type;
       if (action.type === 'bad' && !last) {
