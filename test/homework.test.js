@@ -205,6 +205,14 @@ describe('the free models that see', () => {
       expect(seen.includes("chat's OpenRouter key was refused")).toBe(code === 401);
     }
   });
+  test('a time-out that the provider reports is not asked again, another fault of it is', async () => {
+    for (const [status, rounds] of [[504, 1], [408, 1], [502, 5]]) {
+      let calls = 0;
+      const see = photoModel(env, async () => { calls++; return Response.json({ error: { message: 'Provider returned error', code: status } }, { status }); }, { wait: async () => {} });
+      expect(await see(messages)).toMatchObject({ error: FREE_BUSY, kind: 'busy' });
+      expect([status, calls]).toEqual([status, PHOTO_MODELS.length * rounds]);
+    }
+  });
   test('nothing left before tomorrow is said so, and busy models are still "busy"', async () => {
     const AI = { run: async () => { throw new Error('4006: you have used up your daily free allocation of 10,000 neurons'); } };
     const ask = (message) => photoModel({ ...env, AI }, async () => Response.json({ error: { message, code: 429 } }, { status: 429 }), { wait: async () => {} })(messages);

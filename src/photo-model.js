@@ -17,7 +17,9 @@ const EXTRA = { 'particle-ai/particle-1:free': { maxTokens: 24_000, reasoning: {
 export const PHOTO_WAITS = [5000, 15000, 30_000, 30_000];
 // "Later", and not "no more today": the account's daily share of free answers does not come back in seconds.
 const usedUp = (r) => /per.?day|daily|for today/i.test(r.error);
-const askAgain = (r) => !r.timedOut && !usedUp(r) && (r.kind === 'limit' || r.kind === 'provider');
+// A time-out is not asked again, whoever noticed it: we (timedOut) or the provider (HTTP 408 or 504). It took long already.
+const tooSlow = (r) => r.timedOut || /\(HTTP (?:408|504)\)/.test(r.error);
+const askAgain = (r) => !tooSlow(r) && !usedUp(r) && (r.kind === 'limit' || r.kind === 'provider');
 // "Try again in a minute" is wrong when no model has anything left before tomorrow.
 export const PHOTO_USED_UP = 'The free AI has read all the photos it can for today. Come back tomorrow, or keep going free with your own OpenRouter account.';
 export const PHOTO_WORKERS_AI = '@cf/google/gemma-4-26b-a4b-it';
