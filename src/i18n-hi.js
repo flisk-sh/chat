@@ -667,6 +667,7 @@ export const HI = {
   "GitHub could not be reached just now. Try again in a minute.": "अभी GitHub तक नहीं पहुँचा जा सका। एक मिनट में फिर से कोशिश करें।",
   "The branch keeps changing while the change is prepared. Nothing was saved. Try again in a minute.": "बदलाव तैयार होते समय ब्रांच बदलती जा रही है। कुछ नहीं सहेजा गया। एक मिनट में फिर से कोशिश करें।",
   "The change did not get ready in the steps of one message. Nothing was saved. Ask for a smaller part of it.": "एक संदेश के चरणों में बदलाव तैयार नहीं हो पाया। कुछ नहीं सहेजा गया। इसका कोई छोटा हिस्सा माँगें।",
+  "The AI that was free just now could not do this. Nothing was changed. Please try again later.": "जो AI अभी उपलब्ध था, वह यह नहीं कर पाया। कुछ भी नहीं बदला गया। कृपया बाद में फिर कोशिश करें।",
 };
 
 export const HI_PATTERNS = [

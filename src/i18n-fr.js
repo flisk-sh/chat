@@ -1092,6 +1092,7 @@ export const FR = {
   "GitHub could not be reached just now. Try again in a minute.": "GitHub est injoignable pour le moment. Réessayez dans une minute.",
   "The branch keeps changing while the change is prepared. Nothing was saved. Try again in a minute.": "La branche change pendant la préparation de la modification. Rien n’a été enregistré. Réessayez dans une minute.",
   "The change did not get ready in the steps of one message. Nothing was saved. Ask for a smaller part of it.": "La modification n’a pas pu être prête dans les étapes d’un seul message. Rien n’a été enregistré. Demandez-en une plus petite partie.",
+  "The AI that was free just now could not do this. Nothing was changed. Please try again later.": "L’IA disponible à cet instant n’y est pas parvenue. Rien n’a été modifié. Réessayez plus tard.",
 };
 
 export const FR_PATTERNS = [

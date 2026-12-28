@@ -1092,6 +1092,7 @@ export const DA = {
   "GitHub could not be reached just now. Try again in a minute.": "GitHub kan ikke nås lige nu. Prøv igen om et minut.",
   "The branch keeps changing while the change is prepared. Nothing was saved. Try again in a minute.": "Branchen bliver ved med at ændre sig, mens ændringen forberedes. Intet blev gemt. Prøv igen om et minut.",
   "The change did not get ready in the steps of one message. Nothing was saved. Ask for a smaller part of it.": "Ændringen blev ikke færdig i trinnene for én besked. Intet blev gemt. Bed om en mindre del.",
+  "The AI that was free just now could not do this. Nothing was changed. Please try again later.": "Den AI, der var ledig, klarede det ikke. Intet blev ændret. Prøv igen senere.",
 };
 
 export const DA_PATTERNS = [

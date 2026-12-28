@@ -1026,6 +1026,7 @@ export const ZH = {
   "GitHub could not be reached just now. Try again in a minute.": "目前无法连接 GitHub。请一分钟后重试。",
   "The branch keeps changing while the change is prepared. Nothing was saved. Try again in a minute.": "准备更改时分支一直在变化。未保存任何内容。请一分钟后重试。",
   "The change did not get ready in the steps of one message. Nothing was saved. Ask for a smaller part of it.": "更改未能在一条消息的步骤内完成。未保存任何内容。请只提出其中较小的一部分。",
+  "The AI that was free just now could not do this. Nothing was changed. Please try again later.": "当前可用的 AI 没能完成此操作。未更改任何内容。请稍后再试。",
 };
 
 // ---- later additions

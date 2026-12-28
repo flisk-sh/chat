@@ -43,6 +43,18 @@ describe('a message about a repository', () => {
     expect(answer.last('answer').text).toBe('Hello!');
   });
 
+  test('a refusal without a reason is sent back once, then the person reads that nothing was changed', async () => {
+    const no = { say: 'I cannot help with that.' };
+    const r = await run([{ read: ['src/price.js'] }, no, EDIT]);
+    expect(told(r, 2)).toContain('an ordinary change to it is allowed');
+    expect(r.last('pending')).toBeDefined();
+    const twice = await run([{ read: ['src/price.js'] }, no, { say: "I'm sorry, but I can't help with this request." }]);
+    expect(twice.last('answer')).toBeUndefined();
+    expect(twice.last('error').error).toBe('The AI that was free just now could not do this. Nothing was changed. Please try again later.');
+    const why = { say: 'I cannot help with that, because the main branch cannot be changed here.' };
+    expect((await run([{ read: ['src/price.js'] }, why])).last('answer').text).toBe(why.say);
+  });
+
   test('words of a file stay inside their fence', async () => {
     const r = await run([{ read: ['README.md'] }, { say: 'ok' }]);
     const text = told(r, 1);

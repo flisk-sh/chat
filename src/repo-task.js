@@ -142,6 +142,10 @@ export function refusal(r) {
   return { error: r.status === 429 && why ? why : DOWN };
 }
 
+// "I cannot help with that." and no reason: a backup model said it to "rename the shop" on the real GitHub, 2026-12-28. A refusal
+// that names its reason (a file with keys, the main branch) is an answer and stays.
+const BARE_NO = /^(?:(?:i['’]?m|i am) sorry,? ?(?:but )?|sorry,? ?(?:but )?)?i (?:cannot|can['’]?t|can not|am unable to|am not able to|['’]m unable to) (?:help|assist|do)(?: you)?(?: with)?(?: that| this)?(?: request| task)?[.!]?$/i;
+
 /**
  * One message about one repository. `ask` is the model, `call(action, args)` the github connector as this person, `held(r)` the card of a
  * waiting change. Emits chat's own events, and at most one 'pending'.
@@ -168,7 +172,7 @@ export async function runRepo({ task, repo, history, ask, call, held, emit, mark
   if (no) return stop(no);
   const messages = [{ role: 'system', content: REPO_PROMPT }, ...past(history, task), { role: 'user', content: `${files()}\n\n${fence(task, 'task')}` }];
   const tell = (words) => messages.push({ role: 'user', content: `${words}\n\nNext reply as one JSON object only.` });
-  let reads = 0, moved = false;
+  let reads = 0, moved = false, refused = false;
 
   for (let step = 1; step <= REPO_STEPS; step++) {
     emit({ type: 'thinking', step, of: REPO_STEPS });
@@ -181,6 +185,12 @@ export async function runRepo({ task, repo, history, ask, call, held, emit, mark
     // "I'll look at the files to find it." and nothing after it: a free model said what it would do and did not do it. So a first reply
     // in words is sent back once, whatever its language. An answer that needs no file comes again, one call later.
     if (a.type === 'say' && step === 1) { tell('You have not read a file yet. If the person wants a change, or you still have to look at something, send "read" or "find" now. If that was your whole answer, send it again as "say".'); continue; }
+    if (a.type === 'say' && BARE_NO.test(a.text)) {
+      if (refused || step === REPO_STEPS) return stop({ error: 'The AI that was free just now could not do this. Nothing was changed. Please try again later.' });
+      refused = true;
+      tell('The person works on their own repository, and an ordinary change to it is allowed. Do what was asked now: send "save" with the files of the change, or "read" first. Only when a rule above forbids it, send "say" with the reason.');
+      continue;
+    }
     if (a.type === 'say') return emit({ type: 'answer', text: a.text });
     if (a.type === 'bad') { tell('That was not one of the JSON objects you can send.'); continue; }
     if (a.type === 'find') {

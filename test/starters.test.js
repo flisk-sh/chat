@@ -230,6 +230,33 @@ describe('an address that chat never made', () => {
   });
 });
 
+// The task ended on "Let me use the built-in portfolio layout instead", with no page and no link (#793).
+describe('a page that was only announced', () => {
+  const ask = 'Make a portfolio website for a freelance photographer named Mila Novak with a gallery of 6 photos';
+  const plan = '{"say": "The file-writing approach is hitting size limits. Let me use the built-in portfolio layout instead."}';
+  const site = '{"site": {"layout": "portfolio", "title": "Mila Novak", "tagline": "Photographer", "projects": [{"title": "Harbour", "text": "Morning light", "tag": "photo"}]}}';
+  test('is asked for once more, and is made', async () => {
+    const replies = [plan, site, `{"say": "Here it is: ${LINK}"}`];
+    const { r, published } = await send(ask, { model: async () => ({ text: replies.shift() }) });
+    expect(published).toHaveLength(1);
+    expect(published[0]).toContain('Mila Novak');
+    expect(r.answer).toContain(LINK);
+  });
+  test('announced again, the answer says that there is no page', async () => {
+    let asked = 0;
+    const { r } = await send(ask, { model: async () => { asked++; return { text: plan }; } });
+    expect(asked).toBe(2);
+    expect(r.answer).toBe('No page was made this time, so there is no link. Please ask again.');
+  });
+  test('a refusal keeps its reason, and an answer with code in it is not sent back', async () => {
+    const no = "I can't make a page that copies a bank's sign-in. I will gladly make one for your own shop.";
+    expect((await send(ask, { model: async () => ({ text: JSON.stringify({ say: no }) }) })).r.answer).toBe(no);
+    let asked = 0;
+    await send(ask, { model: async () => { asked++; return { text: JSON.stringify({ say: 'Here is the code:\n```html\n<h1>Mila</h1>\n```' }) }; } });
+    expect(asked).toBe(1);
+  });
+});
+
 test('a page ask that wants the computer twice gets it', async () => {
   let started = 0, asked = 0;
   await runTask({

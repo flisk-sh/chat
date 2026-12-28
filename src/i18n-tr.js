@@ -1092,6 +1092,7 @@ export const TR = {
   "GitHub could not be reached just now. Try again in a minute.": "Şu anda GitHub’a ulaşılamıyor. Bir dakika sonra yeniden deneyin.",
   "The branch keeps changing while the change is prepared. Nothing was saved. Try again in a minute.": "Değişiklik hazırlanırken dal değişmeye devam ediyor. Hiçbir şey kaydedilmedi. Bir dakika sonra yeniden deneyin.",
   "The change did not get ready in the steps of one message. Nothing was saved. Ask for a smaller part of it.": "Değişiklik tek bir mesajın adımlarında hazır olmadı. Hiçbir şey kaydedilmedi. Daha küçük bir parçasını isteyin.",
+  "The AI that was free just now could not do this. Nothing was changed. Please try again later.": "O anda boşta olan yapay zekâ bunu yapamadı. Hiçbir şey değiştirilmedi. Daha sonra tekrar deneyin.",
 };
 
 export const TR_PATTERNS = [

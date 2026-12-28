@@ -1092,6 +1092,7 @@ export const NL = {
   "GitHub could not be reached just now. Try again in a minute.": "GitHub is nu niet bereikbaar. Probeer het over een minuut opnieuw.",
   "The branch keeps changing while the change is prepared. Nothing was saved. Try again in a minute.": "De branch blijft veranderen terwijl de wijziging wordt voorbereid. Er is niets opgeslagen. Probeer het over een minuut opnieuw.",
   "The change did not get ready in the steps of one message. Nothing was saved. Ask for a smaller part of it.": "De wijziging kwam niet klaar in de stappen van één bericht. Er is niets opgeslagen. Vraag om een kleiner deel.",
+  "The AI that was free just now could not do this. Nothing was changed. Please try again later.": "De AI die net vrij was, kreeg dit niet voor elkaar. Er is niets gewijzigd. Probeer het later opnieuw.",
 };
 
 export const NL_PATTERNS = [

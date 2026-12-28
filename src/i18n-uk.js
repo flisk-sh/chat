@@ -1092,6 +1092,7 @@ export const UK = {
   "GitHub could not be reached just now. Try again in a minute.": "GitHub зараз не відповідає. Спробуйте за хвилину.",
   "The branch keeps changing while the change is prepared. Nothing was saved. Try again in a minute.": "Гілка змінюється, поки готується зміна. Нічого не збережено. Спробуйте за хвилину.",
   "The change did not get ready in the steps of one message. Nothing was saved. Ask for a smaller part of it.": "Зміна не встигла підготуватися за кроки одного повідомлення. Нічого не збережено. Попросіть про меншу її частину.",
+  "The AI that was free just now could not do this. Nothing was changed. Please try again later.": "ШІ, який був вільний, не впорався з цим. Нічого не змінено. Спробуйте ще раз пізніше.",
 };
 
 export const UK_PATTERNS = [

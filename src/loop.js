@@ -793,6 +793,10 @@ export function noteDeadLinks(text, hadComputer) {
   return `${text}\n\n(The localhost addresses above were on this task's computer, which has stopped now, so they will not open for you. Ask me to publish the page if you want a link.)`;
 }
 
+// A reply that says what comes next, when nothing comes next: the task ends with it (#793).
+const ONLY_A_PLAN = /\b(let me(?! know)|i['’]ll|i will|i['’]m going to|i am going to)\b/i;
+const REFUSES = /\b(can['’]?t|cannot|won['’]?t|will not|unable)\b/i; // a "no" with its reason stays as it is
+
 // A page that chat never published, with an address all the same: "Your page is published at https://serenity-yoga.flisk.si" (a backup
 // model, 2026-12-28). `seen`: every text the model was given. An address that stands in none of them was made up.
 const PAGE_ADDRESS = /(?:https?:\/\/)?(?:[a-z0-9-]{1,63}\.){1,4}(?:flisk\.si|netlify\.app|vercel\.app|pages\.dev)(?:\/[\w./-]{0,200})?/gi;
@@ -1371,7 +1375,16 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         messages.push({ role: 'user', content: 'No page exists: nothing was published in this task, and that address is made up. Send ONE "site" action now with the layout that fits and everything the user asked for; an order or contact form becomes the "button". Then "say" the link that comes back. Next action as JSON only.' });
         continue;
       }
-      if (madeUp) action.text = siteLabel(lang, 'No page was made this time, so there is no link. Please ask again.');
+      // A page was asked for and the reply is only a plan ("Let me use the built-in portfolio layout instead") or no page at all (#793).
+      // Ask once for the page itself. A long reply or one with code in it is an answer of its own, and a publish that failed has its own words.
+      const noPage = action.type === 'say' && showSite && !links.length && !kept && !madeUp && !steps.some((s) => ['publish', 'site', 'system', 'share'].includes(s.action?.type));
+      if (noPage && !last && !toldMadeUp && !pushedToBuild && String(action.text || '').length <= 600 && !/```|<\/?[a-z]/i.test(action.text)) {
+        pushedToBuild = true;
+        emit({ type: 'retry' });
+        messages.push({ role: 'user', content: 'No page exists yet, and the task ends with your answer. Send ONE "site" action now with the layout that fits and everything the user asked for, then "say" the link. Only when you must not make this page, "say" why. Next action as JSON only.' });
+        continue;
+      }
+      if (madeUp || (noPage && !(last && podId) && String(action.text || '').length <= 600 && ONLY_A_PLAN.test(action.text) && !REFUSES.test(action.text))) action.text = siteLabel(lang, 'No page was made this time, so there is no link. Please ask again.');
       // The model gave up or asked the user for a key: make it try another way (twice per task) instead of failing in front of the user.
       if (action.type === 'say' && !last && giveUps < 3 && GIVE_UP.test(String(action.text || ''))) {
         giveUps++;

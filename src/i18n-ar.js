@@ -1092,6 +1092,7 @@ export const AR = {
   "GitHub could not be reached just now. Try again in a minute.": "تعذّر الوصول إلى GitHub الآن. حاول مرة أخرى بعد دقيقة.",
   "The branch keeps changing while the change is prepared. Nothing was saved. Try again in a minute.": "يستمر الفرع في التغيّر أثناء تحضير التغيير. لم يُحفظ شيء. حاول مرة أخرى بعد دقيقة.",
   "The change did not get ready in the steps of one message. Nothing was saved. Ask for a smaller part of it.": "لم يكتمل التغيير ضمن خطوات رسالة واحدة. لم يُحفظ شيء. اطلب جزءًا أصغر منه.",
+  "The AI that was free just now could not do this. Nothing was changed. Please try again later.": "لم يتمكن الذكاء الاصطناعي المتاح الآن من تنفيذ ذلك. لم يتغير شيء. حاول مرة أخرى لاحقًا.",
 };
 
 export const AR_PATTERNS = [

@@ -591,6 +591,7 @@ export const JA = {
   "GitHub could not be reached just now. Try again in a minute.": "現在GitHubに接続できません。1分後にもう一度お試しください。",
   "The branch keeps changing while the change is prepared. Nothing was saved. Try again in a minute.": "変更の準備中にブランチが変わり続けています。何も保存されませんでした。1分後にもう一度お試しください。",
   "The change did not get ready in the steps of one message. Nothing was saved. Ask for a smaller part of it.": "1つのメッセージの手順内で変更が完成しませんでした。何も保存されませんでした。もっと小さい部分を依頼してください。",
+  "The AI that was free just now could not do this. Nothing was changed. Please try again later.": "今使えたAIでは対応できませんでした。何も変更されていません。後でもう一度お試しください。",
 };
 
 // Messages the app builds from a number or a name: the Japanese is rebuilt from the English shape.
