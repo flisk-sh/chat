@@ -2,7 +2,7 @@
 // On 2026-12-21 "A coffee shop website" went through nine busy models and came back with "What kind of page do you want?".
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { runTask } from '../src/loop.js';
+import { inventedAddress, runTask } from '../src/loop.js';
 import { sitePhoto } from '../src/photo.js';
 import { asksShowSite, SHOW_SITE_NOTE, taskPrompt } from '../src/prompt.js';
 import { CHIPS } from '../src/starter-chips.js';
@@ -15,12 +15,12 @@ const read = (p) => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const LINK = 'https://chat.flisk.si/s/0123456789abcdef';
 const noModel = async () => { throw new Error('an example chip must not need the model'); };
 
-async function send(task, { model = noModel, history = [], publish } = {}) {
+async function send(task, { model = noModel, history = [], publish, lang } = {}) {
   const published = [];
   const photos = [];
   const events = [];
   const r = await runTask({
-    task, history, mode: 'chat', model, wait: async () => {},
+    task, history, mode: 'chat', model, lang, wait: async () => {},
     computer: { noServer: true, start: async () => ({ error: 'needs a computer' }) },
     publish: publish || (async (html) => { published.push(html); return { url: LINK }; }),
     photo: async (p) => { photos.push(p); return ''; },
@@ -201,6 +201,33 @@ test('a page asked for in Arabic is made without a computer when the model start
   expect(seen[1]).toContain('No computer is needed for this page');
   expect(published).toHaveLength(1);
   expect(r.answer).toContain(LINK);
+});
+
+// A backup model said "published at https://serenity-yoga.flisk.si" and no page was made (#751, live on 2026-12-28).
+describe('an address that chat never made', () => {
+  const ask = 'Make a one-page website for my yoga studio in Lisbon with a signup form with name, email and message';
+  const lie = '{"say": "Your Serenity Yoga page is published at https://serenity-yoga.flisk.si. The form is an example."}';
+  test('is sent back once, and the page is made', async () => {
+    const seen = [], replies = [lie, '{"site": {"layout": "landing", "title": "Serenity Yoga", "tagline": "Yoga in Lisbon", "features": [{"title": "Classes", "text": "Every day"}]}}', `{"say": "Here it is: ${LINK}"}`];
+    const { r, published } = await send(ask, { model: async (messages) => { seen.push(messages.at(-1).content); return { text: replies.shift() }; } });
+    expect(seen[1]).toContain('No page exists');
+    expect(published).toHaveLength(1);
+    expect(r.answer).toContain(LINK);
+  });
+  test('said again, it never reaches the person: the answer says that there is no page, in their language', async () => {
+    const { r, events } = await send(ask, { model: async () => ({ text: lie }) });
+    expect(r.answer).toBe('No page was made this time, so there is no link. Please ask again.');
+    expect(JSON.stringify(events.filter((e) => e.type === 'answer'))).not.toContain('serenity-yoga');
+    const uk = await send('Зроби сторінку для моєї студії йоги у Львові', { lang: 'uk', model: async () => ({ text: '{"say": "Сторінка тут: https://yoga-lviv.flisk.si/"}' }) });
+    expect(uk.r.answer).toBe('Цього разу сторінку не створено, тому посилання немає. Спробуйте попросити ще раз.');
+  });
+  test('a real address stays: from this chat, from the ask, and a site of Flisk without a page of its own', () => {
+    expect(inventedAddress(`It is still at ${LINK}.`, [`your page: ${LINK}`])).toBe(false);
+    expect(inventedAddress('Read https://flisk.si and https://example.com/page', [])).toBe(false);
+    expect(inventedAddress('Open Yoga.FLISK.si/', ['see https://yoga.flisk.si'])).toBe(false);
+    expect(inventedAddress('It is on https://yoga.netlify.app', ['yoga'])).toBe(true);
+    expect(inventedAddress('https://chat.flisk.si/s/ffffffffffffffff', [`your page: ${LINK}`])).toBe(true);
+  });
 });
 
 test('a page ask that wants the computer twice gets it', async () => {

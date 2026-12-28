@@ -9,7 +9,7 @@ const KEYS = [
   'Plans', 'Pick a plan', 'Most popular', 'Choose {name}', 'Questions', 'Good to know',
   'Contact', 'Get in touch', 'Learn more', 'See the menu', 'The programme',
   'Visit us', 'Work with me', 'Get started', 'Email', 'Phone', 'Made with',
-  'Your page is ready: {url}',
+  'Your page is ready: {url}', 'No page was made this time, so there is no link. Please ask again.',
 ];
 const WORDS = {
   uk: [
@@ -22,6 +22,7 @@ const WORDS = {
     'Контакти', 'Зв’яжіться з нами', 'Дізнатися більше', 'Переглянути меню', 'Програма',
     'Завітайте до нас', 'Працюймо разом', 'Почати', 'Ел. пошта', 'Телефон', 'Створено у',
     'Ваша сторінка готова: {url}',
+    'Цього разу сторінку не створено, тому посилання немає. Спробуйте попросити ще раз.',
   ],
   ar: [
     'نقدّم لكم', 'أعمالي', 'القائمة', 'فعالية', 'الباقات والأسعار',
@@ -33,6 +34,7 @@ const WORDS = {
     'اتصل بنا', 'تواصل معنا', 'اعرف المزيد', 'عرض القائمة', 'البرنامج',
     'زورونا', 'اعمل معي', 'ابدأ الآن', 'البريد الإلكتروني', 'الهاتف', 'صُنع باستخدام',
     'صفحتك جاهزة: {url}',
+    'لم تُنشأ أي صفحة هذه المرة، لذلك لا يوجد رابط. اطلبها مرة أخرى.',
   ],
   ja: [
     'ご紹介', 'ポートフォリオ', 'メニュー', 'イベント', 'プランと料金',
@@ -44,6 +46,7 @@ const WORDS = {
     'お問い合わせ', 'お問い合わせ', '詳しく見る', 'メニューを見る', 'プログラム',
     'ご来店ください', '仕事を依頼する', 'はじめる', 'メール', '電話', '制作ツール',
     'ページができました: {url}',
+    '今回はページを作れなかったため、リンクはありません。もう一度頼んでください。',
   ],
   zh: [
     '介绍', '作品集', '菜单', '活动', '套餐与价格',
@@ -55,6 +58,7 @@ const WORDS = {
     '联系方式', '联系我们', '了解更多', '查看菜单', '日程',
     '欢迎光临', '与我合作', '开始', '邮箱', '电话', '制作工具',
     '您的页面已完成：{url}',
+    '这次没有做出页面，所以没有链接。请再试一次。',
   ],
   hi: [
     'परिचय', 'पोर्टफोलियो', 'मेनू', 'कार्यक्रम', 'प्लान और कीमतें',
@@ -66,6 +70,7 @@ const WORDS = {
     'संपर्क', 'संपर्क करें', 'और जानें', 'मेनू देखें', 'कार्यक्रम',
     'हमसे मिलने आएँ', 'मेरे साथ काम करें', 'शुरू करें', 'ईमेल', 'फ़ोन', 'इससे बनाया गया:',
     'आपका पेज तैयार है: {url}',
+    'इस बार कोई पेज नहीं बना, इसलिए कोई लिंक नहीं है। कृपया फिर से कहें।',
   ],
   de: [
     'Willkommen', 'Portfolio', 'Speisekarte', 'Veranstaltung', 'Tarife und Preise',
@@ -77,6 +82,7 @@ const WORDS = {
     'Kontakt', 'Kontakt aufnehmen', 'Mehr erfahren', 'Zur Speisekarte', 'Zum Programm',
     'Besuchen Sie uns', 'Mit mir arbeiten', 'Loslegen', 'E-Mail', 'Telefon', 'Erstellt mit',
     'Ihre Seite ist fertig: {url}',
+    'Diesmal ist keine Seite entstanden, deshalb gibt es keinen Link. Bitte frag noch einmal.',
   ],
   nl: [
     'Maak kennis met', 'Portfolio', 'Menu', 'Evenement', 'Pakketten en prijzen',
@@ -88,6 +94,7 @@ const WORDS = {
     'Contact', 'Neem contact op', 'Meer lezen', 'Bekijk het menu', 'Het programma',
     'Kom langs', 'Werk met mij', 'Beginnen', 'E-mail', 'Telefoon', 'Gemaakt met',
     'Uw pagina is klaar: {url}',
+    'Deze keer is er geen pagina gemaakt, dus er is geen link. Vraag het nog een keer.',
   ],
   fr: [
     'Bienvenue', 'Portfolio', 'Carte', 'Événement', 'Formules et tarifs',
@@ -99,6 +106,7 @@ const WORDS = {
     'Contact', 'Nous contacter', 'En savoir plus', 'Voir la carte', 'Le programme',
     'Venez nous voir', 'Travailler avec moi', 'Commencer', 'E-mail', 'Téléphone', 'Créé avec',
     'Votre page est prête : {url}',
+    'Aucune page n’a été créée cette fois, il n’y a donc pas de lien. Redemande-la.',
   ],
   es: [
     'Te presentamos', 'Portafolio', 'Carta', 'Evento', 'Planes y precios',
@@ -110,6 +118,7 @@ const WORDS = {
     'Contacto', 'Contáctanos', 'Saber más', 'Ver la carta', 'El programa',
     'Ven a vernos', 'Trabaja conmigo', 'Empezar', 'Correo', 'Teléfono', 'Hecho con',
     'Tu página está lista: {url}',
+    'Esta vez no se ha creado ninguna página, así que no hay enlace. Pídela otra vez.',
   ],
   da: [
     'Mød', 'Portfolio', 'Menu', 'Begivenhed', 'Planer og priser',
@@ -121,6 +130,7 @@ const WORDS = {
     'Kontakt', 'Kontakt os', 'Læs mere', 'Se menuen', 'Programmet',
     'Besøg os', 'Arbejd sammen med mig', 'Kom i gang', 'E-mail', 'Telefon', 'Lavet med',
     'Din side er klar: {url}',
+    'Der blev ikke lavet nogen side denne gang, så der er intet link. Prøv at spørge igen.',
   ],
   tr: [
     'Tanışın', 'Portfolyo', 'Menü', 'Etkinlik', 'Planlar ve fiyatlar',
@@ -132,6 +142,7 @@ const WORDS = {
     'İletişim', 'Bize ulaşın', 'Daha fazla bilgi', 'Menüyü gör', 'Program',
     'Bizi ziyaret edin', 'Benimle çalışın', 'Başlayın', 'E-posta', 'Telefon', 'Şununla yapıldı:',
     'Sayfanız hazır: {url}',
+    'Bu sefer bir sayfa yapılmadı, bu yüzden bağlantı yok. Lütfen yeniden iste.',
   ],
 };
 const TABLE = Object.fromEntries(Object.entries(WORDS).map(([lang, words]) => [lang, Object.fromEntries(KEYS.map((k, i) => [k, words[i]]))]));
