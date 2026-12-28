@@ -4,6 +4,7 @@
 // shape its in-chat counterpart does (searchWeb, lookup, the web widget's read), so callers do not change.
 import { mentionName } from 'flisk-connectors/client/web-search.js';
 import { call, usesGateway } from './connectors-gateway.js';
+import { bestSources } from './search.js';
 
 // The gateway is on and the visitor is signed in (guests keep the in-chat path): the same test as the other connectors.
 export const viaGateway = (env, login) => usesGateway(env, login);
@@ -24,7 +25,8 @@ export async function gatewaySearch(env, login, query, fetchImpl = fetch) {
 export async function gatewaySearchChat(env, login, query, fetchImpl = fetch) {
   const q = String(query ?? '');
   const g = await gatewaySearch(env, login, q, fetchImpl);
-  if (g.error || g.results.length) return g;
+  if (g.error) return g;
+  if (g.results.length) return { results: bestSources(g.results) };
   return { error: `no web results for "${q}"` };
 }
 
