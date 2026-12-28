@@ -18,6 +18,10 @@ const plain = (s, n) => String(s ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' '
 /** Asks Search for pages from all its sources, the general web index included (docs/adr/0033). */
 export const askSearch = (q, { fetch = globalThis.fetch, base = SEARCH_URL } = {}) => mcpCall(fetch, base || SEARCH_URL, 'search_web', { q });
 
+// The ethics gate (flisk-sh/connectors ADR 0174): Search leaves out what is blocked and marks the pages of places that Flisk trusts. An
+// answer is written from those alone when there are any, with a product that the question names (Ranker), and otherwise from all.
+export const bestSources = (results) => (results.some((r) => r.trusted) ? results.filter((r) => r.trusted || r.source === 'ranker') : results);
+
 // Returns { results: [{ title, url, snippet, source }] } or { error }. The log says how it went, never what was asked.
 export async function searchWeb(query, { fetch, base, log = (e) => console.log(JSON.stringify(e)) } = {}) {
   const q = cleanQuery(query);
@@ -26,8 +30,7 @@ export async function searchWeb(query, { fetch, base, log = (e) => console.log(J
   const r = await askSearch(q, { fetch, base });
   const seen = new Set();
   // `matchesOnly` marks a page that is about one word of the question, not the question: the model would cite it as an answer.
-  const results = (r.data?.results || [])
-    .filter((x) => !x?.matchesOnly)
+  const results = bestSources((r.data?.results || []).filter((x) => x && !x.matchesOnly))
     .map((x) => ({ title: plain(x?.title, 120), url: stripTracking(x?.url), snippet: plain(x?.snippet, 600), source: plain(x?.source, 40) }))
     .filter((x) => x.title && x.url && !seen.has(x.url) && seen.add(x.url))
     .slice(0, MAX_RESULTS);
