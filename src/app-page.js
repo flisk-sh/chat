@@ -40,6 +40,8 @@ const esc = (v) => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 // What a crawler, a link preview and a text browser read (#625): the heading, the line under it and the example prompts a logged-out
 // visitor sees once the app runs. It sits inside #root, and createRoot() clears the container on its first render, so the app
 // replaces it and the heading is never doubled. The strings are the app's own, so /ja/ and the other language scripts translate them.
+// A guest is a visitor with no session yet, so that is what a crawler gets. Their page carries the same text inside <noscript>: it says what
+// Chat does to whoever runs no script, and nobody sees it flash by before the app starts.
 export function staticHome({ login = null, embed = false } = {}) {
   if (login || embed) return '';
   const ideas = CATS.filter((c) => c.id === 'website' || c.id === 'app').flatMap((c) => c.ideas);
@@ -57,7 +59,7 @@ ${ICON_HEAD}${embed ? '' : sideMenu(login, anon)}<link rel="manifest" href="/man
 ${embed ? '' : `<script src="https://flisk.si/assets/bar.js" data-product="Chat" data-icon="chat" data-accent="#2F7D4A" data-free-key data-siblings="Cilytics,Ranker" data-text="Type a task and a computer does it." defer></script>
 <script src="https://flisk.si/assets/footer.js" defer></script>`}
 <link rel="modulepreload" href="${APP_JS_PATH}"><link rel="stylesheet" href="https://flisk.si/assets/fonts/flisk-sans.css?v=2"><link rel="stylesheet" href="${APP_CSS_PATH}">
-<style>${embed ? '' : BAR_CSS}</style></head><body>${embed ? '' : '<canvas id="earth" class="earthc" aria-hidden="true"></canvas>'}<div id="root">${staticHome({ login, embed })}</div>${embed ? '' : '<noscript><p>Flisk Chat needs JavaScript to run. Turn it on and reload this page.</p></noscript>'}${loginHook(login, anon)}${accountTab(login, anon, id)}
+<style>${embed ? '' : BAR_CSS}</style></head><body>${embed ? '' : '<canvas id="earth" class="earthc" aria-hidden="true"></canvas>'}<div id="root">${staticHome({ login, embed })}</div>${embed ? '' : `<noscript>${login && anon ? staticHome() : ''}<p>Flisk Chat needs JavaScript to run. Turn it on and reload this page.</p></noscript>`}${loginHook(login, anon)}${accountTab(login, anon, id)}
 <script>${!embed && sideMenu(login, anon) ? 'window.fliskMenu={folded:true,rows:[{label:"Chat",picture:"chat",href:"/"},{label:"Code reviews",picture:"checks",href:"/reviews"}]};' : ''}window.__BOOT__=${json(boot)}</script>
 <script type="module" src="${APP_JS_PATH}"></script>
 ${embed ? '' : `<script src="${EARTH_PATH}"></script>\n<script>${BAR_JS}</script>`}${pageLangScript(lang, chosen)}</body></html>`;

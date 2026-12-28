@@ -240,6 +240,15 @@ test('the server HTML of a logged-out page has a heading, text and a noscript me
   }
 });
 
+test('a guest, which is also what a crawler is, gets the same text inside <noscript>', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const html = await (await worker.fetch(new Request('https://chat.test/'), { SESSION_SECRET: 'x'.repeat(32) })).text();
+  const text = /<noscript>([\s\S]*?)<\/noscript>/.exec(html)[1];
+  expect(text).toContain('<h1>Ask once. Get it done.</h1>');
+  expect(text.replace(/<[^>]+>/g, ' ').trim().split(/\s+/).length).toBeGreaterThanOrEqual(50);
+  expect(html).toContain('<div id="root"></div>');
+});
+
 test('the static home is left out for a signed-in visitor and for an embed (#625)', () => {
   expect(chatPage({ login: 'ada' })).not.toContain('<h1');
   expect(chatPage({ embed: true })).not.toContain('<h1');
