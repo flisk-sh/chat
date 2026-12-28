@@ -548,6 +548,9 @@ export async function handle(request, env = {}, opts = {}) {
     url.protocol = 'https:';
     return Response.redirect(url.toString(), 301);
   }
+  // A script of the page that fails in the visitor's browser goes to traces.flisk.si (src/shared/trace.js); the rest is src/trace.js.
+  const browser = await fromBrowser(request, { ...env, TRACES: env.TRACES_INTAKE }, { waitUntil: opts.waitUntil });
+  if (browser) return browser;
   if (request.method === 'HEAD' && !/^\/v\/[a-f0-9]{16}\.mp4\/?$/.test(url.pathname)) {
     const res = await handleRequest(new Request(request.url, { method: 'GET', headers: request.headers }), env, opts);
     return new Response(null, { status: res.status, headers: res.headers });
@@ -1521,8 +1524,7 @@ export default {
   // The voice button records, so the microphone stays allowed for chat's own pages; camera and location are off.
   fetch: async (request, env, ectx) =>
     withSecurityHeaders(
-      // A script of the page that fails in the visitor's browser goes to traces.flisk.si (src/shared/trace.js); the rest is src/trace.js.
-      (await fromBrowser(request, { ...env, TRACES: env.TRACES_INTAKE }, ectx)) ?? await handle(request, { ...env, AI: sharedAI(env, { waitUntil: (p) => ectx?.waitUntil?.(p) }) }, { waitUntil: ectx?.waitUntil ? (p) => ectx.waitUntil(p) : null }).catch((e) => (console.error('chat failed', e), json(500, { error: 'That did not work. Try again in a minute.' }))),
+      await handle(request, { ...env, AI: sharedAI(env, { waitUntil: (p) => ectx?.waitUntil?.(p) }) }, { waitUntil: ectx?.waitUntil ? (p) => ectx.waitUntil(p) : null }).catch((e) => (console.error('chat failed', e), json(500, { error: 'That did not work. Try again in a minute.' }))),
       { permissionsPolicy: 'camera=(), microphone=(self), geolocation=()', path: new URL(request.url).pathname },
     ),
   // Hourly (wrangler.toml [triggers]): delete computers that are past their time.
