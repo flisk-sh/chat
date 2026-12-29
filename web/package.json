@@ -8,7 +8,7 @@
     "build": "bun ../scripts/gen-ui-tools.mjs && bun gen-openui-prompt.mjs && vite build && vite build -c vite.openui.config.js && bun ../scripts/embed-web.mjs"
   },
   "dependencies": {
-    "@astryxdesign/core": "0.7.17",
+    "@astryxdesign/core": "0.7.36",
     "@astryxdesign/theme-neutral": "0.7.17",
     "@heroicons/react": "^2.2.0",
     "@openuidev/react-headless": "0.20.3",
