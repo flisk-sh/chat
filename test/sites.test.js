@@ -260,7 +260,7 @@ describe('the model can ask for a layout', () => {
     const events = [];
     const model = scripted(JSON.stringify({ site: SAMPLES.menu }), '{"say": "Your bakery page: https://chat.flisk.si/s/abc"}');
     const r = await runTask({ task: 'a menu page for my bakery', model, computer, emit: (e) => events.push(e), publish: async (html) => (published.push(html), { url: 'https://chat.flisk.si/s/abc', warning: 'large layout' }) });
-    expect(events).toContainEqual({ type: 'output', published: 'https://chat.flisk.si/s/abc', warning: expect.stringMatching(/^large layout\. The page has no contact part/) });
+    expect(events).toContainEqual({ type: 'output', published: 'https://chat.flisk.si/s/abc', warning: expect.stringMatching(/^large layout\. The page has only the fields you sent.* If the person asked for a part that it lacks, name each one.*\. The page has no contact part/) });
     expect(started).toBe(0);
     expect(published).toHaveLength(1);
     expect(published[0]).toContain('Sourdough');
@@ -696,6 +696,11 @@ describe('a portfolio never states facts the user did not give (#842)', () => {
     expect(out.projects[1].text).toBe('Wedding and portrait sessions.');
     const body = renderSite(out).replace(/<style>[\s\S]*?<\/style>/g, '');
     for (const bad of ['Portland', '200 ', 'Pacific', 'edited photos']) expect(body).not.toContain(bad);
+  });
+  test('where a photo was taken goes too, when the user did not say it (#793)', () => {
+    const work = { ...spec, projects: [{ title: 'Portraits', text: 'Natural-light portraits shot in Prague.' }] };
+    expect(groundPortfolio(work, task).projects[0].text).toBe('');
+    expect(groundPortfolio(work, `${task}, she works in Prague`).projects[0].text).toContain('Prague');
   });
   test('a place or number the user typed stays', () => {
     const out = groundPortfolio(spec, `${task}, based in Portland, 200 weddings, Pacific Northwest`);

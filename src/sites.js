@@ -70,7 +70,7 @@ Every price carries its currency symbol ("€29", "£4.50"); a bare number ("29"
 - crm: a CRM demo with sample data (scoreboard, pipeline, contacts; changes are not saved): "currency": "$", "teams": [{"name": "", "contacts": [{"name": "", "role": "", "company": ""}], "deals": [{"name": "", "value": 12000, "stage": "Lead|Qualified|Proposal|Won"}]}] (1 to 4 teams, 3 contacts and 4 deals each is plenty, made-up data is fine, no emails or phone numbers)`;
 
 // A portfolio is about a real person: a place, a count or a career claim the user never typed is dropped (#842).
-const CLAIM = /\d|\b(?:based|located|living|lives|born|working|from|across|throughout)\s+(?:in|out of|the|\p{Lu})\s*\p{Lu}/u;
+const CLAIM = /\d|\b(?:based|located|living|lives|born|working|from|across|throughout|shot|taken|photographed|captured|filmed|exhibited)\s+(?:in|out of|the|\p{Lu})\s*\p{Lu}/u;
 // The times of day in a text, in minutes. "7:30" without am or pm can be both.
 function clockTimes(text) {
   const out = new Set();
