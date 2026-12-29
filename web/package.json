@@ -22,7 +22,7 @@
     "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@vitejs/plugin-react": "^6.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
     "vite": "^8.3.8"
   },
   "trustedDependencies": [],
