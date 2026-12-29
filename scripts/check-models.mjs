@@ -15,9 +15,9 @@ export function deprecationSections(md) {
 }
 
 // A notice also names the models to move to: "a --> b", "aliased to b", "we recommend b". Those are not going away.
-const withoutReplacements = (text) => text.replace(/(?:-->|→|\baliased to\b|\brec+ommend).*$/gim, '');
+const withoutReplacements = (text) => text.split('\n').map((line) => line.split(/-->|→|\baliased to\b|\brec+ommend/i, 1)[0]).join('\n');
 // The whole id only: "x-instruct" is not named by "x-instruct-fast".
-const names = (text, id) => text.split(/[^@\w./-]+/).some((word) => word.replace(/[.,]+$/, '') === id);
+const names = (text, id) => text.split(/[^@\w./-]+/).some((word) => word === id || word === `${id}.`);
 
 // Models from `used` that a deprecation section says are going away.
 export function flagged(used, md) {
