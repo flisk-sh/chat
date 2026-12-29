@@ -14,12 +14,17 @@ export function deprecationSections(md) {
     .map((s) => ({ date: s.split('\n', 1)[0].trim(), text: s }));
 }
 
-// Models from `used` that a deprecation section names.
+// A notice also names the models to move to: "a --> b", "aliased to b", "we recommend b". Those are not going away.
+const withoutReplacements = (text) => text.replace(/(?:-->|→|\baliased to\b|\brec+ommend).*$/gim, '');
+// The whole id only: "x-instruct" is not named by "x-instruct-fast".
+const names = (text, id) => text.split(/[^@\w./-]+/).some((word) => word.replace(/[.,]+$/, '') === id);
+
+// Models from `used` that a deprecation section says are going away.
 export function flagged(used, md) {
   const out = [];
   for (const id of used) {
     for (const s of deprecationSections(md)) {
-      if (s.text.includes(id)) out.push({ id, date: s.date });
+      if (names(withoutReplacements(s.text), id)) out.push({ id, date: s.date });
     }
   }
   return out;
