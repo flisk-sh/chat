@@ -41,7 +41,7 @@ function publicationOutput({ url, warning }) {
 const NO_CONTACT = 'The page has no contact part, because the person gave no email address or phone number. Say so in one short sentence and offer to add them';
 // A layout has no place for some parts that people ask for, and the answer said nothing about them: a photographer asked for six photos, prices
 // and a light/dark switch, got none, and was told only about the contact part (#793).
-const LACKS = 'The page has only the fields you sent and at most one photo: no gallery and no light/dark switch. If the person asked for a part that it lacks, name each one in one short sentence. Never let it sound as if it is there';
+const LACKS = 'The page has only the fields you sent and at most one photo: no gallery, no form to fill in and no light/dark switch. If the person asked for a part that it lacks, name each one in one short sentence. Never let it sound as if it is there';
 export const MAX_LAYOUT_BYTES = 1536 * 1024;
 // One task: a model plans, a computer from fleet does the work, the answer comes back. One task = one computer,
 // started on the first action and always stopped at the end.
