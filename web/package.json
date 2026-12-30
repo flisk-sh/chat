@@ -12,7 +12,7 @@
     "@astryxdesign/theme-neutral": "0.7.17",
     "@heroicons/react": "^2.2.0",
     "@openuidev/react-headless": "0.20.3",
-    "@openuidev/react-lang": "1.2.1",
+    "@openuidev/react-lang": "1.4.2",
     "@openuidev/react-ui": "0.20.3",
     "@stylexjs/stylex": "^0.19.2",
     "katex": "0.19.1",

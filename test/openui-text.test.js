@@ -116,6 +116,6 @@ test('the page learns the interface bundle names; the Worker does not carry the 
 test('no dependency may run an install script (lang-core sends telemetry)', async () => {
   const pkg = await Bun.file(new URL('../web/package.json', import.meta.url)).json();
   expect(pkg.trustedDependencies).toEqual([]);
-  expect(pkg.dependencies['@openuidev/react-lang']).toBe('1.2.1');
+  expect(pkg.dependencies['@openuidev/react-lang']).toBe('1.4.2');
   expect(pkg.dependencies['@openuidev/react-ui']).toBe('0.20.3');
 });
