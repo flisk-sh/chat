@@ -85,7 +85,7 @@ test.skipIf(skip)('on a phone the limit card fits, its links are 44px high, and 
     await page.evaluate(() => sessionStorage.clear());
     await page.goto('http://localhost/');
     await refuse();
-    await card.getByRole('button', {name: 'Log in with OpenRouter, free'}).click();
+    await card.getByRole('button', {name: 'Sign in with OpenRouter, free'}).click();
     await page.waitForURL('https://openrouter.ai/auth**');
     await page.goto('http://localhost/?code=x');
     await page.getByText('OpenRouter login failed').first().waitFor();

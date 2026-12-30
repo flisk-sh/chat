@@ -98,7 +98,7 @@ test('the OpenRouter list keeps only live free chat models, ours first', async (
   expect(ids).toEqual(['nvidia/nemotron-3.5-lightning:free', 'google/gemma-4-31b-it:free']);
 });
 
-// "Log in with OpenRouter": the person's own key on a free model.
+// "Sign in with OpenRouter": the person's own key on a free model.
 const own = (model = 'google/gemma-4-31b-it:free') => ({ ai: 'openrouter', free: false, url: OPENROUTER_URL, key: 'their-key', model });
 
 test('own OpenRouter free model answers with the person\'s key, not ours', async () => {

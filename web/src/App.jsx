@@ -309,7 +309,7 @@ export function Answer({t, asked = '', running = false, how = '', onAgain, onPic
 // Try again belongs to the turn that failed, also when newer turns follow it.
 function ErrorCard({t, onPick, onAgain}) {
   const choices = nextSteps(t.error.kind, onPick.free);
-  const label = {'setup-key': 'Add my API key', 'choose-model': 'Choose another model', wolf: 'Use the free AI', 'change-provider': 'Change the AI', 'connect-computer': 'Connect a computer', retry: 'Try again', openrouter: 'Log in with OpenRouter, free', discord: 'Ask on Discord', 'change-model': 'Change the AI'};
+  const label = {'setup-key': 'Add my API key', 'choose-model': 'Choose another model', wolf: 'Use the free AI', 'change-provider': 'Change the AI', 'connect-computer': 'Connect a computer', retry: 'Try again', openrouter: 'Sign in with OpenRouter, free', discord: 'Ask on Discord', 'change-model': 'Change the AI'};
   return (
     <Card role="alert"><VStack gap={2}>
       <Text weight="semibold">{t.error.message}</Text>
@@ -341,7 +341,7 @@ function LimitCard({info, task, onPick}) {
       <Text color="secondary">{err} {reset ? 'It resets at midnight UTC, in ' + reset + '.' : ''} Use your own key for no limit, or wait.</Text>
       <HStack gap={2} wrap="wrap">
         {(!BOOT.login || BOOT.anon) && <VStack gap={1}><Button label="Start free with GitHub" variant="primary" size="sm" href={HERO_SIGNIN} onClick={() => keepPending(task, info.files)} /><Text type="supporting">No card. Free to start.</Text></VStack>}
-        <Button label={keyFor('openrouter') ? 'Keep going free on my OpenRouter' : 'Log in with OpenRouter, free'} variant={BOOT.login && !BOOT.anon ? 'primary' : 'secondary'} size="sm" onClick={() => onPick('openrouter', {task, files: info.files || []})} />
+        <Button label={keyFor('openrouter') ? 'Keep going free on my OpenRouter' : 'Sign in with OpenRouter, free'} variant={BOOT.login && !BOOT.anon ? 'primary' : 'secondary'} size="sm" onClick={() => onPick('openrouter', {task, files: info.files || []})} />
         <Button label="Connect your AI" variant="secondary" size="sm" onClick={() => onPick('connect-ai')} />
         <Button label="Copy my task" variant="ghost" size="sm" onClick={() => copy(task)} />
         <Button label="Ask on Discord" variant="ghost" size="sm" href="https://discord.gg/flisk" target="_blank" />

@@ -1,4 +1,4 @@
-// "Log in with OpenRouter" from the limit card, in a real browser on the built page: after the login the person's own account answers,
+// "Sign in with OpenRouter" from the limit card, in a real browser on the built page: after the login the person's own account answers,
 // on a free model, and the task waits in the box for one press on Send. Before this the key was saved and the limited free AI stayed chosen.
 import { expect, test } from 'bun:test';
 import { existsSync } from 'node:fs';
@@ -53,7 +53,7 @@ test.skipIf(skip)('a login with OpenRouter switches the AI to a free model of th
 
     await page.goto('http://localhost/');
     await ask();
-    await page.getByRole('button', {name: 'Log in with OpenRouter, free'}).click();
+    await page.getByRole('button', {name: 'Sign in with OpenRouter, free'}).click();
     await send();
     expect(runs).toHaveLength(2);
     expect(runs[1].ai).toMatchObject(own);
@@ -95,6 +95,6 @@ test.skipIf(skip)('a login with OpenRouter switches the AI to a free model of th
     expect(await chip.count()).toBe(0);
     await newTab();
     await ask();
-    expect(await page.getByRole('button', {name: 'Log in with OpenRouter, free'}).count()).toBe(1);
+    expect(await page.getByRole('button', {name: 'Sign in with OpenRouter, free'}).count()).toBe(1);
   } finally { await browser.close(); }
 }, 45000);

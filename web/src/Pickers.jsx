@@ -121,7 +121,7 @@ export function ModelDialogBody({
           {notice.sessionLine && <Text type="supporting" color="warning">{notice.sessionLine}</Text>}
           <HStack gap={2} wrap="wrap">
             {keyPage && <Button label={'Get your ' + keyPage[0] + ' key'} variant="secondary" size="sm" href={keyPage[1]} target="_blank" />}
-            {draft.key === 'openrouter' && <Tip text="No key yet? Sign in to your own free OpenRouter account and we receive a key for you (no secret of ours)."><Button label="No key? Log in with OpenRouter, free" variant="ghost" size="sm" onClick={onOpenRouterLogin} /></Tip>}
+            {draft.key === 'openrouter' && <Tip text="No key yet? Sign in to your own free OpenRouter account and we receive a key for you (no secret of ours)."><Button label="No key? Sign in with OpenRouter, free" variant="ghost" size="sm" onClick={onOpenRouterLogin} /></Tip>}
             {hasKey && <Button label="Remove my key" variant="ghost" size="sm" onClick={onRemove} />}
           </HStack>
           <Text type="supporting" color={notice.footerColor}>{notice.footerText}</Text>

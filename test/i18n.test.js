@@ -82,7 +82,7 @@ test('the bundled Ukrainian script translates the limit reset and buttons', asyn
   expect(t('It resets at midnight UTC, in about 1 hour 4 minutes.')).toBe('Скидається опівночі за UTC, приблизно через 1 годину 4 хвилини.');
   expect(t('It resets in about 12 minutes')).toBe('Скидається приблизно через 12 хвилин');
   expect(t('Start free with GitHub')).toBe('Почати безкоштовно через GitHub');
-  expect(t('Log in with OpenRouter, free')).toBe('Увійти через OpenRouter, безкоштовно');
+  expect(t('Sign in with OpenRouter, free')).toBe('Увійти через OpenRouter, безкоштовно');
   expect(t('Use my own key')).toBe('Використати мій ключ');
   expect(t('Copy my task')).toBe('Скопіювати моє завдання');
   expect(t('Ask on Discord')).toBe('Запитати в Discord');

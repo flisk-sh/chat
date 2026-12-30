@@ -151,7 +151,7 @@ export const HI = {
   'Start free with GitHub': 'GitHub से मुफ़्त शुरू करें',
   'No card. Free to start.': 'कार्ड नहीं चाहिए। शुरू करना मुफ़्त है।',
   'Daily limit reached': 'दैनिक सीमा पूरी हो गई',
-  'Log in with OpenRouter, free': 'OpenRouter से लॉग इन करें, मुफ़्त',
+  'Sign in with OpenRouter, free': 'OpenRouter से लॉग इन करें, मुफ़्त',
   'Use my own key': 'मेरी अपनी कुंजी इस्तेमाल करें',
   "Connect your AI": "अपना AI जोड़ें",
   "Use an account you already have, and it answers in chat.": "जो खाता आपके पास पहले से है उसे इस्तेमाल करें, वही चैट में जवाब देगा।",
