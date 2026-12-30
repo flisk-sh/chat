@@ -162,6 +162,22 @@ describe('the routes', () => {
   });
 });
 
+describe('a section of the settings has its own path (.github ADR-0024)', () => {
+  test('each section answers, and `?section=` leads to it', async () => {
+    const e = env();
+    const cookie = await signedIn(e);
+    for (const id of ['profile', 'usage', 'ai', 'github', 'connectors', 'computers']) {
+      const res = await get(e, `/settings/${id}`, cookie);
+      expect(res.status, id).toBe(200);
+      expect(await res.text()).toContain('<div id="root">');
+    }
+    const old = await get(e, '/settings?section=connectors&lang=uk', cookie);
+    expect([old.status, old.headers.get('location')]).toEqual([301, '/settings/connectors?lang=uk']);
+    expect((await get(e, '/settings?section=nothing', cookie)).headers.get('location')).toBe('/settings');
+    expect((await get(e, '/settings/nothing', cookie)).status).toBe(404);
+  });
+});
+
 describe('the pages', () => {
   test('the classic page carries the hand-built dialog; the Astryx page uses its own React one', () => {
     const classic = appPage({ login: 'ann', connected: [] });

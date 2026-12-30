@@ -1003,7 +1003,15 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (to !== url.pathname) return new Response(null, { status: 301, headers: { location: to + url.search } });
   }
 
-  if (request.method === 'GET' && (path === '/' || path === '/ja' || path === '/zh' || path === '/hi' || path === '/de' || ['/uk', '/nl', '/ar', '/fr', '/es', '/da', '/tr'].includes(path) || path === '/next' || path === '/classic' || path === '/embed' || path === '/settings' || path === '/reviews')) {
+  if (request.method === 'GET' && (path === '/' || path === '/ja' || path === '/zh' || path === '/hi' || path === '/de' || ['/uk', '/nl', '/ar', '/fr', '/es', '/da', '/tr'].includes(path) || path === '/next' || path === '/classic' || path === '/embed' || path === '/settings' || SETTINGS_PAGE.test(path) || path === '/reviews')) {
+    // A section of the settings has its own path; `?section=`, the address before, leads there (flisk-sh/.github ADR-0024).
+    if (path === '/settings' && url.searchParams.has('section')) {
+      const asked = url.searchParams.get('section');
+      const to = new URL(url);
+      to.searchParams.delete('section');
+      to.pathname = SETTINGS_PAGE.test(`/settings/${asked}`) ? `/settings/${asked}` : '/settings';
+      return new Response(null, { status: 301, headers: { location: to.pathname + to.search } });
+    }
     // The new Astryx page is the home page; the previous page stays at /classic.
     const isApp = path !== '/classic';  // /settings and /reviews are the chat with the settings dialog open over it (the page script opens it)
     // /embed is the chat as a window inside another Flisk site: same app, no side bar, no Earth, and only the sites in embedCsp may frame it.
@@ -1026,7 +1034,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const page = (opts) => {
       const inf = inferenceOrigin(env);
       const csp = withFrame(cspWithPod(pod, origin), inf);
-      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), repoLevel: gatewayOn(env) ? repoLevel(env) : 0, models: [...models, ...logins], theme: embed || unset ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), ...speaks })), 200, { vary, 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
+      if (isApp) return html((path === '/settings' || SETTINGS_PAGE.test(path) ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), repoLevel: gatewayOn(env) ? repoLevel(env) : 0, models: [...models, ...logins], theme: embed || unset ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), ...speaks })), 200, { vary, 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
       const body = appPage({ ...opts, models, theme, here, pod, inf, names });
       // /classic is the previous page at its own address: it is not for search (#629).
       return html(noIndex(body), 200, { 'content-security-policy': csp });
@@ -1516,6 +1524,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   return html(notFoundPage('Page not found', 'Nothing lives at this address.'), 404);
 }
 
+const SETTINGS_PAGE = /^\/settings\/(?:profile|usage|ai|github|connectors|computers)$/;
+
 const GET_ROUTES = new Set([
   '/', '/ja', '/zh', '/hi', '/de', '/uk', '/nl', '/ar', '/fr', '/es',
   '/next', '/classic', '/embed', '/settings', '/settings/data', '/settings/panel', '/reviews', '/voice',
@@ -1528,7 +1538,7 @@ const POST_ROUTES = new Set(['/account/delete', '/alexa', '/github/run-result', 
 const JSON_METHOD_ROUTES = new Set(['/voice', '/settings/data', '/health', '/alexa', '/alexa/voice', '/github/run-result']);
 
 function allowedMethods(path, env) {
-  if (GET_ROUTES.has(path) || Object.hasOwn(SITE_FONTS, path) || path.startsWith('/logo/') || (path.startsWith('/_app/') && appAsset(path))
+  if (GET_ROUTES.has(path) || SETTINGS_PAGE.test(path) || Object.hasOwn(SITE_FONTS, path) || path.startsWith('/logo/') || (path.startsWith('/_app/') && appAsset(path))
     || /^\/s\/[a-f0-9]{16}$/.test(path) || /^\/i\/[a-f0-9]{16}\.(jpg|png|webp|svg)$/.test(path) || /^\/v\/[a-f0-9]{16}\.mp4$/.test(path) || DRAWING_PATH.test(path)
     || (gatewayOn(env) && /^\/connect\/(?:[a-z0-9-]{1,40}|thor\/(?:start|stores))$/.test(path))) {
     return ['GET', 'HEAD'];

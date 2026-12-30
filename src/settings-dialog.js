@@ -247,7 +247,7 @@ function settingsClient() {
     if (!root || root.hidden) return;
     seq++; root.hidden = true; document.documentElement.classList.remove('sd-lock');
     inerted.forEach(function (n) { n.inert = false; }); inerted = [];
-    if (/^\/(settings|reviews)$/.test(location.pathname)) { try { history.replaceState(null, '', '/'); } catch (e) { /* ignore */ } }
+    if (/^\/(settings|reviews)(\/[a-z]+)?$/.test(location.pathname)) { try { history.replaceState(null, '', '/'); } catch (e) { /* ignore */ } }
     var o = opener; opener = null;
     if (o && o.isConnected && o.focus) o.focus();
   };
@@ -321,9 +321,9 @@ function settingsClient() {
     e.preventDefault(); if (a.tagName === 'A') e.stopPropagation(); open(fromLink(a), a);
   }, true);
   var auto = function () {
-    if (!/^\/(settings|reviews)$/.test(location.pathname)) return;
+    if (!/^\/(settings|reviews)(\/[a-z]+)?$/.test(location.pathname)) return;
     var q = new URLSearchParams(location.search).get('ok'), h = /^#(github|ai|account|usage|computers)$/.exec(location.hash);
-    open(h ? h[1] : q ? 'ai' : '', null, /^(saved|deleted)$/.test(q || '') ? q : '');
+    open(h ? h[1] : q ? 'ai' : location.pathname.split('/')[2] || '', null, /^(saved|deleted)$/.test(q || '') ? q : '');
   };
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && root && !root.hidden) { e.preventDefault(); close(); } });
   window.__openSettings = function (s) { open(s || ''); };

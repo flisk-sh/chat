@@ -829,13 +829,13 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const [mdlOpen, setMdlOpen] = useState(false); // "Connect your AI"
   const [listOpen, setListOpen] = useState(false); // the long list of models behind it
   // The settings dialog opens from the header, the side list, or straight from /settings and /reviews.
-  const [setOpen, setSetOpen] = useState(() => /^\/(settings|reviews)$/.test(location.pathname));
-  const [setSec, setSetSec] = useState(() => { const q = new URLSearchParams(location.search), h = location.hash.slice(1); return location.pathname === '/reviews' && !q.get('ok') && !h ? 'github' : q.get('ok') ? 'ai' : settingsSection(h === 'account' ? 'profile' : h || q.get('section')); });
+  const [setOpen, setSetOpen] = useState(() => /^\/(settings|reviews)(\/[a-z]+)?$/.test(location.pathname));
+  const [setSec, setSetSec] = useState(() => { const q = new URLSearchParams(location.search), h = location.hash.slice(1); return location.pathname === '/reviews' && !q.get('ok') && !h ? 'github' : q.get('ok') ? 'ai' : settingsSection(h === 'account' ? 'profile' : h || location.pathname.split('/')[2]); });
   const openSettings = (sec) => { if (sec) setSetSec(sec); setSetOpen(true); };
   // On a phone the More sheet that opened Settings is gone by now, so focus would fall to the page: give it to the More button.
   // The same when the AI dialog was opened from Settings; a wide window has the Settings button instead of More.
   const focusHeader = () => { const at = document.activeElement; if (at === document.body || at?.id === 'root') document.querySelector('.chat-head-end > button:last-of-type, .chat-head [data-settings]')?.focus({preventScroll: true}); };
-  const closeSettings = () => { setSetOpen(false); setTimeout(focusHeader, 0); if (/^\/(settings|reviews)$/.test(location.pathname)) { try { history.replaceState(null, '', '/'); } catch (_) {} } };
+  const closeSettings = () => { setSetOpen(false); setTimeout(focusHeader, 0); if (/^\/(settings|reviews)(\/[a-z]+)?$/.test(location.pathname)) { try { history.replaceState(null, '', '/'); } catch (_) {} } };
   // The settings dialog (outside React) asks for the AI picker with this event.
   useEffect(() => { const open = () => setMdlOpen(true); window.addEventListener('flisk:model', open); return () => window.removeEventListener('flisk:model', open); }, []);
   const [pcOpen, setPcOpen] = useState(false);
