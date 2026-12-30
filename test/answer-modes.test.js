@@ -43,7 +43,7 @@ test('the page still sends mode ask to the server and shows the control above th
 test('shortcuts: command 1 to 3, command K, hold command to show them, and a skip key for the questions', () => {
   const m = read('web/src/Modes.jsx');
   expect(m).toContain("['1', '2', '3'].indexOf(e.key)");
-  expect(m).toContain("e.key.toLowerCase() === 'k'");
+  expect(m).toContain("e.key?.toLowerCase() === 'k'");
   expect(m).toContain("e.key === 'Escape'");
 });
 
