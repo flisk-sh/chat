@@ -1,5 +1,11 @@
 #!/bin/sh
-# chat gate: unit tests + scripts tests (same as CI)
-(cd web && bun run build >/dev/null 2>&1) || { echo "pre-push: web build failed"; exit 1; }
-bun test test >/dev/null 2>&1 || { echo "pre-push: bun test failed"; exit 1; }
-bun test scripts >/dev/null 2>&1 || { echo "pre-push: scripts tests failed (bun test scripts)"; exit 1; }
+# chat gate: unit tests + scripts tests (same as CI). A failure shows its output and the command to run again.
+run() {
+  if out=$(sh -c "$1" 2>&1); then return 0; fi
+  printf '%s\n' "$out" | tail -n 40 >&2
+  echo "pre-push: nothing was pushed. Run again: $1" >&2
+  exit 1
+}
+run "cd web && bun run build"
+run "bun test test"
+run "bun test scripts"
