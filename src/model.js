@@ -118,6 +118,10 @@ export async function readStream(res, onDelta, { first, idle, word = Infinity, a
   return error ? { error, text, finish, usage } : { text, finish, usage, model: answeredBy };
 }
 
+// Everybody's free answers use one key of ours, so Inference is told whose answer it is: it counts the tokens for them in Flisk Usage
+// (flisk-sh/usage), and keeps nothing itself. A guest is nobody.
+export const usageFor = (person) => `chat:${/^[1-9]\d{0,14}$/.test(String(person ?? '')) ? person : ''}`;
+
 // Calls one model (OpenAI-compatible). Errors come back as { error }. A second argument { onDelta } streams the answer.
 const FREE_AI = Object.freeze({ ai: 'wolf', free: true });
 export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
@@ -162,7 +166,7 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
       const quit = (e) => ac.abort(e);
       const r = await withDeadline(call(url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}`, 'user-agent': 'flisk-chat', ...(chosen.referer ? { 'http-referer': 'https://chat.flisk.si', 'x-title': 'Flisk Chat' } : {}) },
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}`, 'user-agent': 'flisk-chat', ...(chosen.free ? { 'x-flisk-usage-for': usageFor(chosen.person) } : {}), ...(chosen.referer ? { 'http-referer': 'https://chat.flisk.si', 'x-title': 'Flisk Chat' } : {}) },
         body: JSON.stringify({ ...(chosen.models?.length > 1 ? { models: chosen.models } : { model }), messages, [opts.completion ? 'max_completion_tokens' : 'max_tokens']: maxTokens, ...(opts.temperature ? { temperature: 0 } : {}), ...(chosen.free ? { reasoning_effort: o.effort === 'medium' ? 'medium' : 'low' } : {}), ...(opts.reasoning ? { reasoning: opts.reasoning } : {}), ...(stream ? { stream: true } : {}) }),
         signal: ac.signal,
       }), ms, 'the model', quit);
@@ -490,10 +494,10 @@ function withNameGuesses(make, env, fetchImpl, chosen, trace = () => {}) {
 
 // Languages the Workers AI fallback is trusted in (the old Llama 3.1 8B list, kept): anything else (Ukrainian, Russian, Arabic...) tries the other backups first.
 const WORKERS_AI_LANGS = new Set(['en', 'de', 'fr', 'it', 'pt', 'hi', 'es', 'th']);
-export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overLimit = null, overVercel = null, now = () => Date.now(), log = () => {}, trace = () => {}, later = false, share = null } = {}) {
+export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overLimit = null, overVercel = null, now = () => Date.now(), log = () => {}, trace = () => {}, later = false, share = null, person = null } = {}) {
   if (ownFreeOpenRouter(chosen)) return ownFreeModel(env, fetchImpl, chosen);
   if (!chosen.free) return withNameGuesses(oneModel, env, fetchImpl, chosen, trace);
-  const wolf = oneModel(env, fetchImpl, chosen);
+  const wolf = oneModel(env, fetchImpl, { ...chosen, person });
   const workers = workersAiModel(env, overLimit, later && env.AI?.later ? env.AI.later : env.AI);
   // At medium effort the free AI can spend its whole answer length (2048 tokens) on thinking and send no word. Asked again as it was,
   // at temperature 0, it does the same, so it is asked at low effort, and stays there for the rest of this task.

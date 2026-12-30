@@ -972,7 +972,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   const freeOpts = async (login, req = '') => {
     const id = await who(login);
     const spent = await Promise.all([usageOf(env, 'chat', { anon, id: login }), usageOf(env, 'talk', { anon, id })].map((p) => p.then((u) => u.used).catch(() => 0)));
-    return freeModelOpts(env, login, anon, req, { later: spent[0] + spent[1] > FIRST_ANSWERS });
+    return { ...freeModelOpts(env, login, anon, req, { later: spent[0] + spent[1] > FIRST_ANSWERS }), person: anon ? null : session?.id };
   };
   // One gate for a task, whichever way it arrives (POST /api/run or the browser-computer WebSocket): the daily cap for the shared
   // free model, the model that answers, and the refund of a free task the free AI never answered (or that needs a computer).
