@@ -650,6 +650,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   if ((request.method === 'GET' || request.method === 'HEAD') && path.startsWith('/_app/')) return appAsset(path) || new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
   // Browsers and crawlers ask for /favicon.ico on their own: answer with the same chat bubble as the inline icon, not an empty 204 (#627).
   if (request.method === 'GET' && path === '/favicon.ico') return new Response(FAVICON_SVG, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
+  // The one address of usage on every Flisk site (flisk-sh/.github ADR-0022). Chat shows what is left, so usage is Platform's page.
+  if (request.method === 'GET' && path === '/usage') return new Response(null, { status: 302, headers: { location: 'https://platform.flisk.si/usage' } });
   if (request.method === 'GET' && path === '/robots.txt') return new Response('User-agent: *\nAllow: /$\nAllow: /ja/$\nAllow: /zh/$\nAllow: /hi/$\nAllow: /de/$\nAllow: /uk/$\nAllow: /nl/$\nAllow: /ar/$\nAllow: /fr/$\nAllow: /es/$\nAllow: /da/$\nAllow: /tr/$\nDisallow: /s/\nDisallow: /v/\nDisallow: /i/\nDisallow: /api/\nSitemap: https://chat.flisk.si/sitemap.xml\n', { headers: { 'content-type': 'text/plain', 'cache-control': 'public, max-age=86400' } });
   // /privacy goes to the shared notice; PRIVACY.md (embedded at build time) stays readable as a file.
   if (request.method === 'GET' && (path === '/privacy' || path === '/PRIVACY.md')) {
@@ -1158,7 +1160,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const admitted = await admitTask(login, chosen);
       if (admitted.refuse) return { refuse: { status: 429, ...admitted.refuse } };
       const { m, refund } = admitted;
-      overQuota(env, 'computer', { anon, id: await who(login) }).catch(() => {}); // counted for Usage today, never refused
+      overQuota(env, 'computer', { anon, id: await who(login) }).catch(() => {}); // counted for Left today, never refused
       return { model: m.ask, free: !!chosen.free, settle: (result) => refund(false, result), maxSteps: chosen.free ? MAX_STEPS : BYO_STEPS, vision: !chosen.free && body.ai?.vision !== false, modelName: modelLabel(chosen) };
     };
     const uiTools = async (task, history, free) => {

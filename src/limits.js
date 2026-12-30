@@ -13,7 +13,7 @@ export const NETWORK_USED = 'This network has used its free tasks for today';
 // The free AI is one small pot for everybody. A person's first answers of a day may use all of it, later ones only the first half,
 // so somebody who asks a lot cannot leave nothing for somebody who has not asked yet.
 export const FIRST_ANSWERS = 3;
-// Tasks that ran on a computer (the one in the visitor's tab, or a cloud one). Shown in Usage today; it counts, it never refuses.
+// Tasks that ran on a computer (the one in the visitor's tab, or a cloud one). Shown in Left today; it counts, it never refuses.
 export const COMPUTER_PER_DAY = 20;
 export const ANON_COMPUTER_PER_DAY = 10;
 export const VOICE_PER_DAY = 60;

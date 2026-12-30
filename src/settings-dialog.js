@@ -33,7 +33,7 @@ const ICONS = {
   computers: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
 };
 const icon = (id) => `<svg class="sd-ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICONS[id] || ''}</svg>`;
-const NAMES = { account: 'Profile', usage: 'Usage today', ai: 'AI for reviews', github: 'GitHub reviews', computers: 'Computers' };
+const NAMES = { account: 'Profile', usage: 'Left today', ai: 'AI for reviews', github: 'GitHub reviews', computers: 'Computers' };
 
 // Ukrainian lives in i18n.js (the page script reads it too); here the server uses it for ?lang=uk.
 const tr = (lang) => (s) => (lang === 'uk' ? UK[s] || s : s);
@@ -62,7 +62,7 @@ export function settingsPanel({ login = '', anon = false, saved = null, stored =
       ? irow('github', t('GitHub account'), t('Signed in as {login}').replace('{login}', `<b>@${esc(login)}</b>`), '<a class="sd-btn" href="/auth/start?switch=1">' + t('Switch account') + '</a> <a class="sd-btn" href="/auth/signout">' + t('Sign out') + '</a>')
       : irow('github', t('Not signed in'), t('Signing in with GitHub is optional. It keeps your chats and unlocks reviews of your pull requests.'), '<a class="sd-btn go" href="/auth/start">' + t('Sign in with GitHub') + '</a>'))) +
     card(t('Free allowance'),
-      irow('usage', t('Free tasks'), t('Counts reset every day at midnight UTC.'), `<button type="button" class="sd-btn" data-sd-go="usage">${t('See usage')}</button>`) +
+      irow('usage', t('Free tasks'), t('Counts reset every day at midnight UTC.'), `<button type="button" class="sd-btn" data-sd-go="usage">${t('See what is left')}</button>`) +
       irow('ai', t('AI model and keys'), t('Use the free AI, or add your own key.'), `<button type="button" class="sd-btn" data-sd-model>${t('Choose the AI')}</button>`));
 
   const keyLinks = Object.entries(keyPages).map(([v, [n, u]]) => `<a class="sd-keylink" href="${esc(u)}" target="_blank" rel="noopener" data-for="${v}"${(form.ai || saved?.ai || 'openrouter') === v ? '' : ' hidden'}>${t('Get your {name} key').replace('{name}', esc(n))}</a>`).join('');
@@ -117,6 +117,7 @@ ${row(t('API key'), t('The key is encrypted before it is stored and never shown 
   const chart = pic && history.pictures?.length ? `<div class="sd-card"><p class="sd-tl">${t('Pictures, last 7 days')}</p>${bars(history.pictures, pic.limit)}</div>` : '';
   const usagePane = (usage.length ? `<div class="sd-tiles">${usage.map(tile).join('')}</div>${chart}` : group('', `<p class="sd-hint">${t('Usage is not available right now.')}</p>`)) +
     `<p class="sd-hint sd-note">${t('Counts reset every day at midnight UTC.')} ${named ? '' : t('Signing in with GitHub gives more free tasks, and keeps your chats.')}</p>` +
+    `<p class="sd-hint"><a href="https://platform.flisk.si/usage">${t('Your usage across all of Flisk')}</a></p>` +
     (named ? '' : group('', row(t('More free tasks'), t('No card. Keeps your chats too.'), '<a class="sd-btn go" href="/auth/start">' + t('Sign in with GitHub') + '</a>'))) +
     group('', row(t('AI model and keys'), t('Use the free AI, or add your own key.'), `<button type="button" class="sd-btn" data-sd-model>${t('Choose the AI')}</button>`));
 

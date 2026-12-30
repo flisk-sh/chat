@@ -1,3 +1,4 @@
+import {Link} from '@astryxdesign/core/Link';
 import {useState, useEffect, useCallback, useRef} from 'react';
 import {Dialog} from '@astryxdesign/core/Dialog';
 import {Item} from '@astryxdesign/core/Item';
@@ -24,7 +25,7 @@ import {SETUP_FREE_CONNECTORS} from './connector-commands.js';
 // The settings dialog, built like the Astryx "settings-dialog" template: a modal with a grouped section list on the left and, on
 // the right, the chosen section as headed cards of rows (icon, label, hint, control).
 export const SECTIONS = [
-  ['Account', [['profile', 'Profile', UserIcon], ['usage', 'Usage today', ChartBarIcon]]],
+  ['Account', [['profile', 'Profile', UserIcon], ['usage', 'Left today', ChartBarIcon]]],
   ['Chat', [['ai', 'AI for reviews', SparklesIcon], ['github', 'GitHub reviews', CodeBracketSquareIcon], ['connectors', 'Connectors', LinkIcon], ['computers', 'Computers', ComputerDesktopIcon]]],
 ];
 const IDS = SECTIONS.flatMap(([, items]) => items.map((i) => i[0]));
@@ -122,6 +123,7 @@ function Usage({data, go}) {
         }) : <Row icon={ClockIcon} label="Usage is not available right now." />}
       </Group>
       <Text type="supporting" color="secondary">Counts reset every day at midnight UTC. {data?.named ? '' : 'Signing in with GitHub gives more free tasks, and keeps your chats.'}</Text>
+      <Link href="https://platform.flisk.si/usage">Your usage across all of Flisk</Link>
       {!data?.named && <Group><Row icon={UserIcon} label="More free tasks" description="No card. Keeps your chats too." control={<SignIn />} /></Group>}
     </VStack>
   );
