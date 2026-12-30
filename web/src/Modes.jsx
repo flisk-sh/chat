@@ -64,7 +64,7 @@ export function useAnswerKeys(onPick, onPalette) {
       if (!(e.metaKey || e.ctrlKey) || e.altKey) return;
       const i = ['1', '2', '3'].indexOf(e.key);
       if (i >= 0) { e.preventDefault(); onPick(ANSWER_MODES[i].id); }
-      else if (e.key.toLowerCase() === 'k') { e.preventDefault(); onPalette(); }
+      else if (e.key?.toLowerCase() === 'k') { e.preventDefault(); onPalette(); }
     };
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);

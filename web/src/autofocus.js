@@ -22,8 +22,8 @@ export function focusIfLost(find, tries = 1) {
   }, tries > 1 ? 50 : 0);
 }
 
-// A key that would insert text, with no shortcut modifier held.
-export const printable = (e) => e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
+// A key that would insert text, with no shortcut modifier held. A browser that fills in a saved value sends a key event without a `key`.
+export const printable = (e) => e.key?.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey;
 
 export function keepComposerFocused(handle, {touch = false, win = window} = {}) {
   const doc = win.document;
