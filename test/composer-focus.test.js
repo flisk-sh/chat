@@ -3,6 +3,7 @@
 import { expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { keepComposerFocused, printable, typing } from '../web/src/autofocus.js';
+import { fileURLToPath } from 'node:url';
 
 const app = readFileSync(new URL('../web/src/App.jsx', import.meta.url), 'utf8');
 
@@ -89,7 +90,7 @@ test('no key handler of the page breaks on a key event without a key', () => {
   const page = fakePage();
   expect(() => page.fire('keydown', {})).not.toThrow();
   const bare = [];
-  for (const file of new Bun.Glob('**/*.{js,jsx}').scanSync(new URL('../web/src', import.meta.url).pathname)) {
+  for (const file of new Bun.Glob('**/*.{js,jsx}').scanSync(fileURLToPath(new URL('../web/src', import.meta.url)))) {
     const text = require('node:fs').readFileSync(new URL(`../web/src/${file}`, import.meta.url), 'utf8');
     for (const m of text.matchAll(/\b(?:e|ev|evt|event)\.key\.\w+/g)) bare.push(`${file}: ${m[0]}`);
   }
