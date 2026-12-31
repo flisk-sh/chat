@@ -996,7 +996,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     if (sel.runner) return {vision: false, ai: 'login', key: '', model: ''}; // no such AI on the server, so it refuses instead of using another
     const prov = sel.free ? 'wolf' : sel.key;
     const m = sel.free ? sel.model : sel.model || modelFor(sel.key);
-    const vision = !sel.free && (sel.key !== 'openrouter' || sel.sees !== false);
+    // MartLLM sells text-only models beside others and we are not told which, so photos go as text.
+    const vision = !sel.free && sel.key !== 'martllm' && (sel.key !== 'openrouter' || sel.sees !== false);
     return {vision, ai: prov, key: sel.free ? '' : keyFor(sel.key), model: m};
   };
 

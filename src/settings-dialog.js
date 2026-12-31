@@ -74,7 +74,7 @@ export function settingsPanel({ login = '', anon = false, saved = null, stored =
     : group(t('Current AI'), `<p class="sd-cur">${curLine}</p>`) +
       (stored
         ? group(t('Your own AI'), `<form method="post" action="/reviews/save" class="sd-form" data-sd-form>
-${row(t('AI'), t('Which company runs the model that writes your reviews.'), `<select name="ai" id="sd-ai" class="sd-in">${Object.entries(keyPages).map(([v, [n]]) => `<option value="${v}"${(form.ai || saved?.ai) === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><p class="sd-keylinks">${keyLinks}</p>`, 'sd-ai')}
+${row(t('AI'), t('Which company runs the model that writes your reviews.') + ' ' + t('With MartLLM, independent sellers may read the code in your pull requests.'), `<select name="ai" id="sd-ai" class="sd-in">${Object.entries(keyPages).map(([v, [n]]) => `<option value="${v}"${(form.ai || saved?.ai) === v ? ' selected' : ''}>${esc(n)}</option>`).join('')}</select><p class="sd-keylinks">${keyLinks}</p>`, 'sd-ai')}
 ${row(t('Model name'), t('For example anthropic/claude-sonnet-5.5'), `<input class="sd-in" id="sd-model" name="model" required maxlength="80" placeholder="anthropic/claude-sonnet-5.5" autocomplete="off" value="${esc(form.model ?? saved?.model ?? '')}">`, 'sd-model')}
 ${row(t('API key'), t('The key is encrypted before it is stored and never shown again.'), '<input class="sd-in" id="sd-key" name="key" type="password" required minlength="8" maxlength="300" autocomplete="off">', 'sd-key')}
 <div class="sd-actions"><button class="sd-btn go" type="submit">${t('Save for reviews')}</button></div></form>`)

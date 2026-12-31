@@ -978,7 +978,7 @@ const lsSet=(k,v)=>{k=chatKey(k);if(isSecret(k)){if(v)VAULT[k]=v;else delete VAU
   try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k);}catch(e){}};
 const byStat=$('bystat'),byRm=$('byrm'),bySave=$('bysave'),bySug=$('bysug'),byWarn=$('bywarn');let orLoaded=false,sugList=[],orIds=[],orNames={},orSees={};
 // Can the chosen model look at a picture? Wolf cannot; OpenRouter says per model; Claude and OpenAI models can.
-const canSee=()=>{if(!cur||cur.free)return false;if(cur.key!=='openrouter')return true;const id=cur.model||byoModel.value.trim();return id in orSees?orSees[id]:true;};
+const canSee=()=>{if(!cur||cur.free)return false;if(cur.key==='martllm')return false;if(cur.key!=='openrouter')return true;const id=cur.model||byoModel.value.trim();return id in orSees?orSees[id]:true;};
 // Search every word of what was typed against the id and the name; best matches first (starts with, then contains), free ones marked.
 const rank=(q)=>{const w=q.toLowerCase().split(' ').filter(Boolean);if(!w.length)return sugList.slice(0,40);
   return sugList.map(id=>{const h=(id+' '+(orNames[id]||'')).toLowerCase();if(!w.every(x=>h.indexOf(x)>=0))return null;const tail=id.toLowerCase().split('/').pop();return [w.every(x=>tail.indexOf(x)===0||id.toLowerCase().indexOf(x)===0)?0:1,id.length,id];}).filter(Boolean).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,40).map(x=>x[2]);};

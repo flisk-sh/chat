@@ -292,6 +292,7 @@ export const UK = {
   'Fast, strong model for websites, code and everyday work': 'Швидка потужна модель для сайтів, коду та щоденної роботи',
   'Anthropic\'s most capable model for long, demanding tasks': 'Найпотужніша модель Anthropic для довгих і складних завдань',
   'Hundreds of models with one OpenRouter key': 'Сотні моделей з одним ключем OpenRouter',
+  "With MartLLM, independent sellers may read the code in your pull requests.": "Якщо вибрати MartLLM, незалежні продавці можуть читати код ваших pull request.",
   "Many makers' models on one prepaid balance. Independent sellers may read your requests": "Моделі багатьох розробників на одному передплаченому балансі. Незалежні продавці можуть читати ваші запити",
   'free': 'безкоштовно',
   'Any OpenAI model: type its name from your OpenAI model list': 'Будь-яка модель OpenAI: введіть її назву зі списку моделей OpenAI',
