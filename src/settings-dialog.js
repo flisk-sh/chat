@@ -19,7 +19,7 @@ const COMMANDS = [
 const WORDS = {
   account: 'account sign in sign out log out github login profile',
   usage: 'usage left today limit free tasks pictures photos voice talk quota daily reset',
-  ai: 'ai model api key provider openrouter claude anthropic openai reviews save delete',
+  ai: 'ai model api key provider openrouter claude anthropic openai martllm reviews save delete',
   github: 'github reviews pull request install app commands comment copy repo',
   computers: 'computers fleet providers connect sandbox machine',
 };

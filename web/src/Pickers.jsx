@@ -11,13 +11,14 @@ import {BOOT, keyFor, keyPersisted, modelFor, forgetKey, vaultReady, orCatalogue
 import {modelKeyNotice, saveModelChoice} from './model-choice.js';
 
 // The Brand mark for a model row: the catalogue's provider names map to our marks.
-export const brandOf = (provider) => ({flisk: 'wolf', anthropic: 'claude', openai: 'openai', openrouter: 'openrouter'}[provider] || 'flisk');
-const SHAPE = {anthropic: [/^sk-ant-/, 'Claude keys start with sk-ant-'], openai: [/^sk-/, 'OpenAI keys start with sk-'], openrouter: [/^sk-or-/, 'OpenRouter keys start with sk-or-']};
+export const brandOf = (provider) => ({flisk: 'wolf', anthropic: 'claude', openai: 'openai', openrouter: 'openrouter', martllm: 'martllm'}[provider] || 'flisk');
+const SHAPE = {anthropic: [/^sk-ant-/, 'Claude keys start with sk-ant-'], openai: [/^sk-/, 'OpenAI keys start with sk-'], openrouter: [/^sk-or-/, 'OpenRouter keys start with sk-or-'], martllm: [/^(mart|ull)_/, 'MartLLM keys start with mart_']};
 const SUGG = {
   anthropic: ['claude-sonnet-5-5', 'claude-opus-5-5', 'claude-haiku-5-5', 'claude-fable-5-2'],
   openai: ['gpt-5', 'gpt-5-mini', 'gpt-4.1', 'gpt-4o', 'o4-mini'],
+  martllm: ['deepseek/deepseek-v4.1-flash-1214'],
 };
-const PROVIDER_CHIPS = [['', 'All'], ['flisk', 'The free AI'], ['anthropic', 'Claude'], ['openai', 'OpenAI'], ['openrouter', 'OpenRouter']];
+const PROVIDER_CHIPS = [['', 'All'], ['flisk', 'The free AI'], ['anthropic', 'Claude'], ['openai', 'OpenAI'], ['openrouter', 'OpenRouter'], ['martllm', 'MartLLM']];
 
 // Re-render once the encrypted key vault has loaded (keys appear a moment after the page).
 export function useVault() {

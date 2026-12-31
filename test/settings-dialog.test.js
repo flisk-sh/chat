@@ -107,7 +107,7 @@ describe('the panel', () => {
     expect(uk).toContain('Видалити мій ключ');
     // The English text nodes left untranslated in the Ukrainian render: only code, names and the model are allowed.
     const text = (h) => [...h.replace(/<[^>]*>/g, '\n').split('\n')].map((s) => s.trim()).filter(Boolean);
-    const left = text(uk).filter((s) => text(en).includes(s) && /[A-Za-z]{4,}/.test(s) && !/^(@|OpenRouter|Claude|OpenAI|GitHub|GitHub App|Fleet)/.test(s) && !/^[a-z0-9/.@ -]+$/.test(s));
+    const left = text(uk).filter((s) => text(en).includes(s) && /[A-Za-z]{4,}/.test(s) && !/^(@|OpenRouter|MartLLM|Claude|OpenAI|GitHub|GitHub App|Fleet)/.test(s) && !/^[a-z0-9/.@ -]+$/.test(s));
     expect(left).toEqual([]);
     expect(UK['Computers']).toBeTruthy();
   });

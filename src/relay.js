@@ -6,6 +6,7 @@ export const RELAYED = new Set([
   'https://api.anthropic.com/v1/chat/completions',
   'https://api.openai.com/v1/chat/completions',
   'https://openrouter.ai/api/v1/chat/completions',
+  'https://api.martllm.com/v1/chat/completions',
 ]);
 
 export function relayFetch(env, direct) {

@@ -7,14 +7,16 @@ import { backupUiSystem, dropUiSection } from './openui-prompt.js';
 // Calling a model: which provider a choice means (the free AI, or the visitor's own key), the free fallback
 // chain behind Wolf (OpenRouter, Workers AI, Pollinations), and how a failed call is explained. loop.js only asks.
 // Who answers. "wolf" is Flisk Inference (free, shared, answers capped at 2048 tokens). The others use the visitor's own API key,
-// sent with the request and never stored; only these three addresses are allowed, so a key can't be sent anywhere else.
+// sent with the request and never stored; only these four addresses are allowed, so a key can't be sent anywhere else.
 export const BYO = {
   anthropic: { label: 'Claude (my API key)', url: 'https://api.anthropic.com/v1/chat/completions', model: 'claude-sonnet-5-5' },
   openai: { label: 'OpenAI (my API key)', url: 'https://api.openai.com/v1/chat/completions', model: '' },
   openrouter: { label: 'OpenRouter (my API key)', url: 'https://openrouter.ai/api/v1/chat/completions', model: '' },
+  // Independent sellers serve MartLLM's models and may read the request: only ever a person's own choice (flisk-inference ADR 0012).
+  martllm: { label: 'MartLLM (my API key)', url: 'https://api.martllm.com/v1/chat/completions', model: 'deepseek/deepseek-v4.1-flash-1214' },
 };
 
-// choice: undefined or { ai: 'wolf' } or { ai: 'anthropic'|'openai'|'openrouter', key, model }. Returns { error } for a bad choice.
+// choice: undefined or { ai: 'wolf' } or { ai: 'anthropic'|'openai'|'openrouter'|'martllm', key, model }. Returns { error } for a bad choice.
 // What to call the chosen AI when the user asks "which model are you".
 export const modelLabel = (chosen) => (chosen?.free ? 'the free AI, hosted by Flisk (a smaller backup model answers when it is busy)' : `${chosen?.model || ''} (through the visitor's own ${String(chosen?.ai || '')} key)`.trim());
 
