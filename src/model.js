@@ -1,4 +1,5 @@
 import { readAiStream } from './say-stream.js';
+import { relayFetch } from './relay.js';
 import { fence } from './safety.js';
 import { aboutNeurons } from './ai-share.js';
 import { BACKUP_ASK_MS, BACKUP_LIMITS, BACKUPS_MS, DeadlineError, FREE_LIMITS, HELPER_MS, OWN_KEY_LIMITS, TOO_SHORT_MS, WORKERS_AI_MS, streamDeadline, withDeadline } from './deadline.js';
@@ -118,6 +119,10 @@ export async function readStream(res, onDelta, { first, idle, word = Infinity, a
   return error ? { error, text, finish, usage } : { text, finish, usage, model: answeredBy };
 }
 
+// Everybody's free answers use one key of ours, so Inference is told whose answer it is: it counts the tokens for them in Flisk Usage
+// (flisk-sh/usage), and keeps nothing itself. A guest is nobody.
+export const usageFor = (person) => `chat:${/^[1-9]\d{0,14}$/.test(String(person ?? '')) ? person : ''}`;
+
 // Calls one model (OpenAI-compatible). Errors come back as { error }. A second argument { onDelta } streams the answer.
 const FREE_AI = Object.freeze({ ai: 'wolf', free: true });
 export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
@@ -133,7 +138,8 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
   const timedOut = (e) => (e instanceof DeadlineError ? { timedOut: true } : {});
   // The free model is another Worker on our own domain: Cloudflare refuses a Worker calling it by its public address
   // (error 1033), so the call goes through a service binding when there is one.
-  const call = chosen.free && env.INFERENCE ? (u, init) => env.INFERENCE.fetch(u, init) : fetchImpl;
+  // Every other call goes through inference too (src/relay.js), unless the caller has its own way there (relay: false).
+  const call = chosen.free && env.INFERENCE ? (u, init) => env.INFERENCE.fetch(u, init) : chosen.free || chosen.relay === false ? fetchImpl : relayFetch(env, fetchImpl);
   return async (asked, o = {}) => {
     // An ask that wants an interface gets the small instructions from a backup (referer); any other ask gets none.
     const messages = !chosen.referer ? asked : asked.map((m) => {
@@ -162,7 +168,7 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
       const quit = (e) => ac.abort(e);
       const r = await withDeadline(call(url, {
         method: 'POST',
-        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}`, 'user-agent': 'flisk-chat', ...(chosen.referer ? { 'http-referer': 'https://chat.flisk.si', 'x-title': 'Flisk Chat' } : {}) },
+        headers: { 'content-type': 'application/json', authorization: `Bearer ${key}`, 'user-agent': 'flisk-chat', ...(chosen.free ? { 'x-flisk-usage-for': usageFor(chosen.person) } : {}), ...(chosen.referer ? { 'http-referer': 'https://chat.flisk.si', 'x-title': 'Flisk Chat' } : {}) },
         body: JSON.stringify({ ...(chosen.models?.length > 1 ? { models: chosen.models } : { model }), messages, [opts.completion ? 'max_completion_tokens' : 'max_tokens']: maxTokens, ...(opts.temperature ? { temperature: 0 } : {}), ...(chosen.free ? { reasoning_effort: o.effort === 'medium' ? 'medium' : 'low' } : {}), ...(opts.reasoning ? { reasoning: opts.reasoning } : {}), ...(stream ? { stream: true } : {}) }),
         signal: ac.signal,
       }), ms, 'the model', quit);
@@ -327,11 +333,25 @@ const JEV_QUESTIONS = {
   },
 };
 const SURELY_PICTURE = /^\s*(?:please\s+)?(?:(?:draw|paint|sketch)\s+(?:me\s+|us\s+)?(?:an?|the|my|some)\b|(?:draw|make|create|generate)\s+(?:me\s+|us\s+)?an?\s+(?:picture|photo|image|drawing|illustration)\s+of\b)/i;
+// The classifier, through inference first. The direct call stays as its backup (ADR 0025).
+async function judge(env, input) {
+  if (env.JUDGE) {
+    try {
+      const res = await env.JUDGE.fetch('https://inference.flisk.si/judge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input), signal: AbortSignal.timeout(HELPER_MS) });
+      if (res.ok) return await res.json();
+      console.warn('classifier through inference:', res.status);
+    } catch (e) {
+      console.warn('classifier through inference:', String(e?.message || e).slice(0, 200));
+    }
+  }
+  return env.AI.run(JEV_MODEL, input);
+}
+
 export function imageIntent(env) {
   if (!env?.AI) return null;
   return async (task) => {
     try {
-      const j = await env.AI.run(JEV_MODEL, { state: String(task).slice(0, 600), questions: JEV_QUESTIONS });
+      const j = await judge(env, { state: String(task).slice(0, 600), questions: JEV_QUESTIONS });
       const a = j?.answers?.wants;
       if (a?.type === 'choice' && (a.choice === 'image' || a.choice === 'other')) return a.choice === 'image' && Number(a.confidence) >= JEV_MIN_CONFIDENCE ? 'image' : 'other';
     } catch (e) {
@@ -367,7 +387,7 @@ export function decide(env) {
   if (!env?.AI) return null;
   return async (task, { needLang = true } = {}) => {
     try {
-      const j = await withDeadline(env.AI.run(JEV_MODEL, { state: String(task).slice(0, 300), questions: needLang ? DECIDE_QUESTIONS : TYPE_Q }), HELPER_MS, 'Jev');
+      const j = await withDeadline(judge(env, { state: String(task).slice(0, 300), questions: needLang ? DECIDE_QUESTIONS : TYPE_Q }), HELPER_MS, 'Jev');
       const pick = (k) => { const a = j?.answers?.[k]; return a?.type === 'choice' && typeof a.choice === 'string' ? { choice: a.choice, confidence: Number(a.confidence) || 0 } : null; };
       const l = pick('lang'), t = pick('type');
       const out = {
@@ -387,7 +407,7 @@ export function gradeReply(env) {
   if (!env?.AI) return null;
   return async (task, answer) => {
     try {
-      const j = await withDeadline(env.AI.run(JEV_MODEL, { state: `ASK: ${String(task).slice(0, 300)}\nREPLY: ${String(answer).slice(0, 600)}`, questions: GRADE_QUESTIONS }), HELPER_MS, 'Jev');
+      const j = await withDeadline(judge(env, { state: `ASK: ${String(task).slice(0, 300)}\nREPLY: ${String(answer).slice(0, 600)}`, questions: GRADE_QUESTIONS }), HELPER_MS, 'Jev');
       const a = j?.answers?.verdict;
       if (a?.type !== 'choice' || !(a.choice === 'good' || a.choice in BAD_REPLIES)) return null;
       return { verdict: a.choice, confidence: Number(a.confidence) || 0, bad: a.choice !== 'good' && Number(a.confidence) >= 0.8 };
@@ -490,10 +510,10 @@ function withNameGuesses(make, env, fetchImpl, chosen, trace = () => {}) {
 
 // Languages the Workers AI fallback is trusted in (the old Llama 3.1 8B list, kept): anything else (Ukrainian, Russian, Arabic...) tries the other backups first.
 const WORKERS_AI_LANGS = new Set(['en', 'de', 'fr', 'it', 'pt', 'hi', 'es', 'th']);
-export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overLimit = null, overVercel = null, now = () => Date.now(), log = () => {}, trace = () => {}, later = false, share = null } = {}) {
+export function modelFrom(env = {}, fetchImpl = fetch, chosen = FREE_AI, { overLimit = null, overVercel = null, now = () => Date.now(), log = () => {}, trace = () => {}, later = false, share = null, person = null } = {}) {
   if (ownFreeOpenRouter(chosen)) return ownFreeModel(env, fetchImpl, chosen);
   if (!chosen.free) return withNameGuesses(oneModel, env, fetchImpl, chosen, trace);
-  const wolf = oneModel(env, fetchImpl, chosen);
+  const wolf = oneModel(env, fetchImpl, { ...chosen, person });
   const workers = workersAiModel(env, overLimit, later && env.AI?.later ? env.AI.later : env.AI);
   // At medium effort the free AI can spend its whole answer length (2048 tokens) on thinking and send no word. Asked again as it was,
   // at temperature 0, it does the same, so it is asked at low effort, and stays there for the rest of this task.

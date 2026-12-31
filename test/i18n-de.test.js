@@ -1,17 +1,19 @@
 import { expect, test } from 'bun:test';
 import { DE, DE_PATTERNS, deScript } from '../src/i18n-de.js';
-import { chatPage } from '../src/app-page.js';
+import { appAsset, chatPage } from '../src/app-page.js';
 import worker from '../src/index.js';
 
 const hreflangs = (html) => [...html.matchAll(/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)"/g)].map((m) => `${m[1]} ${m[2]}`);
 const SET = ['en https://chat.flisk.si/', 'ja https://chat.flisk.si/ja/', 'zh https://chat.flisk.si/zh/', 'de https://chat.flisk.si/de/', 'hi https://chat.flisk.si/hi/', 'uk https://chat.flisk.si/uk/', 'nl https://chat.flisk.si/nl/', 'ar https://chat.flisk.si/ar/', 'fr https://chat.flisk.si/fr/', 'da https://chat.flisk.si/da/', 'tr https://chat.flisk.si/tr/', 'es https://chat.flisk.si/es/', 'x-default https://chat.flisk.si/'];
 
-test('/de/ is lang de, canonical to itself, lists the same hreflang set, and English at / is unchanged', () => {
+test('/de/ is lang de, canonical to itself, lists the same hreflang set, and English at / is unchanged', async () => {
   const html = chatPage({ login: 'ada', lang: 'de' });
   expect(html).toContain('<html lang="de">');
   expect(html).toContain('<link rel="canonical" href="https://chat.flisk.si/de/">');
   expect(html).toContain('<meta property="og:locale" content="de_DE">');
-  expect(html).toContain('L="de",F=true');
+  expect(html).toContain('window.__LANG_FORCED=true');
+  const scriptPath = /<script src="(\/_app\/i18n-de\.[0-9a-f]{12}\.js)"><\/script>/.exec(html)?.[1];
+  expect(await appAsset(scriptPath).text()).toContain('L="de",F=!!window.__LANG_FORCED');
   expect(hreflangs(html)).toEqual(SET);
   const en = chatPage({ login: 'ada' });
   expect(en).toContain('<html lang="en">');

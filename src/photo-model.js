@@ -30,17 +30,49 @@ export const PHOTO_WORKERS_PER_PERSON = 3;
 // Ten pages took it up to two minutes on 2026-12-24, so two minutes was too little.
 export const PHOTO_WORKERS_MS = 240_000;
 
+// The models are asked through inference (ADR 0037). The direct calls stay as the backup, for when inference itself cannot
+// answer: a model's own "busy" or "used up" passes through and is not asked twice.
+const HOMEWORK_URL = 'https://inference.flisk.si/homework';
+export function homeworkFetch(env, direct) {
+  if (!env.HOMEWORK_AI) return direct;
+  return async (url, init) => {
+    try {
+      const res = await env.HOMEWORK_AI.fetch(HOMEWORK_URL, init);
+      if (!res.headers.has('x-inference-error')) return res;
+      console.warn('homework through inference:', res.status);
+    } catch (e) {
+      if (init?.signal?.aborted) throw e;
+      console.warn('homework through inference:', String(e?.message || e).slice(0, 200));
+    }
+    return direct(url, init);
+  };
+}
+async function workersRun(env, input) {
+  if (env.HOMEWORK_AI) {
+    try {
+      const res = await env.HOMEWORK_AI.fetch(HOMEWORK_URL, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model: PHOTO_WORKERS_AI, ...input }) });
+      if (res.ok) return input.stream && /event-stream/.test(res.headers.get('content-type') || '') ? res.body : await res.json();
+      console.warn('homework through inference:', res.status);
+      if (!env.AI) throw new Error(`inference answered ${res.status}`);
+    } catch (e) {
+      if (!env.AI) throw e;
+      console.warn('homework through inference:', String(e?.message || e).slice(0, 200));
+    }
+  }
+  return env.AI.run(PHOTO_WORKERS_AI, input);
+}
+
 export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-  const viaOpenRouter = (model) => oneModel(env, fetchImpl, { ai: 'openrouter', url: OPENROUTER_URL, model, key: env.OPENROUTER_KEY, referer: true, maxTokens: PHOTO_TOKENS, ...EXTRA[model] });
+  const viaOpenRouter = (model) => oneModel(env, homeworkFetch(env, fetchImpl), { ai: 'openrouter', url: OPENROUTER_URL, model, key: env.OPENROUTER_KEY, referer: true, relay: false, maxTokens: PHOTO_TOKENS, ...EXTRA[model] });
   const workersFull = async () => (await overDailyLimit(id || 'nobody', { cache: env.LIMIT_CACHE, db: env.DB, limit: PHOTO_WORKERS_PER_PERSON, scope: 'photo-ai-person' }))
     || overDailyLimit('everyone', { cache: env.LIMIT_CACHE, db: env.DB, limit: PHOTO_WORKERS_PER_DAY, scope: 'photo-ai' });
   const viaWorkers = async (messages, onDelta) => {
-    if (!env.AI) return { error: 'no Workers AI binding', kind: 'provider' };
+    if (!env.AI && !env.HOMEWORK_AI) return { error: 'no Workers AI binding', kind: 'provider' };
     if (await workersFull()) return { error: 'the photo share of Workers AI is used up for today', kind: 'limit' };
     // Words go out as they are written: this model takes about a minute a page, and a minute of nothing reads as broken.
     if (typeof onDelta === 'function') {
       try {
-        const s = await withDeadline(env.AI.run(PHOTO_WORKERS_AI, { messages, max_tokens: PHOTO_TOKENS, stream: true }), PHOTO_WORKERS_MS, 'Workers AI');
+        const s = await withDeadline(workersRun(env, { messages, max_tokens: PHOTO_TOKENS, stream: true }), PHOTO_WORKERS_MS, 'Workers AI');
         if (s && typeof s.getReader === 'function') {
           const text = String(await withDeadline(readAiStream(s, onDelta), PHOTO_WORKERS_MS, 'Workers AI', () => { s.cancel?.().catch(() => {}); }) || '').trim();
           return text ? { text } : { error: 'the model sent an empty answer', kind: 'empty' };
@@ -51,7 +83,7 @@ export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {}, 
       }
     }
     try {
-      const r = await withDeadline(env.AI.run(PHOTO_WORKERS_AI, { messages, max_tokens: PHOTO_TOKENS }), PHOTO_WORKERS_MS, 'Workers AI');
+      const r = await withDeadline(workersRun(env, { messages, max_tokens: PHOTO_TOKENS }), PHOTO_WORKERS_MS, 'Workers AI');
       const c = r?.choices?.[0];
       const text = String(r?.response ?? c?.message?.content ?? '').trim();
       return text ? { text, ...(c?.finish_reason === 'length' ? { cut: true } : {}) } : { error: 'the model sent an empty answer', kind: 'empty' };

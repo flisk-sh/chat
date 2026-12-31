@@ -55,4 +55,20 @@ describe('a change to the page just made', () => {
     expect(JSON.stringify(r)).toContain(LINK);
     expect(JSON.stringify(r)).not.toContain('"layout"'); // never raw JSON
   });
+
+  test('keeps an external /i/<id>.jpg hero photo on quick edit (#825)', async () => {
+    const published = [];
+    const heroPath = '/i/0123456789abcdef.jpg';
+    const html = (await import('../src/sites.js')).renderSite(bakery, heroPath);
+    const loaded = `${html}<script type="application/json" id="flisk-site">${JSON.stringify(bakery)}</script>`;
+    await runTask({
+      task: 'Sourdough is 6.50', history: [{ role: 'user', content: 'A menu page' }, { role: 'assistant', content: `Here: ${LINK}` }],
+      mode: 'chat', model: noModel, wait: async () => {}, loadSite: async () => loaded,
+      computer: { noServer: true, start: async () => ({ error: 'needs a computer' }) },
+      publish: async (h) => { published.push(h); return { url: LINK }; }, photo: async () => '', emit: () => {},
+    });
+    expect(published).toHaveLength(1);
+    expect(published[0]).toContain(`--photo:url(${heroPath})`);
+    expect(published[0]).not.toContain('data:image/');
+  });
 });

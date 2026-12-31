@@ -88,7 +88,7 @@ describe('the panel', () => {
     expect(h).toContain('https://github.com/settings/installations');
   });
   test('Computers links to the Fleet console in a new tab', () => {
-    expect(panel()).toContain('href="https://fleet.flisk.si/console?section=providers" target="_blank" rel="noopener"');
+    expect(panel()).toContain('href="https://fleet.flisk.si/providers" target="_blank" rel="noopener"');
   });
   test('the section and the flash are chosen from a short list; anything else is ignored', () => {
     expect(panel({ section: 'github' })).toContain('id="sd-t-github" aria-controls="sd-p-github" aria-selected="true"');
@@ -159,6 +159,22 @@ describe('the routes', () => {
       expect(t).toContain('"computersUrl"'); // the Astryx dialog reads its links from the boot data
       expect(t).not.toContain('.sd-box'); // and the old hand-built dialog is not on this page
     }
+  });
+});
+
+describe('a section of the settings has its own path (.github ADR-0024)', () => {
+  test('each section answers, and `?section=` leads to it', async () => {
+    const e = env();
+    const cookie = await signedIn(e);
+    for (const id of ['profile', 'usage', 'ai', 'github', 'connectors', 'computers']) {
+      const res = await get(e, `/settings/${id}`, cookie);
+      expect(res.status, id).toBe(200);
+      expect(await res.text()).toContain('<div id="root">');
+    }
+    const old = await get(e, '/settings?section=connectors&lang=uk', cookie);
+    expect([old.status, old.headers.get('location')]).toEqual([301, '/settings/connectors?lang=uk']);
+    expect((await get(e, '/settings?section=nothing', cookie)).headers.get('location')).toBe('/settings');
+    expect((await get(e, '/settings/nothing', cookie)).status).toBe(404);
   });
 });
 

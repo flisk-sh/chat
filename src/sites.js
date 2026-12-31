@@ -12,7 +12,7 @@
 // one there is no contact part, and chat asks for it in the answer. A visitor never reads a note meant for the maker (#586).
 
 import { trimEndChars } from './trim-end.js';
-import { FRAUNCES, INTER, MONO } from './fonts.js';
+import { FONT_URLS } from './fonts.js';
 import { blueprint, cleanData, renderApp } from './app-site.js';
 import { coloursFrom, hexColour } from './colour.js';
 import { cleanTeams, CRM_CSS, crmFacts, crmParts, crmScript } from './crm-site.js';
@@ -462,9 +462,9 @@ function facts(s) {
 }
 
 const FONTS = (looks) =>
-  `@font-face{font-family:Inter;src:url(${INTER}) format("woff2");font-weight:300 600;font-display:swap}` +
+  `@font-face{font-family:Inter;src:url(${FONT_URLS.inter}) format("woff2");font-weight:300 600;font-display:swap}` +
   (looks === 'editorial'
-    ? `@font-face{font-family:Fraunces;src:url(${FRAUNCES}) format("woff2");font-weight:800;font-display:swap}@font-face{font-family:"JetBrains Mono";src:url(${MONO}) format("woff2");font-weight:500;font-display:swap}`
+    ? `@font-face{font-family:Fraunces;src:url(${FONT_URLS.fraunces}) format("woff2");font-weight:800;font-display:swap}@font-face{font-family:"JetBrains Mono";src:url(${FONT_URLS.mono}) format("woff2");font-weight:500;font-display:swap}`
     : '');
 const SANS = 'Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif';
 const MONOS = '"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace';
@@ -568,10 +568,11 @@ const RTL_CSS = '*{letter-spacing:0!important}.ticks li{padding-left:0;padding-r
 const BILL_CSS = `.bill{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 20px}.bill label{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px;border:1px solid var(--line);color:var(--ink);cursor:pointer}.bill label:has(:checked){border-color:var(--ink)}.bill label:has(:focus-visible){outline:2px solid var(--ink);outline-offset:2px}.bill input{width:18px;height:18px;margin:0;accent-color:var(--acc)}
 .yr{display:none}.sec:has(.bill .y:checked) .mo{display:none}.sec:has(.bill .y:checked) .yr{display:block}`;
 
-// The whole page: one self-contained HTML file with its fonts built in, no scripts and no outside requests.
-// photo is a data: URL (from photo.js) or empty; it is written once, as a CSS variable, and used by the hero and the band.
+// The whole page: fonts and generated hero photos are served from cacheable same-origin paths, with no scripts and no outside requests.
+// photo is a data: URL (from photo.js), an /i/<id>.<ext> path (from saveImage), or empty; it is written once, as a CSS variable, and used by the hero and the band.
+const PHOTO_URL = /^(?:data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/=]+|\/i\/[a-f0-9]{16}\.(?:jpg|png|webp))$/;
 export function renderSite(s, photo = '', lang = '') {
-  const hasPhoto = /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(photo);
+  const hasPhoto = PHOTO_URL.test(photo);
   let pageLang = String(lang || '').trim().slice(0, 2).toLowerCase();
   if (!pageLang || pageLang === 'en') pageLang = detectLang([s.title, s.tagline, s.about].filter(Boolean).join(' ')) || pageLang || 'en';
   if (s.layout === 'quiz') return renderQuiz(s, pageLang, esc, s.colour && accentColours(s.colour)[0]);

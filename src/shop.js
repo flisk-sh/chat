@@ -135,7 +135,7 @@ export const safeUrl = (u, httpsOnly = false) => {
 
 // The page's own CSP: one script by nonce, calls only to the shop's own proxy, pictures from https, no form can post anywhere.
 export const shopCsp = (nonce) =>
-  `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src https: data:; font-src data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`;
+  `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'unsafe-inline'; img-src https: data:; font-src 'self' data:; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'`;
 
 // The cart in the visitor's browser. It keeps the Thor cart id (and the last cart Thor sent back, shown as received) in
 // localStorage under the shop id and the market, so a market change starts from no cart and Thor prices again. It talks only to

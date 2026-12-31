@@ -93,7 +93,7 @@ export function PluginsDialog({open, startTab = 'all', onClose, ...on}) {
     if (pluginStatus(p) !== 'account' || !acct) return null;
     const on = p.id === 'github' ? acct.github : acct.linear;
     if (on) return {on, label: 'Disconnect ' + p.title};
-    const href = !acct.named ? '/auth/start' : p.id === 'github' ? '/auth/start?again=1' : acct.linearOauth ? '/connect/linear/start' : '/settings?section=connectors';
+    const href = !acct.named ? '/auth/start' : p.id === 'github' ? '/auth/start?again=1' : acct.linearOauth ? '/connect/linear/start' : '/settings/connectors';
     return {on, label: 'Connect ' + p.title, href};
   };
   const rows = useMemo(() => {

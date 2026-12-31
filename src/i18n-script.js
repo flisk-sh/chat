@@ -24,7 +24,8 @@ export const langScript = (code, dict, patterns, forced, helpers = {}, enTitle =
   const safeJson = (value) => escapeForInlineScript(JSON.stringify(value));
   const helperJs = Object.entries(helpers).map(([k, f]) => `,${k}=${f.toString()}`).join('');
   const pats = patterns.map(([re, fn]) => `[${re.toString()},${fn.toString()}]`).join(',');
-  return `(function(){var D=${safeJson(dict)},P=[${pats}]${helperJs},L=${safeJson(code)},F=${forced ? 'true' : 'false'};
+  const flag = forced === null ? '!!window.__LANG_FORCED' : forced ? 'true' : 'false';
+  return `(function(){var D=${safeJson(dict)},P=[${pats}]${helperJs},L=${safeJson(code)},F=${flag};
 var K=${safeJson(SHORTCUT_LABELS[code] || null)},T=${safeJson(enTitle)},keep=${keepLang.toString()};
 var ls='';try{ls=localStorage.getItem('chat_lang')||'';}catch(e){}
 var on=F||ls!=='en';

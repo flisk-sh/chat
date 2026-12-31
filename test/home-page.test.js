@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { DE } from '../src/i18n-de.js';
 import { HOME_WORDS, homeWords } from '../src/i18n-home.js';
-import { chatPage } from '../src/app-page.js';
+import { appAsset, chatPage } from '../src/app-page.js';
 import { pickTheme } from '../src/index.js';
 import { ANON_COMPUTER_PER_DAY, ANON_CONNECTOR_PER_DAY, ANON_TALK_PER_DAY, ANON_TASKS_PER_DAY, ANON_VOICE_PER_DAY, COMPUTER_PER_DAY, CONNECTOR_PER_DAY, TALK_PER_DAY, TASKS_PER_DAY, VOICE_PER_DAY } from '../src/limits.js';
 import { BYO_STEPS } from '../src/loop.js';
@@ -57,7 +57,7 @@ describe('the home page speaks every language of the page', () => {
     expect([...homeTexts(), ...written].filter((s) => !(s in DE) && !(s in HOME_WORDS))).toEqual([]);
   });
 
-  test('no translation is empty, missing or left over', () => {
+  test('no translation is empty, missing or left over', async () => {
     const app = read('web/src/App.jsx');
     for (const [en, all] of Object.entries(HOME_WORDS)) {
       expect(all, en).toHaveLength(11);
@@ -65,7 +65,8 @@ describe('the home page speaks every language of the page', () => {
       expect(homeTexts().includes(en) || tour.includes(en) || app.includes(en), `not on the page any more: ${en}`).toBe(true);
     }
     expect(homeWords('uk')['Homework']).toBe('Домашка');
-    expect(chatPage({ lang: 'uk' })).toContain('Домашка');
+    const ukPath = /<script src="(\/_app\/i18n-uk\.[0-9a-f]{12}\.js)"><\/script>/.exec(chatPage({ lang: 'uk' }))?.[1];
+    expect(await appAsset(ukPath).text()).toContain('Домашка');
   });
 });
 

@@ -118,6 +118,7 @@ describe('the cart script and CSP', () => {
   test('the CSP allows one nonce script, same-origin calls, https pictures and no form posts', () => {
     const csp = shopCsp('abc');
     expect(csp).toContain("script-src 'nonce-abc'");
+    expect(csp).toContain("font-src 'self' data:");
     expect(csp).toContain("connect-src 'self'");
     expect(csp).toContain('img-src https: data:');
     expect(csp).toContain("form-action 'none'");

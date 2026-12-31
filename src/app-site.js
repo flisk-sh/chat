@@ -3,7 +3,7 @@
 // delete records; they stay in the visitor's browser (siteResponse's storage shim keeps them over a reload). No server runs.
 import { readableOn } from './colour.js';
 import { BLUEPRINTS } from './blueprints.generated.js';
-import { FRAUNCES } from './fonts.js';
+import { FONT_URLS } from './fonts.js';
 import { pageLangAttr } from './lang.js';
 
 export const blueprint = (id) => BLUEPRINTS.find((b) => b.id === id) || null;
@@ -42,7 +42,7 @@ const FONT = {
   mono: ['ui-monospace,SFMono-Regular,Menlo,monospace', 700],
 };
 
-const css = (t) => `${t.font === 'serif' ? `@font-face{font-family:Fraunces;src:url(${FRAUNCES}) format("woff2");font-weight:800}` : ''}
+const css = (t) => `${t.font === 'serif' ? `@font-face{font-family:Fraunces;src:url(${FONT_URLS.fraunces}) format("woff2");font-weight:800;font-display:swap}` : ''}
 :root{--paper:${t.paper};--ink:${t.ink};--accent:${t.accent};--line:color-mix(in srgb,var(--ink) 22%,transparent);--soft:color-mix(in srgb,var(--ink) 6%,var(--paper))}
 *{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.5 ${t.font === 'mono' ? FONT.mono[0] : 'ui-sans-serif,system-ui,sans-serif'};overflow-wrap:break-word}
 main{max-width:880px;margin:0 auto;padding:28px 16px}

@@ -29,6 +29,8 @@ describe('every blueprint', () => {
     for (const part of bp.parts) expect(html).toContain(`data-tab="${part.id}"`);
     expect(html).toContain('data-tab="_defs"');
     expect(html).toContain(bp.theme.paper);
+    expect(html).not.toContain('url(data:font/');
+    if (bp.theme.font === 'serif') expect(html).toContain('url(/static/fonts/fraunces.woff2)');
     expect(bp.services.length).toBeGreaterThan(0);
     const script = html.slice(html.lastIndexOf('<script>') + 8, html.lastIndexOf('</script>'));
     expect(() => new Function(script)).not.toThrow();

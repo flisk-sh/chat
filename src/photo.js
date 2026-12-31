@@ -94,15 +94,30 @@ export async function sitePhoto(env, login, prompt, { ms = PHOTO_MS, fetchImpl =
   try {
     slot = !!env.DB && (await takePhotoSlot(env, login));
   } catch { /* no slot: no FLUX */ }
-  const flux = slot && env.AI ? await fluxPhoto(env, prompt, ms) : '';
-  return flux || (env.NO_POLLINATIONS === '1' ? '' : pollinationsPhoto(prompt, { fetchImpl, ms }));
+  const drawn = slot && (env.AI || env.DRAW) ? await fluxPhoto(env, prompt, ms) : '';
+  return drawn || (env.NO_POLLINATIONS === '1' ? '' : pollinationsPhoto(prompt, { fetchImpl, ms }));
+}
+
+// Inference first. The direct call stays as its backup, counted in chat's share, until the move has a number (ADR 0025).
+async function flux(env, prompt) {
+  if (env.DRAW) {
+    try {
+      const res = await env.DRAW.fetch('https://inference.flisk.si/draw', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt }) });
+      if (res.ok) return await res.json();
+      throw new Error(`inference answered ${res.status}`);
+    } catch (e) {
+      if (!env.AI) throw e;
+      console.warn('picture through inference:', String(e?.message || e).slice(0, 200));
+    }
+  }
+  return env.AI.run(PHOTO_MODEL, { prompt, steps: 4 });
 }
 
 async function fluxPhoto(env, prompt, ms) {
   try {
     let timer;
     const out = await Promise.race([
-      env.AI.run(PHOTO_MODEL, { prompt: String(prompt).slice(0, 2000), steps: 4 }),
+      flux(env, String(prompt).slice(0, 2000)),
       new Promise((_, no) => { timer = setTimeout(() => no(new Error('photo took too long')), ms); }),
     ]).finally(() => clearTimeout(timer));
     const b64 = typeof out?.image === 'string' ? out.image : '';

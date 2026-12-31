@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { JA, JA_PATTERNS, jaScript } from '../src/i18n-ja.js';
-import { chatPage } from '../src/app-page.js';
+import { appAsset, chatPage } from '../src/app-page.js';
 import { SEO_HEAD, seoHead } from '../src/page.js';
 import worker from '../src/index.js';
 
@@ -16,13 +16,18 @@ test('English stays the default: / is lang en, canonical to /, with no Japanese 
   expect(SEO_HEAD).toBe(seoHead('en'));
 });
 
-test('/ja/ is lang ja, canonical to itself, and lists the same hreflang set', () => {
+test('/ja/ is lang ja, canonical to itself, and lists the same hreflang set', async () => {
   const html = chatPage({ login: 'ada', lang: 'ja' });
   expect(html).toContain('<html lang="ja">');
   expect(html).toContain('<link rel="canonical" href="https://chat.flisk.si/ja/">');
   expect(html).toContain('<meta property="og:locale" content="ja_JP">');
   expect(html).toMatch(/<title>[^<]*一言で/);
-  expect(html).toContain('L="ja",F=true');
+  expect(html).toContain('window.__LANG_FORCED=true');
+  const scriptPath = /<script src="(\/_app\/i18n-ja\.[0-9a-f]{12}\.js)"><\/script>/.exec(html)?.[1];
+  expect(scriptPath).toBeTruthy();
+  const asset = appAsset(scriptPath);
+  expect(asset?.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+  expect(await asset.text()).toContain('L="ja",F=!!window.__LANG_FORCED');
   expect(hreflangs(html)).toEqual(SET);
 });
 
@@ -73,12 +78,14 @@ test('/zh/ is Chinese, and the browser language picks ja or zh at / unless Engli
   const get = (p, al) => worker.fetch(new Request(`https://chat.flisk.si${p}`, { headers: al ? { 'accept-language': al } : {} }), env, { waitUntil() {} });
   const zh = await (await get('/zh/')).text();
   expect(zh).toContain('<html lang="zh">');
-  expect(zh).toContain('L="zh",F=true');
-  expect(await (await get('/', 'ja-JP,ja;q=0.9')).text()).toContain("L=\"ja\"");
-  expect(await (await get('/', 'zh-CN,zh;q=0.9,en;q=0.8')).text()).toContain("L=\"zh\"");
-  expect(await (await get('/', 'en-US,ja;q=0.8')).text()).not.toContain("L=\"ja\"");
-  expect(await (await get('/', 'fr-FR')).text()).toContain('L="fr"');
-  expect(await (await get('/', 'pl-PL')).text()).not.toContain('chat_lang');
+  expect(zh).toContain('window.__LANG_FORCED=true');
+  const zhPath = /<script src="(\/_app\/i18n-zh\.[0-9a-f]{12}\.js)"><\/script>/.exec(zh)?.[1];
+  expect(await appAsset(zhPath).text()).toContain('L="zh",F=!!window.__LANG_FORCED');
+  expect(await (await get('/', 'ja-JP,ja;q=0.9')).text()).toMatch(/\/_app\/i18n-ja\.[0-9a-f]{12}\.js/);
+  expect(await (await get('/', 'zh-CN,zh;q=0.9,en;q=0.8')).text()).toMatch(/\/_app\/i18n-zh\.[0-9a-f]{12}\.js/);
+  expect(await (await get('/', 'en-US,ja;q=0.8')).text()).not.toContain('/_app/i18n-ja.');
+  expect(await (await get('/', 'fr-FR')).text()).toMatch(/\/_app\/i18n-fr\.[0-9a-f]{12}\.js/);
+  expect(await (await get('/', 'pl-PL')).text()).not.toContain('/_app/i18n-');
 });
 
 test('the Chinese dictionary covers every key Ukrainian and Japanese have', async () => {

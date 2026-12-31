@@ -31,7 +31,24 @@ const BAR_JS = `(function(){var r=document.documentElement,h;function find(){ret
 const TITLES = { en: EN_TITLE, tr: "Flisk Chat: tek cümleyle web sitesi ve uygulama yap", da: "Flisk Chat: byg en hjemmeside og app med én sætning", uk: "Flisk Chat: сайт і застосунок одним реченням", nl: "Flisk Chat: een website en app bouwen met één zin", ar: "Flisk Chat: بناء موقع وتطبيق بجملة واحدة", fr: "Flisk Chat : créer un site et une appli en une phrase", es: "Flisk Chat: crea una web y una app con una frase", de: 'Flisk Chat: Website und App aus einem Satz bauen', hi: 'Flisk Chat: एक वाक्य से वेबसाइट और ऐप बनाएँ', ja: 'Flisk Chat: 一言でウェブサイトとアプリを作る', zh: 'Flisk Chat: 一句话做出网站和应用' };
 // The dictionary of each language (about 40 KB). A page ships only its own one, and an English page ships none.
 const WORDS = { ja: [JA, JA_PATTERNS], zh: [ZH, ZH_PATTERNS, ZH_HELPERS], hi: [HI, HI_PATTERNS], de: [DE, DE_PATTERNS], uk: [UK, UK_PATTERNS], nl: [NL, NL_PATTERNS], ar: [AR, AR_PATTERNS], fr: [FR, FR_PATTERNS], es: [ES, ES_PATTERNS], da: [DA, DA_PATTERNS], tr: [TR, TR_PATTERNS] };
-const pageLangScript = (lang, chosen) => (WORDS[lang] ? `\n<script>${langScript(lang, { ...homeWords(lang), ...WORDS[lang][0] }, WORDS[lang][1], chosen, WORDS[lang][2], TITLES.en)}</script>` : '');
+// Each locale's dictionary script (~100-134 KB) is served as a hashed, immutable file at /_app/i18n-<lang>.<hash>.js (#623).
+// The single per-request flag (`chosen`) stays inline as window.__LANG_FORCED so one cached file serves both modes.
+const I18N_CACHE = new Map();
+function i18nScript(lang) {
+  if (!Object.hasOwn(WORDS, lang)) return null;
+  let entry = I18N_CACHE.get(lang);
+  if (!entry) {
+    const w = WORDS[lang];
+    const body = langScript(lang, { ...homeWords(lang), ...w[0] }, w[1], null, w[2], TITLES.en);
+    entry = { path: `/_app/i18n-${lang}.${nameOf(body)}.js`, body };
+    I18N_CACHE.set(lang, entry);
+  }
+  return entry;
+}
+const pageLangScript = (lang, chosen) => {
+  const entry = i18nScript(lang);
+  return entry ? `\n<script>window.__LANG_FORCED=${chosen ? 'true' : 'false'}</script><script src="${entry.path}"></script>` : '';
+};
 
 // Locales that read right-to-left. Only `ar` ships today; he/fa/ur stay listed so a future language page gets dir=rtl without another pass (#731).
 export const RTL_LANGS = new Set(['ar', 'he', 'fa', 'ur']);
@@ -86,6 +103,12 @@ export const EARTH_PATH = `/_app/earth.${nameOf(EARTH_JS)}.js`;
 const TYPES = { js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', woff2: 'font/woff2' };
 const b64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 export function appAsset(path) {
+  const im = /^\/_app\/i18n-([a-z]{2})\.[0-9a-f]{12}\.js$/.exec(path);
+  if (im) {
+    const entry = i18nScript(im[1]);
+    if (!entry) return null;
+    return new Response(entry.body, { headers: { 'content-type': TYPES.js, 'cache-control': path === entry.path ? 'public, max-age=31536000, immutable' : 'no-store', 'x-content-type-options': 'nosniff', vary: 'Accept-Encoding' } });
+  }
   const m = /^\/_app\/(app|font|earth)\.[0-9a-f]{12}\.(js|css|woff2)$/.exec(path);
   if (!m) return null;
   const [, name, ext] = m;

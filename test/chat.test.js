@@ -1,7 +1,8 @@
 import { markMp4 } from '../src/ai-mark.js';
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { answeredModel, handle, overDailyLimit, usageOf, usedToday, publishSite, refundDailyLimit, resetHealthCache, MAX_SITE_BYTES, withStorageShim } from '../src/index.js';
+import { answeredModel, handle, overDailyLimit, usageOf, usedToday, publishSite, saveImage, refundDailyLimit, resetHealthCache, MAX_SITE_BYTES, withStorageShim } from '../src/index.js';
+import { cleanSite, renderSite } from '../src/sites.js';
 import { MAX_LAYOUT_BYTES, parseAction, runTask } from '../src/loop.js';
 import { SYSTEM } from '../src/prompt.js';
 import { modelLabel, resetFallbacks, resolveModel } from '../src/model.js';
@@ -109,6 +110,87 @@ describe('website task end to end', () => {
     expect(text).not.toContain('anon-');
     const author = await publishSite(e, 'octo', '<html><body>hi</body></html>', ORIGIN);
     expect(await (await handle(new Request(author.url), e, {})).text()).toContain('Made with Flisk Chat by @octo · ');
+  });
+
+  test('published pages load fonts from immutable static routes instead of inlining base64 (#747)', async () => {
+    const e = env();
+    const bakery = renderSite(cleanSite({
+      layout: 'menu',
+      title: 'Hearth & Crumb',
+      tagline: 'Small bakery in Ljubljana',
+      about: 'Fresh bread every morning.',
+      sections: [{ name: 'Bread', items: [{ name: 'Sourdough', price: '€4', text: 'Two days of rise.' }] }],
+      hours: ['Mon-Fri 7-15', 'Sat 8-13'],
+    }));
+    const made = await publishSite(e, 'octo', bakery, ORIGIN);
+    const page = await handle(new Request(made.url), e, {});
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).not.toContain('url(data:font/');
+    expect(html).toContain('url(/static/fonts/inter.woff2)');
+    expect(new TextEncoder().encode(html).length).toBeLessThan(10 * 1024);
+    const csp = page.headers.get('content-security-policy');
+    expect(csp).toContain(`font-src ${ORIGIN} data:`);
+    expect(csp).toContain(`img-src ${ORIGIN} data: blob:`);
+    expect(csp).toContain("connect-src 'none'");
+
+    for (const path of ['/static/fonts/inter.woff2', '/static/fonts/fraunces.woff2', '/static/fonts/jetbrains-mono.woff2']) {
+      const getRes = await handle(new Request(`${ORIGIN}${path}`), e, {});
+      expect(getRes.status).toBe(200);
+      expect(getRes.headers.get('content-type')).toBe('font/woff2');
+      expect(getRes.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+      expect(getRes.headers.get('access-control-allow-origin')).toBe('*');
+      expect(getRes.headers.get('x-content-type-options')).toBe('nosniff');
+      const buf = new Uint8Array(await getRes.arrayBuffer());
+      expect(new TextDecoder().decode(buf.slice(0, 4))).toBe('wOF2');
+
+      const headRes = await handle(new Request(`${ORIGIN}${path}`, { method: 'HEAD' }), e, {});
+      expect(headRes.status).toBe(200);
+      expect(headRes.headers.get('content-type')).toBe('font/woff2');
+      expect(headRes.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+      expect((await headRes.arrayBuffer()).byteLength).toBe(0);
+    }
+
+    const postRes = await handle(new Request(`${ORIGIN}/static/fonts/inter.woff2`, { method: 'POST' }), e, {});
+    expect(postRes.status).toBe(405);
+    expect(postRes.headers.get('allow')).toBe('GET, HEAD');
+
+    const missing = await handle(new Request(`${ORIGIN}/static/fonts/missing.woff2`), e, {});
+    expect(missing.status).toBe(404);
+  });
+
+  test('published pages serve saved hero photos from /i/<id>.jpg instead of inlining base64 (#825)', async () => {
+    const e = env();
+    const saved = await saveImage(e, 'octo', `data:image/jpeg;base64,/9j/4AAQ${'A'.repeat(2000)}`, 'a coffee shop', ORIGIN);
+    const heroPath = new URL(saved.url).pathname;
+    const landing = renderSite(cleanSite({
+      layout: 'landing',
+      title: 'Moon Roast',
+      tagline: 'Coffee roasted on Tuesdays',
+      about: 'A small roastery.',
+    }), heroPath);
+    const made = await publishSite(e, 'octo', landing, ORIGIN);
+    const page = await handle(new Request(made.url), e, {});
+    expect(page.status).toBe(200);
+    const html = await page.text();
+    expect(html).toContain(`--photo:url(${heroPath})`);
+    expect(html).not.toContain('data:image/');
+    expect(new TextEncoder().encode(html).length).toBeLessThan(10 * 1024);
+    const csp = page.headers.get('content-security-policy');
+    expect(csp).toContain(`img-src ${ORIGIN} data: blob:`);
+    expect(csp).toContain("connect-src 'none'");
+
+    const imgGet = await handle(new Request(saved.url), e, {});
+    expect(imgGet.status).toBe(200);
+    expect(imgGet.headers.get('content-type')).toBe('image/jpeg');
+    expect(imgGet.headers.get('cache-control')).toBe('public, max-age=604800, immutable');
+    expect(imgGet.headers.get('x-ai-generated')).toBe('true');
+    expect(imgGet.headers.get('cross-origin-resource-policy')).toBeNull();
+    expect((await imgGet.arrayBuffer()).byteLength).toBeGreaterThan(0);
+
+    const imgHead = await handle(new Request(saved.url, { method: 'HEAD' }), e, {});
+    expect(imgHead.status).toBe(200);
+    expect((await imgHead.arrayBuffer()).byteLength).toBe(0);
   });
 
   test('a site expires after 7 days and unknown ids are 404', async () => {
@@ -398,7 +480,7 @@ describe('the two pickers', () => {
     expect(app).toContain('name="sb" value="daytona"');
     expect(app).not.toContain('name="sb" value="e2b"');
     expect(app).toMatch(/E2B<\/span><a class="cbtn" href="#setup">Connect<\/a>/);
-    expect(app).toMatch(/Blaxel<\/span><a class="cbtn" href="https:\/\/fleet\.flisk\.si\/console\?section=providers"/);
+    expect(app).toMatch(/Blaxel<\/span><a class="cbtn" href="https:\/\/fleet\.flisk\.si\/providers"/);
     expect(app).toContain('<img src="data:image/svg+xml;base64,');
     for (const m of app.matchAll(/<script>([\s\S]*?)<\/script[^>]*>/gi)) expect(() => new Function(m[1])).not.toThrow();
   });
@@ -517,7 +599,7 @@ import { appPage as appPageUi } from '../src/page.js';
 test('app page shows history, key management, voice and the video category', () => {
   const page = appPageUi({ login: 'ann', connected: ['upstash'] });
   expect(page).toContain('id="hist"');
-  expect(page).toContain('fleet.flisk.si/console?section=providers');
+  expect(page).toContain('fleet.flisk.si/providers');
   expect(page).toContain('Voice talk');
   expect(page).toContain('id="voice"');
   expect(page).toContain('id="mic"');

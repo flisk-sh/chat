@@ -71,7 +71,7 @@ export function talkMessages(history, lang = '', memo = '', { genui = false } = 
   return [{ role: 'system', content: sys }, ...turns];
 }
 
-// Speech to text for the mic button: the browser records, Workers AI Whisper writes it down. Works in every browser,
+// Speech to text for the mic button: the browser records, Whisper behind Flisk Inference writes it down (ADR 0034). Works in every browser,
 // unlike the browser's own speech recognition (missing in Firefox, broken in Arc, Brave and in-app browsers).
 // Whisper on Workers AI usually answers in ~1 s but sometimes waits 3-6 s in a queue (measured 2026-11-14). A second ask
 // started at hedgeMs, or at once when the first one fails, is usually fast, so the first answer wins.
@@ -103,14 +103,28 @@ export function phantom(r) {
   const segs = Array.isArray(r?.segments) ? r.segments : [];
   return segs.length > 0 && segs.every((g) => Number(g?.no_speech_prob) > 0.6 && Number(g?.avg_logprob) < -1);
 }
+// Inference first. The direct call stays as its backup, counted in chat's share, until the move has a number (ADR 0025).
+async function whisper(env, audio) {
+  if (env.SPEECH) {
+    try {
+      const res = await env.SPEECH.fetch('https://inference.flisk.si/v1/audio/transcribe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ audio }) });
+      if (res.ok) return await res.json();
+      throw new Error(`inference answered ${res.status}`);
+    } catch (e) {
+      if (!env.AI) throw e;
+      console.error('speech through inference', e?.message || e);
+    }
+  }
+  return env.AI.run(WHISPER_MODEL, { audio });
+}
 export async function transcribe(env, body, { hedgeMs = WHISPER_HEDGE_MS } = {}) {
   const audio = typeof body?.audio === 'string' ? body.audio : '';
   if (!audio) return { status: 400, error: 'no audio was recorded' };
   if (audio.length > MAX_AUDIO_B64) return { status: 413, error: 'keep it under a minute' };
   if (!/^[A-Za-z0-9+/=]+$/.test(audio)) return { status: 400, error: 'the recording was not readable' };
-  if (!env.AI) return { status: 503, error: 'voice is not set up on this server' };
+  if (!env.AI && !env.SPEECH) return { status: 503, error: 'voice is not set up on this server' };
   try {
-    const r = await hedgedRun(() => env.AI.run(WHISPER_MODEL, { audio }), hedgeMs);
+    const r = await hedgedRun(() => whisper(env, audio), hedgeMs);
     const lang = String(r?.transcription_info?.language || '').toLowerCase().replace(/[^a-z-]/g, '').slice(0, 8);
     return { status: 200, text: phantom(r) ? '' : String(r?.text || '').trim(), lang };
   } catch (e) {

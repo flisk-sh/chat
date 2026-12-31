@@ -70,7 +70,9 @@ test('an Arabic browser gets Arabic at /, in place and from right to left', asyn
   expect(r.status).toBe(200);
   const html = await r.text();
   expect(html).toContain('<html lang="ar" dir="rtl">');
-  expect(html).toContain('L="ar",F=false');
+  expect(html).toContain('window.__LANG_FORCED=false');
+  const scriptPath = /<script src="(\/_app\/i18n-ar\.[0-9a-f]{12}\.js)"><\/script>/.exec(html)?.[1];
+  expect(await appAsset(scriptPath).text()).toContain('L="ar",F=!!window.__LANG_FORCED');
 });
 
 test('tr: the page-drawing progress lines are translated, not left in English', () => {

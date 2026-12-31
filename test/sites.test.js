@@ -35,12 +35,28 @@ describe('every layout draws a full page', () => {
       expect(html).toContain('<title>');
       expect(html).toContain('id="contact"');
       expect(html).not.toMatch(/<script/i);
-      // Nothing is loaded from elsewhere: fonts and pictures are built in as data: URLs.
+      // Nothing is loaded from other origins; fonts come from cacheable same-origin /static/fonts/*.woff2 paths (#747).
       expect(html).not.toMatch(/src="https?:|<link|@import|url\(\s*['"]?(https?:|\/\/)/i);
-      expect(html).toContain('url(data:font/woff2;base64,');
+      expect(html).not.toContain('url(data:font/');
+      expect(html).toContain('url(/static/fonts/inter.woff2)');
       expect(bytes(html)).toBeLessThan(MAX_LAYOUT_BYTES);
     });
   }
+
+  test('a small bakery page without inlined fonts stays well under 10 KB (#747)', () => {
+    const html = renderSite(cleanSite(SAMPLES.menu));
+    expect(html).not.toContain('url(data:font/');
+    expect(html).toContain('url(/static/fonts/inter.woff2)');
+    expect(bytes(html)).toBeLessThan(10_000);
+  });
+
+  test('editorial pages reference cached Fraunces and JetBrains Mono fonts without inlining base64 (#747)', () => {
+    const html = renderSite(cleanSite({ ...SAMPLES.menu, look: 'editorial' }));
+    expect(html).not.toContain('url(data:font/');
+    expect(html).toContain('url(/static/fonts/inter.woff2)');
+    expect(html).toContain('url(/static/fonts/fraunces.woff2)');
+    expect(html).toContain('url(/static/fonts/jetbrains-mono.woff2)');
+  });
 
   test('each layout shows its own parts', () => {
     expect(renderSite(cleanSite(SAMPLES.menu))).toContain('Sourdough');
@@ -79,12 +95,26 @@ describe('looks, accents and the photo', () => {
       expect(html.split(PHOTO).length - 1).toBe(1);
       expect(html).toContain('var(--photo)');
     }
+    const external = '/i/0123456789abcdef.jpg';
+    for (const look of ['cinematic', 'editorial']) {
+      const html = renderSite(cleanSite({ ...SAMPLES.landing, look }), external);
+      expect(html).toContain(`--photo:url(${external})`);
+      expect(html).not.toContain('url(data:image/');
+      expect(html).toContain('var(--photo)');
+    }
   });
 
   test('without a photo, or with something that is not one, the hero has no photo', () => {
     expect(renderSite(cleanSite(SAMPLES.landing))).not.toContain('--photo:');
-    const html = renderSite(cleanSite(SAMPLES.landing), 'https://evil.example/x.jpg);background:red');
-    expect(html).not.toContain('evil.example');
+    for (const bad of [
+      'https://evil.example/x.jpg);background:red',
+      '/i/../api/run.jpg',
+      '/i/0123456789abcdef.svg',
+      '/i/0123456789abcdef.jpg?x=1',
+      'https://chat.flisk.si/i/0123456789abcdef.jpg',
+    ]) {
+      expect(renderSite(cleanSite(SAMPLES.landing), bad)).not.toContain('--photo:');
+    }
   });
 
   test('the photo prompt has the scene and asks for no text', () => {
@@ -208,6 +238,49 @@ describe('the model can ask for a layout', () => {
       const action = parseAction(JSON.stringify({ site: { ...quiz, questions: [question] } }));
       expect(action.type).toBe('bad');
       expect(action.why).toContain('correctIndex');
+    }
+  });
+
+  test('a layout page saves its generated hero photo to /i/<id>.jpg instead of inlining base64 (#825)', async () => {
+    const published = [];
+    const saved = [];
+    const model = scripted(JSON.stringify({ site: SAMPLES.landing }), '{"say": "Done"}');
+    const r = await runTask({
+      task: 'a landing page for my coffee roastery',
+      origin: 'https://chat.flisk.si',
+      model,
+      photo: async () => PHOTO,
+      saveImage: async (pic, prompt) => (saved.push({ pic, prompt }), { url: 'https://chat.flisk.si/i/0123456789abcdef.jpg' }),
+      publish: async (html) => (published.push(html), { url: 'https://chat.flisk.si/s/abc' }),
+    });
+    expect(r.stats.errors).toBe(0);
+    expect(saved).toHaveLength(1);
+    expect(saved[0].pic).toBe(PHOTO);
+    expect(published).toHaveLength(1);
+    expect(published[0]).toContain('--photo:url(/i/0123456789abcdef.jpg)');
+    expect(published[0]).not.toContain('data:image/');
+    expect(bytes(published[0])).toBeLessThan(10_000);
+    expect(r.answer).not.toContain('/i/0123456789abcdef.jpg');
+  });
+
+  test('a layout page falls back to the inline photo if saving fails or returns an untrusted URL (#825)', async () => {
+    const tiny = 'data:image/jpeg;base64,/9j/4AAQ';
+    for (const saveImage of [
+      async () => { throw new Error('db down'); },
+      async () => ({ url: 'https://evil.example/i/0123456789abcdef.jpg' }),
+      async () => ({ url: 'https://chat.flisk.si/i/0123456789abcdef.jpg?leak=1' }),
+    ]) {
+      const published = [];
+      const model = scripted(JSON.stringify({ site: SAMPLES.landing }), '{"say": "Done"}');
+      await runTask({
+        task: 'a landing page for my coffee roastery',
+        origin: 'https://chat.flisk.si',
+        model,
+        photo: async () => tiny,
+        saveImage,
+        publish: async (html) => (published.push(html), { url: 'https://chat.flisk.si/s/abc' }),
+      });
+      expect(published[0]).toContain(`--photo:url(${tiny})`);
     }
   });
 

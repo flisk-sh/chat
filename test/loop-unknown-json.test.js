@@ -1,6 +1,6 @@
 import { test, expect } from 'bun:test';
 import { parseAction, guardAnswer } from '../src/loop.js';
-import { chatPage } from '../src/app-page.js';
+import { appAsset, chatPage } from '../src/app-page.js';
 
 const curl = '{"curl": "https://api.duckduckgo.com/?q=%D0%B2&format=json"}';
 
@@ -17,8 +17,11 @@ test('the last guard drops a bare JSON object without words', () => {
   expect(guardAnswer('Hello {"x": 1} there').text).toBe('Hello {"x": 1} there');
 });
 
-test('the new app page carries the dictionary of its own language only', () => {
-  expect(chatPage({ lang: 'uk' })).toContain('Складає твої фото');
-  expect(chatPage({})).not.toContain('Складає твої фото'); // an English visit keeps the small page
-  expect(chatPage({ lang: 'de' })).not.toContain('Складає твої фото');
+test('the new app page carries the dictionary of its own language only', async () => {
+  const ukPath = /<script src="(\/_app\/i18n-uk\.[0-9a-f]{12}\.js)"><\/script>/.exec(chatPage({ lang: 'uk' }))?.[1];
+  expect(ukPath).toBeTruthy();
+  expect(await appAsset(ukPath).text()).toContain('Складає твої фото');
+  expect(chatPage({})).not.toContain('/_app/i18n-'); // an English visit keeps the small page
+  const dePath = /<script src="(\/_app\/i18n-de\.[0-9a-f]{12}\.js)"><\/script>/.exec(chatPage({ lang: 'de' }))?.[1];
+  expect(await appAsset(dePath).text()).not.toContain('Складає твої фото');
 });

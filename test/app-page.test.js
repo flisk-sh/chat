@@ -273,6 +273,41 @@ test('the page policy lets the shared bar load its fonts from flisk.si', async (
   expect(r.headers.get('content-security-policy')).toMatch(/font-src [^;]*https:\/\/flisk\.si/);
 });
 
+test('localized pages load dictionary scripts from hashed immutable /_app/ files under 25 KB HTML (#623)', async () => {
+  const { default: worker } = await import('../src/index.js');
+  const env = { SESSION_SECRET: 'x'.repeat(32) };
+  for (const lang of ['ja', 'zh', 'hi', 'de', 'uk', 'nl', 'ar', 'fr', 'es', 'da', 'tr']) {
+    const res = await worker.fetch(new Request(`https://chat.test/${lang}/`), env);
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(new TextEncoder().encode(html).length, lang).toBeLessThan(25 * 1024);
+    expect(html).toContain('window.__LANG_FORCED=true');
+    const scriptPath = new RegExp(`<script src="(/_app/i18n-${lang}\\.[0-9a-f]{12}\\.js)"></script>`).exec(html)?.[1];
+    expect(scriptPath, lang).toBeTruthy();
+    const assetRes = await worker.fetch(new Request(`https://chat.test${scriptPath}`), env);
+    expect(assetRes.status).toBe(200);
+    expect(assetRes.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
+    expect(assetRes.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+    expect(assetRes.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(assetRes.headers.get('vary')).toBe('Accept-Encoding');
+    const body = await assetRes.text();
+    expect(body).toContain(`L="${lang}",F=!!window.__LANG_FORCED`);
+    expect(() => new Function(body)).not.toThrow();
+    expect(html).not.toContain(body.slice(0, 120));
+  }
+  const stale = await worker.fetch(new Request('https://chat.test/_app/i18n-ja.000000000000.js'), env);
+  expect([stale.status, stale.headers.get('cache-control')]).toEqual([200, 'no-store']);
+  expect((await worker.fetch(new Request('https://chat.test/_app/i18n-xx.000000000000.js'), env)).status).toBe(404);
+  const jaPath = /<script src="(\/_app\/i18n-ja\.[0-9a-f]{12}\.js)"><\/script>/.exec(chatPage({ lang: 'ja' }))[1];
+  const postRes = await worker.fetch(new Request(`https://chat.test${jaPath}`, { method: 'POST' }), env);
+  expect([postRes.status, postRes.headers.get('allow')]).toEqual([405, 'GET, HEAD']);
+  expect(chatPage({ lang: 'en' })).not.toContain('/_app/i18n-');
+  // One hashed file serves both explicit /ja/ and browser-detected Accept-Language: ja on /.
+  const autoHtml = chatPage({ lang: 'ja', chosen: false });
+  expect(autoHtml).toContain('window.__LANG_FORCED=false');
+  expect(autoHtml).toContain(jaPath);
+});
+
 test('the page can be installed, and tells search engines what it is (#603, #635)', async () => {
   const html = chatPage({ lang: 'de' });
   expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest">');

@@ -735,3 +735,14 @@ test('a credit is a phantom with any name on its line, and not with words after 
   ]) expect([text, phantom({ text })]).toEqual([text, is]);
   expect(cheap(() => phantom({ text: `subtitles by ${','.repeat(200_000)}\nx` }))).toBe(false);
 });
+
+test('speech goes to inference first, and the direct call is only its backup', async () => {
+  const direct = [];
+  const AI = { run: async () => { direct.push(1); return { text: 'from workers ai', transcription_info: { language: 'en' } }; } };
+  const SPEECH = { fetch: async () => Response.json({ text: 'from inference', transcription_info: { language: 'en' }, segments: [] }) };
+  expect(await transcribe({ AI, SPEECH }, { audio: 'QUJD' }, { hedgeMs: 1000 })).toEqual({ status: 200, text: 'from inference', lang: 'en' });
+  expect(direct).toHaveLength(0);
+  const down = { fetch: async () => new Response('busy', { status: 503 }) };
+  expect((await transcribe({ AI, SPEECH: down }, { audio: 'QUJD' }, { hedgeMs: 1000 })).text).toBe('from workers ai');
+  expect((await transcribe({ SPEECH: down }, { audio: 'QUJD' })).status).toBe(502);
+});

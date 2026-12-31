@@ -22,8 +22,7 @@ product that wants a model gets the same one.
 ## Where chat does not follow the rule yet
 
 These still call Workers AI directly (`env.AI`), and all are counted in chat's daily share (`src/ai-share.js`): the backup answer
-and the classifiers (`src/model.js`), photos of homework (`src/photo-model.js`), alt text and reading a picture (`src/see.js`),
-drawn photos (`src/photo.js`) and speech to text (`src/voice.js`). The free OpenRouter models are called directly too. No new
+and the classifiers (`src/model.js`),  Speech to text (`src/voice.js`) asks inference first and keeps the direct call as its backup ([ADR 0034](adr/0034-speech-to-text-goes-through-inference.md)). Alt text and reading a picture (`src/see.js`) do the same ([ADR 0035](adr/0035-reading-a-picture-goes-through-inference.md)), and so do drawn photos and the classifiers ([ADR 0036](adr/0036-drawn-photos-and-classifiers-go-through-inference.md)), and so do photos of homework ([ADR 0037](adr/0037-homework-photos-go-through-inference.md)). Calls with a person's own key and the free OpenRouter models go through inference and keep the direct call as their backup ([ADR 0038](adr/0038-calls-with-own-keys-go-through-inference.md)). No new
 kind of call is added here. How and when they move is decided in [ADR 0025](adr/0025-ai-moves-to-inference-one-row-at-a-time.md).
 
 ## When no AI is available

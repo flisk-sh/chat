@@ -37,7 +37,7 @@ test.skipIf(!existsSync(executablePath) || !existsSync(new URL('../web/dist/app.
       await open();
       const connect = dialog.getByRole('link', { name: 'Connect Linear' });
       await connect.waitFor();
-      expect(await connect.getAttribute('href')).toBe('/settings?section=connectors');
+      expect(await connect.getAttribute('href')).toBe('/settings/connectors');
       expect(await connect.evaluate((el) => el.offsetHeight)).toBeGreaterThanOrEqual(44); // not boundingBox: the dialog opens with a scale
       // "Linear" stays on one line at 320px.
       expect((await dialog.getByText('Linear', { exact: true }).boundingBox()).height).toBeLessThan(30);

@@ -38,6 +38,21 @@ function publicationOutput({ url, warning }) {
   return warning ? { published: url, warning } : { published: url };
 }
 
+// Keep a generated hero photo at its own cached /i/<id>.<ext> route instead of inlining hundreds of KB of base64 (#825).
+// Falls back to the data URL when no image store is wired up or saving fails, so a photo never stops a page from publishing.
+const HERO_IMAGE_PATH = /^\/i\/[a-f0-9]{16}\.(?:jpg|png|webp)$/;
+async function externalHeroPhoto(pic, prompt, saveImage, origin) {
+  if (!pic || !saveImage || !/^data:image\/(?:jpeg|png|webp);base64,/.test(pic)) return pic || '';
+  const saved = await Promise.resolve(saveImage(pic, prompt)).catch(() => null);
+  const raw = typeof saved?.url === 'string' ? saved.url : '';
+  if (HERO_IMAGE_PATH.test(raw)) return raw;
+  try {
+    const u = new URL(raw);
+    if (origin && u.origin === new URL(origin).origin && HERO_IMAGE_PATH.test(u.pathname) && !u.search && !u.hash) return u.pathname;
+  } catch { /* fall back to inline data URL */ }
+  return pic;
+}
+
 const NO_CONTACT = 'The page has no contact part, because the person gave no email address or phone number. Say so in one short sentence and offer to add them';
 // A layout has no place for some parts that people ask for, and the answer said nothing about them: a photographer asked for six photos, prices
 // and a light/dark switch, got none, and was told only about the contact part (#793).
@@ -1751,7 +1766,9 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         let pic = '';
         if (!['quiz', 'app'].includes(action.spec.layout)) {
           emit({ type: 'photo', title: action.spec.title });
-          pic = await photo(photoPrompt(action.spec)).catch(() => '');
+          const prompt = photoPrompt(action.spec);
+          const drawn = await photo(prompt).catch(() => '');
+          pic = await externalHeroPhoto(drawn, prompt, saveImage, origin);
         }
         const made = await publish(withSiteSpec(renderSite(action.spec, pic || '', lang), action.spec), { limit: MAX_LAYOUT_BYTES });
         if (made.error) shown = { error: made.error };

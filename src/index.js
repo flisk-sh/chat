@@ -1,5 +1,6 @@
 import { sharedAI } from './ai-share.js';
 import { DRAWING_DAYS, DRAWING_PATH, drawingResponse, saveDrawings } from './drawings.js';
+import { SITE_FONTS } from './fonts.js';
 import { OG_PNG } from './og.js';
 import { fence } from './safety.js';
 import { TOUCH_PNG_BASE64 } from './icon.js';
@@ -520,7 +521,19 @@ function revalidatableResponse(request, body, etag, headers) {
 const TOUCH_ICON_PNG = Uint8Array.from(atob(TOUCH_PNG_BASE64), (c) => c.charCodeAt(0));
 let touchIconETag;
 
-async function siteResponse(request, row) {
+const siteFontBytes = new Map();
+function siteFont(path) {
+  if (!Object.hasOwn(SITE_FONTS, path)) return null;
+  let bytes = siteFontBytes.get(path);
+  if (!bytes) {
+    const uri = SITE_FONTS[path];
+    bytes = unb64(uri.slice(uri.indexOf(',') + 1));
+    siteFontBytes.set(path, bytes);
+  }
+  return bytes;
+}
+
+async function siteResponse(request, row, origin) {
   // One line that never wraps (a wrapped bar grew to 3 lines on a phone and sat over the page's bottom tabs), and it lets taps through
   // to the page below; only the report link takes taps.
   // A guest's login (anon-<16 hex>) is an internal id, so the bar names only signed-in authors (#584).
@@ -530,9 +543,10 @@ async function siteResponse(request, row) {
   const room = '<style>body{padding-bottom:80px!important}</style>';
   const page = withStorageShim(withKit(row.html));
   const body = /<\/body>/i.test(page) ? page.replace(/<\/body>/i, () => `${room}${bar}</body>`) : page + room + bar;
+  const assetOrigin = new URL(origin || request.url).origin;
   return revalidatableResponse(request, body, await bodyETag(body), {
     'content-type': 'text/html; charset=utf-8',
-    'content-security-policy': "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox; default-src 'unsafe-inline' data: blob:; connect-src 'none'",
+    'content-security-policy': `sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox; default-src 'unsafe-inline' data: blob:; font-src ${assetOrigin} data:; img-src ${assetOrigin} data: blob:; connect-src 'none'`,
     'x-content-type-options': 'nosniff',
     'x-robots-tag': 'noindex, nofollow',
     'referrer-policy': 'no-referrer',
@@ -602,6 +616,16 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     return out;
   }
 
+  if (request.method === 'GET' && Object.hasOwn(SITE_FONTS, path)) {
+    return new Response(siteFont(path), {
+      headers: {
+        'content-type': 'font/woff2',
+        'cache-control': 'public, max-age=31536000, immutable',
+        'x-content-type-options': 'nosniff',
+        'access-control-allow-origin': '*',
+      },
+    });
+  }
   if (request.method === 'GET' && path === '/manifest.webmanifest') return new Response(MANIFEST, { headers: { 'content-type': 'application/manifest+json', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/og.png') return new Response(OG_PNG, { headers: { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' } });
   if (request.method === 'GET' && path === '/apple-touch-icon.png') {
@@ -626,6 +650,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   if ((request.method === 'GET' || request.method === 'HEAD') && path.startsWith('/_app/')) return appAsset(path) || new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
   // Browsers and crawlers ask for /favicon.ico on their own: answer with the same chat bubble as the inline icon, not an empty 204 (#627).
   if (request.method === 'GET' && path === '/favicon.ico') return new Response(FAVICON_SVG, { headers: { 'content-type': 'image/svg+xml', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' } });
+  // The one address of usage on every Flisk site (flisk-sh/.github ADR-0022). Chat shows what is left, so usage is Platform's page.
+  if (request.method === 'GET' && path === '/usage') return new Response(null, { status: 302, headers: { location: 'https://platform.flisk.si/usage' } });
   if (request.method === 'GET' && path === '/robots.txt') return new Response('User-agent: *\nAllow: /$\nAllow: /ja/$\nAllow: /zh/$\nAllow: /hi/$\nAllow: /de/$\nAllow: /uk/$\nAllow: /nl/$\nAllow: /ar/$\nAllow: /fr/$\nAllow: /es/$\nAllow: /da/$\nAllow: /tr/$\nDisallow: /s/\nDisallow: /v/\nDisallow: /i/\nDisallow: /api/\nSitemap: https://chat.flisk.si/sitemap.xml\n', { headers: { 'content-type': 'text/plain', 'cache-control': 'public, max-age=86400' } });
   // /privacy goes to the shared notice; PRIVACY.md (embedded at build time) stays readable as a file.
   if (request.method === 'GET' && (path === '/privacy' || path === '/PRIVACY.md')) {
@@ -745,7 +771,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   if (sm && request.method === 'GET') {
     const row = await env.DB.prepare("SELECT * FROM sites WHERE id = ? AND id NOT LIKE 'shop-%'").bind(sm[1]).first();
     if (!row || (Date.now() - Date.parse(row.created) > SITE_DAYS * 86400_000 && !(await isKept(env, row.id)))) return html(notFoundPage('Page not found', 'This page expired or never existed.'), 404);
-    return siteResponse(request, row);
+    return siteResponse(request, row, origin);
   }
 
   const im = /^\/i\/([a-f0-9]{16})\.(jpg|png|webp|svg)$/.exec(path);
@@ -948,7 +974,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   const freeOpts = async (login, req = '') => {
     const id = await who(login);
     const spent = await Promise.all([usageOf(env, 'chat', { anon, id: login }), usageOf(env, 'talk', { anon, id })].map((p) => p.then((u) => u.used).catch(() => 0)));
-    return freeModelOpts(env, login, anon, req, { later: spent[0] + spent[1] > FIRST_ANSWERS });
+    return { ...freeModelOpts(env, login, anon, req, { later: spent[0] + spent[1] > FIRST_ANSWERS }), person: anon ? null : session?.id };
   };
   // One gate for a task, whichever way it arrives (POST /api/run or the browser-computer WebSocket): the daily cap for the shared
   // free model, the model that answers, and the refund of a free task the free AI never answered (or that needs a computer).
@@ -977,7 +1003,15 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     if (to !== url.pathname) return new Response(null, { status: 301, headers: { location: to + url.search } });
   }
 
-  if (request.method === 'GET' && (path === '/' || path === '/ja' || path === '/zh' || path === '/hi' || path === '/de' || ['/uk', '/nl', '/ar', '/fr', '/es', '/da', '/tr'].includes(path) || path === '/next' || path === '/classic' || path === '/embed' || path === '/settings' || path === '/reviews')) {
+  if (request.method === 'GET' && (path === '/' || path === '/ja' || path === '/zh' || path === '/hi' || path === '/de' || ['/uk', '/nl', '/ar', '/fr', '/es', '/da', '/tr'].includes(path) || path === '/next' || path === '/classic' || path === '/embed' || path === '/settings' || SETTINGS_PAGE.test(path) || path === '/reviews')) {
+    // A section of the settings has its own path; `?section=`, the address before, leads there (flisk-sh/.github ADR-0024).
+    if (path === '/settings' && url.searchParams.has('section')) {
+      const asked = url.searchParams.get('section');
+      const to = new URL(url);
+      to.searchParams.delete('section');
+      to.pathname = SETTINGS_PAGE.test(`/settings/${asked}`) ? `/settings/${asked}` : '/settings';
+      return new Response(null, { status: 301, headers: { location: to.pathname + to.search } });
+    }
     // The new Astryx page is the home page; the previous page stays at /classic.
     const isApp = path !== '/classic';  // /settings and /reviews are the chat with the settings dialog open over it (the page script opens it)
     // /embed is the chat as a window inside another Flisk site: same app, no side bar, no Earth, and only the sites in embedCsp may frame it.
@@ -1000,7 +1034,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
     const page = (opts) => {
       const inf = inferenceOrigin(env);
       const csp = withFrame(cspWithPod(pod, origin), inf);
-      if (isApp) return html((path === '/settings' ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), repoLevel: gatewayOn(env) ? repoLevel(env) : 0, models: [...models, ...logins], theme: embed || unset ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), ...speaks })), 200, { vary, 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
+      if (isApp) return html((path === '/settings' || SETTINGS_PAGE.test(path) ? noIndex : String)(chatPage({ ...opts, homework: env.HOMEWORK === '1', mailbox: mailboxOn(env), repoLevel: gatewayOn(env) ? repoLevel(env) : 0, models: [...models, ...logins], theme: embed || unset ? 'system' : theme, here, pod, inf, names, embed, autoSubmit: trustedSubmit(request.headers, url.searchParams), ...speaks })), 200, { vary, 'content-security-policy': embed ? embedCsp(appCsp(csp)) : appCsp(csp) });
       const body = appPage({ ...opts, models, theme, here, pod, inf, names });
       // /classic is the previous page at its own address: it is not for search (#629).
       return html(noIndex(body), 200, { 'content-security-policy': csp });
@@ -1134,7 +1168,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
       const admitted = await admitTask(login, chosen);
       if (admitted.refuse) return { refuse: { status: 429, ...admitted.refuse } };
       const { m, refund } = admitted;
-      overQuota(env, 'computer', { anon, id: await who(login) }).catch(() => {}); // counted for Usage today, never refused
+      overQuota(env, 'computer', { anon, id: await who(login) }).catch(() => {}); // counted for Left today, never refused
       return { model: m.ask, free: !!chosen.free, settle: (result) => refund(false, result), maxSteps: chosen.free ? MAX_STEPS : BYO_STEPS, vision: !chosen.free && body.ai?.vision !== false, modelName: modelLabel(chosen) };
     };
     const uiTools = async (task, history, free) => {
@@ -1490,6 +1524,8 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   return html(notFoundPage('Page not found', 'Nothing lives at this address.'), 404);
 }
 
+const SETTINGS_PAGE = /^\/settings\/(?:profile|usage|ai|github|connectors|computers)$/;
+
 const GET_ROUTES = new Set([
   '/', '/ja', '/zh', '/hi', '/de', '/uk', '/nl', '/ar', '/fr', '/es',
   '/next', '/classic', '/embed', '/settings', '/settings/data', '/settings/panel', '/reviews', '/voice',
@@ -1502,7 +1538,7 @@ const POST_ROUTES = new Set(['/account/delete', '/alexa', '/github/run-result', 
 const JSON_METHOD_ROUTES = new Set(['/voice', '/settings/data', '/health', '/alexa', '/alexa/voice', '/github/run-result']);
 
 function allowedMethods(path, env) {
-  if (GET_ROUTES.has(path) || path.startsWith('/logo/') || (path.startsWith('/_app/') && appAsset(path))
+  if (GET_ROUTES.has(path) || SETTINGS_PAGE.test(path) || Object.hasOwn(SITE_FONTS, path) || path.startsWith('/logo/') || (path.startsWith('/_app/') && appAsset(path))
     || /^\/s\/[a-f0-9]{16}$/.test(path) || /^\/i\/[a-f0-9]{16}\.(jpg|png|webp|svg)$/.test(path) || /^\/v\/[a-f0-9]{16}\.mp4$/.test(path) || DRAWING_PATH.test(path)
     || (gatewayOn(env) && /^\/connect\/(?:[a-z0-9-]{1,40}|thor\/(?:start|stores))$/.test(path))) {
     return ['GET', 'HEAD'];

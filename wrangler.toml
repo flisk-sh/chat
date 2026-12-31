@@ -27,7 +27,7 @@ binding = "CF_VERSION_METADATA"
 [vars]
 # Chat's part of the account's 10,000 free Workers AI neurons a day (src/ai-share.js): backup answers, voice, pictures and
 # photo reading together, so chat cannot use up what Search and Translate need. All the parts: ADR-0012 in flisk-sh/.github.
-AI_SHARE_NEURONS = "1300"
+AI_SHARE_NEURONS = "500"
 PUBLIC_ORIGIN = "https://chat.flisk.si"
 LOGIN_PUBLIC_KEY = "g_3cGlqaMDf4mM4Bgfv8EO6js7yW_bcSW7cOUpSwLc0"
 FLEET_URL = "https://fleet.flisk.si"
@@ -56,6 +56,41 @@ CONNECTORS_GATEWAY = "1"
 [[services]]
 binding = "INFERENCE"
 service = "flisk-inference"
+
+# Speech to text (ADR 0034): an entrypoint of inference that only a Worker of this account can bind, so no key.
+[[services]]
+binding = "SPEECH"
+service = "flisk-inference"
+entrypoint = "Speech"
+
+# Reading a picture (ADR 0035), the same way.
+[[services]]
+binding = "SEE"
+service = "flisk-inference"
+entrypoint = "See"
+
+# Drawing a photo and the small classifier (ADR 0036), the same way.
+[[services]]
+binding = "DRAW"
+service = "flisk-inference"
+entrypoint = "Draw"
+
+[[services]]
+binding = "JUDGE"
+service = "flisk-inference"
+entrypoint = "Judge"
+
+# Photos of homework (ADR 0037), the same way.
+[[services]]
+binding = "HOMEWORK_AI"
+service = "flisk-inference"
+entrypoint = "Homework"
+
+# Calls with a key chat holds (ADR 0038), the same way.
+[[services]]
+binding = "RELAY"
+service = "flisk-inference"
+entrypoint = "Relay"
 
 # Citable (citable.flisk.si) for the "Grow it" card: can AI search read the live link. Same reason as above.
 [[services]]
