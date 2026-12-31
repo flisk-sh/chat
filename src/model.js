@@ -1,4 +1,5 @@
 import { readAiStream } from './say-stream.js';
+import { relayFetch } from './relay.js';
 import { fence } from './safety.js';
 import { aboutNeurons } from './ai-share.js';
 import { BACKUP_ASK_MS, BACKUP_LIMITS, BACKUPS_MS, DeadlineError, FREE_LIMITS, HELPER_MS, OWN_KEY_LIMITS, TOO_SHORT_MS, WORKERS_AI_MS, streamDeadline, withDeadline } from './deadline.js';
@@ -137,7 +138,8 @@ export function oneModel(env = {}, fetchImpl = fetch, chosen = FREE_AI) {
   const timedOut = (e) => (e instanceof DeadlineError ? { timedOut: true } : {});
   // The free model is another Worker on our own domain: Cloudflare refuses a Worker calling it by its public address
   // (error 1033), so the call goes through a service binding when there is one.
-  const call = chosen.free && env.INFERENCE ? (u, init) => env.INFERENCE.fetch(u, init) : fetchImpl;
+  // Every other call goes through inference too (src/relay.js), unless the caller has its own way there (relay: false).
+  const call = chosen.free && env.INFERENCE ? (u, init) => env.INFERENCE.fetch(u, init) : chosen.free || chosen.relay === false ? fetchImpl : relayFetch(env, fetchImpl);
   return async (asked, o = {}) => {
     // An ask that wants an interface gets the small instructions from a backup (referer); any other ask gets none.
     const messages = !chosen.referer ? asked : asked.map((m) => {
