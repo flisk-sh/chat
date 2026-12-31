@@ -86,6 +86,12 @@ binding = "HOMEWORK_AI"
 service = "flisk-inference"
 entrypoint = "Homework"
 
+# Calls with a key chat holds (ADR 0038), the same way.
+[[services]]
+binding = "RELAY"
+service = "flisk-inference"
+entrypoint = "Relay"
+
 # Citable (citable.flisk.si) for the "Grow it" card: can AI search read the live link. Same reason as above.
 [[services]]
 binding = "CITABLE"

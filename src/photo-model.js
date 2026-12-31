@@ -63,7 +63,7 @@ async function workersRun(env, input) {
 }
 
 export function photoModel(env, fetchImpl = fetch, { id = '', trace = () => {}, wait = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-  const viaOpenRouter = (model) => oneModel(env, homeworkFetch(env, fetchImpl), { ai: 'openrouter', url: OPENROUTER_URL, model, key: env.OPENROUTER_KEY, referer: true, maxTokens: PHOTO_TOKENS, ...EXTRA[model] });
+  const viaOpenRouter = (model) => oneModel(env, homeworkFetch(env, fetchImpl), { ai: 'openrouter', url: OPENROUTER_URL, model, key: env.OPENROUTER_KEY, referer: true, relay: false, maxTokens: PHOTO_TOKENS, ...EXTRA[model] });
   const workersFull = async () => (await overDailyLimit(id || 'nobody', { cache: env.LIMIT_CACHE, db: env.DB, limit: PHOTO_WORKERS_PER_PERSON, scope: 'photo-ai-person' }))
     || overDailyLimit('everyone', { cache: env.LIMIT_CACHE, db: env.DB, limit: PHOTO_WORKERS_PER_DAY, scope: 'photo-ai' });
   const viaWorkers = async (messages, onDelta) => {
