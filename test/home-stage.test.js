@@ -28,7 +28,7 @@ test('a size change after the stage left the page draws nothing and does not thr
   expect(el.set).toBeGreaterThan(drawn);
   const last = el.set;
   stage.parentElement = null;
-  expect(resized).not.toThrow();
+  expect(() => resized()).not.toThrow();
   expect(el.set).toBe(last);
   stop();
 });
