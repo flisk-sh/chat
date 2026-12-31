@@ -20,6 +20,8 @@ export function startStage(stage, colors) {
   const line = path(), wires = colors.map(() => path());
 
   const draw = () => {
+    // Taken out of the page (the first message was sent): the browser still reports that size change, before the stop below runs.
+    if (!live || !stage.parentElement) return;
     // The tile stands at the height of the box, wherever the greeting above it ends.
     const top = stage.parentElement.getBoundingClientRect().top, own = box.getBoundingClientRect();
     stage.style.setProperty('--box', `${own.top - top + own.height / 2}px`);
