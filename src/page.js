@@ -51,7 +51,7 @@ export const PROVIDER_CARDS = [
 
 // Every provider fleet can use. Only some can be connected here with one key; the rest are connected in fleet's own cabinet.
 export const PROVIDER_NAMES = { daytona: 'Daytona', blaxel: 'Blaxel', upstash: 'Upstash Box', e2b: 'E2B', isorun: 'Isorun', vercel: 'Vercel Sandbox', boat: 'boat', hopx: 'Hopx', runloop: 'Runloop', sprites: 'Fly Sprites', morph: 'Morph', tensorlake: 'Tensorlake', freestyle: 'Freestyle', langsmith: 'LangSmith', anona: 'Anona Compute' };
-export const AI_CHOICES = [['wolf', 'The free AI'], ['anthropic', 'Claude (my API key)'], ['openai', 'OpenAI (my API key)'], ['openrouter', 'OpenRouter (my API key)']];
+export const AI_CHOICES = [['wolf', 'The free AI'], ['anthropic', 'Claude (my API key)'], ['openai', 'OpenAI (my API key)'], ['openrouter', 'OpenRouter (my API key)'], ['martllm', 'MartLLM (my API key)']];
 
 // The model picker's list when inference.flisk.si/v1/catalog cannot be read. Same shape as that catalogue.
 export const DEFAULT_MODELS = [
@@ -60,6 +60,7 @@ export const DEFAULT_MODELS = [
   { id: 'claude-opus-5-5', name: 'Claude Opus 5.5', provider: 'anthropic', providerName: 'Anthropic', description: "Anthropic's most capable model for long, demanding tasks", price: '$$$', free: false, key: 'anthropic', model: 'claude-opus-5-5' },
   { id: 'openai', name: 'OpenAI', provider: 'openai', providerName: 'OpenAI', description: 'Any OpenAI model: type its name from your OpenAI model list', price: '$$', free: false, key: 'openai', model: '' },
   { id: 'openrouter', name: 'OpenRouter', provider: 'openrouter', providerName: 'OpenRouter', description: 'Hundreds of models with one OpenRouter key', price: '$', free: false, key: 'openrouter', model: '' },
+  { id: 'martllm', name: 'MartLLM', provider: 'martllm', providerName: 'MartLLM', description: "Many makers' models on one prepaid balance. Independent sellers may read your requests", price: '$', free: false, key: 'martllm', model: '' },
 ];
 
 // Keeps only well-formed catalogue entries that chat can actually call.
@@ -669,7 +670,7 @@ export const THEMES = [['classic', 'Classic'], ['ivory', 'Ivory'], ['glow', 'Sof
 export const THEME_IDS = THEMES.map(([id]) => id);
 
 export const GITHUB_APP_URL = 'https://github.com/apps/flisk-chat';
-export const KEY_PAGES = { openrouter: ['OpenRouter', 'https://openrouter.ai/keys'], anthropic: ['Claude', 'https://console.anthropic.com/settings/keys'], openai: ['OpenAI', 'https://platform.openai.com/api-keys'] };
+export const KEY_PAGES = { openrouter: ['OpenRouter', 'https://openrouter.ai/keys'], anthropic: ['Claude', 'https://console.anthropic.com/settings/keys'], openai: ['OpenAI', 'https://platform.openai.com/api-keys'], martllm: ['MartLLM', 'https://martllm.com/dashboard/keys'] };
 
 // Hidden hook the org bar reads for the signed-in login. Empty for anonymous sessions, whose cookie login (anon-<16hex>) would pass the bar's login check.
 export const loginHook = (login, anon = false) => (login && !anon && !/^anon-/i.test(String(login)) ? `<span data-flisk-login hidden>${esc(login)}</span>` : '');
@@ -952,7 +953,7 @@ function drawList(){const q=mq.value.trim().toLowerCase();mlist.textContent='';l
   if(railOn==='openrouter'&&!OR.length)mlist.appendChild(node('div','mgroup','Loading OpenRouter models…'));
   else if(railOn==='openrouter'&&!q)mlist.appendChild(node('div','mgroup','Search above for any of '+OR.length+' OpenRouter models.'));
   if(!mlist.children.length)mlist.appendChild(node('div','mgroup','No model matches.'));}
-const SUGG={anthropic:['claude-sonnet-5-5','claude-opus-5-5','claude-haiku-5-5','claude-fable-5-2'],openai:['gpt-5','gpt-5-mini','gpt-4.1','gpt-4o','o4-mini'],openrouter:['google/gemini-2.5-pro','deepseek/deepseek-chat','moonshotai/kimi-k2','qwen/qwen3-coder','meta-llama/llama-3.3-70b-instruct']};
+const SUGG={anthropic:['claude-sonnet-5-5','claude-opus-5-5','claude-haiku-5-5','claude-fable-5-2'],openai:['gpt-5','gpt-5-mini','gpt-4.1','gpt-4o','o4-mini'],openrouter:['google/gemini-2.5-pro','deepseek/deepseek-chat','moonshotai/kimi-k2','qwen/qwen3-coder','meta-llama/llama-3.3-70b-instruct'],martllm:['deepseek/deepseek-v4.1-flash-1214']};
 // API keys are never kept as plain text. They are encrypted with AES-GCM; the encryption key is a non-extractable WebCrypto key held in IndexedDB,
 // so the key text cannot be read out of the browser's storage (localStorage, a copied profile or a storage dump). Other settings stay in localStorage.
 const VAULT={};let vdb=null,master=null,vq=Promise.resolve();
@@ -977,7 +978,7 @@ const lsSet=(k,v)=>{k=chatKey(k);if(isSecret(k)){if(v)VAULT[k]=v;else delete VAU
   try{if(v)localStorage.setItem(k,v);else localStorage.removeItem(k);}catch(e){}};
 const byStat=$('bystat'),byRm=$('byrm'),bySave=$('bysave'),bySug=$('bysug'),byWarn=$('bywarn');let orLoaded=false,sugList=[],orIds=[],orNames={},orSees={};
 // Can the chosen model look at a picture? Wolf cannot; OpenRouter says per model; Claude and OpenAI models can.
-const canSee=()=>{if(!cur||cur.free)return false;if(cur.key!=='openrouter')return true;const id=cur.model||byoModel.value.trim();return id in orSees?orSees[id]:true;};
+const canSee=()=>{if(!cur||cur.free)return false;if(cur.key==='martllm')return false;if(cur.key!=='openrouter')return true;const id=cur.model||byoModel.value.trim();return id in orSees?orSees[id]:true;};
 // Search every word of what was typed against the id and the name; best matches first (starts with, then contains), free ones marked.
 const rank=(q)=>{const w=q.toLowerCase().split(' ').filter(Boolean);if(!w.length)return sugList.slice(0,40);
   return sugList.map(id=>{const h=(id+' '+(orNames[id]||'')).toLowerCase();if(!w.every(x=>h.indexOf(x)>=0))return null;const tail=id.toLowerCase().split('/').pop();return [w.every(x=>tail.indexOf(x)===0||id.toLowerCase().indexOf(x)===0)?0:1,id.length,id];}).filter(Boolean).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,40).map(x=>x[2]);};

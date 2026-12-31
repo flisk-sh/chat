@@ -67,6 +67,8 @@ export const HI = {
   "Anthropic's most capable model for long, demanding tasks": "लंबे और कठिन कामों के लिए Anthropic का सबसे सक्षम मॉडल",
   "Any OpenAI model: type its name from your OpenAI model list": "कोई भी OpenAI मॉडल: अपनी OpenAI मॉडल सूची से उसका नाम लिखें",
   "Hundreds of models with one OpenRouter key": "एक OpenRouter कुंजी से सैकड़ों मॉडल",
+  "With MartLLM, independent sellers may read the code in your pull requests.": "MartLLM के साथ, स्वतंत्र विक्रेता आपके pull request का कोड पढ़ सकते हैं।",
+  "Many makers' models on one prepaid balance. Independent sellers may read your requests": "कई निर्माताओं के मॉडल, एक प्रीपेड बैलेंस पर। स्वतंत्र विक्रेता आपके अनुरोध पढ़ सकते हैं",
   "The free AI has a daily limit of tasks and needs no key. Pick a model with your own key for no limit and bigger models.": "मुफ़्त AI में रोज़ के कामों की सीमा है और कुंजी नहीं चाहिए। बिना सीमा और बड़े मॉडल के लिए अपनी कुंजी वाला मॉडल चुनें।",
   "Closes this window and keeps what you had before.": "यह विंडो बंद करता है और पहले वाला चुनाव बनाए रखता है।",
   "Uses your cheapest connected computer first": "पहले आपका सबसे सस्ता जुड़ा कंप्यूटर इस्तेमाल करता है",

@@ -165,7 +165,7 @@ function Reviews({data, reload}) {
         ? <form onSubmit={(e) => { e.preventDefault(); const f = new FormData(); f.set('ai', ai); f.set('model', model); f.set('key', key); post('/reviews/save', f); }}>
             <VStack gap={3}>
               <Group title="Your own AI">
-                <Row icon={SparklesIcon} label="AI" description="Which company runs the model that writes your reviews." control={<Selector label="AI" isLabelHidden options={opts} value={ai} onChange={setAi} width={220} hasClear={false} />} />
+                <Row icon={SparklesIcon} label="AI" description={ai === 'martllm' ? 'With MartLLM, independent sellers may read the code in your pull requests.' : 'Which company runs the model that writes your reviews.'} control={<Selector label="AI" isLabelHidden options={opts} value={ai} onChange={setAi} width={220} hasClear={false} />} />
                 <Row icon={CodeBracketSquareIcon} label="Model name" description="For example anthropic/claude-sonnet-5.5" control={<TextInput label="Model name" isLabelHidden value={model} onChange={setModel} placeholder="anthropic/claude-sonnet-5.5" width={220} autoComplete="off" />} />
                 <Row icon={KeyIcon} label="API key" description={<>The key is encrypted before it is stored and never shown again.{link && <> <a href={link[1]} target="_blank" rel="noopener">Get your {link[0]} key</a></>}</>}
                   control={<TextInput label="API key" isLabelHidden type="password" value={key} onChange={setKey} width={220} autoComplete="off" />} />
