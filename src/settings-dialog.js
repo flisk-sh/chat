@@ -9,7 +9,7 @@ import { UK } from './i18n.js';
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
 export const SETTINGS_SECTIONS = ['account', 'usage', 'ai', 'github', 'computers'];
-export const COMPUTERS_URL = 'https://fleet.flisk.si/console?section=providers';
+export const COMPUTERS_URL = 'https://fleet.flisk.si/providers';
 const COMMANDS = [
   ['@flisk-chat review', 'Reads the changes and posts a review. Takes about 20 seconds.'],
   ['@flisk-chat review run', "The same, and also runs the project's lint and tests on one of your computers. The results are posted when it finishes."],

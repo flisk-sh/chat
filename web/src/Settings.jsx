@@ -263,7 +263,7 @@ function Connectors({data, reload}) {
 
 function Computers() {
   return <Group><Row icon={ComputerDesktopIcon} label="Your computers" description="Connect the computers and cloud accounts where chat runs your tasks. This opens in Fleet, in a new tab."
-    control={<Button label="Open Fleet" variant="primary" href={BOOT.computersUrl || 'https://fleet.flisk.si/console?section=providers'} target="_blank" icon={ic(ArrowTopRightOnSquareIcon)} />} /></Group>;
+    control={<Button label="Open Fleet" variant="primary" href={BOOT.computersUrl || 'https://fleet.flisk.si/providers'} target="_blank" icon={ic(ArrowTopRightOnSquareIcon)} />} /></Group>;
 }
 
 export function SettingsDialog({open, onClose, section, onSection, scheme, setScheme, explain, onExplain, onModel, onDisconnect}) {

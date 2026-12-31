@@ -88,7 +88,7 @@ describe('the panel', () => {
     expect(h).toContain('https://github.com/settings/installations');
   });
   test('Computers links to the Fleet console in a new tab', () => {
-    expect(panel()).toContain('href="https://fleet.flisk.si/console?section=providers" target="_blank" rel="noopener"');
+    expect(panel()).toContain('href="https://fleet.flisk.si/providers" target="_blank" rel="noopener"');
   });
   test('the section and the flash are chosen from a short list; anything else is ignored', () => {
     expect(panel({ section: 'github' })).toContain('id="sd-t-github" aria-controls="sd-p-github" aria-selected="true"');
