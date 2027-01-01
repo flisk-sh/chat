@@ -1002,6 +1002,8 @@ Object.assign(JA, {
   [`Connectors`]: `コネクター`,
   [`GitHub, Linear, web search, maps and more`]: `GitHub、Linear、ウェブ検索、地図など`,
   [`Settings and usage`]: `設定と使用状況`,
+  "Get the app": "アプリを入手",
+  "Install Chat on your phone or computer": "スマホやパソコンに Chat をインストール",
   [`Free tasks left today, your account, the AI model and keys`]: `今日の無料タスク残り、アカウント、AIモデル、キー`,
   [`See how many free tasks you have left today, and choose the AI or add your own keys.`]: `今日の無料タスクの残りを確認し、AIを選ぶかご自身のキーを追加できます。`,
   [`Quick answer`]: `すぐ回答`,

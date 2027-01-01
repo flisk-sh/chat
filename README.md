@@ -6,6 +6,12 @@
 
 **Ask for a task or a website. Get the result and a live link.**
 
+[![Android](https://img.shields.io/badge/Android-Install-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://chat.flisk.si/app)
+[![iPhone and iPad](https://img.shields.io/badge/iPhone_and_iPad-Install-000000?style=for-the-badge&logo=apple&logoColor=white)](https://chat.flisk.si/app)
+[![Windows](https://img.shields.io/badge/Windows-Install-0078D6?style=for-the-badge)](https://chat.flisk.si/app)
+[![Mac](https://img.shields.io/badge/Mac-Install-555555?style=for-the-badge&logo=apple&logoColor=white)](https://chat.flisk.si/app)
+[![Linux](https://img.shields.io/badge/Linux-Install-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://chat.flisk.si/app)
+
 A free model plans the task and a real computer from [fleet](https://github.com/flisk-sh/fleet) does it.<br/>
 You sign in with GitHub and create no keys.
 

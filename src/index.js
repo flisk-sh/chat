@@ -1,3 +1,4 @@
+import { getAppPage } from './get-app.js';
 import { sharedAI } from './ai-share.js';
 import { DRAWING_DAYS, DRAWING_PATH, drawingResponse, saveDrawings } from './drawings.js';
 import { SITE_FONTS } from './fonts.js';
@@ -653,6 +654,7 @@ async function handleRequest(request, env = {}, { fetchImpl = fetch, waitUntil =
   // The one address of usage on every Flisk site (flisk-sh/.github ADR-0022). Chat shows what is left, so usage is Platform's page.
   if (request.method === 'GET' && path === '/usage') return new Response(null, { status: 302, headers: { location: 'https://platform.flisk.si/usage' } });
   if (request.method === 'GET' && path === '/robots.txt') return new Response('User-agent: *\nAllow: /$\nAllow: /ja/$\nAllow: /zh/$\nAllow: /hi/$\nAllow: /de/$\nAllow: /uk/$\nAllow: /nl/$\nAllow: /ar/$\nAllow: /fr/$\nAllow: /es/$\nAllow: /da/$\nAllow: /tr/$\nDisallow: /s/\nDisallow: /v/\nDisallow: /i/\nDisallow: /api/\nSitemap: https://chat.flisk.si/sitemap.xml\n', { headers: { 'content-type': 'text/plain', 'cache-control': 'public, max-age=86400' } });
+  if (request.method === 'GET' && path === '/app') return html(getAppPage(), 200, { 'content-security-policy': `${SECURITY['content-security-policy']}; manifest-src 'self'`, 'cache-control': 'public, max-age=3600' });
   // /privacy goes to the shared notice; PRIVACY.md (embedded at build time) stays readable as a file.
   if (request.method === 'GET' && (path === '/privacy' || path === '/PRIVACY.md')) {
     if (path === '/PRIVACY.md') return new Response(PRIVACY_MD, { headers: { 'content-type': 'text/markdown; charset=utf-8', 'cache-control': 'public, max-age=3600' } });
@@ -1528,7 +1530,7 @@ const SETTINGS_PAGE = /^\/settings\/(?:profile|usage|ai|github|connectors|comput
 
 const GET_ROUTES = new Set([
   '/', '/ja', '/zh', '/hi', '/de', '/uk', '/nl', '/ar', '/fr', '/es',
-  '/next', '/classic', '/embed', '/settings', '/settings/data', '/settings/panel', '/reviews', '/voice',
+  '/next', '/classic', '/embed', '/app', '/settings', '/settings/data', '/settings/panel', '/reviews', '/voice',
   '/privacy', '/PRIVACY.md', '/og.png', '/manifest.webmanifest', '/apple-touch-icon.png', '/favicon.ico', '/robots.txt', '/llms.txt', '/.well-known/security.txt', '/sitemap.xml',
   '/health', '/alexa/voice', '/_kit/astryx.css',
   '/auth/start', '/auth/done', '/auth/callback', '/auth/signout',

@@ -1029,6 +1029,8 @@ Object.assign(UK, {
   'Earlier': 'Раніше',
   'Tap to switch to': 'Торкніться, щоб перемкнути на',
   'Settings and usage': 'Налаштування й використання',
+  "Get the app": "Отримати застосунок",
+  "Install Chat on your phone or computer": "Встановіть Chat на телефон або комп’ютер",
   'Free tasks left today, your account, the AI model and keys': 'Залишок безкоштовних завдань на сьогодні, ваш обліковий запис, модель ШІ та ключі',
   'See how many free tasks you have left today, and choose the AI or add your own keys.': 'Подивіться, скільки безкоштовних завдань залишилось сьогодні, оберіть ШІ або додайте власні ключі.',
   'Undo': 'Скасувати дію',

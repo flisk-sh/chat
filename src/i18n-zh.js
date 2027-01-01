@@ -799,6 +799,8 @@ export const ZH = {
   'Look:': '外观：',
   'Tap to switch to': '点按切换到',
   'Settings and usage': '设置与用量',
+  "Get the app": "获取应用",
+  "Install Chat on your phone or computer": "在手机或电脑上安装 Chat",
   'Free tasks left today, your account, the AI model and keys': '今日剩余免费任务、你的账户、AI 模型和密钥',
   'Look of the page:': '页面外观：',
   'See how many free tasks you have left today, and choose the AI or add your own keys.': '查看今天还剩多少免费任务，并选择 AI 或添加你自己的密钥。',

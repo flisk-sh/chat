@@ -800,6 +800,8 @@ export const AR = {
   "Look:": "المظهر:",
   "Tap to switch to": "اضغط للتبديل إلى",
   "Settings and usage": "الإعدادات والاستخدام",
+  "Get the app": "احصل على التطبيق",
+  "Install Chat on your phone or computer": "ثبّت Chat على هاتفك أو حاسوبك",
   "Free tasks left today, your account, the AI model and keys": "المهام المجانية المتبقية اليوم، وحسابك، ونموذج الذكاء الاصطناعي والمفاتيح",
   "Look of the page:": "مظهر الصفحة:",
   "See how many free tasks you have left today, and choose the AI or add your own keys.": "اطّلع على عدد المهام المجانية المتبقية لك اليوم، واختر الذكاء الاصطناعي أو أضف مفاتيحك الخاصة.",
