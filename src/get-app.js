@@ -24,7 +24,7 @@ ${ICON_HEAD}<link rel="manifest" href="/manifest.webmanifest"><link rel="stylesh
 <style>:root{color-scheme:light dark}body{margin:0;font:17px/1.5 'Flisk Sans',system-ui,sans-serif}main{max-width:720px;margin:0 auto;padding:24px 16px 48px}h1{font-size:28px;margin:12px 0}
 table{width:100%;border-collapse:collapse}th,td{text-align:left;vertical-align:top;padding:12px 12px 12px 0;border-bottom:1px solid #8884}th[scope=row]{white-space:nowrap}
 a{color:#2F7D4A}@media(prefers-color-scheme:dark){a{color:#7fd09a}}
-button{min-height:44px;padding:0 20px;border-radius:22px;border:0;background:#2F7D4A;color:#fff;font:inherit;cursor:pointer;margin-bottom:8px}button[hidden]{display:none}</style></head>
+button{min-height:44px;padding:0 20px;border-radius: var(--radius);border:0;background:#2F7D4A;color:#fff;font:inherit;cursor:pointer;margin-bottom:8px}button[hidden]{display:none}</style></head>
 <body><main><p><a href="/">&larr; Back to Chat</a></p><h1>Get the app</h1><p>Chat installs from your browser, with its own icon and window. It is free and needs no store.</p>
 <table><thead><tr><th scope="col">Your device</th><th scope="col">How to install</th></tr></thead><tbody>${ROWS.map(row).join('')}</tbody></table></main>
 <script>${SCRIPT}</script></body></html>`;
