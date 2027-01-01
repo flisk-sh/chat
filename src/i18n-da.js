@@ -800,6 +800,8 @@ export const DA = {
   "Look:": "Udseende:",
   "Tap to switch to": "Tryk for at skifte til",
   "Settings and usage": "Indstillinger og forbrug",
+  "Get the app": "Hent appen",
+  "Install Chat on your phone or computer": "Installer Chat på din telefon eller computer",
   "Free tasks left today, your account, the AI model and keys": "Gratis opgaver tilbage i dag, din konto, AI-modellen og nøgler",
   "Look of the page:": "Sidens udseende:",
   "See how many free tasks you have left today, and choose the AI or add your own keys.": "Se hvor mange gratis opgaver du har tilbage i dag, og vælg AI'en eller tilføj dine egne nøgler.",

@@ -800,6 +800,8 @@ export const ES = {
   "Look:": "Aspecto:",
   "Tap to switch to": "Toca para cambiar a",
   "Settings and usage": "Ajustes y uso",
+  "Get the app": "Obtener la app",
+  "Install Chat on your phone or computer": "Instala Chat en tu teléfono u ordenador",
   "Free tasks left today, your account, the AI model and keys": "Tareas gratuitas que quedan hoy, tu cuenta, el modelo de IA y las claves",
   "Look of the page:": "Aspecto de la página:",
   "See how many free tasks you have left today, and choose the AI or add your own keys.": "Mira cuántas tareas gratuitas te quedan hoy y elige la IA o añade tus propias claves.",

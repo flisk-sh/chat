@@ -794,6 +794,8 @@ export const TR = {
   "Look:": "Görünüm:",
   "Tap to switch to": "Geçmek için dokun:",
   "Settings and usage": "Ayarlar ve kullanım",
+  "Get the app": "Uygulamayı edinin",
+  "Install Chat on your phone or computer": "Chat’i telefonunuza veya bilgisayarınıza kurun",
   "Free tasks left today, your account, the AI model and keys": "Bugün kalan ücretsiz görevler, hesabın, yapay zekâ modeli ve anahtarlar",
   "Look of the page:": "Sayfanın görünümü:",
   "See how many free tasks you have left today, and choose the AI or add your own keys.": "Bugün kaç ücretsiz görevin kaldığını gör, yapay zekâyı seç ya da kendi anahtarlarını ekle.",

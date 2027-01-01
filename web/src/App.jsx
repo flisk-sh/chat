@@ -449,12 +449,14 @@ function HeaderEnd({explain, onExplain, scheme, onLook, onSettings, onLang}) {
           {label: <>{'Look: '}{LOOKS[scheme] || scheme}</>, description: wraps(<>{'Tap to switch to '}{LOOKS[nextLook(scheme)]}</>), icon: SunIcon, onClick: onLook},
           {type: 'divider'},
           {label: 'Settings and usage', description: wraps('Free tasks left today, your account, the AI model and keys'), icon: Cog6ToothIcon, onClick: onSettings},
+          {label: 'Get the app', description: wraps('Install Chat on your phone or computer'), icon: ArrowDownTrayIcon, onClick: () => { location.href = '/app'; }},
         ]} />
       </HStack>
     );
   }
   return (
     <HStack gap={1}>
+      <Button label="Get the app" variant="ghost" size="sm" href="/app" />
       <Tip passThrough keys={KEYS.explain} text="Explain mode: tap anything to read what it does, without running it. Needed on phones, which have no hover."><Button label={explain ? 'Leave explain mode' : 'Explain'} variant={explain ? 'primary' : 'ghost'} size="sm" isIconOnly={!explain} icon={<Icon icon={QuestionMarkCircleIcon} size="sm" />} onClick={onExplain} /></Tip>
       <Tip title="Look of the page" keys={KEYS.look} text="Look: tap to switch between Earth, light, dark and the same as your phone."><Button label={'Look of the page: ' + scheme} variant="ghost" size="sm" isIconOnly icon={<Icon icon={SunIcon} size="sm" />} onClick={onLook} /></Tip>
       <Tip title="Settings and usage" scene="model" keys={KEYS.settings} text="See how many free tasks you have left today, and choose the AI or add your own keys."><Button data-settings="" label="Settings and usage" variant="ghost" size="sm" isIconOnly icon={<Icon icon={Cog6ToothIcon} size="sm" />} onClick={onSettings} /></Tip>

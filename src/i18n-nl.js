@@ -800,6 +800,8 @@ export const NL = {
   "Look:": "Uiterlijk:",
   "Tap to switch to": "Tik om te wisselen naar",
   "Settings and usage": "Instellingen en gebruik",
+  "Get the app": "App downloaden",
+  "Install Chat on your phone or computer": "Installeer Chat op je telefoon of computer",
   "Free tasks left today, your account, the AI model and keys": "Vandaag nog over gratis taken, je account, het AI-model en sleutels",
   "Look of the page:": "Uiterlijk van de pagina:",
   "See how many free tasks you have left today, and choose the AI or add your own keys.": "Zie hoeveel gratis taken je vandaag nog hebt, en kies de AI of voeg je eigen sleutels toe.",

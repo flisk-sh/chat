@@ -800,6 +800,8 @@ export const UK = {
   "Look:": "Вигляд:",
   "Tap to switch to": "Натисни, щоб перейти на",
   "Settings and usage": "Налаштування й використання",
+  "Get the app": "Отримати застосунок",
+  "Install Chat on your phone or computer": "Встановіть Chat на телефон або комп’ютер",
   "Free tasks left today, your account, the AI model and keys": "Безкоштовні завдання, що лишились сьогодні, твій акаунт, модель ШІ та ключі",
   "Look of the page:": "Вигляд сторінки:",
   "See how many free tasks you have left today, and choose the AI or add your own keys.": "Подивися, скільки безкоштовних завдань лишилось сьогодні, і обери ШІ або додай свої ключі.",

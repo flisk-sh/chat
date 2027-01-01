@@ -445,6 +445,8 @@ export const HI = {
   'Close settings': 'सेटिंग्स बंद करें',
   'Settings sections': 'सेटिंग्स के अनुभाग',
   'Settings and usage': 'सेटिंग्स और उपयोग',
+  "Get the app": "ऐप पाएँ",
+  "Install Chat on your phone or computer": "अपने फ़ोन या कंप्यूटर पर Chat इंस्टॉल करें",
   'Settings': 'सेटिंग्स',
   'Profile': 'प्रोफ़ाइल',
   'Identity': 'पहचान',
