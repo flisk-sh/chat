@@ -6,11 +6,12 @@
 
 **Ask for a task or a website. Get the result and a live link.**
 
-[![Android](https://img.shields.io/badge/Android-Install-3DDC84?style=for-the-badge&logo=android&logoColor=white)](https://chat.flisk.si/app)
-[![iPhone and iPad](https://img.shields.io/badge/iPhone_and_iPad-Install-000000?style=for-the-badge&logo=apple&logoColor=white)](https://chat.flisk.si/app)
-[![Windows](https://img.shields.io/badge/Windows-Install-0078D6?style=for-the-badge)](https://chat.flisk.si/app)
-[![Mac](https://img.shields.io/badge/Mac-Install-555555?style=for-the-badge&logo=apple&logoColor=white)](https://chat.flisk.si/app)
-[![Linux](https://img.shields.io/badge/Linux-Install-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://chat.flisk.si/app)
+[![Mac](https://img.shields.io/badge/Mac-Download-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-macOS.dmg)
+[![Windows](https://img.shields.io/badge/Windows-Download-0078D6?style=for-the-badge)](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-Windows.exe)
+[![Linux](https://img.shields.io/badge/Linux-Download-FCC624?style=for-the-badge&logo=linux&logoColor=black)](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-Linux.AppImage)
+[![Linux_.deb](https://img.shields.io/badge/Linux_.deb-Download-A81D33?style=for-the-badge&logo=debian&logoColor=white)](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-Linux.deb)
+
+**[⬇ Get the app](#get-the-app)**
 
 A free model plans the task and a real computer from [fleet](https://github.com/flisk-sh/fleet) does it.<br/>
 You sign in with GitHub and create no keys.
@@ -70,6 +71,19 @@ The script prints `chat on http://localhost:8853, pod files on http://localhost:
 </details>
 
 <br/>
+
+## Get the app
+
+| Platform | Download | Notes |
+|---|---|---|
+| macOS | [.dmg](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-macOS.dmg) | Open it and drag Flisk Chat into Applications. Or, with no warning: `brew tap flisk-sh/chat https://github.com/flisk-sh/chat && brew trust flisk-sh/chat && brew install --cask flisk-chat` |
+| Windows | [.exe](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-Windows.exe) | On the SmartScreen warning: More info, then Run anyway |
+| Linux | [AppImage](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-Linux.AppImage) · [.deb](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-Linux.deb) | AppImage: allow it to run as a program, then open it |
+| Android, iPhone, iPad | no app file yet | Open https://chat.flisk.si/app and add it to the home screen |
+
+**First run on a Mac:** the app is not signed by Apple, because we pay no fee, so the Mac stops it once. Press **Done**, open System Settings, Privacy & Security, scroll down, press **Open Anyway**. The brew command above skips this.
+
+Only download Flisk Chat from this page or GitHub Releases.
 
 ## 👋🏻 Getting Started
 
