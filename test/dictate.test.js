@@ -46,7 +46,7 @@ async function withPage({ lang, width = 1280, phone = false, ask = 0, fail = '',
 }
 const dictate = async (page) => {
   await page.locator('.astryx-chat-composer button').first().click();
-  await page.getByRole('button', { name: 'Dictate', exact: true }).click();
+  await page.getByRole('group', { name: 'Quick tools' }).getByRole('button', { name: 'Dictate', exact: true }).click();
 };
 const stop = (page) => page.locator('.one-row').getByRole('button', { name: 'Stop and write what I said' });
 
@@ -71,11 +71,40 @@ it('no microphone is not called a blocked one, and Dictate can be pressed again'
   expect(await page.evaluate(() => window.asked)).toBe(2);
 }), 30000);
 
+it('the microphone beside Send is there without opening a menu: one press listens, the next writes the words', () => withPage({}, async (page) => {
+  const mic = page.locator('.one-row').getByRole('button', { name: 'Dictate', exact: true });
+  const send = page.locator('.one-row').getByRole('button', { name: 'Send', exact: true });
+  const [m, s] = [await mic.boundingBox(), await send.boundingBox()];
+  expect(m.x + m.width).toBeLessThanOrEqual(s.x);
+  expect(s.x - (m.x + m.width)).toBeLessThan(12);
+  await mic.click();
+  await stop(page).click();
+  await page.waitForFunction(() => document.querySelector('.one-row [contenteditable]').innerText.includes('words I said'));
+  await mic.waitFor();
+}), 30000);
+
+it('no second recording starts while the words of the first are being written', () => withPage({ reply: async (route) => { await new Promise((r) => setTimeout(r, 1500)); await route.fulfill({ json: { text: 'words I said' } }); } }, async (page) => {
+  await dictate(page);
+  await stop(page).click();
+  await dictate(page);
+  await page.waitForFunction(() => document.querySelector('.one-row [contenteditable]').innerText.includes('words I said'));
+  expect(await page.evaluate(() => window.asked)).toBe(1);
+}), 30000);
+
+for (const lang of ['en', 'de']) {
+  it(`on a 320px phone the answer choices, the microphone and Send share one line (${lang})`, () => withPage({ lang, width: 320, phone: true }, async (page) => {
+    await page.waitForTimeout(500);
+    const tops = await page.locator('.one-row .astryx-segmented-control-item, .one-row .mic button').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)));
+    expect(tops.length).toBe(4);
+    expect(new Set(tops).size).toBe(1);
+  }), 30000);
+}
+
 for (const lang of [undefined, 'de', 'ar']) {
   it(`on a 320px phone every button stays inside the message box while it listens (${lang || 'en'})`, () => withPage({ lang, width: 320, phone: true }, async (page) => {
     await page.locator('.astryx-chat-composer button').first().tap();
     await page.locator('dialog[open] [role=presentation] button').first().tap();
-    await page.locator('.dictate-stop, .one-row [data-variant=primary]').first().waitFor();
+    await page.locator('.mic.listening').first().waitFor();
     await page.waitForTimeout(500);
     const out = await page.evaluate(() => {
       const box = document.querySelector('.one-row').getBoundingClientRect();

@@ -195,7 +195,17 @@ html[data-scheme=earth] .dsky { color: inherit; opacity: .75; }
 .one-row > div > div:nth-child(2){grid-column:1/-1;grid-row:1;padding-inline:8px}
 .one-row > div > div:last-child{display:contents!important}
 .one-row > div > div:last-child > div:first-child{grid-column:3;grid-row:2;align-self:end;justify-self:end;min-width:0;max-width:100%;margin-inline-end:4px}
-.one-row > div > div:last-child > div:last-child{grid-column:4;grid-row:2;align-self:end}
+.one-row > div > div:last-child > div:last-child{grid-column:4;grid-row:2;align-self:end;gap:var(--spacing-1,4px)}
+/* the microphone beside Send: quiet until pressed, then filled sunset orange with a ring that breathes while it listens */
+.mic,.mic button{display:inline-flex;border-radius:50%!important}
+.mic button > span{border-radius:50%!important}
+.mic.listening button{background:light-dark(#bf4310,#ff9d62)!important;color:light-dark(#fff,#1a0f08)!important}
+.mic.listening button *{color:inherit!important}
+.mic.listening{animation:mic-ring 1.6s ease-out infinite}
+@keyframes mic-ring{0%{box-shadow:0 0 0 0 light-dark(#bf431088,#ff9d6288)}80%,100%{box-shadow:0 0 0 9px transparent}}
+@media (prefers-reduced-motion:reduce){.mic.listening{animation:none;box-shadow:0 0 0 3px light-dark(#bf431066,#ff9d6266)}}
+/* a 320px phone: + , the three answer choices, the microphone and Send share one line */
+@media (max-width:360px){html .one-row > div{column-gap:0;padding-inline:2px!important}html .one-row > div > div:last-child > div:first-child{margin-inline-end:0}html .one-row > div > div:last-child > div:last-child{gap:0}}
 
 /* + menu scenes: a tiny working UI per row, one 5 s timeline, spring easing. Rests at 100 x 30, zooms on hover.
    Colour is currentColor and hierarchy is opacity, so it follows every theme. */
@@ -325,7 +335,7 @@ html[data-scheme] .astryx-app-shell .one-row .astryx-chat-composer-input, html[d
 @media (pointer:coarse),(max-width:600px){.page-panel-bar button,.page-panel-bar a{min-height:44px;min-width:44px}}
 
 /* The AI in use stands between + and send (156px with the edges): a long name is shortened, it never lies over them. */
-.one-row .model-chip{display:flex;min-width:0;max-width:min(calc(100vw - 156px),320px)}
+.one-row .model-chip{display:flex;min-width:0;max-width:min(calc(100vw - 200px),320px)}
 /* Choose the AI dialog: every button is 44px high under a finger. */
 @media (pointer:coarse){.model-dialog button,.model-dialog a{min-height:44px;min-width:44px}}
 /* Settings dialog (the Astryx settings-dialog template): section list on the left, the chosen section on the right. */
@@ -524,14 +534,6 @@ h1,h2,h3,h4,h5,h6{letter-spacing:-.016em}
 .one-row > div:has(.file-chip) > div:first-child{grid-column:1/-1;justify-content:flex-start}
 .one-row > div:has(.file-chip) > div:last-child > div{grid-row:3}
 .notice button{min-height:44px}
-}
-/* Dictating on a phone: + and "Stop and write what I said" get their own row, so Send and the answer choices stay inside the box. A long label takes two lines. */
-@media (max-width:600px){
-.one-row > div:has(.dictate-stop) > div:first-child{grid-column:1/-1;justify-content:flex-start}
-.one-row > div:has(.dictate-stop) > div:last-child > div{grid-row:3}
-.one-row :has(> .dictate-stop),.dictate-stop,.dictate-stop button{min-width:0;max-width:100%}
-.dictate-stop button,.dictate-stop button *{white-space:normal!important;line-height:1.2!important;text-align:start}
-.dictate-stop button{padding-block:2px!important}
 }
 
 /* The mail address of a conversation (docs/adr/0022). Words of a mail are plain text at the size of an answer. */

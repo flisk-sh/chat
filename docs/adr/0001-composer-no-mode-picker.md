@@ -1,5 +1,5 @@
 ---
-status: superseded in part by 0002 (the answer modes are visible again)
+status: superseded in part by 0002 (the answer modes are visible again) and 0039 (the microphone is on the message box)
 ---
 # Composer: no mode picker, one + menu
 

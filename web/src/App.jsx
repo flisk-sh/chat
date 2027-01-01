@@ -55,6 +55,7 @@ import {StudioPanel, sendToStudio} from './Studio.jsx';
 import {keepInWindow} from './embed.js';
 import {PLUGINS, PluginsDialog} from './Plugins.jsx';
 import {PlusHeader, PlusFooter, plusParts, useUsage} from './PlusMenu.jsx';
+import {MicButton} from './MicButton.jsx';
 import {withStarter} from './plus-starters.js';
 import {FaviconsDialog} from './Favicons.jsx';
 import {parseIconCommand} from './favicons.js';
@@ -1080,6 +1081,8 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   };
 
   const [dictating, setDictating] = useState(false);
+  const [writing, setWriting] = useState(false); // the recording is being turned into words
+  const writingRef = useRef(false); // no new recording until those words are in the box
   // Plugin studio.heic: "convert to jpeg" (spoken or typed, or picked in Plugins) opens the in-browser HEIC-to-JPEG converter.
   const openHeic = (fs = filesRef.current) => {
     const imgs = (fs || []).filter((f) => f && f.b64 && isConvertibleFile(f));
@@ -1270,6 +1273,7 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
   const dictate = async () => {
     const rdr = getReader();
     if (dict.current) { if (!rdr.isSpeaking()) rdr.unlock(); dict.current.stop(); return; }
+    if (writingRef.current) return;
     if (sel.runner) { setNotice(LOGIN_NO.voice); return; }
     if (!BOOT.login) { setNotice('Sign in with GitHub to use your voice.'); return; }
     if (!navigator.mediaDevices || !window.MediaRecorder) { setNotice('This browser cannot record. Try Chrome, Safari, Edge or Firefox.'); return; }
@@ -1281,13 +1285,17 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
     catch (e) { setNotice(e?.name === 'NotFoundError' ? 'No microphone found on this device.' : 'The microphone is blocked. Allow it for this site and try again.'); return; }
     finally { dict.current = null; }
     const chunks = [];
-    const r = new MediaRecorder(stream);
+    // A browser that can ask for the microphone and still not record: let it go and say so.
+    const cannot = () => { stream.getTracks().forEach((t) => t.stop()); dict.current = null; setDictating(false); setNotice('This browser cannot record. Try Chrome, Safari, Edge or Firefox.'); };
+    let r;
+    try { r = new MediaRecorder(stream); } catch (e) { cannot(); return; }
     const timer = setTimeout(() => { if (r.state !== 'inactive') r.stop(); }, 120000);
     r.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
     r.onstop = async () => {
       clearTimeout(timer); stream.getTracks().forEach((t) => t.stop()); dict.current = null; setDictating(false);
       const blob = new Blob(chunks, {type: r.mimeType || 'audio/webm'});
       if (blob.size < 800) return;
+      writingRef.current = true; setWriting(true);
       try {
         const audio = await new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result).split(',')[1] || ''); f.onerror = () => no(f.error); f.readAsDataURL(blob); });
         const res = await reach('/api/transcribe', {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({audio, type: blob.type, part: true})});
@@ -1314,9 +1322,11 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
         }
         else setNotice('I did not catch that. Try again.');
       } catch (e) { setNotice(errorText(e).slice(0, 160)); }
+      finally { writingRef.current = false; setWriting(false); }
     };
     dict.current = {stop: () => { if (r.state !== 'inactive') r.stop(); }};
-    r.start(); setDictating(true);
+    try { r.start(); } catch (e) { clearTimeout(timer); cannot(); return; }
+    setDictating(true);
   };
 
   // Homework from photos (docs/adr/0007). The photos of the last question stay for the next one until the person drops them.
@@ -1804,9 +1814,9 @@ export default function App({scheme = 'system', setScheme = () => {}}) {
                     ...(BOOT.mailbox && !BOOT.embed ? [{label: 'Mail address', description: <span>For a code or a link from a site</span>, icon: EnvelopeIcon, onClick: () => { setPlusOpen(false); void toMailbox(window.__t?.(ASK_WORDS) || ASK_WORDS); }}] : []),
                   ]} /></span></Tip>
                 {!(HOMEWORK_ON && files.some(isPage)) && fileTokens(false)}
-                {dictating && <Tip title="Listening" scene="dictate" text="Stops listening and writes what you said into the box."><span className="dictate-stop"><Button label="Stop and write what I said" variant="primary" size="sm" icon={<Icon icon={MicrophoneIcon} size="sm" />} onClick={dictate} /></span></Tip>}
               </HStack>
             }
+            sendActions={<MicButton listening={dictating} writing={writing} onPress={dictate} />}
             footerActions={
               <HStack gap={1} align="center" wrap="wrap">
                 <AnswerBar value={answer} onChange={setAnswer} />
