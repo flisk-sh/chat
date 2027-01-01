@@ -214,6 +214,55 @@ describe('dayout widget (maps.flisk.si)', () => {
     const maps = async () => Response.json({ error: 'No place found for "Xyz".' }, { status: 400 });
     expect((await WIDGETS.dayout.run({ near: 'Xyz', date: '', adults: 2, kids: [], km: 25, want: [] }, { maps })).error).toBe('maps.flisk.si: No place found for "Xyz".');
   });
+  test('when an unbuilt area returns 0 day-out places, falls back to find_place for the summary (#644)', async () => {
+    const calls = [];
+    const maps = async (u, init) => {
+      calls.push({ url: String(u), body: init?.body ? JSON.parse(init.body) : null });
+      if (String(u).startsWith('https://maps.flisk.si/api/dayout?')) {
+        return Response.json({ near: { name: 'Bled' }, date: '2026-12-01', weather: { weather: 'rain', rain: 0, tmax: 0 }, km: 25, count: 0, coverage: 'hand-checked only', places: [], left_out: [] });
+      }
+      return Response.json({
+        result: {
+          structuredContent: {
+            places: [
+              { name: 'Bled Castle', kind: 'castle' },
+              { name: 'bled castle', kind: 'castle' },
+              { name: 'Bled Island', kind: 'islet' },
+              { name: 'Lake Bled', kind: 'lake' },
+              { name: 'Vintgar Gorge', kind: 'gorge' },
+              { name: 'Ojstrica', kind: 'viewpoint' },
+              { name: 'Sixth Place', kind: 'park' },
+            ],
+          },
+        },
+      });
+    };
+    const r = await WIDGETS.dayout.run({ near: 'Bled', date: '', adults: 2, kids: [], km: 25, want: [] }, { fetch: () => { throw new Error('public fetch'); }, maps });
+    expect(calls).toHaveLength(2);
+    expect(calls[1].url).toBe('https://maps.flisk.si/mcp');
+    expect(calls[1].body.params).toEqual({ name: 'find_place', arguments: { q: 'Bled' } });
+    expect(r.data.count).toBe(0);
+    expect(r.data.places).toEqual([]);
+    expect(r.summary).toContain('Bled Castle (castle), Bled Island (islet), Lake Bled (lake), Vintgar Gorge (gorge), Ojstrica (viewpoint)');
+    expect(r.summary).not.toContain('Sixth Place');
+    expect(r.summary).toContain('instead of asking to widen the search radius');
+
+    // If find_place fails, the day-out card still succeeds and steers the model away from a radius loop.
+    const failing = async (u) => String(u).startsWith('https://maps.flisk.si/api/dayout?')
+      ? Response.json({ near: { name: 'Bled' }, date: '2026-12-01', km: 25, count: 0, coverage: 'hand-checked only', places: [] })
+      : new Response('down', { status: 502 });
+    const r2 = await WIDGETS.dayout.run({ near: 'Bled', date: '', adults: 2, kids: [], km: 25, want: [] }, { maps: failing });
+    expect(r2.error).toBeUndefined();
+    expect(r2.summary).toContain('well-known sights near Bled');
+    expect(r2.summary).toContain('instead of asking to widen the search radius');
+  });
+  test('a built area with 0 places does not call find_place (#644)', async () => {
+    let calls = 0;
+    const maps = async () => (calls++, Response.json({ near: { name: 'Breda' }, date: '2026-12-01', km: 25, count: 0, coverage: 'built', places: [] }));
+    const r = await WIDGETS.dayout.run({ near: 'Breda', date: '', adults: 2, kids: [], km: 25, want: [] }, { maps });
+    expect(calls).toBe(1);
+    expect(r.summary).not.toContain('find_place');
+  });
 });
 
 describe('the model knows what day it is', () => {

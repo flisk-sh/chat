@@ -1,4 +1,5 @@
 import { CAPABILITIES } from './capabilities.generated.js';
+import { mcpCall } from './connectors.js';
 import { readVia } from './connectors-gateway.js';
 import { CJK, cjkPlaces } from './geocode-cjk.js';
 // The clean checks, the weather summary and the services card are in flisk-connectors (ADR 0112): the model's input is
@@ -150,6 +151,20 @@ async function grow(input, { fetch, citable }) {
 // Day out ideas from maps.flisk.si (/api/dayout, described in capabilities/maps.json): places for a group near a place
 // on a date, with the forecast; indoor first in rain, too-old or closed places left out with the reason.
 export const DAYOUT_URL = 'https://maps.flisk.si/api/dayout';
+const MAPS_ORIGIN = new URL(DAYOUT_URL).origin;
+const nearbyList = (places) => {
+  const seen = new Set();
+  const out = [];
+  for (const p of Array.isArray(places) ? places : []) {
+    const name = str(p?.name, 100);
+    const key = name.toLowerCase();
+    if (!name || seen.has(key)) continue;
+    seen.add(key);
+    out.push({ name, kind: str(p?.kind, 40) });
+    if (out.length === 5) break;
+  }
+  return out;
+};
 // The day out through connectors.flisk.si (maps.day_out). The input is already cleaned by dayoutClean, so the gateway's
 // own checks pass, and its places are put in the card's shape.
 async function dayoutViaGateway(input, gateway, fetch) {
@@ -164,7 +179,11 @@ async function dayoutViaGateway(input, gateway, fetch) {
     left: (Array.isArray(d.left) ? d.left : []).map(card).filter((p) => p.name && p.why).slice(0, 5),
     map: str(d.mapUrl, 300) || 'https://maps.flisk.si/', built: d.built === true,
   };
-  return dayoutResult(data);
+  const q = data.near || input.near;
+  const nearby = !data.places.length && !data.built && q
+    ? nearbyList((await readVia(gateway.env, gateway.login, 'maps', 'find_place', { q }, fetch).catch(() => null))?.data?.places)
+    : [];
+  return dayoutResult(data, nearby);
 }
 
 async function dayout(input, { fetch, maps, gateway }) {
@@ -191,15 +210,29 @@ async function dayout(input, { fetch, maps, gateway }) {
     places: d.places.map(place).filter((p) => p.name), left: (Array.isArray(d.left_out) ? d.left_out : []).map(place).filter((p) => p.name && p.why).slice(0, 5),
     map: /^https:\/\/maps\.flisk\.si\//.test(d.map_url || '') ? str(d.map_url, 300) : 'https://maps.flisk.si/', built: d.coverage === 'built',
   };
-  return dayoutResult(data);
+  const placeQuery = data.near || input.near;
+  const nearby = !data.places.length && !data.built && placeQuery
+    ? nearbyList((await mcpCall(maps || fetch, MAPS_ORIGIN, 'find_place', { q: placeQuery }).catch(() => null))?.data?.places)
+    : [];
+  return dayoutResult(data, nearby);
 }
 
 // The card and the summary the model reads, from the day-out data (the same for the in-chat path and the gateway).
-function dayoutResult(data) {
+function dayoutResult(data, nearby = []) {
   const sky = data.weather === 'unknown' ? 'no forecast yet' :`${data.weather}${data.rain != null ? `, ${data.rain}% rain` : ''}${data.tmax != null ? `, up to ${data.tmax}°C` : ''}`;
+  let coverage = '';
+  if (!data.built) {
+    coverage = '\nThe map places for this area are not built yet; only hand-checked places were considered.';
+    if (!data.places.length) {
+      const area = data.near || 'this area';
+      coverage += nearby.length
+        ? `\nNearby places from find_place (not filtered by weather, opening hours or ages): ${nearby.map((p) => `${p.name}${p.kind ? ` (${p.kind})` : ''}`).join(', ')}.\nAnswer directly with 3 to 5 places to visit near ${area} instead of asking to widen the search radius.`
+        : ` Answer directly with well-known sights near ${area} instead of asking to widen the search radius.`;
+    }
+  }
   return {
     data,
-    summary: `Day out card shown for near ${data.near} on ${data.date} (${sky}), ${data.count} places fit within ${data.km} km:\n${data.places.map((p, i) => `${i + 1}. ${p.name} (${p.kind}, ${p.km} km): ${p.facts.join(', ')}`).join('\n')}${data.left.length ? `\nLeft out: ${data.left.map((p) => `${p.name} (${p.why})`).join('; ')}` : ''}${data.built ? '' : '\nThe map places for this area are not built yet; only hand-checked places were considered.'}`,
+    summary: `Day out card shown for near ${data.near} on ${data.date} (${sky}), ${data.count} places fit within ${data.km} km:\n${data.places.map((p, i) => `${i + 1}. ${p.name} (${p.kind}, ${p.km} km): ${p.facts.join(', ')}`).join('\n')}${data.left.length ? `\nLeft out: ${data.left.map((p) => `${p.name} (${p.why})`).join('; ')}` : ''}${coverage}`,
   };
 }
 

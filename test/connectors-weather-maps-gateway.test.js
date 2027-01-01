@@ -130,6 +130,19 @@ describe('widgets through the gateway', () => {
     expect(r.data.kids).toEqual([3]);
     expect(r.summary).toContain('Day out card shown for near Bled on 2026-12-01 (rain, 60% rain, up to 6°C), 1 places fit within 25 km');
   });
+
+  it('when gateway day_out returns 0 places for an unbuilt area, falls back to maps.find_place (#644)', async () => {
+    const { seen, fetchImpl } = gateway({
+      'maps.day_out': { near: 'Bled', date: '2026-12-01', weather: 'rain', rain: 0, tmax: 0, km: 25, count: 0, kids: [], adults: 2, places: [], left: [], mapUrl: 'https://maps.flisk.si/', built: false },
+      'maps.find_place': { places: [{ name: 'Bled Castle', kind: 'castle' }, { name: 'Bled Island', kind: 'islet' }] },
+    });
+    const { widget, input } = parseWidget({ kind: 'dayout', near: 'Bled' });
+    const r = await widget.run(input, { fetch: fetchImpl, gateway: { env, login: 'ann' } });
+    expect(seen.filter((s) => s === CALL)).toHaveLength(2);
+    expect(r.data.places).toEqual([]);
+    expect(r.summary).toContain('Bled Castle (castle), Bled Island (islet)');
+    expect(r.summary).toContain('instead of asking to widen the search radius');
+  });
 });
 
 describe('find place with no town (#700)', () => {
