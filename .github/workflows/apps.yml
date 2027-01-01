@@ -1,0 +1,21 @@
+# The Chat apps for Mac, Windows and Linux: a window around chat.flisk.si, published with no click (flisk-sh/.github ADR 0026).
+# The website updates itself inside the app, so a new release is only needed when this file or the shared window changes.
+name: apps
+on:
+  push:
+    branches: [main]
+    paths: [".github/workflows/apps.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  apps:
+    permissions:
+      contents: write
+    uses: flisk-sh/.github/.github/workflows/web-app.yml@main
+    with:
+      name: Flisk Chat
+      file: Flisk-Chat
+      id: si.flisk.chat
+      url: https://chat.flisk.si/
+      icon: https://chat.flisk.si/favicon.ico
