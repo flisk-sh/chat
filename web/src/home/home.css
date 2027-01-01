@@ -47,7 +47,7 @@ html[data-scheme=earth] .h-page .h-hero{background:none}
 .h-page .start .sub{font-size:17px!important;line-height:1.45!important;max-width:34em}
 .h-page .astryx-chat-composer.one-row>div:not(.astryx-chat-composer-drawer){box-shadow:0 0 0 1px light-dark(#cfccc0,#454a42),0 26px 44px -30px #000a}
 /* The box is narrower beside the bubble than alone on a page: files get a row of their own, as on a phone, and the three ways to answer lose their icons when it is tight. */
-.h-page .one-row>div:has(.file-chip,.dictate-stop){grid-template-columns:auto minmax(0,1fr) minmax(0,max-content) auto}.h-page .one-row>div:has(.file-chip,.dictate-stop)>div:first-child{grid-column:1/-1;justify-content:flex-start}.h-page .one-row>div:has(.file-chip,.dictate-stop)>div:last-child>div{grid-row:3}
+.h-page .one-row>div:has(.file-chip){grid-template-columns:auto minmax(0,1fr) minmax(0,max-content) auto}.h-page .one-row>div:has(.file-chip)>div:first-child{grid-column:1/-1;justify-content:flex-start}.h-page .one-row>div:has(.file-chip)>div:last-child>div{grid-row:3}
 @container home (min-width:901px) and (max-width:1200px){.h-page .one-row .astryx-segmented-control-item :is(svg,:has(>svg)){display:none!important}}
 /* The question about a photo pushes the words up instead of lying on them. */
 .earth-content.empty.h-page.has-pages .astryx-chat-composer.one-row>.astryx-chat-composer-drawer{position:relative;bottom:auto;margin-bottom:-28px}.h-page.has-pages .start .chips{display:none}.earth-content.empty.h-page.has-pages .start{visibility:visible}
