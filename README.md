@@ -76,12 +76,25 @@ The script prints `chat on http://localhost:8853, pod files on http://localhost:
 
 | Platform | Download | Notes |
 |---|---|---|
-| macOS | [.dmg](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-macOS.dmg) | Open it and drag Flisk Chat into Applications. Or, with no warning: `brew tap flisk-sh/chat https://github.com/flisk-sh/chat && brew trust flisk-sh/chat && brew install --cask flisk-chat` |
-| Windows | [.exe](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-Windows.exe) | On the SmartScreen warning: More info, then Run anyway |
-| Linux | [AppImage](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-Linux.AppImage) · [.deb](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-Linux.deb) | AppImage: allow it to run as a program, then open it |
+| macOS | [.dmg](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-macOS.dmg) | Drag Flisk Chat into Applications, then follow First run on a Mac below. Or, with no warning: `brew tap flisk-sh/chat https://github.com/flisk-sh/chat && brew trust flisk-sh/chat && brew install --cask flisk-chat` |
+| Windows | [.exe](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-Windows.exe) | Open it. On "Windows protected your PC", press More info, then Run anyway |
+| Linux | [AppImage](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-Linux.AppImage) · [.deb](https://github.com/flisk-sh/chat/releases/latest/download/Flisk-Chat-Linux.deb) | AppImage: `chmod +x Flisk-Chat-Linux.AppImage`, then open it. .deb: `sudo apt install ./Flisk-Chat-Linux.deb` |
 | Android, iPhone, iPad | no app file yet | Open https://chat.flisk.si/app and add it to the home screen |
 
-**First run on a Mac:** the app is not signed by Apple, because we pay no fee, so the Mac stops it once. Press **Done**, open System Settings, Privacy & Security, scroll down, press **Open Anyway**. The brew command above skips this.
+**First run on a Mac.** The app is not signed by Apple, because we pay no fee, so the Mac stops it the first time. You do this once:
+
+1. Open the `.dmg` and drag **Flisk Chat** into **Applications**.
+2. Open Flisk Chat from Applications. The Mac says it could not verify the app. Press **Done**, not Move to Bin.
+3. Open the Apple menu, **System Settings**, **Privacy & Security**, and scroll down. Press **Open Anyway** next to Flisk Chat.
+4. When the warning comes back, press **Open Anyway** again, and use your password or Touch ID if asked.
+
+No **Open Anyway** button? Open the app once more, then look again. Or skip all of this with one line in Terminal after step 1:
+
+```sh
+xattr -dr com.apple.quarantine "/Applications/Flisk Chat.app" && open "/Applications/Flisk Chat.app"
+```
+
+The Homebrew command in the table shows no warning at all.
 
 Only download Flisk Chat from this page or GitHub Releases.
 
