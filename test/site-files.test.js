@@ -298,7 +298,7 @@ describe('a change to a layout page starts from that page (#937)', () => {
   test('the model gets the page, another layout is refused and left-out lists are kept', async () => {
     const published = [];
     const make = (reply) => runTask({
-      task: 'make it lighter and add birthday cakes to order', computer: mockComputer(), model: reply.model,
+      task: 'make it lighter and add birthday cakes to order. We are open Tue-Fri 7am-3pm', computer: mockComputer(), model: reply.model,
       history: reply.history || [], loadSite: reply.loadSite, publish: async (page) => (published.push(page), { url: 'https://chat.flisk.si/s/0123456789abcdef' }),
     });
     await make({ model: scripted(JSON.stringify({ site: menu }), '{"say": "Done"}') });
