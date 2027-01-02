@@ -3,7 +3,7 @@ import { askWords, MAX_LAYOUT_BYTES, parseAction, readSiteSpec, runTask, withSit
 import { SYSTEM } from '../src/prompt.js';
 import { BROWSER_NOTE } from '../src/browserpod.js';
 import { contrast } from '../src/colour.js';
-import { ACCENTS, accentColours, SITE_HELP, cleanSite, groundPortfolio, groundSchedule, LAYOUTS, money, noContacts, photoPrompt, renderSite, withContacts } from '../src/sites.js';
+import { ACCENTS, accentColours, SITE_HELP, cleanSite, groundFacts, groundPortfolio, groundSchedule, LAYOUTS, money, noContacts, photoPrompt, renderSite, withContacts } from '../src/sites.js';
 import { withPageLang } from '../src/lang.js';
 import { cheap } from './cheap.js';
 import { PHOTOS_PER_DAY, PHOTOS_PER_LOGIN, pollinationsPhoto, sitePhoto } from '../src/photo.js';
@@ -333,7 +333,7 @@ describe('the model can ask for a layout', () => {
     const events = [];
     const model = scripted(JSON.stringify({ site: SAMPLES.menu }), '{"say": "Your bakery page: https://chat.flisk.si/s/abc"}');
     const r = await runTask({ task: 'a menu page for my bakery', model, computer, emit: (e) => events.push(e), publish: async (html) => (published.push(html), { url: 'https://chat.flisk.si/s/abc', warning: 'large layout' }) });
-    expect(events).toContainEqual({ type: 'output', published: 'https://chat.flisk.si/s/abc', warning: expect.stringMatching(/^large layout\. The page has only the fields you sent.* If the person asked for a part that it lacks, name each one.*\. The page has no contact part/) });
+    expect(events).toContainEqual({ type: 'output', published: 'https://chat.flisk.si/s/abc', warning: expect.stringMatching(/^large layout\. The page has only the fields you sent.* If the person asked for a part or a style that it lacks, name each one.*\. The page has no contact part/) });
     expect(started).toBe(0);
     expect(published).toHaveLength(1);
     expect(published[0]).toContain('Sourdough');
@@ -753,6 +753,21 @@ test('localizes menu controls without translating the menu itself', () => {
   for (const label of ['ご来店ください', 'メニューを見る', '営業時間', '電話', 'お飲み物', 'コーヒー']) {
     expect(html).toContain(label);
   }
+});
+
+describe('a page never states opening hours or a founding year that the user did not give (#600)', () => {
+  const spec = cleanSite({ layout: 'menu', title: 'Spoke & Chain', tagline: 'Bike repair with retro spirit since 1973', about: 'Established in 1973, we fix bikes by hand.', sections: [{ name: 'Services', items: [{ name: 'Puncture repair', price: '€12' }] }], hours: ['Mon-Sat 10:00-18:00'] });
+  test('invented ones go', () => {
+    const out = groundFacts(spec, 'a bike repair shop in a 1970s travel-poster style, puncture repair 12 euros');
+    expect(out.hours).toEqual([]);
+    expect(out.tagline).toBe('Bike repair with retro spirit');
+    expect(out.about).toBe('we fix bikes by hand.');
+  });
+  test('typed ones stay, also from the page before', () => {
+    expect(groundFacts(spec, 'open 10am to 6pm, since 1973').hours).toEqual(spec.hours);
+    expect(groundFacts(spec, 'open 10am to 6pm, since 1973').tagline).toBe(spec.tagline);
+    expect(groundFacts(spec, 'make it blue', spec)).toEqual(spec);
+  });
 });
 
 describe('a portfolio never states facts the user did not give (#842)', () => {
