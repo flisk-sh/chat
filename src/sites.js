@@ -117,11 +117,11 @@ export function groundSchedule(spec, task = '', before = null) {
 
 // Opening hours and a founding year are facts about a real place: a bike shop page said "since 1973" and "Mon-Sat 10:00-18:00", and the
 // person had given neither (#600). What they typed, now or on the page before, stays.
-const FOUNDED = /[\s,–—-]*(?<!\p{L})(?:since|est\.|established(?: in)?|founded(?: in)?)\s+((?:18|19|20)\d\d)(?!\d)/giu;
+const FOUNDED = /[\s,–—-]{0,3}(?<!\p{L})(?:since|est\.|established(?: in)?|founded(?: in)?)\s+((?:18|19|20)\d\d)(?!\d)/giu;
 export function groundFacts(spec, task = '', before = null) {
   if (!spec) return spec;
   const old = before ? JSON.stringify(before) : '';
-  const years = (text) => text && text.replace(FOUNDED, (all, year) => (`${task} ${old}`.includes(year) ? all : '')).replace(/^[\s,.;–—-]+/, '');
+  const years = (text) => text && text.replace(FOUNDED, (all, year) => (`${task} ${old}`.includes(year) ? all : '')).replace(/^[\s,.;–—-]{1,9}/, '');
   const out = { ...spec };
   for (const key of ['tagline', 'about']) if (out[key]) out[key] = years(out[key]);
   if (out.hours?.length) {
