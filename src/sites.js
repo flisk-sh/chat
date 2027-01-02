@@ -59,7 +59,7 @@ export const SITE_HELP = `{"site": {"layout": "landing", "look": "<cinematic|edi
 "cinematic" is a black page with a full-screen photo (food, venues, products, launches); "editorial" is a ruled paper page (portfolios, studios, services, price lists).
 When the user asks for a colour ("more red", "make it blue"), set "accent" to that colour.
 A change these fields cannot express (the background, the font, moving a block): "write" your own index.html and "publish" it instead. Say in the reply only what really changed; if you cannot make a change, say that.
-Extra fields per layout (all optional, short words, only what the user gave or plain sensible text; never invent a phone number, email or street address; chat itself shows the email and phone number the user typed, and the page has no contact part without them):
+Extra fields per layout (all optional, short words, only what the user gave or plain sensible text; never invent a phone number, email, street address, opening hours or founding year; chat itself shows the email and phone number the user typed, and the page has no contact part without them):
 - landing: "button": "<call to action>", "features": [{"title": "", "text": ""}] (3 to 6)
 - portfolio: "skills": ["..."], "projects": [{"title": "", "text": "", "tag": ""}]. About a named person: no city, years, client counts or other numbers the user did not give; leave "about" empty instead. Use only supplied facts for package details. In the final reply identify any added copy or say none was added.
 - menu: "sections": [{"name": "Breakfast", "items": [{"name": "", "price": "£4.50", "text": ""}]}], "hours": ["Mon-Fri 8:00-18:00"] Use only prices the user supplied. Keep a range as a range on each applicable item, never invent individual prices within it. Leave unknown prices empty.
@@ -113,6 +113,22 @@ export function groundSchedule(spec, task = '', before = null) {
     if (!times.length || times.some((t) => given.has(t))) return [x];
     return longWords(x.title).some((w) => named.has(w)) || withoutHour(x.time) ? [{ ...x, time: withoutHour(x.time) }] : [];
   }) };
+}
+
+// Opening hours and a founding year are facts about a real place: a bike shop page said "since 1973" and "Mon-Sat 10:00-18:00", and the
+// person had given neither (#600). What they typed, now or on the page before, stays.
+const FOUNDED = /[\s,–—-]{0,3}(?<!\p{L})(?:since|est\.|established(?: in)?|founded(?: in)?)\s+((?:18|19|20)\d\d)(?!\d)/giu;
+export function groundFacts(spec, task = '', before = null) {
+  if (!spec) return spec;
+  const old = before ? JSON.stringify(before) : '';
+  const years = (text) => text && text.replace(FOUNDED, (all, year) => (`${task} ${old}`.includes(year) ? all : '')).replace(/^[\s,.;–—-]{1,9}/, '');
+  const out = { ...spec };
+  for (const key of ['tagline', 'about']) if (out[key]) out[key] = years(out[key]);
+  if (out.hours?.length) {
+    const given = saidTimes(`${task}\n${(before?.hours || []).join('\n')}`);
+    out.hours = out.hours.filter((h) => { const times = [...clockTimes(h)]; return !times.length || times.some((t) => given.has(t)); });
+  }
+  return out;
 }
 
 export function groundPortfolio(spec, task = '') {

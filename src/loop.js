@@ -18,7 +18,7 @@ import { HOUSE_NOTE, HOUSE_PROVIDER, asksHouse, cleanHouse, guardHouseAnswer, ho
 import { cleanShare, KEEP_DAYS, shareApp } from './share.js';
 import { OUT_OF_STEPS } from './flisk-code.js';
 import { SHOP_ASK, cleanShop, shouldAskShop } from './shop.js';
-import { cleanSite, contactsIn, LAYOUTS, groundPortfolio, groundSchedule, photoPrompt, renderSite, withContacts, withYearly, asksBothPrices } from './sites.js';
+import { cleanSite, contactsIn, LAYOUTS, groundFacts, groundPortfolio, groundSchedule, photoPrompt, renderSite, withContacts, withYearly, asksBothPrices } from './sites.js';
 import { labFor, starterAnswer, starterFor } from './starters.js';
 import { describeEdit, quickEdit } from './quick-edit.js';
 import { appDoes, appShape, blueprint, matchBlueprint } from './app-site.js';
@@ -56,7 +56,7 @@ async function externalHeroPhoto(pic, prompt, saveImage, origin) {
 const NO_CONTACT = 'The page has no contact part, because the person gave no email address or phone number. Say so in one short sentence and offer to add them';
 // A layout has no place for some parts that people ask for, and the answer said nothing about them: a photographer asked for six photos, prices
 // and a light/dark switch, got none, and was told only about the contact part (#793).
-const LACKS = 'The page has only the fields you sent and at most one photo: no gallery, no form to fill in and no light/dark switch. If the person asked for a part that it lacks, name each one in one short sentence. Never let it sound as if it is there';
+const LACKS = 'The page has only the fields you sent and at most one photo: no gallery, no form to fill in, no light/dark switch, and no style of its own beyond its look and one accent colour. If the person asked for a part or a style that it lacks, name each one in one short sentence. Never let it sound as if it is there';
 export const MAX_LAYOUT_BYTES = 1536 * 1024;
 // One task: a model plans, a computer from fleet does the work, the answer comes back. One task = one computer,
 // started on the first action and always stopped at the end.
@@ -1759,7 +1759,7 @@ export async function runTask({ grade = null, stream = false, decision = null, c
         const kept = keepSite(before, action.spec, task);
         if (kept.error) shown = { error: kept.error };
         else {
-        action.spec = withYearly(withContacts(groundSchedule(groundPortfolio(kept.spec, task), asked, before), asked, before), asked);
+        action.spec = withYearly(withContacts(groundSchedule(groundPortfolio(groundFacts(kept.spec, asked, before), task), asked, before), asked, before), asked);
         stats.copy = true;
         emit({ type: 'site', layout: action.spec.layout, title: action.spec.title });
         // The photo is a nice extra: when it cannot be drawn the page is published with its plain hero.
